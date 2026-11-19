@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/backend/">
+    <Project Path="src/backend/Jmac.Api/Jmac.Api.csproj" />
+    <Project Path="src/backend/Jmac.AppHost/Jmac.AppHost.csproj" />
+    <Project Path="src/backend/Jmac.Infrastructure/Jmac.Infrastructure.csproj" />
+    <Project Path="src/backend/Jmac.ServiceDefaults/Jmac.ServiceDefaults.csproj" />
+    <Project Path="src/backend/Jmac.SharedKernel/Jmac.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Jmac.Api.IntegrationTests/Jmac.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Jmac.ArchitectureTests/Jmac.ArchitectureTests.csproj" />
+    <Project Path="tests/Jmac.SharedKernel.Tests/Jmac.SharedKernel.Tests.csproj" />
+  </Folder>
+</Solution>

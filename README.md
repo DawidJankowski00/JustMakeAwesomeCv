@@ -16,4 +16,37 @@ A platform for software developers looking for a job: a CV generator (successor 
 
 ## Status
 
-Early development — no code yet.
+Early development: repository foundation, API skeleton, local orchestration, CI and infrastructure as code.
+
+## Development
+
+Requirements: .NET SDK 10.0.401+, Node.js 26, pnpm 12, Docker (for SQL Server and integration tests).
+
+```bash
+pnpm install
+dotnet run --project src/backend/Jmac.AppHost
+```
+
+The Aspire AppHost starts SQL Server 2025, the API and the web app, and opens the Aspire dashboard.
+
+| Task | Command |
+|---|---|
+| .NET build | `dotnet build JustMakeAwsomeCv.slnx` |
+| .NET tests (integration tests need Docker) | `dotnet test --solution JustMakeAwsomeCv.slnx` |
+| .NET formatting | `dotnet format JustMakeAwsomeCv.slnx` |
+| Web typecheck, lint, tests, build | `pnpm turbo run typecheck lint test build` |
+| Web formatting | `pnpm format` |
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `apps/web` | React SPA (Vite, Tailwind CSS, i18next) |
+| `src/backend` | API (`Jmac.Api`), shared kernel, infrastructure, Aspire service defaults and AppHost |
+| `tests` | Unit, architecture and integration tests (xUnit v3, Testcontainers) |
+| `infra` | Bicep templates for Azure |
+| `docs/setup` | One-time setup guides |
+
+## Deployment
+
+See [docs/setup/azure.md](docs/setup/azure.md).

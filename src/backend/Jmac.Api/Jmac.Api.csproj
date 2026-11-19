@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>Jmac.Api</RootNamespace>
+    <UserSecretsId>jmac-api-6b1f0c2e</UserSecretsId>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <ContainerRepository>jmac-api</ContainerRepository>
+    <!-- chiseled-extra includes ICU, needed for Polish culture-aware text handling. -->
+    <ContainerFamily>noble-chiseled-extra</ContainerFamily>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Jmac.ServiceDefaults\Jmac.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Jmac.SharedKernel\Jmac.SharedKernel.csproj" />
+    <ProjectReference Include="..\Jmac.Infrastructure\Jmac.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Jmac.Api.IntegrationTests" />
+  </ItemGroup>
+</Project>

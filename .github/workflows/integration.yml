@@ -1,0 +1,48 @@
+name: Integration tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  integration:
+    name: Integration tests (Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Pull container images
+        run: docker pull mcr.microsoft.com/mssql/server:2025-latest
+
+      - name: Build
+        run: dotnet build JustMakeAwsomeCv.slnx --configuration Release
+
+      - name: Run integration tests
+        run: |
+          for project in tests/*IntegrationTests/*.csproj; do
+            dotnet test --project "$project" --configuration Release --no-build -- --report-trx --results-directory "$GITHUB_WORKSPACE/test-results"
+          done
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: integration-test-results
+          path: test-results

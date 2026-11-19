@@ -1,0 +1,16 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environmentName": { "value": "prod" },
+    "location": { "value": "polandcentral" },
+    "staticWebAppLocation": { "value": "westeurope" },
+    "sqlAdminLogin": { "value": "<your Entra user principal name>" },
+    "sqlAdminObjectId": { "value": "<your Entra user object ID>" },
+    "authAuthority": { "value": "https://<tenant-subdomain>.ciamlogin.com/<tenant-id>/v2.0" },
+    "authAudience": { "value": "api://jmac" },
+    "monthlyBudgetUsd": { "value": 5 },
+    "budgetContactEmail": { "value": "<e-mail for budget alerts>" },
+    "budgetStartDate": { "value": "2026-12-01" }
+  }
+}
