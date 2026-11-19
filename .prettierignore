@@ -4,3 +4,7 @@ coverage
 bin
 obj
 *.md
+e2e/__screenshots__
+# Imported verbatim from CVMaker (see packages/cv-engine/scripts/import-cvmaker.mjs)
+packages/cv-engine/src/legacy
+packages/cv-engine/src/styles/templates.css
