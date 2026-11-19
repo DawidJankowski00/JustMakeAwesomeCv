@@ -1,8 +1,12 @@
+import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
+import { registerSW } from 'virtual:pwa-register';
 import './i18n';
 import './index.css';
+import { router } from './router';
+
+registerSW({ immediate: true });
 
 const root = document.getElementById('root');
 if (!root) {
@@ -11,6 +15,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <RouterProvider router={router} />
   </StrictMode>,
 );

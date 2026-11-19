@@ -1,0 +1,285 @@
+import {
+  createTranslator,
+  fileBaseName,
+  hasContent,
+  LISTS,
+  listTemplates,
+  parseCvDocument,
+  toDocument,
+  type CvState,
+  type Language,
+} from '@jmac/cv-engine';
+import { Link } from '@tanstack/react-router';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { CvFrameHandle } from './components/CvFrame';
+import { ListSection } from './components/ListSection';
+import { LayoutCard } from './components/LayoutCard';
+import { PersonalCard } from './components/PersonalCard';
+import { PreviewPane } from './components/PreviewPane';
+import { SavedModal } from './components/SavedModal';
+import { StyleCard } from './components/StyleCard';
+import {
+  ConsentCard,
+  ExtraCard,
+  InterestsCard,
+  SkillsCard,
+  SummaryCard,
+} from './components/TextCards';
+import { Toast } from './components/Toast';
+import { startPersistence, useEditorStore } from './store';
+import './editor.css';
+
+function defaultCvName(cv: CvState): string {
+  const parts = [cv.personal.fullName, cv.personal.title].map((s) => s.trim()).filter(Boolean);
+  if (parts.length) {
+    return parts.join(' — ');
+  }
+
+  const template = listTemplates(createTranslator(cv.settings.lang).t).find(
+    ({ id }) => id === cv.settings.template,
+  );
+  return template
+    ? createTranslator(cv.settings.lang).t(`tpl.${template.id}.label`, template.template.label)
+    : 'CV';
+}
+
+function download(fileName: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
+
+/** Guest-mode CV editor: everything stays in this browser (successor of CVMaker). */
+export function EditorPage() {
+  const { t, i18n } = useTranslation();
+  const cv = useEditorStore((s) => s.cv);
+  const hydrated = useEditorStore((s) => s.hydrated);
+  const savedCount = useEditorStore((s) => s.saved.length);
+  const storageError = useEditorStore((s) => s.storageError);
+  const { hydrate, updateSettings, replace, loadSample, clear, saveCurrent, showToast } =
+    useEditorStore.getState();
+  const preview = useRef<CvFrameHandle>(null);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const lang = cv.settings.lang;
+
+  useEffect(() => {
+    const stop = startPersistence();
+    if (!useEditorStore.getState().hydrated) {
+      void hydrate();
+    }
+
+    return stop;
+  }, [hydrate]);
+
+  useEffect(() => {
+    void i18n.changeLanguage(lang);
+    document.documentElement.lang = lang;
+  }, [i18n, lang]);
+
+  useEffect(() => {
+    if (storageError) {
+      showToast(t('editor.saveFailed'));
+    }
+  }, [storageError, showToast, t]);
+
+  const print = useCallback(() => {
+    preview.current?.print();
+  }, []);
+
+  // Ctrl+P prints the CV pages, not the editor.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p') {
+        event.preventDefault();
+        print();
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [print]);
+
+  const onImport = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+
+    void file.text().then((text) => {
+      const result = parseCvDocument(text, lang);
+      if (result.ok) {
+        replace(result.state);
+      } else {
+        window.alert(t('alert.import'));
+      }
+    });
+  };
+
+  const switchLanguage = (next: Language) => {
+    if (next !== lang) {
+      updateSettings({ lang: next });
+    }
+  };
+
+  if (!hydrated) {
+    return <div className="cvmaker" aria-busy="true" />;
+  }
+
+  return (
+    <div className={`cvmaker${showPreview ? ' show-preview' : ''}`}>
+      <header className="topbar">
+        <Link to="/" className="brand" title={t('editor.home')}>
+          <span className="logo" aria-hidden="true">
+            CV
+          </span>
+          <div>
+            <strong>JustMakeAwsomeCv</strong>
+            <small>{t('app.tagline')}</small>
+          </div>
+        </Link>
+        <div className="actions">
+          <div className="lang-switch" role="group" aria-label="Language">
+            {(['en', 'pl'] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                className={code === lang ? 'active' : undefined}
+                aria-pressed={code === lang}
+                onClick={() => {
+                  switchLanguage(code);
+                }}
+              >
+                {code.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="btn ghost"
+            title={t('btn.saved.title')}
+            onClick={() => {
+              setSavedOpen(true);
+            }}
+          >
+            <span>{t('btn.saved')}</span>
+            {savedCount > 0 && <span className="badge">{savedCount}</span>}
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            title={t('btn.save.title')}
+            onClick={() => {
+              const name = window.prompt(t('saved.promptName'), defaultCvName(cv));
+              if (name === null) {
+                return;
+              }
+
+              const entry = saveCurrent(name.trim() || defaultCvName(cv));
+              showToast(t('saved.toastSaved', { name: entry.name }));
+            }}
+          >
+            {t('btn.save')}
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            title={t('btn.sample.title')}
+            onClick={() => {
+              if (hasContent(cv) && !window.confirm(t('confirm.sample'))) {
+                return;
+              }
+
+              loadSample();
+            }}
+          >
+            {t('btn.sample')}
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            title={t('btn.clear.title')}
+            onClick={() => {
+              if (window.confirm(t('confirm.clear'))) {
+                clear();
+              }
+            }}
+          >
+            {t('btn.clear')}
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            title={t('btn.export.title')}
+            onClick={() => {
+              download(`${fileBaseName(cv)}.json`, JSON.stringify(toDocument(cv), null, 2));
+            }}
+          >
+            {t('btn.export')}
+          </button>
+          <label className="btn ghost" title={t('btn.import.title')}>
+            <span>{t('btn.import')}</span>
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              onChange={onImport}
+            />
+          </label>
+          <button type="button" className="btn primary" onClick={print}>
+            {t('btn.pdf')}
+          </button>
+        </div>
+      </header>
+
+      <main className="layout">
+        <section className="editor" aria-label={t('card.personal')}>
+          <StyleCard />
+          <LayoutCard />
+          <PersonalCard />
+          <SummaryCard />
+          {LISTS.map((def) => (
+            <ListSection key={def.key} def={def} />
+          ))}
+          <SkillsCard />
+          <InterestsCard />
+          <ExtraCard />
+          <ConsentCard />
+          {/* Static markup from the built-in dictionary (<code>, <em>). */}
+          <p className="footnote" dangerouslySetInnerHTML={{ __html: t('footnote') }} />
+        </section>
+        <PreviewPane ref={preview} />
+      </main>
+
+      <button
+        type="button"
+        className="btn primary mobile-toggle"
+        onClick={() => {
+          setShowPreview((on) => !on);
+          window.scrollTo(0, 0);
+        }}
+      >
+        {t(showPreview ? 'mobile.edit' : 'mobile.preview')}
+      </button>
+
+      {savedOpen && (
+        <SavedModal
+          defaultName={defaultCvName(cv)}
+          onClose={() => {
+            setSavedOpen(false);
+          }}
+        />
+      )}
+      <Toast />
+    </div>
+  );
+}

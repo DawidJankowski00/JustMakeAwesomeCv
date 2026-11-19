@@ -1,3 +1,4 @@
+import { dict } from '@jmac/cv-engine';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { en } from './en';
@@ -12,11 +13,18 @@ export function isSupportedLanguage(value: string): value is SupportedLanguage {
 
 const preferred = typeof navigator === 'undefined' ? 'en' : navigator.language.slice(0, 2);
 
+// Keys are flat ("btn.save") and placeholders use single braces ("{name}") as in CVMaker.
 void i18n.use(initReactI18next).init({
-  resources: { en: { translation: en }, pl: { translation: pl } },
+  resources: {
+    en: { translation: { ...dict.en, ...en } },
+    pl: { translation: { ...dict.pl, ...pl } },
+  },
   lng: isSupportedLanguage(preferred) ? preferred : 'en',
   fallbackLng: 'en',
-  interpolation: { escapeValue: false },
+  keySeparator: false,
+  nsSeparator: false,
+  interpolation: { escapeValue: false, prefix: '{', suffix: '}' },
+  returnNull: false,
 });
 
 export default i18n;
