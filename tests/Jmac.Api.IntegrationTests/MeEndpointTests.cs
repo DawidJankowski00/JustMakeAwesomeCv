@@ -47,7 +47,7 @@ public sealed class MeEndpointTests(ApiFactory factory)
     {
         var client = factory.CreateClientFor($"subject-{Guid.NewGuid():N}", "Test User", "test.user@example.test");
 
-        var me = await client.GetFromJsonAsync<MeResponse>(MeUri, Ct);
+        var me = await client.GetFromJsonAsync<MeResponse>(MeUri, HttpJson.Options, Ct);
 
         Assert.NotNull(me);
         Assert.NotEqual(Guid.Empty, me.Id);
@@ -64,8 +64,8 @@ public sealed class MeEndpointTests(ApiFactory factory)
     {
         var subject = $"subject-{Guid.NewGuid():N}";
 
-        var first = await factory.CreateClientFor(subject).GetFromJsonAsync<MeResponse>(MeUri, Ct);
-        var second = await factory.CreateClientFor(subject).GetFromJsonAsync<MeResponse>(MeUri, Ct);
+        var first = await factory.CreateClientFor(subject).GetFromJsonAsync<MeResponse>(MeUri, HttpJson.Options, Ct);
+        var second = await factory.CreateClientFor(subject).GetFromJsonAsync<MeResponse>(MeUri, HttpJson.Options, Ct);
 
         Assert.Equal(first!.Id, second!.Id);
     }
@@ -76,7 +76,7 @@ public sealed class MeEndpointTests(ApiFactory factory)
         var subject = $"subject-{Guid.NewGuid():N}";
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 5)
-            .Select(_ => factory.CreateClientFor(subject).GetFromJsonAsync<MeResponse>(MeUri, Ct)));
+            .Select(_ => factory.CreateClientFor(subject).GetFromJsonAsync<MeResponse>(MeUri, HttpJson.Options, Ct)));
 
         Assert.Single(responses.Select(r => r!.Id).Distinct());
     }
@@ -88,7 +88,7 @@ public sealed class MeEndpointTests(ApiFactory factory)
         var request = new UpdateSettingsRequest("en", "ats", Theme.Dark, ["CV", "Tasks", "Mail"], "en");
 
         var update = await client.PutAsJsonAsync(SettingsUri, request, Ct);
-        var me = await client.GetFromJsonAsync<MeResponse>(MeUri, Ct);
+        var me = await client.GetFromJsonAsync<MeResponse>(MeUri, HttpJson.Options, Ct);
 
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
         Assert.Equal("en", me!.PreferredLanguage);

@@ -67,7 +67,7 @@ public sealed class RowLevelSecurityTests(ApiFactory factory)
             new UpdateSettingsRequest("pl", "awesome", Theme.System, ["CV"], null),
             Ct);
         response.EnsureSuccessStatusCode();
-        var me = await response.Content.ReadFromJsonAsync<MeResponse>(Ct);
+        var me = await response.Content.ReadFromJsonAsync<MeResponse>(HttpJson.Options, Ct);
         return me!.Id;
     }
 

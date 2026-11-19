@@ -20,6 +20,7 @@
     <ProjectReference Include="..\Jmac.SharedKernel\Jmac.SharedKernel.csproj" />
     <ProjectReference Include="..\Jmac.Infrastructure\Jmac.Infrastructure.csproj" />
     <ProjectReference Include="..\Jmac.Modules.Identity\Jmac.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Jmac.Modules.Offers\Jmac.Modules.Offers.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,26 @@
+using FluentValidation;
+using Jmac.Infrastructure.Persistence;
+using Jmac.Modules.Offers.Features;
+using Jmac.Modules.Offers.Persistence;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace Jmac.Modules.Offers;
+
+/// <summary>Job offers, recruitment stages, duplicate detection and offer folders.</summary>
+public static class OffersModule
+{
+    public static IHostApplicationBuilder AddOffersModule(this IHostApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.AddModuleDbContext<OffersDbContext>(OffersDbContext.SchemaName);
+        builder.Services.AddScoped<DuplicateFinder>();
+        builder.Services.AddValidatorsFromAssemblyContaining<CreateOfferRequestValidator>(includeInternalTypes: true);
+        return builder;
+    }
+
+    public static RouteGroupBuilder MapOffersEndpoints(this RouteGroupBuilder api) =>
+        api.MapOfferEndpoints().MapFolderEndpoints();
+}

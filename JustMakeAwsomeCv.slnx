@@ -6,6 +6,7 @@
     <Project Path="src/backend/Jmac.Endpoints/Jmac.Endpoints.csproj" />
     <Project Path="src/backend/Jmac.Infrastructure/Jmac.Infrastructure.csproj" />
     <Project Path="src/backend/Jmac.Modules.Identity/Jmac.Modules.Identity.csproj" />
+    <Project Path="src/backend/Jmac.Modules.Offers/Jmac.Modules.Offers.csproj" />
     <Project Path="src/backend/Jmac.ServiceDefaults/Jmac.ServiceDefaults.csproj" />
     <Project Path="src/backend/Jmac.SharedKernel/Jmac.SharedKernel.csproj" />
   </Folder>

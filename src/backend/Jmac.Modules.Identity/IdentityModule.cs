@@ -2,6 +2,7 @@ using FluentValidation;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Identity.Features;
 using Jmac.Modules.Identity.Persistence;
+using Jmac.SharedKernel.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,7 @@ public static class IdentityModule
         builder.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.SchemaName);
         builder.Services.AddMemoryCache();
         builder.Services.AddScoped<UserProvisioning>();
+        builder.Services.AddScoped<IFolderTemplateProvider, FolderTemplateProvider>();
         builder.Services.AddValidatorsFromAssemblyContaining<UpdateSettingsRequestValidator>(includeInternalTypes: true);
         return builder;
     }

@@ -1,7 +1,9 @@
+using System.Text.Json.Serialization;
 using Jmac.Api;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Identity;
 using Jmac.Modules.Identity.Persistence;
+using Jmac.Modules.Offers;
 using Jmac.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Scalar.AspNetCore;
@@ -11,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
 builder.AddIdentityModule();
+builder.AddOffersModule();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database", tags: [ServiceDefaultsExtensions.DatabaseTag]);
@@ -32,6 +35,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization();
 
 builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -71,5 +75,6 @@ app.MapDefaultEndpoints();
 
 var api = app.MapGroup("/api/v1");
 api.MapIdentityEndpoints();
+api.MapOffersEndpoints();
 
 await app.RunAsync();
