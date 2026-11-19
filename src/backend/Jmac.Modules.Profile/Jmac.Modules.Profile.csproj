@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Jmac.Modules.Profile</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Jmac.SharedKernel\Jmac.SharedKernel.csproj" />
+    <ProjectReference Include="..\Jmac.Infrastructure\Jmac.Infrastructure.csproj" />
+    <ProjectReference Include="..\Jmac.Endpoints\Jmac.Endpoints.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Seed/skills.json" LogicalName="Jmac.Modules.Profile.Seed.skills.json" />
+  </ItemGroup>
+</Project>

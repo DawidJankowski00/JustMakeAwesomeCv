@@ -2,6 +2,7 @@ using System.Reflection;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Identity;
 using Jmac.Modules.Offers;
+using Jmac.Modules.Profile;
 using Jmac.SharedKernel;
 using NetArchTest.Rules;
 using ArchTestResult = NetArchTest.Rules.TestResult;
@@ -17,6 +18,7 @@ public sealed class LayerDependencyTests
     [
         typeof(IdentityModule).Assembly,
         typeof(OffersModule).Assembly,
+        typeof(ProfileModule).Assembly,
     ];
 
     [Fact]

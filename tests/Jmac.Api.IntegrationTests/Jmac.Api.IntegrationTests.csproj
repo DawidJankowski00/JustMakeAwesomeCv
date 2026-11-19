@@ -7,4 +7,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\backend\Jmac.Api\Jmac.Api.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\fixtures\cvmaker\*.json" LinkBase="fixtures\cvmaker" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

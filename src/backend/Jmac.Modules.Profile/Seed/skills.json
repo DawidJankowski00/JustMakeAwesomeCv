@@ -1,0 +1,1491 @@
+{
+  "skills": [
+    {
+      "slug": "activerecord",
+      "name": "ActiveRecord",
+      "category": "backend"
+    },
+    {
+      "slug": "actix-web",
+      "name": "Actix Web",
+      "category": "backend"
+    },
+    {
+      "slug": "airflow",
+      "name": "Airflow",
+      "category": "ml"
+    },
+    {
+      "slug": "alembic",
+      "name": "Alembic",
+      "category": "backend"
+    },
+    {
+      "slug": "allure",
+      "name": "Allure",
+      "category": "tools"
+    },
+    {
+      "slug": "android-studio",
+      "name": "Android Studio",
+      "category": "tools"
+    },
+    {
+      "slug": "angular",
+      "name": "Angular",
+      "category": "frontend"
+    },
+    {
+      "slug": "angular-material",
+      "name": "Angular Material",
+      "category": "frontend"
+    },
+    {
+      "slug": "ansible",
+      "name": "Ansible",
+      "category": "devops"
+    },
+    {
+      "slug": "apache-airflow",
+      "name": "Apache Airflow",
+      "category": "ml"
+    },
+    {
+      "slug": "apache-kafka",
+      "name": "Apache Kafka",
+      "category": "messaging"
+    },
+    {
+      "slug": "apache-spark",
+      "name": "Apache Spark",
+      "category": "ml"
+    },
+    {
+      "slug": "api-platform",
+      "name": "API Platform",
+      "category": "backend"
+    },
+    {
+      "slug": "argo-cd",
+      "name": "Argo CD",
+      "category": "devops"
+    },
+    {
+      "slug": "aspnet-core",
+      "name": "ASP.NET Core",
+      "category": "backend"
+    },
+    {
+      "slug": "asyncio",
+      "name": "asyncio",
+      "category": "backend"
+    },
+    {
+      "slug": "automapper",
+      "name": "AutoMapper",
+      "category": "backend"
+    },
+    {
+      "slug": "aws",
+      "name": "AWS",
+      "category": "devops"
+    },
+    {
+      "slug": "aws-lambda",
+      "name": "AWS Lambda",
+      "category": "devops"
+    },
+    {
+      "slug": "aws-sagemaker",
+      "name": "AWS SageMaker",
+      "category": "devops"
+    },
+    {
+      "slug": "axum",
+      "name": "Axum",
+      "category": "backend"
+    },
+    {
+      "slug": "azure",
+      "name": "Azure",
+      "category": "devops"
+    },
+    {
+      "slug": "azure-devops",
+      "name": "Azure DevOps",
+      "category": "devops"
+    },
+    {
+      "slug": "azure-service-bus",
+      "name": "Azure Service Bus",
+      "category": "messaging"
+    },
+    {
+      "slug": "bash",
+      "name": "Bash",
+      "category": "lang"
+    },
+    {
+      "slug": "behat",
+      "name": "Behat",
+      "category": "testing"
+    },
+    {
+      "slug": "bigquery",
+      "name": "BigQuery",
+      "category": "data"
+    },
+    {
+      "slug": "blazor",
+      "name": "Blazor",
+      "category": "frontend"
+    },
+    {
+      "slug": "bloc",
+      "name": "Bloc",
+      "category": "mobile"
+    },
+    {
+      "slug": "boost",
+      "name": "Boost",
+      "category": "backend"
+    },
+    {
+      "slug": "bunit",
+      "name": "bUnit",
+      "category": "testing"
+    },
+    {
+      "slug": "c",
+      "name": "C",
+      "category": "lang"
+    },
+    {
+      "slug": "capybara",
+      "name": "Capybara",
+      "category": "testing"
+    },
+    {
+      "slug": "cargo",
+      "name": "Cargo",
+      "category": "tools"
+    },
+    {
+      "slug": "celery",
+      "name": "Celery",
+      "category": "backend"
+    },
+    {
+      "slug": "clippy",
+      "name": "Clippy",
+      "category": "tools"
+    },
+    {
+      "slug": "cmake",
+      "name": "CMake",
+      "category": "backend"
+    },
+    {
+      "slug": "combine",
+      "name": "Combine",
+      "category": "mobile"
+    },
+    {
+      "slug": "composer",
+      "name": "Composer",
+      "category": "backend"
+    },
+    {
+      "slug": "core-data",
+      "name": "Core Data",
+      "category": "mobile"
+    },
+    {
+      "slug": "coroutines",
+      "name": "Coroutines",
+      "category": "backend"
+    },
+    {
+      "slug": "cpp17-20",
+      "name": "C++17/20",
+      "category": "lang"
+    },
+    {
+      "slug": "csharp",
+      "name": "C#",
+      "category": "lang"
+    },
+    {
+      "slug": "css3",
+      "name": "CSS3",
+      "category": "frontend"
+    },
+    {
+      "slug": "cucumber",
+      "name": "Cucumber",
+      "category": "testing"
+    },
+    {
+      "slug": "cypress",
+      "name": "Cypress",
+      "category": "testing"
+    },
+    {
+      "slug": "dart",
+      "name": "Dart",
+      "category": "lang"
+    },
+    {
+      "slug": "databricks",
+      "name": "Databricks",
+      "category": "ml"
+    },
+    {
+      "slug": "dbt",
+      "name": "dbt",
+      "category": "ml"
+    },
+    {
+      "slug": "detox",
+      "name": "Detox",
+      "category": "testing"
+    },
+    {
+      "slug": "dio",
+      "name": "Dio",
+      "category": "mobile"
+    },
+    {
+      "slug": "django",
+      "name": "Django",
+      "category": "backend"
+    },
+    {
+      "slug": "django-rest-framework",
+      "name": "Django REST Framework",
+      "category": "backend"
+    },
+    {
+      "slug": "docker",
+      "name": "Docker",
+      "category": "devops"
+    },
+    {
+      "slug": "doctrine-orm",
+      "name": "Doctrine ORM",
+      "category": "backend"
+    },
+    {
+      "slug": "echo",
+      "name": "Echo",
+      "category": "backend"
+    },
+    {
+      "slug": "elk-stack",
+      "name": "ELK Stack",
+      "category": "tools"
+    },
+    {
+      "slug": "eloquent-orm",
+      "name": "Eloquent ORM",
+      "category": "backend"
+    },
+    {
+      "slug": "entity-framework-core",
+      "name": "Entity Framework Core",
+      "category": "backend"
+    },
+    {
+      "slug": "espresso",
+      "name": "Espresso",
+      "category": "testing"
+    },
+    {
+      "slug": "expo",
+      "name": "Expo",
+      "category": "mobile"
+    },
+    {
+      "slug": "exposed",
+      "name": "Exposed",
+      "category": "backend"
+    },
+    {
+      "slug": "express",
+      "name": "Express",
+      "category": "backend"
+    },
+    {
+      "slug": "factory-boy",
+      "name": "Factory Boy",
+      "category": "testing"
+    },
+    {
+      "slug": "fastapi",
+      "name": "FastAPI",
+      "category": "backend"
+    },
+    {
+      "slug": "fastlane",
+      "name": "Fastlane",
+      "category": "tools"
+    },
+    {
+      "slug": "figma",
+      "name": "Figma",
+      "category": "tools"
+    },
+    {
+      "slug": "firebase",
+      "name": "Firebase",
+      "category": "backend"
+    },
+    {
+      "slug": "flow",
+      "name": "Flow",
+      "category": "mobile"
+    },
+    {
+      "slug": "fluentvalidation",
+      "name": "FluentValidation",
+      "category": "backend"
+    },
+    {
+      "slug": "flutter",
+      "name": "Flutter",
+      "category": "mobile"
+    },
+    {
+      "slug": "flutter-test",
+      "name": "flutter_test",
+      "category": "testing"
+    },
+    {
+      "slug": "gdb",
+      "name": "GDB",
+      "category": "tools"
+    },
+    {
+      "slug": "gin",
+      "name": "Gin",
+      "category": "backend"
+    },
+    {
+      "slug": "github-actions",
+      "name": "GitHub Actions",
+      "category": "devops"
+    },
+    {
+      "slug": "gitlab-ci",
+      "name": "GitLab CI",
+      "category": "devops"
+    },
+    {
+      "slug": "go",
+      "name": "Go",
+      "category": "lang"
+    },
+    {
+      "slug": "googletest",
+      "name": "GoogleTest",
+      "category": "testing"
+    },
+    {
+      "slug": "gorm",
+      "name": "GORM",
+      "category": "backend"
+    },
+    {
+      "slug": "gradle",
+      "name": "Gradle",
+      "category": "backend"
+    },
+    {
+      "slug": "grafana",
+      "name": "Grafana",
+      "category": "tools"
+    },
+    {
+      "slug": "graphql",
+      "name": "GraphQL",
+      "category": "backend"
+    },
+    {
+      "slug": "grpc",
+      "name": "gRPC",
+      "category": "backend"
+    },
+    {
+      "slug": "gunicorn",
+      "name": "Gunicorn",
+      "category": "backend"
+    },
+    {
+      "slug": "helm",
+      "name": "Helm",
+      "category": "devops"
+    },
+    {
+      "slug": "hibernate",
+      "name": "Hibernate",
+      "category": "backend"
+    },
+    {
+      "slug": "hilt",
+      "name": "Hilt",
+      "category": "mobile"
+    },
+    {
+      "slug": "hotwire",
+      "name": "Hotwire",
+      "category": "backend"
+    },
+    {
+      "slug": "html5",
+      "name": "HTML5",
+      "category": "frontend"
+    },
+    {
+      "slug": "httpx",
+      "name": "httpx",
+      "category": "testing"
+    },
+    {
+      "slug": "inertiajs",
+      "name": "Inertia.js",
+      "category": "frontend"
+    },
+    {
+      "slug": "jasmine",
+      "name": "Jasmine",
+      "category": "testing"
+    },
+    {
+      "slug": "java",
+      "name": "Java",
+      "category": "lang"
+    },
+    {
+      "slug": "javascript",
+      "name": "JavaScript",
+      "category": "lang"
+    },
+    {
+      "slug": "jenkins",
+      "name": "Jenkins",
+      "category": "devops"
+    },
+    {
+      "slug": "jest",
+      "name": "Jest",
+      "category": "testing"
+    },
+    {
+      "slug": "jetpack-compose",
+      "name": "Jetpack Compose",
+      "category": "mobile"
+    },
+    {
+      "slug": "jira",
+      "name": "Jira",
+      "category": "tools"
+    },
+    {
+      "slug": "jmeter",
+      "name": "JMeter",
+      "category": "testing"
+    },
+    {
+      "slug": "junit",
+      "name": "JUnit",
+      "category": "testing"
+    },
+    {
+      "slug": "junit-5",
+      "name": "JUnit 5",
+      "category": "testing"
+    },
+    {
+      "slug": "jupyter",
+      "name": "Jupyter",
+      "category": "ml"
+    },
+    {
+      "slug": "karma",
+      "name": "Karma",
+      "category": "testing"
+    },
+    {
+      "slug": "kotest",
+      "name": "Kotest",
+      "category": "testing"
+    },
+    {
+      "slug": "kotlin",
+      "name": "Kotlin",
+      "category": "lang"
+    },
+    {
+      "slug": "ktor",
+      "name": "Ktor",
+      "category": "backend"
+    },
+    {
+      "slug": "kubernetes",
+      "name": "Kubernetes",
+      "category": "devops"
+    },
+    {
+      "slug": "laravel",
+      "name": "Laravel",
+      "category": "backend"
+    },
+    {
+      "slug": "linq",
+      "name": "LINQ",
+      "category": "backend"
+    },
+    {
+      "slug": "linux",
+      "name": "Linux",
+      "category": "tools"
+    },
+    {
+      "slug": "livewire",
+      "name": "Livewire",
+      "category": "backend"
+    },
+    {
+      "slug": "maven",
+      "name": "Maven",
+      "category": "backend"
+    },
+    {
+      "slug": "mediatr",
+      "name": "MediatR",
+      "category": "backend"
+    },
+    {
+      "slug": "mlflow",
+      "name": "MLflow",
+      "category": "ml"
+    },
+    {
+      "slug": "mockito",
+      "name": "Mockito",
+      "category": "testing"
+    },
+    {
+      "slug": "mockk",
+      "name": "MockK",
+      "category": "testing"
+    },
+    {
+      "slug": "mongodb",
+      "name": "MongoDB",
+      "category": "data"
+    },
+    {
+      "slug": "moq",
+      "name": "Moq",
+      "category": "testing"
+    },
+    {
+      "slug": "ms-sql-server",
+      "name": "MS SQL Server",
+      "category": "data"
+    },
+    {
+      "slug": "mudblazor",
+      "name": "MudBlazor",
+      "category": "frontend"
+    },
+    {
+      "slug": "mvvm",
+      "name": "MVVM",
+      "category": "mobile"
+    },
+    {
+      "slug": "mysql",
+      "name": "MySQL",
+      "category": "data"
+    },
+    {
+      "slug": "nats",
+      "name": "NATS",
+      "category": "messaging"
+    },
+    {
+      "slug": "nestjs",
+      "name": "NestJS",
+      "category": "backend"
+    },
+    {
+      "slug": "nextjs",
+      "name": "Next.js",
+      "category": "frontend"
+    },
+    {
+      "slug": "nginx",
+      "name": "Nginx",
+      "category": "devops"
+    },
+    {
+      "slug": "ngrx",
+      "name": "NgRx",
+      "category": "frontend"
+    },
+    {
+      "slug": "nodejs",
+      "name": "Node.js",
+      "category": "backend"
+    },
+    {
+      "slug": "numpy",
+      "name": "NumPy",
+      "category": "ml"
+    },
+    {
+      "slug": "nunit",
+      "name": "NUnit",
+      "category": "testing"
+    },
+    {
+      "slug": "nuxt",
+      "name": "Nuxt",
+      "category": "frontend"
+    },
+    {
+      "slug": "nx",
+      "name": "Nx",
+      "category": "tools"
+    },
+    {
+      "slug": "oracle",
+      "name": "Oracle",
+      "category": "data"
+    },
+    {
+      "slug": "pandas",
+      "name": "pandas",
+      "category": "ml"
+    },
+    {
+      "slug": "pest",
+      "name": "Pest",
+      "category": "testing"
+    },
+    {
+      "slug": "php-8",
+      "name": "PHP 8",
+      "category": "lang"
+    },
+    {
+      "slug": "phpunit",
+      "name": "PHPUnit",
+      "category": "testing"
+    },
+    {
+      "slug": "pinia",
+      "name": "Pinia",
+      "category": "frontend"
+    },
+    {
+      "slug": "playwright",
+      "name": "Playwright",
+      "category": "testing"
+    },
+    {
+      "slug": "postgresql",
+      "name": "PostgreSQL",
+      "category": "data"
+    },
+    {
+      "slug": "postman",
+      "name": "Postman",
+      "category": "testing"
+    },
+    {
+      "slug": "prisma",
+      "name": "Prisma",
+      "category": "backend"
+    },
+    {
+      "slug": "prometheus",
+      "name": "Prometheus",
+      "category": "devops"
+    },
+    {
+      "slug": "protobuf",
+      "name": "Protobuf",
+      "category": "backend"
+    },
+    {
+      "slug": "pydantic",
+      "name": "Pydantic",
+      "category": "backend"
+    },
+    {
+      "slug": "pytest",
+      "name": "pytest",
+      "category": "testing"
+    },
+    {
+      "slug": "pytest-django",
+      "name": "pytest-django",
+      "category": "testing"
+    },
+    {
+      "slug": "python",
+      "name": "Python",
+      "category": "lang"
+    },
+    {
+      "slug": "pytorch",
+      "name": "PyTorch",
+      "category": "ml"
+    },
+    {
+      "slug": "qt",
+      "name": "Qt",
+      "category": "backend"
+    },
+    {
+      "slug": "rabbitmq",
+      "name": "RabbitMQ",
+      "category": "messaging"
+    },
+    {
+      "slug": "razor",
+      "name": "Razor",
+      "category": "frontend"
+    },
+    {
+      "slug": "react",
+      "name": "React",
+      "category": "frontend"
+    },
+    {
+      "slug": "react-native",
+      "name": "React Native",
+      "category": "mobile"
+    },
+    {
+      "slug": "react-navigation",
+      "name": "React Navigation",
+      "category": "mobile"
+    },
+    {
+      "slug": "react-testing-library",
+      "name": "React Testing Library",
+      "category": "testing"
+    },
+    {
+      "slug": "redis",
+      "name": "Redis",
+      "category": "data"
+    },
+    {
+      "slug": "redux-toolkit",
+      "name": "Redux Toolkit",
+      "category": "frontend"
+    },
+    {
+      "slug": "rest",
+      "name": "REST",
+      "category": "backend"
+    },
+    {
+      "slug": "rest-assured",
+      "name": "REST Assured",
+      "category": "testing"
+    },
+    {
+      "slug": "retrofit",
+      "name": "Retrofit",
+      "category": "mobile"
+    },
+    {
+      "slug": "riverpod",
+      "name": "Riverpod",
+      "category": "mobile"
+    },
+    {
+      "slug": "room",
+      "name": "Room",
+      "category": "mobile"
+    },
+    {
+      "slug": "rspec",
+      "name": "RSpec",
+      "category": "testing"
+    },
+    {
+      "slug": "ruby",
+      "name": "Ruby",
+      "category": "lang"
+    },
+    {
+      "slug": "ruby-on-rails",
+      "name": "Ruby on Rails",
+      "category": "backend"
+    },
+    {
+      "slug": "rust",
+      "name": "Rust",
+      "category": "lang"
+    },
+    {
+      "slug": "rxjs",
+      "name": "RxJS",
+      "category": "frontend"
+    },
+    {
+      "slug": "scala",
+      "name": "Scala",
+      "category": "lang"
+    },
+    {
+      "slug": "scikit-learn",
+      "name": "scikit-learn",
+      "category": "ml"
+    },
+    {
+      "slug": "scss",
+      "name": "SCSS",
+      "category": "frontend"
+    },
+    {
+      "slug": "selenium-webdriver",
+      "name": "Selenium WebDriver",
+      "category": "testing"
+    },
+    {
+      "slug": "serde",
+      "name": "Serde",
+      "category": "backend"
+    },
+    {
+      "slug": "sidekiq",
+      "name": "Sidekiq",
+      "category": "backend"
+    },
+    {
+      "slug": "signalr",
+      "name": "SignalR",
+      "category": "backend"
+    },
+    {
+      "slug": "snowflake",
+      "name": "Snowflake",
+      "category": "data"
+    },
+    {
+      "slug": "spring-boot",
+      "name": "Spring Boot",
+      "category": "backend"
+    },
+    {
+      "slug": "spring-cloud",
+      "name": "Spring Cloud",
+      "category": "backend"
+    },
+    {
+      "slug": "spring-data-jpa",
+      "name": "Spring Data JPA",
+      "category": "backend"
+    },
+    {
+      "slug": "spring-security",
+      "name": "Spring Security",
+      "category": "backend"
+    },
+    {
+      "slug": "sql",
+      "name": "SQL",
+      "category": "lang"
+    },
+    {
+      "slug": "sqlalchemy",
+      "name": "SQLAlchemy",
+      "category": "backend"
+    },
+    {
+      "slug": "sqlx",
+      "name": "SQLx",
+      "category": "backend"
+    },
+    {
+      "slug": "stl",
+      "name": "STL",
+      "category": "backend"
+    },
+    {
+      "slug": "storybook",
+      "name": "Storybook",
+      "category": "tools"
+    },
+    {
+      "slug": "supertest",
+      "name": "Supertest",
+      "category": "testing"
+    },
+    {
+      "slug": "swift",
+      "name": "Swift",
+      "category": "lang"
+    },
+    {
+      "slug": "swift-concurrency",
+      "name": "Swift Concurrency",
+      "category": "mobile"
+    },
+    {
+      "slug": "swiftui",
+      "name": "SwiftUI",
+      "category": "mobile"
+    },
+    {
+      "slug": "symfony",
+      "name": "Symfony",
+      "category": "backend"
+    },
+    {
+      "slug": "tailwind-css",
+      "name": "Tailwind CSS",
+      "category": "frontend"
+    },
+    {
+      "slug": "tanstack-query",
+      "name": "TanStack Query",
+      "category": "frontend"
+    },
+    {
+      "slug": "terraform",
+      "name": "Terraform",
+      "category": "devops"
+    },
+    {
+      "slug": "testcontainers",
+      "name": "Testcontainers",
+      "category": "testing"
+    },
+    {
+      "slug": "testrail",
+      "name": "TestRail",
+      "category": "tools"
+    },
+    {
+      "slug": "tokio",
+      "name": "Tokio",
+      "category": "backend"
+    },
+    {
+      "slug": "twig",
+      "name": "Twig",
+      "category": "backend"
+    },
+    {
+      "slug": "typeorm",
+      "name": "TypeORM",
+      "category": "backend"
+    },
+    {
+      "slug": "typescript",
+      "name": "TypeScript",
+      "category": "lang"
+    },
+    {
+      "slug": "uikit",
+      "name": "UIKit",
+      "category": "mobile"
+    },
+    {
+      "slug": "uvicorn",
+      "name": "Uvicorn",
+      "category": "backend"
+    },
+    {
+      "slug": "valgrind",
+      "name": "Valgrind",
+      "category": "tools"
+    },
+    {
+      "slug": "vite",
+      "name": "Vite",
+      "category": "frontend"
+    },
+    {
+      "slug": "vitest",
+      "name": "Vitest",
+      "category": "testing"
+    },
+    {
+      "slug": "vue-3",
+      "name": "Vue 3",
+      "category": "frontend"
+    },
+    {
+      "slug": "vuejs",
+      "name": "Vue.js",
+      "category": "frontend"
+    },
+    {
+      "slug": "web-api",
+      "name": "Web API",
+      "category": "backend"
+    },
+    {
+      "slug": "xcode",
+      "name": "Xcode",
+      "category": "tools"
+    },
+    {
+      "slug": "xctest",
+      "name": "XCTest",
+      "category": "testing"
+    },
+    {
+      "slug": "xunit",
+      "name": "xUnit",
+      "category": "testing"
+    },
+    {
+      "slug": "yaml",
+      "name": "YAML",
+      "category": "lang"
+    }
+  ],
+  "presets": [
+    {
+      "id": "python-fastapi",
+      "name": "Python · FastAPI",
+      "skills": [
+        "python",
+        "fastapi",
+        "pydantic",
+        "sqlalchemy",
+        "alembic",
+        "uvicorn",
+        "celery",
+        "asyncio",
+        "postgresql",
+        "redis",
+        "pytest",
+        "httpx",
+        "docker",
+        "github-actions"
+      ]
+    },
+    {
+      "id": "python-django",
+      "name": "Python · Django",
+      "skills": [
+        "python",
+        "django",
+        "django-rest-framework",
+        "celery",
+        "gunicorn",
+        "postgresql",
+        "redis",
+        "pytest-django",
+        "factory-boy",
+        "docker",
+        "nginx"
+      ]
+    },
+    {
+      "id": "python-data",
+      "name": "Python · Data / ML",
+      "skills": [
+        "python",
+        "sql",
+        "pandas",
+        "numpy",
+        "scikit-learn",
+        "pytorch",
+        "jupyter",
+        "mlflow",
+        "airflow",
+        "postgresql",
+        "bigquery",
+        "docker",
+        "aws-sagemaker"
+      ]
+    },
+    {
+      "id": "dotnet",
+      "name": ".NET · C#",
+      "skills": [
+        "csharp",
+        "sql",
+        "aspnet-core",
+        "web-api",
+        "entity-framework-core",
+        "linq",
+        "mediatr",
+        "signalr",
+        "automapper",
+        "fluentvalidation",
+        "ms-sql-server",
+        "postgresql",
+        "redis",
+        "rabbitmq",
+        "azure-service-bus",
+        "xunit",
+        "nunit",
+        "moq",
+        "azure",
+        "azure-devops",
+        "docker"
+      ]
+    },
+    {
+      "id": "dotnet-blazor",
+      "name": ".NET · Blazor",
+      "skills": [
+        "csharp",
+        "blazor",
+        "razor",
+        "mudblazor",
+        "aspnet-core",
+        "entity-framework-core",
+        "linq",
+        "bunit",
+        "xunit"
+      ]
+    },
+    {
+      "id": "java-spring",
+      "name": "Java · Spring Boot",
+      "skills": [
+        "java",
+        "sql",
+        "spring-boot",
+        "spring-data-jpa",
+        "hibernate",
+        "spring-security",
+        "spring-cloud",
+        "maven",
+        "gradle",
+        "postgresql",
+        "oracle",
+        "apache-kafka",
+        "rabbitmq",
+        "junit-5",
+        "mockito",
+        "testcontainers",
+        "docker",
+        "kubernetes",
+        "jenkins"
+      ]
+    },
+    {
+      "id": "kotlin-backend",
+      "name": "Kotlin · Ktor / Spring",
+      "skills": [
+        "kotlin",
+        "ktor",
+        "spring-boot",
+        "exposed",
+        "coroutines",
+        "postgresql",
+        "kotest",
+        "mockk"
+      ]
+    },
+    {
+      "id": "node",
+      "name": "Node.js · TypeScript",
+      "skills": [
+        "typescript",
+        "javascript",
+        "nodejs",
+        "nestjs",
+        "express",
+        "prisma",
+        "typeorm",
+        "graphql",
+        "rest",
+        "postgresql",
+        "mongodb",
+        "redis",
+        "jest",
+        "supertest",
+        "docker",
+        "aws-lambda"
+      ]
+    },
+    {
+      "id": "react",
+      "name": "React · Next.js",
+      "skills": [
+        "typescript",
+        "javascript",
+        "react",
+        "nextjs",
+        "redux-toolkit",
+        "tanstack-query",
+        "tailwind-css",
+        "vite",
+        "html5",
+        "css3",
+        "jest",
+        "react-testing-library",
+        "playwright",
+        "storybook",
+        "figma"
+      ]
+    },
+    {
+      "id": "angular",
+      "name": "Angular",
+      "skills": [
+        "typescript",
+        "angular",
+        "rxjs",
+        "ngrx",
+        "angular-material",
+        "scss",
+        "jasmine",
+        "karma",
+        "cypress",
+        "nx",
+        "storybook"
+      ]
+    },
+    {
+      "id": "vue",
+      "name": "Vue · Nuxt",
+      "skills": [
+        "typescript",
+        "javascript",
+        "vue-3",
+        "nuxt",
+        "pinia",
+        "vite",
+        "tailwind-css",
+        "vitest",
+        "cypress"
+      ]
+    },
+    {
+      "id": "go",
+      "name": "Go",
+      "skills": [
+        "go",
+        "sql",
+        "gin",
+        "echo",
+        "grpc",
+        "protobuf",
+        "gorm",
+        "postgresql",
+        "redis",
+        "nats",
+        "apache-kafka",
+        "docker",
+        "kubernetes",
+        "prometheus"
+      ]
+    },
+    {
+      "id": "rust",
+      "name": "Rust",
+      "skills": [
+        "rust",
+        "tokio",
+        "axum",
+        "actix-web",
+        "serde",
+        "sqlx",
+        "postgresql",
+        "cargo",
+        "clippy"
+      ]
+    },
+    {
+      "id": "php-laravel",
+      "name": "PHP · Laravel",
+      "skills": [
+        "php-8",
+        "javascript",
+        "laravel",
+        "eloquent-orm",
+        "livewire",
+        "composer",
+        "vuejs",
+        "inertiajs",
+        "mysql",
+        "redis",
+        "phpunit",
+        "pest"
+      ]
+    },
+    {
+      "id": "php-symfony",
+      "name": "PHP · Symfony",
+      "skills": [
+        "php-8",
+        "symfony",
+        "doctrine-orm",
+        "api-platform",
+        "twig",
+        "mysql",
+        "postgresql",
+        "phpunit",
+        "behat"
+      ]
+    },
+    {
+      "id": "ruby-rails",
+      "name": "Ruby on Rails",
+      "skills": [
+        "ruby",
+        "ruby-on-rails",
+        "activerecord",
+        "sidekiq",
+        "hotwire",
+        "postgresql",
+        "redis",
+        "rspec",
+        "capybara"
+      ]
+    },
+    {
+      "id": "flutter",
+      "name": "Flutter",
+      "skills": [
+        "dart",
+        "flutter",
+        "bloc",
+        "riverpod",
+        "dio",
+        "firebase",
+        "flutter-test",
+        "mockito"
+      ]
+    },
+    {
+      "id": "android",
+      "name": "Android · Kotlin",
+      "skills": [
+        "kotlin",
+        "java",
+        "jetpack-compose",
+        "coroutines",
+        "flow",
+        "room",
+        "retrofit",
+        "hilt",
+        "mvvm",
+        "junit",
+        "espresso",
+        "android-studio",
+        "gradle"
+      ]
+    },
+    {
+      "id": "ios",
+      "name": "iOS · Swift",
+      "skills": [
+        "swift",
+        "swiftui",
+        "uikit",
+        "combine",
+        "core-data",
+        "swift-concurrency",
+        "xctest",
+        "xcode",
+        "fastlane"
+      ]
+    },
+    {
+      "id": "react-native",
+      "name": "React Native",
+      "skills": [
+        "typescript",
+        "react-native",
+        "expo",
+        "react-navigation",
+        "redux-toolkit",
+        "jest",
+        "detox"
+      ]
+    },
+    {
+      "id": "devops",
+      "name": "DevOps · Cloud",
+      "skills": [
+        "bash",
+        "python",
+        "yaml",
+        "aws",
+        "azure",
+        "terraform",
+        "kubernetes",
+        "helm",
+        "docker",
+        "github-actions",
+        "gitlab-ci",
+        "argo-cd",
+        "ansible",
+        "prometheus",
+        "grafana",
+        "elk-stack"
+      ]
+    },
+    {
+      "id": "data-eng",
+      "name": "Data Engineering",
+      "skills": [
+        "sql",
+        "python",
+        "scala",
+        "apache-spark",
+        "apache-airflow",
+        "dbt",
+        "databricks",
+        "snowflake",
+        "bigquery",
+        "postgresql",
+        "apache-kafka"
+      ]
+    },
+    {
+      "id": "qa",
+      "name": "QA Automation",
+      "skills": [
+        "typescript",
+        "java",
+        "python",
+        "playwright",
+        "cypress",
+        "selenium-webdriver",
+        "postman",
+        "rest-assured",
+        "jmeter",
+        "cucumber",
+        "jira",
+        "testrail",
+        "allure"
+      ]
+    },
+    {
+      "id": "cpp",
+      "name": "C++",
+      "skills": [
+        "cpp17-20",
+        "c",
+        "stl",
+        "boost",
+        "qt",
+        "cmake",
+        "googletest",
+        "gdb",
+        "valgrind",
+        "linux"
+      ]
+    }
+  ]
+}

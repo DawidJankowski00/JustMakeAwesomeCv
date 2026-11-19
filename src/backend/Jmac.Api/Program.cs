@@ -4,6 +4,7 @@ using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Identity;
 using Jmac.Modules.Identity.Persistence;
 using Jmac.Modules.Offers;
+using Jmac.Modules.Profile;
 using Jmac.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Scalar.AspNetCore;
@@ -14,6 +15,7 @@ builder.AddServiceDefaults();
 
 builder.AddIdentityModule();
 builder.AddOffersModule();
+builder.AddProfileModule();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database", tags: [ServiceDefaultsExtensions.DatabaseTag]);
@@ -76,5 +78,6 @@ app.MapDefaultEndpoints();
 var api = app.MapGroup("/api/v1");
 api.MapIdentityEndpoints();
 api.MapOffersEndpoints();
+api.MapProfileEndpoints();
 
 await app.RunAsync();
