@@ -16,7 +16,7 @@ A platform for software developers looking for a job: a CV generator (successor 
 
 ## Status
 
-Early development: repository foundation, API skeleton, local orchestration, CI and infrastructure as code.
+Early development: API with the core data model, and the guest-mode CV editor (41 templates, live A4 preview, PDF via print, JSON import/export, works offline).
 
 ## Development
 
@@ -35,13 +35,15 @@ The Aspire AppHost starts SQL Server 2025, the API and the web app, and opens th
 | .NET tests (integration tests need Docker) | `dotnet test --solution JustMakeAwsomeCv.slnx` |
 | .NET formatting | `dotnet format JustMakeAwsomeCv.slnx` |
 | Web typecheck, lint, tests, build | `pnpm turbo run typecheck lint test build` |
+| Browser tests: editor E2E, accessibility, visual regression (uses the installed Chrome) | `pnpm --filter @jmac/web test:e2e` |
 | Web formatting | `pnpm format` |
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `apps/web` | React SPA (Vite, Tailwind CSS, i18next) |
+| `apps/web` | React SPA (Vite, TanStack Router, Zustand, i18next, PWA) |
+| `packages/cv-engine` | CV data model (CVMaker JSON schema), 41 templates and A4 pagination shared by the editor and the PDF renderer |
 | `src/backend` | API (`Jmac.Api`), shared kernel, infrastructure, Aspire service defaults and AppHost |
 | `tests` | Unit, architecture and integration tests (xUnit v3, Testcontainers) |
 | `infra` | Bicep templates for Azure |

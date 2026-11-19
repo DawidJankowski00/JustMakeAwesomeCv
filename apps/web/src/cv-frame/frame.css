@@ -1,0 +1,127 @@
+/*
+ * Styles of the isolated CV document (preview iframe, render page, PDF). Fonts are self-hosted so the
+ * app works offline and no request leaves for a third-party font service.
+ */
+@import '@fontsource/inter/300.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/inter/800.css';
+@import '@fontsource/merriweather/400.css';
+@import '@fontsource/merriweather/700.css';
+@import '@fontsource/playfair-display/400.css';
+@import '@fontsource/playfair-display/400-italic.css';
+@import '@fontsource/playfair-display/500.css';
+@import '@fontsource/playfair-display/700.css';
+@import '@fontsource/roboto-mono/400.css';
+@import '@fontsource/roboto-mono/600.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/700.css';
+@import '@fontsource/source-sans-3/300.css';
+@import '@fontsource/source-sans-3/400.css';
+@import '@fontsource/source-sans-3/600.css';
+@import '@fontsource/source-sans-3/700.css';
+@import '@fontsource/ibm-plex-sans/300.css';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans/700.css';
+@import '@jmac/cv-engine/styles/templates.css';
+
+/* Sheet layout from CVMaker css/app.css (preview, measuring host and print). */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: transparent;
+}
+
+/* Inside the preview iframe the parent sizes the frame to the scaled pages; no inner scrolling. */
+body.frame {
+  overflow: hidden;
+}
+
+.cv {
+  width: 210mm;
+  min-height: 297mm;
+  background: #fff;
+}
+
+.sheets {
+  width: 210mm;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  transform-origin: top left;
+}
+
+.sheet {
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 10px 40px rgba(20, 30, 60, 0.15);
+}
+
+body.example .sheet {
+  box-shadow:
+    0 10px 40px rgba(20, 30, 60, 0.1),
+    0 0 0 2px #f3d9a8;
+}
+
+/* Off-screen box where pages are laid out and measured (see legacy/paginate.js). */
+.page-measure {
+  position: absolute;
+  left: -100000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.page-measure .cv {
+  box-shadow: none;
+}
+
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+
+  .sheets {
+    display: block;
+    width: auto;
+    transform: none !important;
+  }
+
+  /* Slightly under 297mm so rounding never spills an empty extra page. */
+  .sheet {
+    box-shadow: none;
+    height: 296.6mm;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
