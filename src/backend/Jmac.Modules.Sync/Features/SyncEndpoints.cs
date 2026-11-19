@@ -21,7 +21,7 @@ internal static class SyncEndpoints
     public static RouteGroupBuilder MapSyncEndpoints(this RouteGroupBuilder api)
     {
         var sync = api.MapGroup("/sync").WithTags("Sync").RequireAuthorization();
-        sync.MapGet("/changes", GetChangesAsync).WithName("GetChanges")
+        sync.MapGet("/changes", GetChangesAsync).WithName("GetChanges").Produces<ChangesResponse>()
             .WithSummary("Returns rows changed after the token (including deletions) for offline clients.");
         return api;
     }

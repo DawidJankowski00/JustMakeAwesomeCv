@@ -1,5 +1,7 @@
+using System.Reflection;
 using System.Text.Json.Serialization;
 using Jmac.Api;
+using Jmac.Api.Auth;
 using Jmac.Infrastructure.Files;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Cv;
@@ -28,10 +30,16 @@ builder.AddSyncModule();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database", tags: [ServiceDefaultsExtensions.DatabaseTag]);
 
-builder.Services.AddOptions<AuthOptions>()
+// The build writes the OpenAPI document by starting the app without configuration (GetDocument.Insider).
+var generatingDocument = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+
+var authOptions = builder.Services.AddOptions<AuthOptions>()
     .Bind(builder.Configuration.GetSection(AuthOptions.SectionName))
-    .ValidateDataAnnotations()
-    .ValidateOnStart();
+    .ValidateDataAnnotations();
+if (!generatingDocument)
+{
+    authOptions.ValidateOnStart();
+}
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -43,6 +51,21 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.TokenValidationParameters.NameClaimType = "name";
     });
 builder.Services.AddAuthorization();
+
+var developmentSignIn = DevelopmentSignIn.IsEnabled(builder);
+if (developmentSignIn)
+{
+    builder.Services.AddDevelopmentSignIn();
+}
+
+// The SPA (Static Web Apps) and the browser extension call the API from other origins.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(allowedOrigins)
+    .AllowAnyMethod()
+    .WithHeaders("Authorization", "Content-Type", "If-Match", "Idempotency-Key")
+    .WithExposedHeaders("ETag", "Location", "Retry-After")
+    .SetPreflightMaxAge(TimeSpan.FromHours(1))));
 
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -71,6 +94,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseCors();
 app.UseAuthentication();
 app.UseCurrentUser();
 app.UseAuthorization();
@@ -89,5 +113,9 @@ api.MapOffersEndpoints();
 api.MapProfileEndpoints();
 api.MapCvEndpoints();
 api.MapSyncEndpoints();
+if (developmentSignIn)
+{
+    api.MapDevelopmentSignIn();
+}
 
 await app.RunAsync();

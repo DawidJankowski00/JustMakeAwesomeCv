@@ -22,29 +22,34 @@ internal static class ProfileEndpoints
 
         var profile = api.MapGroup("/profile").WithTags("Profile").RequireAuthorization();
         profile.MapGet("/", GetAsync).WithName("GetProfile").WithSummary("Returns the whole profile library.");
-        profile.MapPut("/skills", ReplaceSkillsAsync).WithName("ReplaceSkills").Validate<ReplaceSkillsRequest>();
+        profile.MapPut("/skills", ReplaceSkillsAsync).WithName("ReplaceSkills").Produces<List<UserSkillResponse>>().Validate<ReplaceSkillsRequest>();
 
-        profile.MapPost("/experiences", CreateExperienceAsync).WithName("CreateExperience").Validate<ExperienceRequest>();
-        profile.MapPut("/experiences/{id:guid}", UpdateExperienceAsync).WithName("UpdateExperience").Validate<ExperienceRequest>();
-        profile.MapDelete("/experiences/{id:guid}", (Guid id, ProfileDbContext db, CancellationToken ct) => DeleteAsync(db.Experiences, id, ct));
+        profile.MapPost("/experiences", CreateExperienceAsync).WithName("CreateExperience").Produces<ExperienceResponse>(StatusCodes.Status201Created).Validate<ExperienceRequest>();
+        profile.MapPut("/experiences/{id:guid}", UpdateExperienceAsync).WithName("UpdateExperience").Produces<ExperienceResponse>().ProducesProblem(StatusCodes.Status404NotFound).Validate<ExperienceRequest>();
+        profile.MapDelete("/experiences/{id:guid}", (Guid id, ProfileDbContext db, CancellationToken ct) => DeleteAsync(db.Experiences, id, ct))
+            .WithName("DeleteExperience").Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
 
-        profile.MapPost("/projects", CreateProjectAsync).WithName("CreateProject").Validate<ProjectRequest>();
-        profile.MapPut("/projects/{id:guid}", UpdateProjectAsync).WithName("UpdateProject").Validate<ProjectRequest>();
-        profile.MapDelete("/projects/{id:guid}", (Guid id, ProfileDbContext db, CancellationToken ct) => DeleteAsync(db.Projects, id, ct));
+        profile.MapPost("/projects", CreateProjectAsync).WithName("CreateProject").Produces<ProjectResponse>(StatusCodes.Status201Created).Validate<ProjectRequest>();
+        profile.MapPut("/projects/{id:guid}", UpdateProjectAsync).WithName("UpdateProject").Produces<ProjectResponse>().ProducesProblem(StatusCodes.Status404NotFound).Validate<ProjectRequest>();
+        profile.MapDelete("/projects/{id:guid}", (Guid id, ProfileDbContext db, CancellationToken ct) => DeleteAsync(db.Projects, id, ct))
+            .WithName("DeleteProject").Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
 
-        profile.MapPost("/certifications", CreateCertificationAsync).WithName("CreateCertification").Validate<CertificationRequest>();
-        profile.MapPut("/certifications/{id:guid}", UpdateCertificationAsync).WithName("UpdateCertification").Validate<CertificationRequest>();
-        profile.MapDelete("/certifications/{id:guid}", (Guid id, ProfileDbContext db, CancellationToken ct) => DeleteAsync(db.Certifications, id, ct));
+        profile.MapPost("/certifications", CreateCertificationAsync).WithName("CreateCertification").Produces<CertificationResponse>(StatusCodes.Status201Created).Validate<CertificationRequest>();
+        profile.MapPut("/certifications/{id:guid}", UpdateCertificationAsync).WithName("UpdateCertification").Produces<CertificationResponse>().ProducesProblem(StatusCodes.Status404NotFound).Validate<CertificationRequest>();
+        profile.MapDelete("/certifications/{id:guid}", (Guid id, ProfileDbContext db, CancellationToken ct) => DeleteAsync(db.Certifications, id, ct))
+            .WithName("DeleteCertification").Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
 
-        profile.MapPost("/educations", CreateEducationAsync).WithName("CreateEducation").Validate<EducationRequest>();
-        profile.MapPut("/educations/{id:guid}", UpdateEducationAsync).WithName("UpdateEducation").Validate<EducationRequest>();
-        profile.MapDelete("/educations/{id:guid}", (Guid id, ProfileDbContext db, CancellationToken ct) => DeleteAsync(db.Educations, id, ct));
+        profile.MapPost("/educations", CreateEducationAsync).WithName("CreateEducation").Produces<EducationResponse>(StatusCodes.Status201Created).Validate<EducationRequest>();
+        profile.MapPut("/educations/{id:guid}", UpdateEducationAsync).WithName("UpdateEducation").Produces<EducationResponse>().ProducesProblem(StatusCodes.Status404NotFound).Validate<EducationRequest>();
+        profile.MapDelete("/educations/{id:guid}", (Guid id, ProfileDbContext db, CancellationToken ct) => DeleteAsync(db.Educations, id, ct))
+            .WithName("DeleteEducation").Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
 
-        profile.MapPost("/languages", CreateLanguageAsync).WithName("CreateLanguage").Validate<LanguageRequest>();
-        profile.MapPut("/languages/{id:guid}", UpdateLanguageAsync).WithName("UpdateLanguage").Validate<LanguageRequest>();
-        profile.MapDelete("/languages/{id:guid}", (Guid id, ProfileDbContext db, CancellationToken ct) => DeleteAsync(db.Languages, id, ct));
+        profile.MapPost("/languages", CreateLanguageAsync).WithName("CreateLanguage").Produces<LanguageResponse>(StatusCodes.Status201Created).Validate<LanguageRequest>();
+        profile.MapPut("/languages/{id:guid}", UpdateLanguageAsync).WithName("UpdateLanguage").Produces<LanguageResponse>().ProducesProblem(StatusCodes.Status404NotFound).Validate<LanguageRequest>();
+        profile.MapDelete("/languages/{id:guid}", (Guid id, ProfileDbContext db, CancellationToken ct) => DeleteAsync(db.Languages, id, ct))
+            .WithName("DeleteLanguage").Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
 
-        profile.MapPost("/import-cvmaker", ImportAsync).WithName("ImportCvMaker")
+        profile.MapPost("/import-cvmaker", ImportAsync).WithName("ImportCvMaker").Produces<ImportResult>()
             .WithSummary("Splits a CVMaker JSON document into the profile library. With replace=true the library is cleared first.");
 
         return api;

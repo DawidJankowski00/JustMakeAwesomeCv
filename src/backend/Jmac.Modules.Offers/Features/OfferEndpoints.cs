@@ -34,15 +34,19 @@ internal static class OfferEndpoints
         offers.MapGet("/duplicates", FindDuplicatesAsync).WithName("FindDuplicates")
             .WithSummary("Finds offers with the same URL or posting ID and offers with a similar title at the same company.");
         offers.MapPost("/", CreateAsync).WithName("CreateOffer").Validate<CreateOfferRequest>().Idempotent()
+            .Produces<OfferDetails>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        offers.MapGet("/{id:guid}", GetAsync).WithName("GetOffer");
+        offers.MapGet("/{id:guid}", GetAsync).WithName("GetOffer").Produces<OfferDetails>().ProducesProblem(StatusCodes.Status404NotFound);
         offers.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateOffer").Validate<UpdateOfferRequest>().Idempotent()
+            .Produces<OfferDetails>().ProducesProblem(StatusCodes.Status404NotFound)
             .WithSummary("Replaces the editable fields. Send If-Match with the ETag to avoid overwriting newer changes.")
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed);
-        offers.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteOffer").Idempotent();
-        offers.MapPost("/{id:guid}/stage", ChangeStageAsync).WithName("ChangeOfferStage").Validate<ChangeStageRequest>().Idempotent();
-        offers.MapGet("/{id:guid}/timeline", GetTimelineAsync).WithName("GetOfferTimeline");
+        offers.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteOffer").Idempotent()
+            .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
+        offers.MapPost("/{id:guid}/stage", ChangeStageAsync).WithName("ChangeOfferStage").Validate<ChangeStageRequest>().Idempotent()
+            .Produces<OfferDetails>().ProducesProblem(StatusCodes.Status404NotFound);
+        offers.MapGet("/{id:guid}/timeline", GetTimelineAsync).WithName("GetOfferTimeline").Produces<List<TimelineEntry>>().ProducesProblem(StatusCodes.Status404NotFound);
 
         return api;
     }

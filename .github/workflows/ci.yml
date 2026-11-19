@@ -37,6 +37,10 @@ jobs:
       - name: Build
         run: dotnet build JustMakeAwsomeCv.slnx --configuration Release --no-restore
 
+      # The build writes the OpenAPI document the web client is generated from; it must be committed.
+      - name: Check that the OpenAPI document is up to date
+        run: git diff --exit-code -- packages/api-client/openapi.json
+
       - name: Check that migrations match the model
         run: |
           dotnet tool restore
