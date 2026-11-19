@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Jmac.Api;
 using Jmac.Infrastructure.Persistence;
+using Jmac.Modules.Cv;
 using Jmac.Modules.Identity;
 using Jmac.Modules.Identity.Persistence;
 using Jmac.Modules.Offers;
@@ -16,6 +17,7 @@ builder.AddServiceDefaults();
 builder.AddIdentityModule();
 builder.AddOffersModule();
 builder.AddProfileModule();
+builder.AddCvModule();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database", tags: [ServiceDefaultsExtensions.DatabaseTag]);
@@ -79,5 +81,6 @@ var api = app.MapGroup("/api/v1");
 api.MapIdentityEndpoints();
 api.MapOffersEndpoints();
 api.MapProfileEndpoints();
+api.MapCvEndpoints();
 
 await app.RunAsync();

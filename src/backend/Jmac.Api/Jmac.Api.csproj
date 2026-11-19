@@ -22,6 +22,7 @@
     <ProjectReference Include="..\Jmac.Modules.Identity\Jmac.Modules.Identity.csproj" />
     <ProjectReference Include="..\Jmac.Modules.Offers\Jmac.Modules.Offers.csproj" />
     <ProjectReference Include="..\Jmac.Modules.Profile\Jmac.Modules.Profile.csproj" />
+    <ProjectReference Include="..\Jmac.Modules.Cv\Jmac.Modules.Cv.csproj" />
   </ItemGroup>
 
   <ItemGroup>
