@@ -29,7 +29,9 @@ jobs:
           global-json-file: global.json
 
       - name: Pull container images
-        run: docker pull mcr.microsoft.com/mssql/server:2025-latest
+        run: |
+          docker pull mcr.microsoft.com/mssql/server:2025-latest
+          docker pull mcr.microsoft.com/azure-storage/azurite:latest
 
       - name: Build
         run: dotnet build JustMakeAwsomeCv.slnx --configuration Release

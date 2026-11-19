@@ -1,0 +1,157 @@
+{
+  "$comment": "Shared by the C# (Jmac.SharedKernel.Tests) and TypeScript (extension) URL normalization tests. Inputs use made-up slugs and IDs.",
+  "cases": [
+    {
+      "input": "https://justjoin.it/job-offer/acme-senior-dotnet-developer-warszawa-net",
+      "normalized": "https://justjoin.it/job-offer/acme-senior-dotnet-developer-warszawa-net",
+      "source": "JustJoinIt",
+      "externalId": "acme-senior-dotnet-developer-warszawa-net"
+    },
+    {
+      "input": "https://justjoin.it/job-offer/acme-senior-dotnet-developer-warszawa-net?utm_source=newsletter&utm_medium=email",
+      "normalized": "https://justjoin.it/job-offer/acme-senior-dotnet-developer-warszawa-net",
+      "source": "JustJoinIt",
+      "externalId": "acme-senior-dotnet-developer-warszawa-net"
+    },
+    {
+      "input": "HTTPS://WWW.JustJoin.it/job-offer/Acme-Python-Developer-Remote/",
+      "normalized": "https://justjoin.it/job-offer/Acme-Python-Developer-Remote",
+      "source": "JustJoinIt",
+      "externalId": "acme-python-developer-remote"
+    },
+    {
+      "input": "https://justjoin.it/job-offer/acme-python-developer-remote#apply",
+      "normalized": "https://justjoin.it/job-offer/acme-python-developer-remote",
+      "source": "JustJoinIt",
+      "externalId": "acme-python-developer-remote"
+    },
+    {
+      "input": "https://justjoin.it/all-locations/python",
+      "normalized": "https://justjoin.it/all-locations/python",
+      "source": "JustJoinIt",
+      "externalId": null
+    },
+    {
+      "input": "https://theprotocol.it/szczegoly/praca/junior-net-developer-gdansk,oferta,0a1b2c3d-0000-4e5f-8a9b-1234567890ab",
+      "normalized": "https://theprotocol.it/szczegoly/praca/junior-net-developer-gdansk,oferta,0a1b2c3d-0000-4e5f-8a9b-1234567890ab",
+      "source": "TheProtocol",
+      "externalId": "0a1b2c3d-0000-4e5f-8a9b-1234567890ab"
+    },
+    {
+      "input": "https://theprotocol.it/szczegoly/praca/junior-net-developer-gdansk,oferta,0a1b2c3d-0000-4e5f-8a9b-1234567890ab?s=4&searchId=abc&fbclid=XYZ",
+      "normalized": "https://theprotocol.it/szczegoly/praca/junior-net-developer-gdansk,oferta,0a1b2c3d-0000-4e5f-8a9b-1234567890ab?s=4&searchid=abc",
+      "source": "TheProtocol",
+      "externalId": "0a1b2c3d-0000-4e5f-8a9b-1234567890ab"
+    },
+    {
+      "input": "https://theprotocol.it/filtry/python;t",
+      "normalized": "https://theprotocol.it/filtry/python;t",
+      "source": "TheProtocol",
+      "externalId": null
+    },
+    {
+      "input": "https://www.olx.pl/d/oferta/programista-python-praca-zdalna-CID4-ID1abcD2.html",
+      "normalized": "https://olx.pl/d/oferta/programista-python-praca-zdalna-CID4-ID1abcD2.html",
+      "source": "Olx",
+      "externalId": "1ABCD2"
+    },
+    {
+      "input": "https://www.olx.pl/d/oferta/inny-tytul-tego-samego-ogloszenia-CID4-ID1abcD2.html?reason=observed_ad",
+      "normalized": "https://olx.pl/d/oferta/inny-tytul-tego-samego-ogloszenia-CID4-ID1abcD2.html?reason=observed_ad",
+      "source": "Olx",
+      "externalId": "1ABCD2"
+    },
+    {
+      "input": "https://m.olx.pl/d/oferta/programista-python-praca-zdalna-CID4-ID1abcD2.html",
+      "normalized": "https://m.olx.pl/d/oferta/programista-python-praca-zdalna-CID4-ID1abcD2.html",
+      "source": "Olx",
+      "externalId": "1ABCD2"
+    },
+    {
+      "input": "https://www.olx.pl/praca/informatyka/",
+      "normalized": "https://olx.pl/praca/informatyka",
+      "source": "Olx",
+      "externalId": null
+    },
+    {
+      "input": "https://www.praca.pl/programista-net-gdansk_7654321.html",
+      "normalized": "https://praca.pl/programista-net-gdansk_7654321.html",
+      "source": "PracaPl",
+      "externalId": "7654321"
+    },
+    {
+      "input": "https://www.praca.pl/programista-net-gdansk_7654321.html?utm_campaign=alert&gclid=abc",
+      "normalized": "https://praca.pl/programista-net-gdansk_7654321.html",
+      "source": "PracaPl",
+      "externalId": "7654321"
+    },
+    {
+      "input": "https://www.praca.pl/oferty-pracy_it.html",
+      "normalized": "https://praca.pl/oferty-pracy_it.html",
+      "source": "PracaPl",
+      "externalId": null
+    },
+    {
+      "input": "https://www.linkedin.com/jobs/view/4012345678/",
+      "normalized": "https://linkedin.com/jobs/view/4012345678",
+      "source": "LinkedIn",
+      "externalId": "4012345678"
+    },
+    {
+      "input": "https://www.linkedin.com/jobs/view/4012345678/?trackingId=abc%3D%3D&refId=xyz&trk=public_jobs",
+      "normalized": "https://linkedin.com/jobs/view/4012345678",
+      "source": "LinkedIn",
+      "externalId": "4012345678"
+    },
+    {
+      "input": "https://pl.linkedin.com/jobs/view/senior-dotnet-developer-at-acme-4012345678",
+      "normalized": "https://linkedin.com/jobs/view/4012345678",
+      "source": "LinkedIn",
+      "externalId": "4012345678"
+    },
+    {
+      "input": "https://www.linkedin.com/jobs/search/?currentJobId=4012345678&keywords=.net&origin=JOBS_HOME_SEARCH_BUTTON",
+      "normalized": "https://linkedin.com/jobs/view/4012345678",
+      "source": "LinkedIn",
+      "externalId": "4012345678"
+    },
+    {
+      "input": "https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4012345678",
+      "normalized": "https://linkedin.com/jobs/view/4012345678",
+      "source": "LinkedIn",
+      "externalId": "4012345678"
+    },
+    {
+      "input": "https://www.linkedin.com/jobs/search/?keywords=python",
+      "normalized": "https://linkedin.com/jobs/search?keywords=python",
+      "source": "LinkedIn",
+      "externalId": null
+    },
+    {
+      "input": "https://careers.example.com/jobs/123?utm_source=linkedin&b=2&a=1",
+      "normalized": "https://careers.example.com/jobs/123?a=1&b=2",
+      "source": "Other",
+      "externalId": null
+    },
+    {
+      "input": "http://example.com/offer/",
+      "normalized": "https://example.com/offer",
+      "source": "Other",
+      "externalId": null
+    },
+    {
+      "input": "https://example.com",
+      "normalized": "https://example.com",
+      "source": "Other",
+      "externalId": null
+    }
+  ],
+  "invalid": [
+    "",
+    "   ",
+    "not a url",
+    "ftp://example.com/offer",
+    "/relative/path",
+    "javascript:alert(1)"
+  ]
+}

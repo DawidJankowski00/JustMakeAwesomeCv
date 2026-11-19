@@ -2,9 +2,14 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="Testcontainers.Azurite" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\backend\Jmac.Api\Jmac.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\fixtures\cvmaker\*.json" LinkBase="fixtures\cvmaker" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

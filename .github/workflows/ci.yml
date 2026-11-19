@@ -37,6 +37,13 @@ jobs:
       - name: Build
         run: dotnet build JustMakeAwsomeCv.slnx --configuration Release --no-restore
 
+      - name: Check that migrations match the model
+        run: |
+          dotnet tool restore
+          for project in src/backend/Jmac.Modules.*/*.csproj; do
+            dotnet ef migrations has-pending-model-changes --project "$project" --configuration Release --no-build
+          done
+
       - name: Unit and architecture tests
         run: |
           for project in tests/*/*.csproj; do

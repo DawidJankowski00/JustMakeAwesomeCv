@@ -9,7 +9,8 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- CS1591: public XML docs are not required for application code. -->
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- CA1716: no Visual Basic consumers, so keyword-like names (e.g. Error) are fine. -->
+    <NoWarn>$(NoWarn);CS1591;CA1716</NoWarn>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>

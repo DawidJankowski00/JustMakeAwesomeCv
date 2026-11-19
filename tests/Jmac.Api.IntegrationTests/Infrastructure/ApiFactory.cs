@@ -1,33 +1,79 @@
+using System.Net.Http.Headers;
+using Jmac.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Testcontainers.Azurite;
 using Testcontainers.MsSql;
 
 namespace Jmac.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Hosts the real API against SQL Server 2025 in a container. Only the boundaries are replaced:
-/// the database connection and the token issuer.
+/// Hosts the real API against SQL Server 2025 in a container. Only the boundaries are replaced: the
+/// database connection and the token issuer. Like production, the API connects with a low-privilege
+/// login (reader/writer, no db_owner), so row-level security is enforced; migrations run as the admin.
+/// Tests isolate data by using a new user (token subject) per test.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest").Build();
+    private const string DatabaseName = "jmacdb";
+    private const string AppLogin = "jmac_app";
+    private static readonly string AppPassword = $"App-{Guid.NewGuid():N}!";
 
-    public async ValueTask InitializeAsync() => await _sql.StartAsync();
+    private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest").Build();
+    private readonly AzuriteContainer _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:latest").Build();
+
+    /// <summary>Connection as the database owner (migrations, test assertions that bypass RLS).</summary>
+    public string AdminConnectionString { get; private set; } = string.Empty;
+
+    /// <summary>Connection as the API's low-privilege login.</summary>
+    public string AppConnectionString { get; private set; } = string.Empty;
+
+    public async ValueTask InitializeAsync()
+    {
+        await Task.WhenAll(_sql.StartAsync(), _azurite.StartAsync());
+
+        AdminConnectionString = new SqlConnectionStringBuilder(_sql.GetConnectionString()) { InitialCatalog = DatabaseName }.ConnectionString;
+        AppConnectionString = new SqlConnectionStringBuilder(AdminConnectionString)
+        {
+            UserID = AppLogin,
+            Password = AppPassword,
+        }.ConnectionString;
+
+        await CreateDatabaseAndAppLoginAsync();
+        await Services.GetRequiredService<DatabaseInitializer>().InitializeAsync(CancellationToken.None);
+    }
 
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
         await _sql.DisposeAsync();
+        await _azurite.DisposeAsync();
     }
+
+    /// <summary>Creates a client that authenticates as the user with the given token subject.</summary>
+    public HttpClient CreateClientFor(string subject, string? name = null, string? email = null)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", TestTokens.For(subject, name, email));
+        return client;
+    }
+
+    /// <summary>Creates a client for a brand-new user.</summary>
+    public HttpClient CreateClientForNewUser() => CreateClientFor($"test-{Guid.NewGuid():N}");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:jmacdb", _sql.GetConnectionString());
+        builder.UseSetting("ConnectionStrings:jmacdb", AppConnectionString);
+        builder.UseSetting($"ConnectionStrings:{DatabaseInitializer.MigrationConnectionName}", AdminConnectionString);
         builder.UseSetting("Auth:Audience", TestTokens.Audience);
+        builder.UseSetting("ConnectionStrings:blobs", _azurite.GetConnectionString());
+        builder.UseSetting("Storage:EnsureContainer", "true");
 
         builder.ConfigureServices(services =>
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
@@ -38,5 +84,26 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 options.TokenValidationParameters.ValidIssuer = TestTokens.Issuer;
                 options.TokenValidationParameters.ValidAudience = TestTokens.Audience;
             }));
+    }
+
+    private async Task CreateDatabaseAndAppLoginAsync()
+    {
+        await using var connection = new SqlConnection(_sql.GetConnectionString());
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            CREATE DATABASE [{DatabaseName}];
+            CREATE LOGIN [{AppLogin}] WITH PASSWORD = '{AppPassword}', CHECK_POLICY = OFF;
+            """;
+        await command.ExecuteNonQueryAsync();
+
+        command.CommandText = $"""
+            USE [{DatabaseName}];
+            CREATE USER [{AppLogin}] FOR LOGIN [{AppLogin}];
+            ALTER ROLE db_datareader ADD MEMBER [{AppLogin}];
+            ALTER ROLE db_datawriter ADD MEMBER [{AppLogin}];
+            GRANT EXECUTE TO [{AppLogin}];
+            """;
+        await command.ExecuteNonQueryAsync();
     }
 }

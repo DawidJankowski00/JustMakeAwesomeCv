@@ -165,7 +165,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
               name: 'ConnectionStrings__jmacdb'
               value: 'Server=tcp:${sqlServerFqdn},1433;Database=${databaseName};Authentication=Active Directory Managed Identity;User Id=${identityClientId};Encrypt=True;Connect Timeout=60;'
             }
-            { name: 'Storage__BlobEndpoint', value: blobEndpoint }
+            { name: 'ConnectionStrings__blobs', value: blobEndpoint }
             { name: 'Auth__Authority', value: authAuthority }
             { name: 'Auth__Audience', value: authAudience }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'appinsights-connection-string' }
