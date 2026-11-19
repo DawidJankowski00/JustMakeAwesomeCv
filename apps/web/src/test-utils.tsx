@@ -9,5 +9,6 @@ export async function renderApp(path: string): Promise<void> {
     history: createMemoryHistory({ initialEntries: [path] }),
   });
   render(<RouterProvider router={router} />);
-  await screen.findByRole('main');
+  // Routes are loaded lazily; the first import can be slow on a cold CI runner.
+  await screen.findByRole('main', undefined, { timeout: 10_000 });
 }

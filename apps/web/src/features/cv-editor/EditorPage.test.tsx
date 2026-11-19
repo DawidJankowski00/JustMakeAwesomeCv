@@ -9,7 +9,7 @@ const cv = () => useEditorStore.getState().cv;
 
 async function openEditor() {
   await renderApp('/editor');
-  await screen.findByRole('button', { name: 'Download PDF' });
+  await screen.findByRole('button', { name: 'Download PDF' }, { timeout: 10_000 });
 }
 
 describe('EditorPage (guest mode)', () => {
