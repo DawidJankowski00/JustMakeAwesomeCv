@@ -1,0 +1,25 @@
+namespace Jmac.Infrastructure.Files;
+
+/// <summary>Metadata of a stored object.</summary>
+public sealed record StoredObject(long SizeBytes, string? ContentType);
+
+/// <summary>A pre-signed URL clients use to upload or download a single object directly.</summary>
+public sealed record SignedUrl(Uri Url, DateTimeOffset ExpiresAt);
+
+/// <summary>
+/// Object storage for user files. Clients upload and download directly with short-lived, single-object
+/// signed URLs issued after an authorization check, so file content never passes through the API.
+/// </summary>
+public interface IFileStorage
+{
+    Task<SignedUrl> GetUploadUrlAsync(string key, string contentType, CancellationToken cancellationToken);
+
+    Task<SignedUrl> GetDownloadUrlAsync(string key, string fileName, CancellationToken cancellationToken);
+
+    Task<StoredObject?> GetAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>Reads the first bytes of an object (file signature checks).</summary>
+    Task<byte[]> ReadHeaderAsync(string key, int length, CancellationToken cancellationToken);
+
+    Task DeleteAsync(string key, CancellationToken cancellationToken);
+}

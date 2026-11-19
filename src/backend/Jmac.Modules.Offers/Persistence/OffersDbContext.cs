@@ -21,9 +21,26 @@ public sealed class OffersDbContext(DbContextOptions<OffersDbContext> options, I
 
     public DbSet<OfferFolder> Folders => Set<OfferFolder>();
 
+    public DbSet<OfferFile> Files => Set<OfferFile>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        modelBuilder.Entity<OfferFile>(file =>
+        {
+            file.Property(f => f.FileName).HasMaxLength(255);
+            file.Property(f => f.ContentType).HasMaxLength(120).IsUnicode(false);
+            file.Property(f => f.Sha256).HasMaxLength(32).IsFixedLength();
+            file.Property(f => f.BlobKey).HasMaxLength(300).IsUnicode(false);
+            file.Property(f => f.Status).HasConversion<byte>();
+            file.Property(f => f.UploadedFrom).HasConversion<byte>();
+            file.HasOne<Offer>().WithMany().HasForeignKey(f => f.OfferId).OnDelete(DeleteBehavior.Cascade);
+            file.HasOne<OfferFolder>().WithMany().HasForeignKey(f => f.FolderId).OnDelete(DeleteBehavior.NoAction);
+            file.HasIndex(f => new { f.OfferId, f.FolderId }).HasFilter("[DeletedAt] IS NULL");
+            file.HasIndex(f => new { f.UserId, f.Sha256 });
+            file.HasIndex(f => new { f.UserId, f.RowVersion });
+        });
 
         modelBuilder.Entity<ApplicationStage>(stage =>
         {

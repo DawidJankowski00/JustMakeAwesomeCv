@@ -8,9 +8,15 @@ var sql = builder.AddSqlServer("sql")
 
 var database = sql.AddDatabase("jmacdb");
 
+var blobs = builder.AddAzureStorage("storage")
+    .RunAsEmulator(azurite => azurite.WithDataVolume().WithLifetime(ContainerLifetime.Persistent))
+    .AddBlobs("blobs");
+
 var api = builder.AddDotnetProject("api", "../Jmac.Api/Jmac.Api.csproj")
     .WithReference(database)
+    .WithReference(blobs)
     .WaitFor(database)
+    .WaitFor(blobs)
     .WithExternalHttpEndpoints();
 
 builder.AddViteApp("web", "../../../apps/web")

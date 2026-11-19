@@ -115,9 +115,16 @@ internal static class FolderEndpoints
 
         var now = time.GetUtcNow();
         var all = await db.Folders.Where(f => f.OfferId == folder.OfferId).ToListAsync(cancellationToken);
-        foreach (var descendant in Descendants(folder, all))
+        var deleted = Descendants(folder, all).ToList();
+        foreach (var descendant in deleted)
         {
             descendant.MarkDeleted(now);
+        }
+
+        var deletedIds = deleted.Select(f => f.Id).ToList();
+        foreach (var file in await db.Files.Where(f => deletedIds.Contains(f.FolderId)).ToListAsync(cancellationToken))
+        {
+            file.MarkDeleted(now);
         }
 
         await db.SaveChangesAsync(cancellationToken);

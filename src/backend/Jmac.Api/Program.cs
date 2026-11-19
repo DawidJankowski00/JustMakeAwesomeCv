@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Jmac.Api;
+using Jmac.Infrastructure.Files;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Cv;
 using Jmac.Modules.Identity;
@@ -13,6 +14,9 @@ using Scalar.AspNetCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+
+builder.AddAzureBlobServiceClient("blobs", settings => settings.DisableHealthChecks = true);
+builder.AddFileStorage();
 
 builder.AddIdentityModule();
 builder.AddOffersModule();

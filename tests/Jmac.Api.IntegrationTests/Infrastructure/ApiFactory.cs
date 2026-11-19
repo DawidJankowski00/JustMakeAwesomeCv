@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Testcontainers.Azurite;
 using Testcontainers.MsSql;
 
 namespace Jmac.Api.IntegrationTests.Infrastructure;
@@ -23,6 +24,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private static readonly string AppPassword = $"App-{Guid.NewGuid():N}!";
 
     private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest").Build();
+    private readonly AzuriteContainer _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:latest").Build();
 
     /// <summary>Connection as the database owner (migrations, test assertions that bypass RLS).</summary>
     public string AdminConnectionString { get; private set; } = string.Empty;
@@ -32,7 +34,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await _sql.StartAsync();
+        await Task.WhenAll(_sql.StartAsync(), _azurite.StartAsync());
 
         AdminConnectionString = new SqlConnectionStringBuilder(_sql.GetConnectionString()) { InitialCatalog = DatabaseName }.ConnectionString;
         AppConnectionString = new SqlConnectionStringBuilder(AdminConnectionString)
@@ -49,6 +51,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await base.DisposeAsync();
         await _sql.DisposeAsync();
+        await _azurite.DisposeAsync();
     }
 
     /// <summary>Creates a client that authenticates as the user with the given token subject.</summary>
@@ -69,6 +72,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:jmacdb", AppConnectionString);
         builder.UseSetting($"ConnectionStrings:{DatabaseInitializer.MigrationConnectionName}", AdminConnectionString);
         builder.UseSetting("Auth:Audience", TestTokens.Audience);
+        builder.UseSetting("ConnectionStrings:blobs", _azurite.GetConnectionString());
+        builder.UseSetting("Storage:EnsureContainer", "true");
 
         builder.ConfigureServices(services =>
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>

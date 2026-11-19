@@ -315,6 +315,11 @@ internal static class OfferEndpoints
             folder.MarkDeleted(now);
         }
 
+        foreach (var file in await db.Files.Where(f => f.OfferId == id).ToListAsync(cancellationToken))
+        {
+            file.MarkDeleted(now);
+        }
+
         return await SaveAsync(db, cancellationToken) is { } error ? error.ToProblem() : TypedResults.NoContent();
     }
 
