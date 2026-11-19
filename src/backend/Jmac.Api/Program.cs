@@ -7,6 +7,7 @@ using Jmac.Modules.Identity;
 using Jmac.Modules.Identity.Persistence;
 using Jmac.Modules.Offers;
 using Jmac.Modules.Profile;
+using Jmac.Modules.Sync;
 using Jmac.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Scalar.AspNetCore;
@@ -22,6 +23,7 @@ builder.AddIdentityModule();
 builder.AddOffersModule();
 builder.AddProfileModule();
 builder.AddCvModule();
+builder.AddSyncModule();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database", tags: [ServiceDefaultsExtensions.DatabaseTag]);
@@ -86,5 +88,6 @@ api.MapIdentityEndpoints();
 api.MapOffersEndpoints();
 api.MapProfileEndpoints();
 api.MapCvEndpoints();
+api.MapSyncEndpoints();
 
 await app.RunAsync();

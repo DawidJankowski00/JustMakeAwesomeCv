@@ -53,10 +53,10 @@ internal static class CvEndpoints
         var cvs = api.MapGroup("/cvs").WithTags("CVs").RequireAuthorization();
 
         cvs.MapGet("/", ListAsync).WithName("ListCvs");
-        cvs.MapPost("/", CreateAsync).WithName("CreateCv").Validate<CreateCvRequest>()
+        cvs.MapPost("/", CreateAsync).WithName("CreateCv").Validate<CreateCvRequest>().Idempotent()
             .WithSummary("Creates a CV from CVMaker JSON (also used to import old CVMaker files).");
         cvs.MapGet("/{id:guid}", GetAsync).WithName("GetCv");
-        cvs.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateCv").Validate<UpdateCvRequest>()
+        cvs.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateCv").Validate<UpdateCvRequest>().Idempotent()
             .WithSummary("Saves new content as a new version. Send If-Match with the ETag to avoid overwriting newer changes.");
         cvs.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteCv");
         cvs.MapGet("/{id:guid}/versions", ListVersionsAsync).WithName("ListCvVersions");

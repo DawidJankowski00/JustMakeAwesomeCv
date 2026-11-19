@@ -57,15 +57,15 @@ internal static class FileEndpoints
     {
         var offerFiles = api.MapGroup("/offers/{offerId:guid}/files").WithTags("Offer files").RequireAuthorization();
         offerFiles.MapGet("/", ListAsync).WithName("ListOfferFiles");
-        offerFiles.MapPost("/upload-url", RequestUploadAsync).WithName("RequestFileUpload").Validate<RequestUploadRequest>()
+        offerFiles.MapPost("/upload-url", RequestUploadAsync).WithName("RequestFileUpload").Validate<RequestUploadRequest>().Idempotent()
             .WithSummary("Registers a file and returns a 5-minute URL for uploading it directly to storage.");
 
         var files = api.MapGroup("/files").WithTags("Offer files").RequireAuthorization();
         files.MapPost("/{id:guid}/confirm", ConfirmAsync).WithName("ConfirmFileUpload")
             .WithSummary("Verifies the uploaded content (size and file signature) and makes the file available.");
         files.MapGet("/{id:guid}/download-url", GetDownloadUrlAsync).WithName("GetFileDownloadUrl");
-        files.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateFile").Validate<UpdateFileRequest>();
-        files.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteFile");
+        files.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateFile").Validate<UpdateFileRequest>().Idempotent();
+        files.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteFile").Idempotent();
 
         return api;
     }
@@ -213,7 +213,7 @@ internal static class FileEndpoints
         return TypedResults.NoContent();
     }
 
-    private static FileResponse ToResponse(OfferFile f) => new(
+    internal static FileResponse ToResponse(OfferFile f) => new(
         f.Id, f.OfferId, f.FolderId, f.FileName, f.ContentType, f.SizeBytes, Convert.ToHexStringLower(f.Sha256),
         f.Status, f.UploadedAt, f.UploadedFrom);
 

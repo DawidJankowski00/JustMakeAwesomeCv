@@ -53,11 +53,11 @@ internal static class FolderEndpoints
     public static RouteGroupBuilder MapFolderEndpoints(this RouteGroupBuilder api)
     {
         var offers = api.MapGroup("/offers/{offerId:guid}/folders").WithTags("Offer files").RequireAuthorization();
-        offers.MapPost("/", CreateAsync).WithName("CreateFolder").Validate<CreateFolderRequest>();
+        offers.MapPost("/", CreateAsync).WithName("CreateFolder").Validate<CreateFolderRequest>().Idempotent();
 
         var folders = api.MapGroup("/folders").WithTags("Offer files").RequireAuthorization();
-        folders.MapPut("/{id:guid}", RenameAsync).WithName("RenameFolder").Validate<RenameFolderRequest>();
-        folders.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteFolder");
+        folders.MapPut("/{id:guid}", RenameAsync).WithName("RenameFolder").Validate<RenameFolderRequest>().Idempotent();
+        folders.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteFolder").Idempotent();
 
         return api;
     }

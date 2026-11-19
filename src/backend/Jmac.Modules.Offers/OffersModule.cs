@@ -2,6 +2,7 @@ using FluentValidation;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Offers.Features;
 using Jmac.Modules.Offers.Persistence;
+using Jmac.SharedKernel.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -17,6 +18,7 @@ public static class OffersModule
 
         builder.AddModuleDbContext<OffersDbContext>(OffersDbContext.SchemaName);
         builder.Services.AddScoped<DuplicateFinder>();
+        builder.Services.AddScoped<ISyncSource, OffersSyncSource>();
         builder.Services.AddValidatorsFromAssemblyContaining<CreateOfferRequestValidator>(includeInternalTypes: true);
         return builder;
     }

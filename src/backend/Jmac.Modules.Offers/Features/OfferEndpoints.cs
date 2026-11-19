@@ -32,15 +32,15 @@ internal static class OfferEndpoints
         offers.MapGet("/", ListAsync).WithName("ListOffers").WithSummary("Lists offers with filters, sorting and cursor paging.");
         offers.MapGet("/duplicates", FindDuplicatesAsync).WithName("FindDuplicates")
             .WithSummary("Finds offers with the same URL or posting ID and offers with a similar title at the same company.");
-        offers.MapPost("/", CreateAsync).WithName("CreateOffer").Validate<CreateOfferRequest>()
+        offers.MapPost("/", CreateAsync).WithName("CreateOffer").Validate<CreateOfferRequest>().Idempotent()
             .ProducesProblem(StatusCodes.Status409Conflict);
         offers.MapGet("/{id:guid}", GetAsync).WithName("GetOffer");
-        offers.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateOffer").Validate<UpdateOfferRequest>()
+        offers.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateOffer").Validate<UpdateOfferRequest>().Idempotent()
             .WithSummary("Replaces the editable fields. Send If-Match with the ETag to avoid overwriting newer changes.")
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed);
-        offers.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteOffer");
-        offers.MapPost("/{id:guid}/stage", ChangeStageAsync).WithName("ChangeOfferStage").Validate<ChangeStageRequest>();
+        offers.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteOffer").Idempotent();
+        offers.MapPost("/{id:guid}/stage", ChangeStageAsync).WithName("ChangeOfferStage").Validate<ChangeStageRequest>().Idempotent();
         offers.MapGet("/{id:guid}/timeline", GetTimelineAsync).WithName("GetOfferTimeline");
 
         return api;

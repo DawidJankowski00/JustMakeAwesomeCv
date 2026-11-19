@@ -1,0 +1,172 @@
+using System.Net;
+using System.Text.Json;
+using Jmac.Api.IntegrationTests.Infrastructure;
+using Jmac.Endpoints;
+using Jmac.Modules.Offers.Domain;
+using Jmac.Modules.Offers.Features;
+
+namespace Jmac.Api.IntegrationTests;
+
+public sealed class SyncEndpointTests(ApiFactory factory)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Changes_feed_returns_new_changed_and_deleted_rows_once()
+    {
+        var client = factory.CreateClientForNewUser();
+        var offer = await CreateOfferAsync(client, "First");
+
+        var initial = await GetChangesAsync(client, null);
+        Assert.Contains(initial.Changes, c => c.Entity == "offer" && c.Id == offer.Id && !c.Deleted);
+        Assert.Contains(initial.Changes, c => c.Entity == "offerStageHistory");
+        Assert.Equal(5, initial.Changes.Count(c => c.Entity == "offerFolder"));
+        Assert.False(initial.HasMore);
+
+        var nothing = await GetChangesAsync(client, initial.Token);
+        Assert.Empty(nothing.Changes);
+
+        await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/stage", new ChangeStageRequest(StageId.HrContact));
+        var afterStage = await GetChangesAsync(client, nothing.Token);
+        Assert.Equal(["offer", "offerStageHistory"], afterStage.Changes.Select(c => c.Entity).Order(StringComparer.Ordinal));
+        Assert.Equal("HrContact", afterStage.Changes.Single(c => c.Entity == "offer").Data!.Value.GetProperty("stage").GetString());
+
+        await client.DeleteAsync(new Uri($"/api/v1/offers/{offer.Id}", UriKind.Relative), Ct);
+        var afterDelete = await GetChangesAsync(client, afterStage.Token);
+        var tombstone = afterDelete.Changes.Single(c => c.Entity == "offer");
+        Assert.True(tombstone.Deleted);
+        Assert.Null(tombstone.Data);
+        Assert.Equal(5, afterDelete.Changes.Count(c => c.Entity == "offerFolder" && c.Deleted));
+    }
+
+    [Fact]
+    public async Task Paging_with_tokens_returns_every_change_exactly_once()
+    {
+        var client = factory.CreateClientForNewUser();
+        for (var i = 0; i < 3; i++)
+        {
+            await CreateOfferAsync(client, $"Offer {i}");
+        }
+
+        var seen = new List<Guid>();
+        string? token = null;
+        var pages = 0;
+        ChangesPage page;
+        do
+        {
+            page = await GetChangesAsync(client, token, limit: 4);
+            seen.AddRange(page.Changes.Select(c => c.Id));
+            token = page.Token;
+            pages++;
+        }
+        while (page.HasMore && pages < 20);
+
+        Assert.Equal(3 * (1 + 1 + 5), seen.Count);
+        Assert.Equal(seen.Count, seen.Distinct().Count());
+        Assert.True(pages > 1);
+    }
+
+    [Fact]
+    public async Task Changes_of_other_users_are_never_returned()
+    {
+        var owner = factory.CreateClientForNewUser();
+        var offer = await CreateOfferAsync(owner, "Private");
+
+        var stranger = await GetChangesAsync(factory.CreateClientForNewUser(), null);
+
+        Assert.DoesNotContain(stranger.Changes, c => c.Id == offer.Id);
+        Assert.Empty(stranger.Changes);
+    }
+
+    [Fact]
+    public async Task Invalid_token_is_rejected()
+    {
+        var response = await factory.CreateClientForNewUser().GetAsync(new Uri("/api/v1/sync/changes?since=not-hex", UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("sync_token_invalid", (await response.ReadProblemAsync()).Code);
+    }
+
+    [Fact]
+    public async Task Retried_create_with_the_same_idempotency_key_returns_the_first_response()
+    {
+        var client = factory.CreateClientForNewUser();
+        var key = Guid.NewGuid().ToString();
+        var request = new CreateOfferRequest("https://justjoin.it/job-offer/retry-test", "Developer", "Acme");
+
+        var first = await PostWithKeyAsync(client, "/api/v1/offers", request, key);
+        var retry = await PostWithKeyAsync(client, "/api/v1/offers", request, key);
+        var otherPayload = await PostWithKeyAsync(client, "/api/v1/offers", request with { Title = "Changed" }, key);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
+        Assert.True(retry.Headers.Contains("Idempotent-Replayed"));
+        Assert.Equal(first.Headers.Location, retry.Headers.Location);
+        Assert.Equal((await first.ReadJsonAsync<OfferDetails>()).Id, (await retry.ReadJsonAsync<OfferDetails>()).Id);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, otherPayload.StatusCode);
+        Assert.Equal("idempotency_key_reused", (await otherPayload.ReadProblemAsync()).Code);
+        Assert.Single((await client.GetJsonAsync<Page<OfferSummary>>("/api/v1/offers")).Items);
+    }
+
+    [Fact]
+    public async Task Retried_stage_change_is_applied_once()
+    {
+        var client = factory.CreateClientForNewUser();
+        var offer = await CreateOfferAsync(client, "Stage");
+        var key = Guid.NewGuid().ToString();
+
+        await PostWithKeyAsync(client, $"/api/v1/offers/{offer.Id}/stage", new ChangeStageRequest(StageId.Rejected), key);
+        await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/stage", new ChangeStageRequest(StageId.Applied));
+        var replay = await PostWithKeyAsync(client, $"/api/v1/offers/{offer.Id}/stage", new ChangeStageRequest(StageId.Rejected), key);
+
+        var timeline = await client.GetJsonAsync<List<TimelineEntry>>($"/api/v1/offers/{offer.Id}/timeline");
+        Assert.True(replay.Headers.Contains("Idempotent-Replayed"));
+        Assert.Equal([StageId.Applied, StageId.Rejected, StageId.Applied], timeline.Select(t => t.ToStage));
+    }
+
+    [Fact]
+    public async Task The_same_key_used_by_two_users_is_independent()
+    {
+        var key = Guid.NewGuid().ToString();
+        var request = new CreateOfferRequest(null, "Developer", "Acme");
+
+        var first = await PostWithKeyAsync(factory.CreateClientForNewUser(), "/api/v1/offers", request, key);
+        var second = await PostWithKeyAsync(factory.CreateClientForNewUser(), "/api/v1/offers", request, key);
+
+        Assert.False(second.Headers.Contains("Idempotent-Replayed"));
+        Assert.NotEqual((await first.ReadJsonAsync<OfferDetails>()).Id, (await second.ReadJsonAsync<OfferDetails>()).Id);
+    }
+
+    private static async Task<OfferDetails> CreateOfferAsync(HttpClient client, string title) =>
+        await (await client.PostJsonAsync("/api/v1/offers", new CreateOfferRequest(null, title, "Acme"))).ReadJsonAsync<OfferDetails>();
+
+    private static Task<ChangesPage> GetChangesAsync(HttpClient client, string? since, int? limit = null)
+    {
+        var query = new List<string>();
+        if (since is not null)
+        {
+            query.Add($"since={since}");
+        }
+
+        if (limit is not null)
+        {
+            query.Add($"limit={limit}");
+        }
+
+        return client.GetJsonAsync<ChangesPage>("/api/v1/sync/changes" + (query.Count > 0 ? "?" + string.Join('&', query) : string.Empty));
+    }
+
+    private static async Task<HttpResponseMessage> PostWithKeyAsync<T>(HttpClient client, string uri, T body, string key)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative))
+        {
+            Content = System.Net.Http.Json.JsonContent.Create(body, options: HttpJson.Options),
+        };
+        request.Headers.Add("Idempotency-Key", key);
+        return await client.SendAsync(request, Ct);
+    }
+
+    private sealed record Change(string Entity, Guid Id, ulong RowVersion, bool Deleted, JsonElement? Data);
+
+    private sealed record ChangesPage(List<Change> Changes, string Token, bool HasMore);
+}

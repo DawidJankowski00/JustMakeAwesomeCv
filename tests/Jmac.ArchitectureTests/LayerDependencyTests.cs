@@ -4,6 +4,7 @@ using Jmac.Modules.Cv;
 using Jmac.Modules.Identity;
 using Jmac.Modules.Offers;
 using Jmac.Modules.Profile;
+using Jmac.Modules.Sync;
 using Jmac.SharedKernel;
 using NetArchTest.Rules;
 using ArchTestResult = NetArchTest.Rules.TestResult;
@@ -21,6 +22,7 @@ public sealed class LayerDependencyTests
         typeof(OffersModule).Assembly,
         typeof(ProfileModule).Assembly,
         typeof(CvModule).Assembly,
+        typeof(SyncModule).Assembly,
     ];
 
     [Fact]
