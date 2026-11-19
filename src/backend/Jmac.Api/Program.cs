@@ -68,7 +68,12 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .SetPreflightMaxAge(TimeSpan.FromHours(1))));
 
 builder.Services.AddProblemDetails();
-builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    // Numbers are numbers: no quoted numbers in requests, and a clean contract for generated clients.
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+});
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
