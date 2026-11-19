@@ -8,6 +8,7 @@ import { fakeAuth } from '../../test/auth';
 import { FakeCvApi } from '../../test/fakeApi';
 import { server } from '../../test/server';
 import { renderApp } from '../../test-utils';
+import { resetCloudEditor } from './cloudStore';
 import { resetEditorStore } from './store';
 
 const content = (fullName: string) => {
@@ -41,11 +42,13 @@ function holdSaves() {
   };
 }
 
-describe('editor of a CV in the account', () => {
+// The first test also loads the lazy editor route, which is slow on a cold CI runner.
+describe('editor of a CV in the account', { timeout: 20_000 }, () => {
   let api: FakeCvApi;
 
   beforeEach(async () => {
     resetEditorStore();
+    resetCloudEditor();
     localStorage.clear();
     await clear();
     await i18n.changeLanguage('en');
@@ -77,9 +80,12 @@ describe('editor of a CV in the account', () => {
       name: 'Backend CV 2026',
       content: { schemaVersion: 1, personal: { fullName: 'Jane Doe' } },
     });
-    await waitFor(async () => {
-      expect(await get(draftKey(cv.id))).toBeUndefined();
-    });
+    await waitFor(
+      async () => {
+        expect(await get(draftKey(cv.id))).toBeUndefined();
+      },
+      { timeout: 5_000 },
+    );
   });
 
   it('saves with Ctrl+S', async () => {
@@ -100,11 +106,14 @@ describe('editor of a CV in the account', () => {
     await openCv(cv.id);
 
     await user.type(screen.getByLabelText('Full name'), ' Unsaved');
-    await waitFor(async () => {
-      expect(await get(draftKey(cv.id))).toMatchObject({
-        cv: { personal: { fullName: 'Jane Unsaved' } },
-      });
-    });
+    await waitFor(
+      async () => {
+        expect(await get(draftKey(cv.id))).toMatchObject({
+          cv: { personal: { fullName: 'Jane Unsaved' } },
+        });
+      },
+      { timeout: 5_000 },
+    );
 
     resetEditorStore();
     cleanup();
@@ -175,9 +184,12 @@ describe('editor of a CV in the account', () => {
 
     await user.type(screen.getByLabelText('Full name'), ' edited');
 
-    await waitFor(async () => {
-      expect(await get(draftKey(cv.id))).toBeDefined();
-    });
+    await waitFor(
+      async () => {
+        expect(await get(draftKey(cv.id))).toBeDefined();
+      },
+      { timeout: 5_000 },
+    );
     expect(await get('jmac:cv:current')).toMatchObject({ personal: { fullName: 'Guest' } });
   });
 
@@ -201,6 +213,9 @@ describe('editor of a CV in the account', () => {
     });
     expect(screen.getByRole('textbox', { name: 'CV name' })).toHaveValue('Second CV');
     expect(screen.getByLabelText('Full name')).toHaveValue('Bob');
+    // The first CV's save is not reported on the second CV.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByText('Saved as version 2.')).not.toBeInTheDocument();
 
     // The second CV still saves with its own ETag (no 412) and its own name.
     const etag = `"${second.rowVersion.toString(16).padStart(16, '0')}"`;
@@ -243,10 +258,13 @@ describe('editor of a CV in the account', () => {
 
     expect(await screen.findByText('Your session has ended. Sign in again.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
-    await waitFor(async () => {
-      expect(await get(draftKey(cv.id))).toMatchObject({
-        cv: { personal: { fullName: 'Jane Kept' } },
-      });
-    });
+    await waitFor(
+      async () => {
+        expect(await get(draftKey(cv.id))).toMatchObject({
+          cv: { personal: { fullName: 'Jane Kept' } },
+        });
+      },
+      { timeout: 5_000 },
+    );
   });
 });

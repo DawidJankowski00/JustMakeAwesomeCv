@@ -16,8 +16,10 @@ const serialize = (cv: CvState) => JSON.stringify(cv);
 
 type Phase = 'loading' | 'ready' | 'failed';
 
+/** `stale`: another CV was opened while the request was running; the result is not about it. */
 export type SaveResult =
-  { ok: true; versionNo: number } | { ok: false; conflict: boolean; error: unknown };
+  | { ok: true; versionNo: number; stale: boolean }
+  | { ok: false; conflict: boolean; error: unknown; stale: boolean };
 
 interface CloudEditorState {
   cvId: string | null;
@@ -143,7 +145,7 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
   save: async ({ overwrite = false, fallbackName = 'CV' } = {}) => {
     const { cvId, session, saving, saved, name, phase } = getState();
     if (!cvId || saving || phase !== 'ready') {
-      return { ok: false, conflict: false, error: null };
+      return { ok: false, conflict: false, error: null, stale: false };
     }
 
     setState({ saving: true });
@@ -163,7 +165,7 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
       if (getState().session !== session) {
         // Another CV was opened meanwhile. The version is saved; a leftover draft of this CV equals it
         // now and is ignored when the CV is opened again.
-        return { ok: true, versionNo: result.data.versionNo };
+        return { ok: true, versionNo: result.data.versionNo, stale: true };
       }
 
       const json = serialize(cv);
@@ -182,14 +184,22 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
         await del(draftKey(cvId)).catch(() => undefined);
       }
 
-      return { ok: true, versionNo: result.data.versionNo };
+      return { ok: true, versionNo: result.data.versionNo, stale: false };
     } catch (error) {
       const conflict = error instanceof ApiError && error.status === 412;
-      if (getState().session === session) {
+      const stale = getState().session !== session;
+      if (!stale) {
         setState({ saving: false, conflict });
       }
 
-      return { ok: false, conflict, error };
+      return { ok: false, conflict, error, stale };
     }
   },
 }));
+
+const initialState = useCloudEditor.getState();
+
+/** Restores the initial state (tests). */
+export function resetCloudEditor(): void {
+  useCloudEditor.setState(initialState, true);
+}

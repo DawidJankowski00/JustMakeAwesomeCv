@@ -74,8 +74,16 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
         .save({ overwrite, fallbackName: t('cvs.newName') });
       const { showToast } = useEditorStore.getState();
       if (result.ok) {
-        showToast(t('cloud.savedVersion', { n: result.versionNo }));
         void client.invalidateQueries({ queryKey: ['cvs'] });
+      }
+
+      // The editor may show another CV by now: its messages are not about that CV.
+      if (result.stale) {
+        return;
+      }
+
+      if (result.ok) {
+        showToast(t('cloud.savedVersion', { n: result.versionNo }));
       } else if (!result.conflict && result.error !== null) {
         showToast(t(errorKey(result.error), { defaultValue: t('error.unknown') }));
       }
