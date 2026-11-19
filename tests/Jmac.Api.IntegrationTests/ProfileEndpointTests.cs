@@ -145,6 +145,47 @@ public sealed class ProfileEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Private_skills_of_one_user_are_never_matched_for_another()
+    {
+        var name = $"SecretTool{Guid.NewGuid():N}"[..24];
+        var owner = factory.CreateClientForNewUser();
+        var ownerSkills = await (await owner.PutJsonAsync("/api/v1/profile/skills", new ReplaceSkillsRequest([new UserSkillRequest(null, name)])))
+            .ReadJsonAsync<List<UserSkillResponse>>();
+        var other = factory.CreateClientForNewUser();
+
+        var otherSkills = await (await other.PutJsonAsync("/api/v1/profile/skills", new ReplaceSkillsRequest([new UserSkillRequest(null, name.ToLowerInvariant())])))
+            .ReadJsonAsync<List<UserSkillResponse>>();
+        var foreignById = await other.PutJsonAsync("/api/v1/profile/skills", new ReplaceSkillsRequest([new UserSkillRequest(ownerSkills[0].Skill.Id, null)]));
+
+        Assert.NotEqual(ownerSkills[0].Skill.Id, otherSkills[0].Skill.Id);
+        Assert.False(otherSkills[0].Skill.IsApproved);
+        Assert.Equal(HttpStatusCode.BadRequest, foreignById.StatusCode);
+        Assert.Equal(ownerSkills[0].Skill.Id, Assert.Single(await owner.GetJsonAsync<List<SkillResponse>>($"/api/v1/skills/search?q={name}")).Id);
+    }
+
+    [Fact]
+    public async Task Import_trims_values_longer_than_the_columns()
+    {
+        var client = factory.CreateClientForNewUser();
+        var longText = new string('x', 5000);
+        var document = JsonDocument.Parse(JsonSerializer.Serialize(new
+        {
+            settings = new { lang = "en" },
+            experience = new[] { new { role = longText, company = "Acme", start = longText, description = "- " + longText, tech = longText } },
+            skills = "Narzędzia i infrastruktura chmurowa: MyLongCategoryTool",
+        })).RootElement;
+
+        var response = await client.PostAsJsonAsync(new Uri("/api/v1/profile/import-cvmaker?replace=true", UriKind.Relative), document, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var profile = await client.GetJsonAsync<ProfileResponse>("/api/v1/profile");
+        var experience = Assert.Single(profile.Experiences);
+        Assert.Equal(200, experience.Role.Length);
+        Assert.Equal(1000, experience.Bullets[0].TextEn!.Length);
+        Assert.Contains(profile.Skills, s => s.Skill.Name == "MyLongCategoryTool" && s.Skill.Category.Length <= 20);
+    }
+
+    [Fact]
     public void Seeded_catalogue_has_unique_slugs_and_aliases_point_to_existing_skills()
     {
         var ids = SkillCatalogSeed.Skills.Select(s => s.Id).ToHashSet();

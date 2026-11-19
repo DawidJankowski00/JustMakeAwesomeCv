@@ -53,7 +53,10 @@ public sealed class CvContent
 
         root["schemaVersion"] = schemaVersion;
         var settings = root["settings"] as JsonObject;
-        var language = (settings?["lang"]?.GetValue<string>() ?? "pl").ToLowerInvariant() is "en" ? "en" : "pl";
+        var language = settings?["lang"] is JsonValue lang && lang.TryGetValue(out string? langValue)
+            && string.Equals(langValue?.Trim(), "en", StringComparison.OrdinalIgnoreCase)
+            ? "en"
+            : "pl";
         var templateId = settings?["template"] is JsonValue template && template.TryGetValue(out string? id) && !string.IsNullOrWhiteSpace(id)
             ? id.Trim()
             : "awesome";

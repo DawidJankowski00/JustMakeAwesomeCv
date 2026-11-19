@@ -1,3 +1,4 @@
+using Jmac.Modules.Offers.Domain;
 using Jmac.Modules.Offers.Persistence;
 using Jmac.SharedKernel.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,7 @@ internal sealed class OffersSyncSource(OffersDbContext db) : ISyncSource
 
         var files = await db.Files.IgnoreQueryFilters().AsNoTracking()
             .Where(f => f.UserId == userId && f.RowVersion > since && f.RowVersion <= upTo)
+            .Where(f => f.Status == FileStatus.Available || f.DeletedAt != null)
             .OrderBy(f => f.RowVersion).Take(limit).ToListAsync(cancellationToken);
 
         return

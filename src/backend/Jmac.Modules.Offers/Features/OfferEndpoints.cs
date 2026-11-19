@@ -1,4 +1,5 @@
 using Jmac.Endpoints;
+using Jmac.Infrastructure.Files;
 using Jmac.Modules.Offers.Domain;
 using Jmac.Modules.Offers.Persistence;
 using Jmac.SharedKernel;
@@ -176,7 +177,7 @@ internal static class OfferEndpoints
         }
 
         var id = request.Id ?? ids.NewId();
-        if (request.Id is not null && await db.Offers.IgnoreQueryFilters().AnyAsync(o => o.Id == id, cancellationToken))
+        if (request.Id is not null && await db.Offers.IgnoreQueryFilters().AnyAsync(o => o.UserId == userId && o.Id == id, cancellationToken))
         {
             return Error.Conflict("offer_id_taken", "An offer with this ID already exists.").ToProblem();
         }
@@ -196,16 +197,14 @@ internal static class OfferEndpoints
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception) when (IsUniqueViolation(exception) && url is not null)
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
         {
-            // A concurrent request saved the same offer between the check and the insert.
-            var winner = await finder.FindExactAsync(url, excludeId: null, cancellationToken);
-            if (winner is null)
-            {
-                throw;
-            }
-
-            return DuplicateError(winner).ToProblem();
+            // Either a concurrent request saved the same posting between the check and the insert, or the
+            // client-generated ID is already used (possibly by another user, whose row RLS hides).
+            var winner = url is null ? null : await finder.FindExactAsync(url, excludeId: null, cancellationToken);
+            return winner is null
+                ? Error.Conflict("offer_id_taken", "An offer with this ID already exists.").ToProblem()
+                : DuplicateError(winner).ToProblem();
         }
 
         http.Response.SetETag(offer.RowVersion);
@@ -295,7 +294,7 @@ internal static class OfferEndpoints
     }
 
     private static async Task<IResult> DeleteAsync(
-        Guid id, HttpContext http, OffersDbContext db, TimeProvider time, CancellationToken cancellationToken)
+        Guid id, HttpContext http, OffersDbContext db, IFileStorage storage, TimeProvider time, CancellationToken cancellationToken)
     {
         var offer = await db.Offers.FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
         if (offer is null)
@@ -315,12 +314,19 @@ internal static class OfferEndpoints
             folder.MarkDeleted(now);
         }
 
-        foreach (var file in await db.Files.Where(f => f.OfferId == id).ToListAsync(cancellationToken))
+        var files = await db.Files.Where(f => f.OfferId == id).ToListAsync(cancellationToken);
+        foreach (var file in files)
         {
             file.MarkDeleted(now);
         }
 
-        return await SaveAsync(db, cancellationToken) is { } error ? error.ToProblem() : TypedResults.NoContent();
+        if (await SaveAsync(db, cancellationToken) is { } error)
+        {
+            return error.ToProblem();
+        }
+
+        await FileEndpoints.DeleteBlobsAsync(storage, files, cancellationToken);
+        return TypedResults.NoContent();
     }
 
     private static async Task<IResult> GetTimelineAsync(Guid id, OffersDbContext db, CancellationToken cancellationToken)

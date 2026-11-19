@@ -126,6 +126,70 @@ public sealed class FileEndpointTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, writeElsewhere.StatusCode);
     }
 
+    [Fact]
+    public async Task Renaming_validates_the_name_and_moving_keeps_the_offer()
+    {
+        var client = factory.CreateClientForNewUser();
+        var offer = await CreateOfferAsync(client);
+        var fileId = await UploadAsync(client, offer.Id, offer.Folders[0].Id, "cv.pdf");
+
+        var traversal = await client.PutJsonAsync($"/api/v1/files/{fileId}", new UpdateFileRequest("../../evil.pdf", null));
+        var reserved = await client.PutJsonAsync($"/api/v1/files/{fileId}", new UpdateFileRequest("cv?.pdf", null));
+        var otherType = await client.PutJsonAsync($"/api/v1/files/{fileId}", new UpdateFileRequest("cv.exe", null));
+        var moved = await client.PutJsonAsync($"/api/v1/files/{fileId}", new UpdateFileRequest("CV Jan.pdf", offer.Folders[2].Id));
+
+        Assert.Equal(HttpStatusCode.BadRequest, traversal.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, reserved.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, otherType.StatusCode);
+        var file = await moved.ReadJsonAsync<FileResponse>();
+        Assert.Equal("CV Jan.pdf", file.FileName);
+        Assert.Equal(offer.Folders[2].Id, file.FolderId);
+    }
+
+    [Fact]
+    public async Task Empty_or_shorter_upload_is_rejected_on_confirm()
+    {
+        var client = factory.CreateClientForNewUser();
+        var offer = await CreateOfferAsync(client);
+
+        var empty = await RequestUploadAsync(client, offer.Id, offer.Folders[0].Id, "empty.pdf", Pdf);
+        await PutBlobAsync(empty, []);
+        var emptyConfirm = await client.PostJsonAsync<object?>($"/api/v1/files/{empty.FileId}/confirm", null);
+
+        var shorter = await RequestUploadAsync(client, offer.Id, offer.Folders[0].Id, "short.pdf", Pdf);
+        await PutBlobAsync(shorter, Pdf[..10]);
+        var shorterConfirm = await client.PostJsonAsync<object?>($"/api/v1/files/{shorter.FileId}/confirm", null);
+
+        Assert.Equal("file_content_invalid", (await emptyConfirm.ReadProblemAsync()).Code);
+        Assert.Equal("file_content_invalid", (await shorterConfirm.ReadProblemAsync()).Code);
+    }
+
+    [Fact]
+    public async Task Deleting_a_folder_or_an_offer_removes_file_content()
+    {
+        var client = factory.CreateClientForNewUser();
+        var offer = await CreateOfferAsync(client);
+        var inFolder = await UploadAsync(client, offer.Id, offer.Folders[1].Id, "task.pdf");
+        var inOffer = await UploadAsync(client, offer.Id, offer.Folders[0].Id, "cv.pdf");
+        var folderBlob = await client.GetJsonAsync<DownloadUrlResponse>($"/api/v1/files/{inFolder}/download-url");
+        var offerBlob = await client.GetJsonAsync<DownloadUrlResponse>($"/api/v1/files/{inOffer}/download-url");
+
+        await client.DeleteAsync(new Uri($"/api/v1/folders/{offer.Folders[1].Id}", UriKind.Relative), Ct);
+        await client.DeleteAsync(new Uri($"/api/v1/offers/{offer.Id}", UriKind.Relative), Ct);
+
+        using var storage = new HttpClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await storage.GetAsync(folderBlob.Url, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await storage.GetAsync(offerBlob.Url, Ct)).StatusCode);
+    }
+
+    private static async Task<Guid> UploadAsync(HttpClient client, Guid offerId, Guid folderId, string fileName)
+    {
+        var upload = await RequestUploadAsync(client, offerId, folderId, fileName, Pdf);
+        await PutBlobAsync(upload, Pdf);
+        (await client.PostJsonAsync<object?>($"/api/v1/files/{upload.FileId}/confirm", null)).EnsureSuccessStatusCode();
+        return upload.FileId;
+    }
+
     private static async Task<OfferDetails> CreateOfferAsync(HttpClient client) =>
         await (await client.PostJsonAsync("/api/v1/offers", new CreateOfferRequest(null, "Developer", "Acme"))).ReadJsonAsync<OfferDetails>();
 

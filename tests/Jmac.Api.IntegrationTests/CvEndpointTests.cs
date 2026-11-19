@@ -109,6 +109,32 @@ public sealed class CvEndpointTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Setting_the_current_main_cv_again_keeps_it_as_main()
+    {
+        var client = factory.CreateClientForNewUser();
+        var cv = await (await client.PostJsonAsync("/api/v1/cvs", new CreateCvRequest("PL", Content("x"), IsMaster: true))).ReadJsonAsync<CvResponse>();
+
+        var response = await client.PutJsonAsync("/api/v1/cvs/masters/pl", new SetMasterRequest(cv.Id));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.True(Assert.Single(await client.GetJsonAsync<List<CvSummary>>("/api/v1/cvs")).IsMaster);
+    }
+
+    [Fact]
+    public async Task Non_string_language_falls_back_to_polish()
+    {
+        var client = factory.CreateClientForNewUser();
+        var content = JsonDocument.Parse("""{"settings":{"lang":123,"template":[1]},"summary":"x"}""").RootElement;
+
+        var response = await client.PostJsonAsync("/api/v1/cvs", new CreateCvRequest("CV", content));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var cv = await response.ReadJsonAsync<CvResponse>();
+        Assert.Equal("pl", cv.Language);
+        Assert.Equal("awesome", cv.TemplateId);
+    }
+
     private static JsonElement Content(string summary, string language = "pl") =>
         JsonDocument.Parse($$"""{"settings":{"template":"ats","lang":"{{language}}"},"summary":"{{summary}}","experience":[]}""").RootElement;
 

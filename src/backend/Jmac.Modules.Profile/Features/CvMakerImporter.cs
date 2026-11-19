@@ -17,7 +17,24 @@ public sealed class CvMakerImporter(ProfileDbContext db, ProfileLibrary library,
 {
     private static readonly char[] SkillSeparators = [',', ';', '|'];
 
+    /// <summary>
+    /// Imports the document in one transaction: with <paramref name="replace"/> the existing library is
+    /// removed only when the whole import succeeds.
+    /// </summary>
     public async Task<ImportResult> ImportAsync(JsonElement document, bool replace, CancellationToken cancellationToken)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var result = await ImportCoreAsync(document, replace, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return result;
+        });
+    }
+
+    private async Task<ImportResult> ImportCoreAsync(JsonElement document, bool replace, CancellationToken cancellationToken)
     {
         var userId = currentUser.RequiredUserId;
         var polish = !string.Equals(GetString(Get(document, "settings"), "lang"), "en", StringComparison.OrdinalIgnoreCase);
@@ -42,14 +59,16 @@ public sealed class CvMakerImporter(ProfileDbContext db, ProfileLibrary library,
 
             var (summary, lines) = SplitDescription(GetString(item, "description"));
             var experience = new Experience(ids.NewId(), userId);
-            experience.Update(role ?? "—", company ?? "—", GetString(item, "location"), GetString(item, "start"), GetString(item, "end"),
-                null, null, summary, GetString(item, "tech"), offset + experiences++);
+            experience.Update(Fit(role, 200) ?? "—", Fit(company, 300) ?? "—", Fit(GetString(item, "location"), 400),
+                Fit(GetString(item, "start"), 40), Fit(GetString(item, "end"), 40),
+                null, null, Fit(summary, 2000), Fit(GetString(item, "tech"), 1000), offset + experiences++);
             db.Experiences.Add(experience);
 
             for (var i = 0; i < lines.Count; i++)
             {
                 var bullet = new ExperienceBullet(ids.NewId(), userId, experience.Id);
-                bullet.Update(polish ? lines[i] : null, polish ? null : lines[i], i);
+                var text = Fit(lines[i], 1000);
+                bullet.Update(polish ? text : null, polish ? null : text, i);
                 db.ExperienceBullets.Add(bullet);
                 bullets++;
             }
@@ -68,14 +87,16 @@ public sealed class CvMakerImporter(ProfileDbContext db, ProfileLibrary library,
 
             var (description, lines) = SplitDescription(GetString(item, "description"));
             var project = new Project(ids.NewId(), userId);
-            project.Update(name, GetString(item, "link"), polish ? description : null, polish ? null : description,
-                GetString(item, "tech"), isPublic: true, projectOffset + projects++);
+            description = Fit(description, 2000);
+            project.Update(Fit(name, 200)!, Fit(GetString(item, "link"), 500), polish ? description : null, polish ? null : description,
+                Fit(GetString(item, "tech"), 1000), isPublic: true, projectOffset + projects++);
             db.Projects.Add(project);
 
             for (var i = 0; i < lines.Count; i++)
             {
                 var element = new ProjectElement(ids.NewId(), userId, project.Id);
-                element.Update(polish ? lines[i] : null, polish ? null : lines[i], ProjectElementKind.Feature, i);
+                var text = Fit(lines[i], 1000);
+                element.Update(polish ? text : null, polish ? null : text, ProjectElementKind.Feature, i);
                 db.ProjectElements.Add(element);
                 elements++;
             }
@@ -86,22 +107,22 @@ public sealed class CvMakerImporter(ProfileDbContext db, ProfileLibrary library,
         var certifications = AddSimple(document, "certifications", "name", (item, name, index) =>
         {
             var certification = new Certification(ids.NewId(), userId);
-            certification.Update(name, GetString(item, "issuer"), GetString(item, "date"), null, null, index);
+            certification.Update(Fit(name, 300)!, Fit(GetString(item, "issuer"), 200), Fit(GetString(item, "date"), 40), null, null, index);
             db.Certifications.Add(certification);
         });
 
         var educations = AddSimple(document, "education", "degree", (item, degree, index) =>
         {
             var education = new Education(ids.NewId(), userId);
-            education.Update(degree, GetString(item, "school"), GetString(item, "start"), GetString(item, "end"),
-                GetString(item, "location"), GetString(item, "description"), index);
+            education.Update(Fit(degree, 300)!, Fit(GetString(item, "school"), 300), Fit(GetString(item, "start"), 40),
+                Fit(GetString(item, "end"), 40), Fit(GetString(item, "location"), 400), Fit(GetString(item, "description"), 2000), index);
             db.Educations.Add(education);
         });
 
         var languages = AddSimple(document, "languages", "name", (item, name, index) =>
         {
             var language = new SpokenLanguage(ids.NewId(), userId);
-            language.Update(name, GetString(item, "level"), index);
+            language.Update(Fit(name, 100)!, Fit(GetString(item, "level"), 40), index);
             db.Languages.Add(language);
         });
 
@@ -184,6 +205,10 @@ public sealed class CvMakerImporter(ProfileDbContext db, ProfileLibrary library,
 
         return (prose.Count == 0 ? null : string.Join('\n', prose), bullets);
     }
+
+    /// <summary>Trims imported text to the column length (CVMaker has no limits).</summary>
+    private static string? Fit(string? value, int maxLength) =>
+        value is null || value.Length <= maxLength ? value : value[..maxLength].TrimEnd();
 
     private static string[] SplitList(string? value) =>
         (value ?? string.Empty).Split(SkillSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

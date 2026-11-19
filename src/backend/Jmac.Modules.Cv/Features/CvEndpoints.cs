@@ -9,6 +9,7 @@ using Jmac.SharedKernel.Users;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jmac.Modules.Cv.Features;
@@ -93,11 +94,16 @@ internal static class CvEndpoints
 
         if (request.IsMaster)
         {
-            await ClearMasterAsync(db, content.Value.Language, cancellationToken);
-            document.SetMaster(true);
+            if (await MakeMasterAsync(db, document, cancellationToken) is { } error)
+            {
+                return error.ToProblem();
+            }
+        }
+        else
+        {
+            await db.SaveChangesAsync(cancellationToken);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
         http.Response.SetETag(document.RowVersion);
         return TypedResults.Created($"/api/v1/cvs/{document.Id}", ToResponse(document, version));
     }
@@ -253,17 +259,35 @@ internal static class CvEndpoints
             return Error.Validation("cv_master_language", $"The CV is in '{document.Language}', not '{language}'.").ToProblem();
         }
 
-        await ClearMasterAsync(db, language, cancellationToken);
-        document.SetMaster(true);
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.NoContent();
+        return await MakeMasterAsync(db, document, cancellationToken) is { } error ? error.ToProblem() : TypedResults.NoContent();
     }
 
-    private static async Task ClearMasterAsync(CvDbContext db, string language, CancellationToken cancellationToken)
+    /// <summary>
+    /// Makes the document the main CV of its language. Clearing the previous main CV and saving the new one
+    /// run in one transaction (the filtered unique index allows one main CV per language); a concurrent switch
+    /// that wins the race results in 409.
+    /// </summary>
+    private static async Task<Error?> MakeMasterAsync(CvDbContext db, CvDocument document, CancellationToken cancellationToken)
     {
-        // Two steps keep the filtered unique index satisfied: clear the old master, then set the new one.
-        await db.Documents.Where(d => d.IsMaster && d.Language == language)
-            .ExecuteUpdateAsync(set => set.SetProperty(d => d.IsMaster, false), cancellationToken);
+        var strategy = db.Database.CreateExecutionStrategy();
+        try
+        {
+            await strategy.ExecuteAsync(async () =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                await db.Documents
+                    .Where(d => d.IsMaster && d.Language == document.Language && d.Id != document.Id)
+                    .ExecuteUpdateAsync(set => set.SetProperty(d => d.IsMaster, false), cancellationToken);
+                document.SetMaster(true);
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            });
+            return null;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return Error.Conflict("cv_master_conflict", "Another main CV was set at the same time. Reload and try again.");
+        }
     }
 
     private static CvResponse ToResponse(CvDocument document, CvDocumentVersion version) => new(

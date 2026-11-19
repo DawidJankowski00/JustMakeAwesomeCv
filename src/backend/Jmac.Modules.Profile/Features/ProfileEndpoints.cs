@@ -70,6 +70,14 @@ internal static class ProfileEndpoints
                              select new { skill, Exact = alias.Alias == key })
             .ToListAsync(cancellationToken);
 
+        // Private skills have no alias rows; match them by name.
+        var namePrefix = $"{q.Trim().Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal).Replace("_", "[_]", StringComparison.Ordinal)}%";
+        var own = await db.Skills.AsNoTracking()
+            .Where(s => !s.IsApproved && s.CreatedByUserId == userId && EF.Functions.Like(s.Name, namePrefix))
+            .Take(take)
+            .ToListAsync(cancellationToken);
+        matches.AddRange(own.Select(s => new { skill = s, Exact = string.Equals(Skill.ToAliasKey(s.Name), key, StringComparison.Ordinal) }));
+
         var result = matches
             .GroupBy(m => m.skill.Id)
             .Select(g => (Skill: g.First().skill, Exact: g.Any(m => m.Exact)))

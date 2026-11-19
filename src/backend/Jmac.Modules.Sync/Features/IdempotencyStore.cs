@@ -8,36 +8,55 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Jmac.Modules.Sync.Features;
 
-/// <summary>Stores idempotent responses per user; expired keys of the user are removed on each write.</summary>
+/// <summary>
+/// Stores idempotent responses per user. A key is reserved (unique index on user + key) before the request
+/// runs, so concurrent retries cannot execute the same operation twice. Expired keys of the user are removed
+/// when a new key is reserved; reservations of requests that crashed expire after a short time.
+/// </summary>
 internal sealed class IdempotencyStore(SyncDbContext db, ICurrentUser currentUser, IIdGenerator ids, TimeProvider time) : IIdempotencyStore
 {
-    public async Task<StoredResponse?> GetAsync(string key, CancellationToken cancellationToken)
+    public static readonly TimeSpan AbandonedReservation = TimeSpan.FromMinutes(2);
+
+    public async Task<StoredResponse?> TryReserveAsync(string key, string requestHash, CancellationToken cancellationToken)
     {
-        var since = time.GetUtcNow() - IdempotencyRecord.Retention;
-        var record = await db.IdempotencyKeys.AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Key == key && r.CreatedAt >= since, cancellationToken);
-        return record is null ? null : new StoredResponse(record.RequestHash, record.StatusCode, record.Body, record.Location, record.ETag);
-    }
+        var userId = currentUser.RequiredUserId;
+        var now = time.GetUtcNow();
+        var expired = now - IdempotencyRecord.Retention;
+        var abandoned = now - AbandonedReservation;
 
-    public async Task SaveAsync(string key, StoredResponse response, CancellationToken cancellationToken)
-    {
-        if (currentUser.UserId is not { } userId)
-        {
-            return;
-        }
+        // Expired keys and reservations left behind by crashed requests no longer block the key.
+        await db.IdempotencyKeys
+            .Where(r => r.CreatedAt < expired || (r.Key == key && r.StatusCode == 0 && r.CreatedAt < abandoned))
+            .ExecuteDeleteAsync(cancellationToken);
 
-        var expired = time.GetUtcNow() - IdempotencyRecord.Retention;
-        await db.IdempotencyKeys.Where(r => r.CreatedAt < expired || r.Key == key).ExecuteDeleteAsync(cancellationToken);
-
-        db.IdempotencyKeys.Add(new IdempotencyRecord(
-            ids.NewId(), userId, key, response.RequestHash, response.StatusCode, response.Body, response.Location, response.ETag));
+        db.IdempotencyKeys.Add(new IdempotencyRecord(ids.NewId(), userId, key, requestHash, statusCode: 0, body: null, location: null, etag: null));
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            return null;
         }
         catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
         {
-            // A concurrent retry stored the same key first; its response is equivalent.
+            db.ChangeTracker.Clear();
+            var existing = await db.IdempotencyKeys.AsNoTracking().FirstAsync(r => r.Key == key, cancellationToken);
+            return new StoredResponse(existing.RequestHash, existing.StatusCode, existing.Body, existing.Location, existing.ETag);
         }
     }
+
+    public async Task CompleteAsync(string key, StoredResponse response, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        await db.IdempotencyKeys
+            .Where(r => r.Key == key && r.StatusCode == 0)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(r => r.StatusCode, response.StatusCode)
+                    .SetProperty(r => r.Body, response.Body)
+                    .SetProperty(r => r.Location, response.Location)
+                    .SetProperty(r => r.ETag, response.ETag),
+                cancellationToken);
+    }
+
+    public async Task ReleaseAsync(string key, CancellationToken cancellationToken) =>
+        await db.IdempotencyKeys.Where(r => r.Key == key && r.StatusCode == 0).ExecuteDeleteAsync(cancellationToken);
 }

@@ -2,8 +2,11 @@ using System.Net;
 using System.Text.Json;
 using Jmac.Api.IntegrationTests.Infrastructure;
 using Jmac.Endpoints;
+using Jmac.Modules.Cv.Features;
+using Jmac.Modules.Identity.Features;
 using Jmac.Modules.Offers.Domain;
 using Jmac.Modules.Offers.Features;
+using Microsoft.Data.SqlClient;
 
 namespace Jmac.Api.IntegrationTests;
 
@@ -135,6 +138,61 @@ public sealed class SyncEndpointTests(ApiFactory factory)
 
         Assert.False(second.Headers.Contains("Idempotent-Replayed"));
         Assert.NotEqual((await first.ReadJsonAsync<OfferDetails>()).Id, (await second.ReadJsonAsync<OfferDetails>()).Id);
+    }
+
+    [Fact]
+    public async Task Concurrent_requests_with_the_same_key_run_the_operation_once()
+    {
+        var client = factory.CreateClientForNewUser();
+        var key = Guid.NewGuid().ToString();
+        var request = new CreateCvRequest("CV", JsonDocument.Parse("""{"summary":"x"}""").RootElement);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => PostWithKeyAsync(client, "/api/v1/cvs", request, key)));
+
+        Assert.All(responses, r => Assert.Contains(r.StatusCode, new[] { HttpStatusCode.Created, HttpStatusCode.Conflict }));
+        Assert.Single(await client.GetJsonAsync<List<CvSummary>>("/api/v1/cvs"));
+    }
+
+    [Fact]
+    public async Task Token_does_not_pass_rows_of_uncommitted_transactions()
+    {
+        var client = factory.CreateClientForNewUser();
+        var offer = await CreateOfferAsync(client, "Concurrent");
+        var me = await client.GetJsonAsync<MeResponse>("/api/v1/me");
+        var start = await GetChangesAsync(client, null);
+        var folderId = Guid.CreateVersion7();
+
+        await using var connection = new SqlConnection(factory.AppConnectionString);
+        await connection.OpenAsync(Ct);
+        await using (var context = connection.CreateCommand())
+        {
+            context.CommandText = "EXEC sp_set_session_context @key = N'UserId', @value = @user, @read_only = 1;";
+            context.Parameters.AddWithValue("@user", me.Id);
+            await context.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(Ct);
+        await using (var insert = connection.CreateCommand())
+        {
+            insert.Transaction = transaction;
+            insert.CommandText = """
+                INSERT INTO offers.Folders (Id, UserId, OfferId, ParentId, Name, Kind, SortOrder, CreatedAt, UpdatedAt)
+                VALUES (@id, @user, @offer, NULL, N'Late', 0, 99, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET());
+                """;
+            insert.Parameters.AddWithValue("@id", folderId);
+            insert.Parameters.AddWithValue("@user", me.Id);
+            insert.Parameters.AddWithValue("@offer", offer.Id);
+            await insert.ExecuteNonQueryAsync(Ct);
+        }
+
+        // A change committed after the open transaction started must not move the token past it.
+        await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/stage", new ChangeStageRequest(StageId.HrContact));
+        var during = await GetChangesAsync(client, start.Token);
+        await transaction.CommitAsync(Ct);
+        var after = await GetChangesAsync(client, during.Token);
+
+        Assert.DoesNotContain(during.Changes, c => c.Id == folderId);
+        Assert.Contains(after.Changes, c => c.Id == folderId);
     }
 
     private static async Task<OfferDetails> CreateOfferAsync(HttpClient client, string title) =>

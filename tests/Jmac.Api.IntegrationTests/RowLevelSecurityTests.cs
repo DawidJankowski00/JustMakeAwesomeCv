@@ -59,6 +59,36 @@ public sealed class RowLevelSecurityTests(ApiFactory factory)
         Assert.Equal(1, (int)(await command.ExecuteScalarAsync(Ct)));
     }
 
+    [Fact]
+    public async Task Every_table_with_a_user_id_has_filter_and_block_predicates()
+    {
+        await using var connection = new SqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT s.name + N'.' + t.name AS TableName,
+                   (SELECT COUNT(*) FROM sys.security_predicates p WHERE p.target_object_id = t.object_id) AS Predicates
+            FROM sys.tables t
+            JOIN sys.schemas s ON s.schema_id = t.schema_id
+            JOIN sys.columns c ON c.object_id = t.object_id AND c.name = N'UserId'
+            WHERE s.name NOT IN (N'dbo', N'rls');
+            """;
+        var tables = new Dictionary<string, int>(StringComparer.Ordinal);
+        await using (var reader = await command.ExecuteReaderAsync(Ct))
+        {
+            while (await reader.ReadAsync(Ct))
+            {
+                tables[reader.GetString(0)] = reader.GetInt32(1);
+            }
+        }
+
+        Assert.True(tables.Count >= 16, $"Only {tables.Count} tables with UserId found.");
+        Assert.Contains("offers.Offers", tables.Keys);
+        Assert.Contains("cv.CvDocuments", tables.Keys);
+        Assert.Contains("sync.IdempotencyKeys", tables.Keys);
+        Assert.All(tables, table => Assert.True(table.Value == 3, $"{table.Key} has {table.Value} predicates."));
+    }
+
     private async Task<Guid> CreateUserWithSettingsAsync()
     {
         var client = factory.CreateClientForNewUser();

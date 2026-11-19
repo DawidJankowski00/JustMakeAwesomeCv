@@ -11,6 +11,15 @@ public static class RowLevelSecurity
 {
     public const string PolicyName = "rls.UserPolicy";
 
+    /// <summary>
+    /// Azure SQL Database uses read committed snapshot isolation by default; local SQL Server does not. Enabling
+    /// it keeps development and tests consistent with production (readers do not block on writers).
+    /// </summary>
+    public const string EnableReadCommittedSnapshotSql = """
+        IF (SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = DB_NAME()) = 0
+            ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
+        """;
+
     public const string DropPolicySql =
         "IF EXISTS (SELECT 1 FROM sys.security_policies WHERE name = N'UserPolicy' AND SCHEMA_NAME(schema_id) = N'rls') DROP SECURITY POLICY rls.UserPolicy;";
 

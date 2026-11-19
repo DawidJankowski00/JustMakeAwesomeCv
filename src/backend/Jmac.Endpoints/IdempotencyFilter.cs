@@ -43,50 +43,78 @@ public sealed class IdempotencyFilter : IEndpointFilter
         var json = http.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
         var requestHash = Hash(http.Request, context.Arguments, json);
 
-        if (await store.GetAsync(key, http.RequestAborted) is { } stored)
+        if (await store.TryReserveAsync(key, requestHash, http.RequestAborted) is { } stored)
         {
-            if (stored.RequestHash != requestHash)
-            {
-                return TypedResults.Problem(
-                    detail: "This Idempotency-Key was already used for a different request.",
-                    statusCode: StatusCodes.Status422UnprocessableEntity,
-                    extensions: new Dictionary<string, object?> { [ErrorResults.CodeExtension] = "idempotency_key_reused" });
-            }
-
-            http.Response.Headers["Idempotent-Replayed"] = "true";
-            if (stored.Location is not null)
-            {
-                http.Response.Headers.Location = stored.Location;
-            }
-
-            if (stored.ETag is not null)
-            {
-                http.Response.Headers.ETag = stored.ETag;
-            }
-
-            if (stored.Body is null)
-            {
-                return Results.StatusCode(stored.StatusCode);
-            }
-
-            var contentType = stored.StatusCode >= 400 ? "application/problem+json" : "application/json";
-            return Results.Text(stored.Body, contentType, Encoding.UTF8, stored.StatusCode);
+            return Replay(http, stored, requestHash);
         }
 
-        var result = await next(context);
+        object? result;
+        try
+        {
+            result = await next(context);
+        }
+        catch
+        {
+            await store.ReleaseAsync(key, CancellationToken.None);
+            throw;
+        }
 
-        // Only completed outcomes are stored; server errors may succeed on a later retry.
+        // Only completed outcomes are stored; server errors may succeed on a later retry. The response is
+        // saved even if the client disconnected meanwhile, because the operation itself has completed.
         if (result is IStatusCodeHttpResult { StatusCode: { } status } && status < 500)
         {
             var body = result is IValueHttpResult { Value: { } value } ? JsonSerializer.Serialize(value, value.GetType(), json) : null;
-            var location = GetLocation(result);
-            await store.SaveAsync(
+            var etag = http.Response.Headers.ETag.ToString();
+            await store.CompleteAsync(
                 key,
-                new StoredResponse(requestHash, status, body, location, http.Response.Headers.ETag.ToString() is { Length: > 0 } etag ? etag : null),
-                http.RequestAborted);
+                new StoredResponse(requestHash, status, body, GetLocation(result), etag.Length > 0 ? etag : null),
+                CancellationToken.None);
+        }
+        else
+        {
+            await store.ReleaseAsync(key, CancellationToken.None);
         }
 
         return result;
+    }
+
+    private static IResult Replay(HttpContext http, StoredResponse stored, string requestHash)
+    {
+        if (stored.RequestHash != requestHash)
+        {
+            return TypedResults.Problem(
+                detail: "This Idempotency-Key was already used for a different request.",
+                statusCode: StatusCodes.Status422UnprocessableEntity,
+                extensions: new Dictionary<string, object?> { [ErrorResults.CodeExtension] = "idempotency_key_reused" });
+        }
+
+        if (stored.InProgress)
+        {
+            http.Response.Headers.RetryAfter = "1";
+            return TypedResults.Problem(
+                detail: "A request with this Idempotency-Key is still being processed. Retry shortly.",
+                statusCode: StatusCodes.Status409Conflict,
+                extensions: new Dictionary<string, object?> { [ErrorResults.CodeExtension] = "idempotency_request_in_progress" });
+        }
+
+        http.Response.Headers["Idempotent-Replayed"] = "true";
+        if (stored.Location is not null)
+        {
+            http.Response.Headers.Location = stored.Location;
+        }
+
+        if (stored.ETag is not null)
+        {
+            http.Response.Headers.ETag = stored.ETag;
+        }
+
+        if (stored.Body is null)
+        {
+            return Results.StatusCode(stored.StatusCode);
+        }
+
+        var contentType = stored.StatusCode >= 400 ? "application/problem+json" : "application/json";
+        return Results.Text(stored.Body, contentType, Encoding.UTF8, stored.StatusCode);
     }
 
     private static string? GetLocation(object? result) =>

@@ -38,30 +38,49 @@ public sealed class ProfileLibrary(ProfileDbContext db, ICurrentUser currentUser
     }
 
     /// <summary>
-    /// Finds a catalogue skill by alias, name or slug. Unknown names are added to the catalogue as
-    /// unapproved entries owned by the user, so free-text skills from CVMaker are never lost.
+    /// Finds a skill visible to the current user (approved catalogue entries and the user's own entries) by
+    /// alias, name or slug. Unknown names become unapproved entries owned by the user, so free-text skills from
+    /// CVMaker are never lost; they are never shown to or matched for other users.
     /// </summary>
     public async Task<(Skill Skill, bool Created)> ResolveAsync(string name, string? category, CancellationToken cancellationToken)
     {
+        var userId = currentUser.RequiredUserId;
         var aliasKey = Skill.ToAliasKey(name);
         var slug = Skill.ToSlug(name);
+        var privateSlug = PrivateSlug(slug, userId);
+        var visible = db.Skills.Where(s => s.IsApproved || s.CreatedByUserId == userId);
 
         var skill = await (from alias in db.SkillAliases
-                           join s in db.Skills on alias.SkillId equals s.Id
+                           join s in visible on alias.SkillId equals s.Id
                            where alias.Alias == aliasKey
                            select s).FirstOrDefaultAsync(cancellationToken)
-            ?? await db.Skills.FirstOrDefaultAsync(s => s.Slug == slug, cancellationToken)
-            ?? db.Skills.Local.FirstOrDefault(s => s.Slug == slug);
+            ?? await visible.FirstOrDefaultAsync(s => s.Slug == slug || s.Slug == privateSlug, cancellationToken)
+            ?? db.Skills.Local.FirstOrDefault(s => s.Slug == privateSlug);
 
         if (skill is not null)
         {
             return (skill, false);
         }
 
-        skill = new Skill(ids.NewId(), slug.Length > 0 ? slug : ids.NewId().ToString("N"), name, category ?? "other", isApproved: false, currentUser.UserId);
+        // Private entries get a per-user slug and no alias rows: both are globally unique, and another user
+        // adding the same name must get their own entry.
+        var normalizedCategory = Skill.ToSlug(category ?? "other");
+        skill = new Skill(
+            ids.NewId(),
+            privateSlug,
+            name.Trim()[..Math.Min(name.Trim().Length, 100)],
+            normalizedCategory.Length == 0 ? "other" : normalizedCategory[..Math.Min(normalizedCategory.Length, 20)],
+            isApproved: false,
+            userId);
         db.Skills.Add(skill);
-        db.SkillAliases.Add(new SkillAlias(name, skill.Id));
         return (skill, true);
+    }
+
+    /// <summary>Slug of a user's private skill: the readable slug plus the owner's ID.</summary>
+    public static string PrivateSlug(string slug, Guid userId)
+    {
+        var readable = slug.Length > 0 ? slug[..Math.Min(slug.Length, 60)] : "skill";
+        return $"{readable}-u-{userId:N}";
     }
 
     /// <summary>

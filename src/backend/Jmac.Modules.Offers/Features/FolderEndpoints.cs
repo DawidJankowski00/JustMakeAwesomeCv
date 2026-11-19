@@ -1,6 +1,7 @@
 using System.Buffers;
 using FluentValidation;
 using Jmac.Endpoints;
+using Jmac.Infrastructure.Files;
 using Jmac.Modules.Offers.Domain;
 using Jmac.Modules.Offers.Persistence;
 using Jmac.SharedKernel;
@@ -9,6 +10,7 @@ using Jmac.SharedKernel.Users;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jmac.Modules.Offers.Features;
@@ -85,7 +87,14 @@ internal static class FolderEndpoints
         var folder = new OfferFolder(
             request.Id ?? ids.NewId(), currentUser.RequiredUserId, offerId, request.ParentId, request.Name, request.Kind, sortOrder + 1);
         db.Folders.Add(folder);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return Error.Conflict("folder_id_taken", "A folder with this ID already exists.").ToProblem();
+        }
 
         return TypedResults.Created(
             $"/api/v1/offers/{offerId}",
@@ -105,7 +114,8 @@ internal static class FolderEndpoints
         return TypedResults.Ok(new FolderResponse(folder.Id, folder.ParentId, folder.Name, folder.Kind, folder.SortOrder));
     }
 
-    private static async Task<IResult> DeleteAsync(Guid id, OffersDbContext db, TimeProvider time, CancellationToken cancellationToken)
+    private static async Task<IResult> DeleteAsync(
+        Guid id, OffersDbContext db, IFileStorage storage, TimeProvider time, CancellationToken cancellationToken)
     {
         var folder = await db.Folders.FirstOrDefaultAsync(f => f.Id == id, cancellationToken);
         if (folder is null)
@@ -122,12 +132,14 @@ internal static class FolderEndpoints
         }
 
         var deletedIds = deleted.Select(f => f.Id).ToList();
-        foreach (var file in await db.Files.Where(f => deletedIds.Contains(f.FolderId)).ToListAsync(cancellationToken))
+        var files = await db.Files.Where(f => deletedIds.Contains(f.FolderId)).ToListAsync(cancellationToken);
+        foreach (var file in files)
         {
             file.MarkDeleted(now);
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await FileEndpoints.DeleteBlobsAsync(storage, files, cancellationToken);
         return TypedResults.NoContent();
     }
 

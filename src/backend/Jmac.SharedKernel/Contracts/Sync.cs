@@ -12,13 +12,27 @@ public interface ISyncSource
     Task<IReadOnlyList<SyncChange>> GetChangesAsync(Guid userId, ulong since, ulong upTo, int limit, CancellationToken cancellationToken);
 }
 
-/// <summary>A response stored for an idempotency key, replayed when the same request is retried.</summary>
-public sealed record StoredResponse(string RequestHash, int StatusCode, string? Body, string? Location, string? ETag);
+/// <summary>
+/// A response stored for an idempotency key, replayed when the same request is retried.
+/// <see cref="StatusCode"/> 0 means the first request is still being processed.
+/// </summary>
+public sealed record StoredResponse(string RequestHash, int StatusCode, string? Body, string? Location, string? ETag)
+{
+    public bool InProgress => StatusCode == 0;
+}
 
 /// <summary>Storage for <c>Idempotency-Key</c> responses (implemented by the sync module).</summary>
 public interface IIdempotencyStore
 {
-    Task<StoredResponse?> GetAsync(string key, CancellationToken cancellationToken);
+    /// <summary>
+    /// Reserves the key for this request. Returns null when the caller now owns the key and must call
+    /// <see cref="CompleteAsync"/> or <see cref="ReleaseAsync"/>; otherwise returns the existing entry
+    /// (in progress, completed, or created for a different request hash).
+    /// </summary>
+    Task<StoredResponse?> TryReserveAsync(string key, string requestHash, CancellationToken cancellationToken);
 
-    Task SaveAsync(string key, StoredResponse response, CancellationToken cancellationToken);
+    Task CompleteAsync(string key, StoredResponse response, CancellationToken cancellationToken);
+
+    /// <summary>Removes a reservation whose request failed, so a retry can run again.</summary>
+    Task ReleaseAsync(string key, CancellationToken cancellationToken);
 }

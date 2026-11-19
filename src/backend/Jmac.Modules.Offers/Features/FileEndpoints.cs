@@ -1,3 +1,4 @@
+using System.Buffers;
 using FluentValidation;
 using Jmac.Endpoints;
 using Jmac.Infrastructure.Files;
@@ -25,15 +26,31 @@ public sealed record FileResponse(
     Guid Id, Guid OfferId, Guid FolderId, string FileName, string ContentType, long SizeBytes, string Sha256,
     FileStatus Status, DateTimeOffset? UploadedAt, ChangeSource UploadedFrom);
 
+/// <summary>
+/// File names become file names in the desktop app's working folder: no path separators, reserved
+/// characters, control characters or relative path segments, and only allowed extensions.
+/// </summary>
+public sealed class FileNameValidator : AbstractValidator<string>
+{
+    private static readonly SearchValues<char> Invalid = SearchValues.Create("<>:\"/\\|?*");
+
+    public FileNameValidator()
+    {
+        RuleFor(name => name).NotEmpty().MaximumLength(255)
+            .Must(name => name.AsSpan().IndexOfAny(Invalid) < 0 && !name.Any(char.IsControl))
+            .WithMessage("The file name cannot contain < > : \" / \\ | ? * or control characters.")
+            .Must(name => name.Trim().Trim('.').Length > 0 && !name.EndsWith(' ') && !name.EndsWith('.'))
+            .WithMessage("The file name cannot be made of dots or end with a dot or space.")
+            .Must(name => FileRules.ContentTypeFor(name) is not null)
+            .WithMessage("Allowed file types: PDF, DOCX, ZIP, PNG, JPG, TXT, MD, EML.");
+    }
+}
+
 public sealed class RequestUploadRequestValidator : AbstractValidator<RequestUploadRequest>
 {
     public RequestUploadRequestValidator()
     {
-        RuleFor(r => r.FileName).NotEmpty().MaximumLength(255)
-            .Must(name => name.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) < 0 && !name.Any(char.IsControl))
-            .WithMessage("The file name contains invalid characters.")
-            .Must(name => FileRules.ContentTypeFor(name) is not null)
-            .WithMessage("Allowed file types: PDF, DOCX, ZIP, PNG, JPG, TXT, MD, EML.");
+        RuleFor(r => r.FileName).SetValidator(new FileNameValidator());
         RuleFor(r => r.SizeBytes).InclusiveBetween(1, FileRules.MaxSizeBytes).WithMessage("Files must be between 1 byte and 25 MB.");
         RuleFor(r => r.Sha256).NotEmpty().Matches("^[0-9a-fA-F]{64}$").WithMessage("Expected a hex-encoded SHA-256 hash.");
         RuleFor(r => r.Source).IsInEnum();
@@ -45,9 +62,7 @@ public sealed class UpdateFileRequestValidator : AbstractValidator<UpdateFileReq
     public UpdateFileRequestValidator()
     {
         RuleFor(r => r).Must(r => r.FileName is not null || r.FolderId is not null).WithMessage("Nothing to change.");
-        RuleFor(r => r.FileName).MaximumLength(255)
-            .Must(name => name is null || FileRules.ContentTypeFor(name) is not null)
-            .WithMessage("The extension must stay one of the allowed file types.");
+        RuleFor(r => r.FileName!).SetValidator(new FileNameValidator()).When(r => r.FileName is not null);
     }
 }
 
@@ -138,8 +153,9 @@ internal static class FileEndpoints
             return Error.Validation("file_not_uploaded", "The file content has not been uploaded yet.").ToProblem();
         }
 
-        var header = await storage.ReadHeaderAsync(file.BlobKey, FileRules.HeaderLength, cancellationToken);
-        if (stored.SizeBytes != file.SizeBytes || !FileRules.MatchesSignature(file.FileName, header))
+        // The size is checked first: reading a range of an empty blob fails in Blob Storage.
+        if (stored.SizeBytes != file.SizeBytes
+            || !FileRules.MatchesSignature(file.FileName, await storage.ReadHeaderAsync(file.BlobKey, FileRules.HeaderLength, cancellationToken)))
         {
             await storage.DeleteAsync(file.BlobKey, cancellationToken);
             file.MarkDeleted(time.GetUtcNow());
@@ -211,6 +227,27 @@ internal static class FileEndpoints
         // Blob soft delete (7 days, configured on the storage account) keeps the content recoverable.
         await storage.DeleteAsync(file.BlobKey, cancellationToken);
         return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// Deletes the content of deleted files. Storage soft delete (7 days) keeps it recoverable; a failure
+    /// here only leaves an orphaned blob, so it never fails the request.
+    /// </summary>
+    internal static async Task DeleteBlobsAsync(IFileStorage storage, IEnumerable<OfferFile> files, CancellationToken cancellationToken)
+    {
+        foreach (var file in files)
+        {
+            try
+            {
+                await storage.DeleteAsync(file.BlobKey, CancellationToken.None);
+            }
+            catch (Azure.RequestFailedException)
+            {
+                // Best effort; see summary.
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+        }
     }
 
     internal static FileResponse ToResponse(OfferFile f) => new(

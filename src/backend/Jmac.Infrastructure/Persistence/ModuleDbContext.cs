@@ -30,7 +30,6 @@ public abstract class ModuleDbContext(DbContextOptions options, ICurrentUser cur
         ArgumentNullException.ThrowIfNull(modelBuilder);
 
         modelBuilder.HasDefaultSchema(Schema);
-        modelBuilder.ApplyConfigurationsFromAssembly(GetType().Assembly);
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(type => type.BaseType is null))
         {
