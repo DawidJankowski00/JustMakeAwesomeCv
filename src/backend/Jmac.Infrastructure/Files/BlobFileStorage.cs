@@ -59,6 +59,27 @@ public sealed class BlobFileStorage(BlobServiceClient service, TimeProvider time
     public async Task EnsureContainerAsync(CancellationToken cancellationToken) =>
         await Container.CreateIfNotExistsAsync(cancellationToken: cancellationToken);
 
+    /// <summary>
+    /// Lets browsers on the given origins upload and download with signed URLs (files go directly between
+    /// the browser and storage). Used for the local emulator; in Azure the rules come from Bicep.
+    /// </summary>
+    public async Task ConfigureCorsAsync(IReadOnlyList<string> origins, CancellationToken cancellationToken)
+    {
+        var properties = (await service.GetPropertiesAsync(cancellationToken)).Value;
+        properties.Cors =
+        [
+            new BlobCorsRule
+            {
+                AllowedOrigins = string.Join(',', origins),
+                AllowedMethods = "GET,HEAD,PUT,OPTIONS",
+                AllowedHeaders = "*",
+                ExposedHeaders = "*",
+                MaxAgeInSeconds = 3600,
+            },
+        ];
+        await service.SetPropertiesAsync(properties, cancellationToken);
+    }
+
     private async Task<SignedUrl> SignAsync(
         string key, BlobSasPermissions permissions, Action<BlobSasBuilder> configure, CancellationToken cancellationToken)
     {

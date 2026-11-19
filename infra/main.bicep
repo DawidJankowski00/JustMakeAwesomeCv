@@ -85,6 +85,7 @@ module storage 'modules/storage.bicep' = {
     compactPrefix: compactPrefix
     tags: tags
     apiPrincipalId: apiIdentity.properties.principalId
+    corsOrigins: [web.outputs.url]
   }
 }
 

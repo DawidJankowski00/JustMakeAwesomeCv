@@ -248,6 +248,18 @@ public sealed class OfferEndpointTests(ApiFactory factory)
         Assert.DoesNotContain(current.Folders, f => f.Name is "Take-home task" or "Solution");
     }
 
+    [Fact]
+    public async Task List_filters_by_work_mode()
+    {
+        var client = factory.CreateClientForNewUser();
+        await client.PostJsonAsync("/api/v1/offers", new CreateOfferRequest(null, "Remote role", "Acme", WorkMode: WorkMode.Remote));
+        await client.PostJsonAsync("/api/v1/offers", new CreateOfferRequest(null, "Office role", "Acme", WorkMode: WorkMode.OnSite));
+
+        var remote = await client.GetJsonAsync<Page<OfferSummary>>("/api/v1/offers?workMode=Remote");
+
+        Assert.Equal(["Remote role"], remote.Items.Select(o => o.Title));
+    }
+
     private static CreateOfferRequest NewOffer(string? url, string title = ".NET Developer", string company = "Acme", string? notes = null) =>
         new(url, title, company, Location: "Gdańsk", WorkMode: WorkMode.Hybrid, SalaryMin: 12_000, SalaryMax: 18_000,
             SalaryCurrency: "PLN", SalaryPeriod: SalaryPeriod.Month, DescriptionText: "We build things.", Notes: notes);
