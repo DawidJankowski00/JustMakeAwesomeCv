@@ -39,6 +39,11 @@ export function parseCvDocument(json: string, fallbackLang: Language): ParseResu
     return { ok: false, error: 'invalid_json' };
   }
 
+  return parseCvData(data, fallbackLang);
+}
+
+/** Validates already parsed CV data (e.g. the content of a CV stored in the cloud). */
+export function parseCvData(data: unknown, fallbackLang: Language): ParseResult {
   const parsed = cvDocumentSchema.safeParse(data);
   if (!parsed.success) {
     return { ok: false, error: 'invalid_structure' };

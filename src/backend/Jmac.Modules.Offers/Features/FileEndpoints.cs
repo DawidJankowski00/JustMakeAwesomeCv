@@ -71,16 +71,19 @@ internal static class FileEndpoints
     public static RouteGroupBuilder MapFileEndpoints(this RouteGroupBuilder api)
     {
         var offerFiles = api.MapGroup("/offers/{offerId:guid}/files").WithTags("Offer files").RequireAuthorization();
-        offerFiles.MapGet("/", ListAsync).WithName("ListOfferFiles");
+        offerFiles.MapGet("/", ListAsync).WithName("ListOfferFiles").Produces<List<FileResponse>>().ProducesProblem(StatusCodes.Status404NotFound);
         offerFiles.MapPost("/upload-url", RequestUploadAsync).WithName("RequestFileUpload").Validate<RequestUploadRequest>().Idempotent()
+            .Produces<UploadUrlResponse>().ProducesProblem(StatusCodes.Status404NotFound)
             .WithSummary("Registers a file and returns a 5-minute URL for uploading it directly to storage.");
 
         var files = api.MapGroup("/files").WithTags("Offer files").RequireAuthorization();
-        files.MapPost("/{id:guid}/confirm", ConfirmAsync).WithName("ConfirmFileUpload")
+        files.MapPost("/{id:guid}/confirm", ConfirmAsync).WithName("ConfirmFileUpload").Produces<FileResponse>().ProducesProblem(StatusCodes.Status404NotFound)
             .WithSummary("Verifies the uploaded content (size and file signature) and makes the file available.");
-        files.MapGet("/{id:guid}/download-url", GetDownloadUrlAsync).WithName("GetFileDownloadUrl");
-        files.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateFile").Validate<UpdateFileRequest>().Idempotent();
-        files.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteFile").Idempotent();
+        files.MapGet("/{id:guid}/download-url", GetDownloadUrlAsync).WithName("GetFileDownloadUrl").Produces<DownloadUrlResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        files.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateFile").Validate<UpdateFileRequest>().Idempotent()
+            .Produces<FileResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        files.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteFile").Idempotent()
+            .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
 
         return api;
     }

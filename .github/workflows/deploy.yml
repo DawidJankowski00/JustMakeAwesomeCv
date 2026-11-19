@@ -93,6 +93,11 @@ jobs:
           echo "swa_name=$(jq -r .staticWebAppName.value outputs.json)" >> "$GITHUB_OUTPUT"
 
       - name: Build web app
+        env:
+          VITE_API_URL: ${{ steps.infra.outputs.api_url }}
+          VITE_AUTH_CLIENT_ID: ${{ vars.AUTH_WEB_CLIENT_ID }}
+          VITE_AUTH_AUTHORITY: ${{ vars.AUTH_AUTHORITY }}
+          VITE_AUTH_SCOPES: ${{ vars.AUTH_WEB_SCOPES }}
         run: |
           pnpm install --frozen-lockfile
           pnpm turbo run build --filter @jmac/web

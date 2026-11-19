@@ -2,7 +2,7 @@ import { createTranslator, exampleData, pageWord } from '@jmac/cv-engine';
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../store';
-import { CvFrame, type CvFrameHandle, type PageLayoutInfo } from './CvFrame';
+import { CvFrame, type CvFrameHandle, type PageLayoutInfo } from '../../../cv-frame/CvFrame';
 
 interface PreviewPaneProps {
   /** Print as soon as the user's CV is laid out (the pane was hidden when printing was asked for). */

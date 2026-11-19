@@ -16,7 +16,7 @@ A platform for software developers looking for a job: a CV generator (successor 
 
 ## Status
 
-Early development: API with the core data model, and the guest-mode CV editor (41 templates, live A4 preview, PDF via print, JSON import/export, works offline).
+Early development: API with the core data model; the guest-mode CV editor (41 templates, live A4 preview, PDF via print, JSON import/export, works offline); signed-in CVs in the cloud (version history, main PL/EN CVs, moving guest CVs to the account).
 
 ## Development
 
@@ -27,7 +27,7 @@ pnpm install
 dotnet run --project src/backend/Jmac.AppHost
 ```
 
-The Aspire AppHost starts SQL Server 2025, the API and the web app, and opens the Aspire dashboard.
+The Aspire AppHost starts SQL Server 2025, Azurite, the API and the web app, and opens the Aspire dashboard. Locally the API runs in the Development environment, where the web app offers a **development sign-in** (any e-mail address, no identity provider needed); deployed builds sign in through Microsoft Entra External ID.
 
 | Task | Command |
 |---|---|
@@ -36,6 +36,8 @@ The Aspire AppHost starts SQL Server 2025, the API and the web app, and opens th
 | .NET formatting | `dotnet format JustMakeAwsomeCv.slnx` |
 | Web typecheck, lint, tests, build | `pnpm turbo run typecheck lint test build` |
 | Browser tests: editor E2E, accessibility, visual regression (uses the installed Chrome) | `pnpm --filter @jmac/web test:e2e` |
+| Signed-in browser tests against a running API (Development environment) | `E2E_API_URL=http://localhost:5180 pnpm --filter @jmac/web test:e2e account` |
+| Regenerate the API client after changing endpoints | `dotnet build src/backend/Jmac.Api` (writes `packages/api-client/openapi.json`), then `pnpm --filter @jmac/api-client build` |
 | Web formatting | `pnpm format` |
 
 ## Repository layout
@@ -44,6 +46,7 @@ The Aspire AppHost starts SQL Server 2025, the API and the web app, and opens th
 |---|---|
 | `apps/web` | React SPA (Vite, TanStack Router, Zustand, i18next, PWA) |
 | `packages/cv-engine` | CV data model (CVMaker JSON schema), 41 templates and A4 pagination shared by the editor and the PDF renderer |
+| `packages/api-client` | Typed API client generated from the API's OpenAPI document |
 | `src/backend` | API (`Jmac.Api`), shared kernel, infrastructure, Aspire service defaults and AppHost |
 | `tests` | Unit, architecture and integration tests (xUnit v3, Testcontainers) |
 | `infra` | Bicep templates for Azure |

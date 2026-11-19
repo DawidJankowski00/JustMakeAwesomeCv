@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { frameDocument } from '../../../cv-frame/frameDocument';
+import { frameDocument } from './frameDocument';
 
 export interface PageLayoutInfo {
   count: number;

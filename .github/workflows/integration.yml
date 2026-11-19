@@ -48,3 +48,68 @@ jobs:
         with:
           name: integration-test-results
           path: test-results
+
+  account-e2e:
+    name: Signed-in browser tests (API, SQL Server, Azurite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # A throwaway password for the throwaway database container.
+      - name: Start SQL Server and Azurite
+        run: |
+          password="Ci-$(openssl rand -hex 12)!"
+          echo "::add-mask::$password"
+          echo "SA_PASSWORD=$password" >> "$GITHUB_ENV"
+          docker run -d --name sql -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$password" -p 1433:1433 mcr.microsoft.com/mssql/server:2025-latest
+          docker run -d --name azurite -p 10000:10000 mcr.microsoft.com/azure-storage/azurite:latest azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
+          for i in $(seq 1 60); do
+            docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$password" -Q "SELECT 1" > /dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          echo "SQL Server did not start" && docker logs sql && exit 1
+
+      - name: Start the API (Development environment, development sign-in)
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ConnectionStrings__blobs: UseDevelopmentStorage=true
+        run: |
+          export ConnectionStrings__jmacdb="Server=localhost,1433;Database=jmacdb;User Id=sa;Password=$SA_PASSWORD;TrustServerCertificate=true"
+          dotnet build src/backend/Jmac.Api/Jmac.Api.csproj --configuration Release
+          nohup dotnet run --project src/backend/Jmac.Api --configuration Release --no-build --no-launch-profile --urls http://localhost:5080 > api.log 2>&1 &
+          for i in $(seq 1 90); do
+            curl -sf http://localhost:5080/health/live > /dev/null && exit 0
+            sleep 2
+          done
+          cat api.log && exit 1
+
+      - name: Run the signed-in Playwright tests (installed Chrome)
+        working-directory: apps/web
+        env:
+          E2E_API_URL: http://localhost:5080
+        run: pnpm exec playwright test account
+
+      - name: Upload report and API log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: account-e2e
+          path: |
+            api.log
+            apps/web/playwright-report
+            apps/web/test-results

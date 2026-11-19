@@ -53,17 +53,21 @@ internal static class CvEndpoints
     {
         var cvs = api.MapGroup("/cvs").WithTags("CVs").RequireAuthorization();
 
-        cvs.MapGet("/", ListAsync).WithName("ListCvs");
+        cvs.MapGet("/", ListAsync).WithName("ListCvs").Produces<List<CvSummary>>();
         cvs.MapPost("/", CreateAsync).WithName("CreateCv").Validate<CreateCvRequest>().Idempotent()
+            .Produces<CvResponse>(StatusCodes.Status201Created)
             .WithSummary("Creates a CV from CVMaker JSON (also used to import old CVMaker files).");
-        cvs.MapGet("/{id:guid}", GetAsync).WithName("GetCv");
+        cvs.MapGet("/{id:guid}", GetAsync).WithName("GetCv").Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound);
         cvs.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateCv").Validate<UpdateCvRequest>().Idempotent()
+            .Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .WithSummary("Saves new content as a new version. Send If-Match with the ETag to avoid overwriting newer changes.");
-        cvs.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteCv");
-        cvs.MapGet("/{id:guid}/versions", ListVersionsAsync).WithName("ListCvVersions");
-        cvs.MapGet("/{id:guid}/versions/{versionNo:int}", GetVersionAsync).WithName("GetCvVersion");
-        cvs.MapPost("/{id:guid}/versions/{versionNo:int}/restore", RestoreAsync).WithName("RestoreCvVersion");
+        cvs.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteCv").Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
+        cvs.MapGet("/{id:guid}/versions", ListVersionsAsync).WithName("ListCvVersions").Produces<List<CvVersionSummary>>().ProducesProblem(StatusCodes.Status404NotFound);
+        cvs.MapGet("/{id:guid}/versions/{versionNo:int}", GetVersionAsync).WithName("GetCvVersion").Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        cvs.MapPost("/{id:guid}/versions/{versionNo:int}/restore", RestoreAsync).WithName("RestoreCvVersion")
+            .Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound);
         cvs.MapPut("/masters/{language}", SetMasterAsync).WithName("SetMasterCv")
+            .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .WithSummary("Makes the CV the main CV for the language (pl or en).");
 
         return api;

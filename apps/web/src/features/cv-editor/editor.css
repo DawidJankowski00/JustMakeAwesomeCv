@@ -136,6 +136,32 @@
     border-color: color-mix(in srgb, var(--primary) 40%, white);
   }
 
+  /* ---------- CV of the account: name, save state ---------- */
+  .cloud-name {
+    min-width: 0;
+    width: 220px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: #fff;
+  }
+  .cloud-name:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .cloud-status {
+    align-self: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+
   .badge {
     display: inline-grid;
     place-items: center;

@@ -1,0 +1,296 @@
+import type { Schemas } from '@jmac/api-client';
+import { http, HttpResponse, type JsonBodyType } from 'msw';
+
+type CvResponse = Schemas['CvResponse'];
+type CvVersionAuthor = Schemas['CvVersionAuthor'];
+
+interface Version {
+  id: string;
+  versionNo: number;
+  createdBy: CvVersionAuthor;
+  changeNote: string | null;
+  createdAt: string;
+  content: unknown;
+}
+
+interface StoredCv {
+  id: string;
+  name: string;
+  isMaster: boolean;
+  rowVersion: number;
+  updatedAt: string;
+  versions: Version[];
+}
+
+const problem = (status: number, code: string) =>
+  HttpResponse.json(
+    { status, title: code, code },
+    {
+      status,
+      headers: { 'Content-Type': 'application/problem+json' },
+    },
+  );
+
+const settingsOf = (content: unknown) => {
+  const settings =
+    typeof content === 'object' && content !== null && 'settings' in content
+      ? (content.settings as Record<string, unknown>)
+      : {};
+  return {
+    language: settings.lang === 'pl' ? 'pl' : 'en',
+    templateId: typeof settings.template === 'string' ? settings.template : 'awesome',
+  };
+};
+
+/**
+ * In-memory fake of the CV endpoints of the API (same paths, ETags, If-Match, idempotency keys and
+ * Problem Details codes), for screen tests with MSW.
+ */
+export class FakeCvApi {
+  readonly cvs = new Map<string, StoredCv>();
+  readonly requests: { method: string; path: string; headers: Headers; body: unknown }[] = [];
+  /** Like the API: a key replays its first response, but only for the same request body. */
+  private readonly idempotent = new Map<
+    string,
+    { request: string; status: number; body: JsonBodyType }
+  >();
+  private nextId = 1;
+  private clock = Date.parse('2026-11-01T10:00:00Z');
+
+  /** Adds a CV with one version per given content (the last one is current). */
+  seed(name: string, ...contents: unknown[]): StoredCv {
+    const cv: StoredCv = {
+      id: `cv-${String(this.nextId++)}`,
+      name,
+      isMaster: false,
+      rowVersion: 1,
+      updatedAt: this.now(),
+      versions: [],
+    };
+    for (const content of contents) {
+      this.addVersion(cv, content, 'User', null);
+    }
+
+    this.cvs.set(cv.id, cv);
+    return cv;
+  }
+
+  /** Simulates a save from another device. */
+  changeElsewhere(id: string, content: unknown): void {
+    const cv = this.cvs.get(id);
+    if (cv) {
+      this.addVersion(cv, content, 'User', null);
+    }
+  }
+
+  current(id: string): Version | undefined {
+    return this.cvs.get(id)?.versions.at(-1);
+  }
+
+  private now(): string {
+    this.clock += 60_000;
+    return new Date(this.clock).toISOString();
+  }
+
+  private addVersion(cv: StoredCv, content: unknown, by: CvVersionAuthor, note: string | null) {
+    const versionNo = (cv.versions.at(-1)?.versionNo ?? 0) + 1;
+    cv.versions.push({
+      id: `${cv.id}-v${String(versionNo)}`,
+      versionNo,
+      createdBy: by,
+      changeNote: note,
+      createdAt: this.now(),
+      content: structuredClone(content),
+    });
+    cv.rowVersion++;
+    cv.updatedAt = this.now();
+  }
+
+  private etag(cv: StoredCv) {
+    return `"${cv.rowVersion.toString(16).padStart(16, '0')}"`;
+  }
+
+  private response(cv: StoredCv, version: Version | undefined = cv.versions.at(-1)): CvResponse {
+    const content = version?.content ?? {};
+    return {
+      id: cv.id,
+      name: cv.name,
+      ...settingsOf(content),
+      isMaster: cv.isMaster,
+      versionNo: version?.versionNo ?? 0,
+      versionId: version?.id ?? null,
+      sourceOfferId: null,
+      updatedAt: cv.updatedAt,
+      content,
+    };
+  }
+
+  private withETag(cv: StoredCv, body: JsonBodyType, status = 200) {
+    return HttpResponse.json(body, { status, headers: { ETag: this.etag(cv) } });
+  }
+
+  private async record(request: Request) {
+    const body: unknown =
+      request.method === 'GET' || request.method === 'DELETE'
+        ? undefined
+        : await request
+            .clone()
+            .json()
+            .catch(() => undefined);
+    this.requests.push({
+      method: request.method,
+      path: new URL(request.url).pathname,
+      headers: request.headers,
+      body,
+    });
+    return body;
+  }
+
+  handlers() {
+    const base = '*/api/v1/cvs';
+    return [
+      http.get(base, async ({ request }) => {
+        await this.record(request);
+        const list = [...this.cvs.values()]
+          .sort(
+            (a, b) =>
+              Number(b.isMaster) - Number(a.isMaster) || b.updatedAt.localeCompare(a.updatedAt),
+          )
+          .map((cv) => {
+            const {
+              id,
+              name,
+              language,
+              templateId,
+              isMaster,
+              versionNo,
+              sourceOfferId,
+              updatedAt,
+            } = this.response(cv);
+            return {
+              id,
+              name,
+              language,
+              templateId,
+              isMaster,
+              currentVersionNo: versionNo,
+              sourceOfferId,
+              updatedAt,
+            };
+          });
+        return HttpResponse.json(list);
+      }),
+
+      http.post(base, async ({ request }) => {
+        const body = (await this.record(request)) as { name: string; content: unknown };
+        const key = request.headers.get('Idempotency-Key') ?? '';
+        const replay = this.idempotent.get(key);
+        if (replay) {
+          return replay.request === JSON.stringify(body)
+            ? HttpResponse.json(replay.body, { status: replay.status })
+            : problem(422, 'idempotency_key_reused');
+        }
+
+        const cv = this.seed(body.name, body.content);
+        const created = this.response(cv);
+        this.idempotent.set(key, { request: JSON.stringify(body), status: 201, body: created });
+        return this.withETag(cv, created, 201);
+      }),
+
+      http.get(`${base}/:id`, async ({ request, params }) => {
+        await this.record(request);
+        const cv = this.cvs.get(String(params.id));
+        return cv ? this.withETag(cv, this.response(cv)) : problem(404, 'cv_not_found');
+      }),
+
+      http.put(`${base}/:id`, async ({ request, params }) => {
+        const body = (await this.record(request)) as { name: string | null; content: unknown };
+        const cv = this.cvs.get(String(params.id));
+        if (!cv) {
+          return problem(404, 'cv_not_found');
+        }
+
+        const ifMatch = request.headers.get('If-Match');
+        if (ifMatch && ifMatch !== this.etag(cv)) {
+          return problem(412, 'precondition_failed');
+        }
+
+        cv.name = body.name ?? cv.name;
+        this.addVersion(cv, body.content, 'User', null);
+        return this.withETag(cv, this.response(cv));
+      }),
+
+      http.delete(`${base}/:id`, async ({ request, params }) => {
+        await this.record(request);
+        return this.cvs.delete(String(params.id))
+          ? new HttpResponse(null, { status: 204 })
+          : problem(404, 'cv_not_found');
+      }),
+
+      http.get(`${base}/:id/versions`, async ({ request, params }) => {
+        await this.record(request);
+        const cv = this.cvs.get(String(params.id));
+        if (!cv) {
+          return problem(404, 'cv_not_found');
+        }
+
+        return HttpResponse.json(
+          [...cv.versions].reverse().map(({ id, versionNo, createdBy, changeNote, createdAt }) => ({
+            id,
+            versionNo,
+            createdBy,
+            changeNote,
+            createdAt,
+          })),
+        );
+      }),
+
+      http.get(`${base}/:id/versions/:no`, async ({ request, params }) => {
+        await this.record(request);
+        const cv = this.cvs.get(String(params.id));
+        const version = cv?.versions.find((v) => v.versionNo === Number(params.no));
+        return cv && version
+          ? HttpResponse.json(this.response(cv, version))
+          : problem(404, 'cv_not_found');
+      }),
+
+      http.post(`${base}/:id/versions/:no/restore`, async ({ request, params }) => {
+        await this.record(request);
+        const cv = this.cvs.get(String(params.id));
+        const version = cv?.versions.find((v) => v.versionNo === Number(params.no));
+        if (!cv || !version) {
+          return problem(404, 'cv_not_found');
+        }
+
+        this.addVersion(
+          cv,
+          version.content,
+          'Restore',
+          `Restored version ${String(version.versionNo)}`,
+        );
+        return this.withETag(cv, this.response(cv));
+      }),
+
+      http.put(`${base}/masters/:language`, async ({ request, params }) => {
+        const body = (await this.record(request)) as { cvId: string };
+        const cv = this.cvs.get(body.cvId);
+        if (!cv) {
+          return problem(404, 'cv_not_found');
+        }
+
+        const language = String(params.language);
+        if (this.response(cv).language !== language) {
+          return problem(400, 'cv_master_language');
+        }
+
+        for (const other of this.cvs.values()) {
+          if (this.response(other).language === language) {
+            other.isMaster = other.id === cv.id;
+          }
+        }
+
+        return new HttpResponse(null, { status: 204 });
+      }),
+    ];
+  }
+}

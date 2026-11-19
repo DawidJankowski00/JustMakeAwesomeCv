@@ -21,7 +21,7 @@ If a service is not available in the region, use `westeurope`.
 
 1. In the Entra admin center create an **external tenant** (free up to 50,000 monthly active users).
 2. In that tenant register the **API** app: expose an API with the Application ID URI `api://jmac` and scopes `cv.readwrite`, `offers.readwrite`, `files.readwrite`, `ai.use`.
-3. Register the **web** app as a single-page application with redirect URIs `http://localhost:5173` and the Static Web Apps URL (known after the first deployment); grant it the API scopes.
+3. Register the **web** app as a single-page application with redirect URIs `http://localhost:5173/signin` and `<Static Web Apps URL>/signin` (known after the first deployment); grant it the API scopes.
 4. Add the Google and Microsoft identity providers and the e-mail one-time passcode sign-in method to a user flow.
 5. Note the authority: `https://<tenant-subdomain>.ciamlogin.com/<tenant-id>/v2.0`.
 
@@ -60,6 +60,8 @@ gh variable set SQL_ADMIN_LOGIN --body <your user principal name>
 gh variable set SQL_ADMIN_OBJECT_ID --body "$(az ad signed-in-user show --query id -o tsv)"
 gh variable set AUTH_AUTHORITY --body "https://<tenant-subdomain>.ciamlogin.com/<tenant-id>/v2.0"
 gh variable set AUTH_AUDIENCE --body api://jmac
+gh variable set AUTH_WEB_CLIENT_ID --body <client ID of the web app registration>
+gh variable set AUTH_WEB_SCOPES --body "api://jmac/cv.readwrite api://jmac/offers.readwrite api://jmac/files.readwrite"
 gh variable set BUDGET_CONTACT_EMAIL --body <e-mail for cost alerts>
 gh variable set BUDGET_START_DATE --body 2026-12-01
 gh secret set GHCR_PULL_TOKEN

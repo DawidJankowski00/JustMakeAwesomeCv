@@ -5,6 +5,9 @@ const port = String(5199);
 /**
  * Browser tests. Locally the installed Chrome is used (no browser download); in CI set
  * PLAYWRIGHT_CHANNEL=chromium after `playwright install chromium`.
+ *
+ * E2E_API_URL (e.g. http://localhost:5080) points the dev server's /api proxy at a running API and
+ * enables the signed-in tests in e2e/account.spec.ts.
  */
 export default defineConfig({
   testDir: './e2e',
@@ -28,5 +31,9 @@ export default defineConfig({
     url: `http://localhost:${port}/render.html`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    env: {
+      ...(process.env as Record<string, string>),
+      ...(process.env.E2E_API_URL ? { services__api__http__0: process.env.E2E_API_URL } : {}),
+    },
   },
 });

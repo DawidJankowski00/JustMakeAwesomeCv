@@ -55,11 +55,14 @@ internal static class FolderEndpoints
     public static RouteGroupBuilder MapFolderEndpoints(this RouteGroupBuilder api)
     {
         var offers = api.MapGroup("/offers/{offerId:guid}/folders").WithTags("Offer files").RequireAuthorization();
-        offers.MapPost("/", CreateAsync).WithName("CreateFolder").Validate<CreateFolderRequest>().Idempotent();
+        offers.MapPost("/", CreateAsync).WithName("CreateFolder").Validate<CreateFolderRequest>().Idempotent()
+            .Produces<FolderResponse>(StatusCodes.Status201Created).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
         var folders = api.MapGroup("/folders").WithTags("Offer files").RequireAuthorization();
-        folders.MapPut("/{id:guid}", RenameAsync).WithName("RenameFolder").Validate<RenameFolderRequest>().Idempotent();
-        folders.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteFolder").Idempotent();
+        folders.MapPut("/{id:guid}", RenameAsync).WithName("RenameFolder").Validate<RenameFolderRequest>().Idempotent()
+            .Produces<FolderResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        folders.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteFolder").Idempotent()
+            .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
 
         return api;
     }
