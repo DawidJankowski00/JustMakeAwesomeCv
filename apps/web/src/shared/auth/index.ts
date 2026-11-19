@@ -1,0 +1,104 @@
+import { create } from 'zustand';
+import { apiUrl } from '../config';
+import { createDevAuth } from './devAuth';
+import { createMsalAuth } from './msalAuth';
+import type { AuthService, AuthUser, DevSignInInput } from './types';
+
+export type { AuthService, AuthUser, DevSignInInput };
+
+/** Picks the sign-in method from the build configuration; null when accounts are not available. */
+export function createAuthService(env: ImportMetaEnv = import.meta.env): AuthService | null {
+  if (env.VITE_AUTH_CLIENT_ID && env.VITE_AUTH_AUTHORITY) {
+    return createMsalAuth({
+      clientId: env.VITE_AUTH_CLIENT_ID,
+      authority: env.VITE_AUTH_AUTHORITY,
+      scopes: (env.VITE_AUTH_SCOPES ?? '').split(/\s+/).filter(Boolean),
+    });
+  }
+
+  return env.DEV || env.VITE_DEV_SIGN_IN === 'true' ? createDevAuth(apiUrl) : null;
+}
+
+export type AuthStatus = 'loading' | 'signedOut' | 'signedIn' | 'unavailable';
+
+interface AuthState {
+  status: AuthStatus;
+  user: AuthUser | null;
+  service: AuthService | null;
+  /** True when the API rejected the token, so the sign-in page can explain why it is shown. */
+  expired: boolean;
+  init: () => Promise<void>;
+  signIn: (returnTo: string, dev?: DevSignInInput) => Promise<void>;
+  signOut: () => Promise<void>;
+  getToken: () => Promise<string | null>;
+  /** The API answered 401: the session is over. */
+  expire: () => void;
+}
+
+let ready: Promise<void> | undefined;
+
+export const useAuth = create<AuthState>()((setState, getState) => ({
+  status: 'loading',
+  user: null,
+  service: null,
+  expired: false,
+
+  init: () =>
+    (ready ??= (async () => {
+      const service = getState().service ?? createAuthService();
+      if (!service) {
+        setState({ status: 'unavailable', service: null });
+        return;
+      }
+
+      try {
+        const user = await service.restore();
+        setState({ service, user, status: user ? 'signedIn' : 'signedOut' });
+      } catch {
+        setState({ service, user: null, status: 'signedOut' });
+      }
+    })()),
+
+  signIn: async (returnTo, dev) => {
+    const { service } = getState();
+    if (!service) {
+      return;
+    }
+
+    const user = await service.signIn({ returnTo, ...(dev ? { dev } : {}) });
+    if (user) {
+      setState({ user, status: 'signedIn', expired: false });
+    }
+  },
+
+  signOut: async () => {
+    const { service } = getState();
+    setState({ user: null, status: 'signedOut', expired: false });
+    await service?.signOut();
+  },
+
+  getToken: async () => (await getState().service?.getToken()) ?? null,
+
+  expire: () => {
+    const { service, status } = getState();
+    if (status !== 'signedIn') {
+      return;
+    }
+
+    service?.forget();
+    if (service?.kind === 'development') {
+      setState({ user: null, status: 'signedOut', expired: true });
+    }
+  },
+}));
+
+/** Resolves once the stored session has been restored (used by route guards). */
+export function authReady(): Promise<void> {
+  return useAuth.getState().init();
+}
+
+/** Replaces the sign-in method and resets the session (tests). */
+export function resetAuth(service: AuthService | null = null): void {
+  ready = undefined;
+  useAuth.setState({ status: 'loading', user: null, service, expired: false });
+}

@@ -1,0 +1,176 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, useParams } from '@tanstack/react-router';
+import { useCallback, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { errorKey } from '../../shared/api';
+import { useCloudEditor } from './cloudStore';
+import { EditorPage } from './EditorPage';
+import { useEditorStore } from './store';
+
+/**
+ * Editor of a CV stored in the account. A save that meets newer changes made elsewhere (412) lets the
+ * user keep theirs as a new version or load the latest.
+ */
+export function CloudEditorPage({ cvId }: { cvId: string }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  // Until this CV is opened, the store may still describe the previously opened one.
+  const phase = useCloudEditor((s) => (s.cvId === cvId ? s.phase : 'loading'));
+  const error = useCloudEditor((s) => s.error);
+  const name = useCloudEditor((s) => s.name);
+  const dirty = useCloudEditor((s) => s.dirty);
+  const saving = useCloudEditor((s) => s.saving);
+  const conflict = useCloudEditor((s) => s.conflict);
+  const draftRestored = useCloudEditor((s) => s.draftRestored);
+  const { open, setName, syncDraft } = useCloudEditor.getState();
+
+  useEffect(() => {
+    void open(cvId);
+  }, [open, cvId]);
+
+  useEffect(() => {
+    if (draftRestored) {
+      useEditorStore.getState().showToast(t('cloud.draftRestored'));
+    }
+  }, [draftRestored, t]);
+
+  // Unsaved changes are checked and kept as a draft shortly after each edit (the CV may hold a photo).
+  useEffect(() => {
+    if (phase !== 'ready') {
+      return;
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void syncDraft(), 300);
+    };
+    const unsubscribe = useEditorStore.subscribe((state, previous) => {
+      if (state.cv !== previous.cv && state.source === `cloud:${cvId}`) {
+        useCloudEditor.setState({ dirty: true });
+        schedule();
+      }
+    });
+    const unsubscribeName = useCloudEditor.subscribe((state, previous) => {
+      if (state.name !== previous.name) {
+        schedule();
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+      unsubscribeName();
+      void syncDraft();
+    };
+  }, [phase, cvId, syncDraft]);
+
+  const save = useCallback(
+    async (overwrite = false) => {
+      const result = await useCloudEditor
+        .getState()
+        .save({ overwrite, fallbackName: t('cvs.newName') });
+      const { showToast } = useEditorStore.getState();
+      if (result.ok) {
+        showToast(t('cloud.savedVersion', { n: result.versionNo }));
+        void client.invalidateQueries({ queryKey: ['cvs'] });
+      } else if (!result.conflict && result.error !== null) {
+        showToast(t(errorKey(result.error), { defaultValue: t('error.unknown') }));
+      }
+    },
+    [client, t],
+  );
+
+  if (phase === 'failed') {
+    return (
+      <div className="min-h-screen bg-slate-50 px-4 py-16 text-slate-900">
+        <main className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-8">
+          <h1 className="text-xl font-semibold">{t('cloud.loadFailed')}</h1>
+          <p role="alert" className="mt-2 text-slate-700">
+            {t(errorKey(error), { defaultValue: t('error.unknown') })}
+          </p>
+          <div className="mt-6 flex gap-3">
+            <button
+              type="button"
+              className="rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-100"
+              onClick={() => void open(cvId)}
+            >
+              {t('cvs.retry')}
+            </button>
+            <Link to="/cvs" className="rounded-md px-3 py-1.5 text-blue-700 underline">
+              {t('cloud.back')}
+            </Link>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (phase === 'loading') {
+    return <div className="cvmaker" aria-busy="true" />;
+  }
+
+  const status = saving ? t('cloud.saving') : dirty ? t('cloud.unsaved') : t('cloud.saved');
+
+  return (
+    <>
+      <EditorPage
+        cloud={{
+          onSave: () => void save(),
+          toolbar: (
+            <>
+              <Link to="/cvs" className="btn ghost">
+                ← {t('cloud.back')}
+              </Link>
+              <input
+                className="cloud-name"
+                aria-label={t('cloud.name')}
+                value={name}
+                maxLength={200}
+                onChange={(event) => {
+                  setName(event.target.value);
+                }}
+              />
+              <span className="cloud-status" role="status">
+                {status}
+              </span>
+              <button type="button" className="btn" disabled={saving} onClick={() => void save()}>
+                {t('cloud.save')}
+              </button>
+            </>
+          ),
+        }}
+      />
+      {conflict && (
+        <div
+          role="alertdialog"
+          aria-labelledby="conflict-text"
+          className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-2xl rounded-xl border border-amber-300 bg-amber-50 p-4 text-slate-900 shadow-lg"
+        >
+          <p id="conflict-text">{t('cloud.conflict')}</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <button
+              type="button"
+              className="rounded-md bg-blue-700 px-3 py-1.5 font-semibold text-white hover:bg-blue-800"
+              onClick={() => void save(true)}
+            >
+              {t('cloud.conflictOverwrite')}
+            </button>
+            <button
+              type="button"
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 hover:bg-slate-100"
+              onClick={() => void open(cvId, { useDraft: false })}
+            >
+              {t('cloud.conflictReload')}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Route component of /editor/$cvId: a new instance per CV, so switching CVs starts clean. */
+export function CloudEditorRoute() {
+  const { cvId } = useParams({ strict: false });
+  return cvId ? <CloudEditorPage key={cvId} cvId={cvId} /> : null;
+}

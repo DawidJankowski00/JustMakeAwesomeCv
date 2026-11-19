@@ -10,9 +10,10 @@ import {
   type Language,
 } from '@jmac/cv-engine';
 import { Link } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CvFrameHandle } from './components/CvFrame';
+import type { CvFrameHandle } from '../../cv-frame/CvFrame';
+import { useAuth } from '../../shared/auth';
 import { ListSection } from './components/ListSection';
 import { LayoutCard } from './components/LayoutCard';
 import { PersonalCard } from './components/PersonalCard';
@@ -55,11 +56,24 @@ function download(fileName: string, content: string) {
   }, 1000);
 }
 
-/** Guest-mode CV editor: everything stays in this browser (successor of CVMaker). */
-export function EditorPage() {
+/** Controls of a CV stored in the account, shown in place of the browser-only save actions. */
+export interface CloudControls {
+  toolbar: ReactNode;
+  /** Ctrl+S */
+  onSave: () => void;
+}
+
+/**
+ * The CV editor (successor of CVMaker). In guest mode everything stays in this browser; with `cloud`
+ * the caller has loaded a CV of the account into the store and saves it.
+ */
+export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
   const { t, i18n } = useTranslation();
   const cv = useEditorStore((s) => s.cv);
   const hydrated = useEditorStore((s) => s.hydrated);
+  const source = useEditorStore((s) => s.source);
+  const authStatus = useAuth((s) => s.status);
+  const isCloud = cloud !== undefined;
   const savedCount = useEditorStore((s) => s.saved.length);
   const storageError = useEditorStore((s) => s.storageError);
   const { hydrate, updateSettings, replace, loadSample, clear, saveCurrent, showToast } =
@@ -71,13 +85,21 @@ export function EditorPage() {
   const lang = cv.settings.lang;
 
   useEffect(() => {
+    if (isCloud) {
+      return;
+    }
+
     const stop = startPersistence();
-    if (!useEditorStore.getState().hydrated) {
+    if (useEditorStore.getState().source !== 'guest') {
       void hydrate();
     }
 
     return stop;
-  }, [hydrate]);
+  }, [hydrate, isCloud]);
+
+  useEffect(() => {
+    void useAuth.getState().init();
+  }, []);
 
   useEffect(() => {
     void i18n.changeLanguage(lang);
@@ -103,12 +125,22 @@ export function EditorPage() {
     setPrintRequested(false);
   }, []);
 
-  // Ctrl+P prints the CV pages, not the editor.
+  const onSave = cloud?.onSave;
+
+  // Ctrl+P prints the CV pages, not the editor; Ctrl+S saves a CV of the account.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p') {
+      if (!(event.ctrlKey || event.metaKey)) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (key === 'p') {
         event.preventDefault();
         print();
+      } else if (key === 's' && onSave) {
+        event.preventDefault();
+        onSave();
       }
     };
 
@@ -116,7 +148,7 @@ export function EditorPage() {
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [print]);
+  }, [print, onSave]);
 
   const onImport = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -141,7 +173,7 @@ export function EditorPage() {
     }
   };
 
-  if (!hydrated) {
+  if (!hydrated || (!isCloud && source !== 'guest')) {
     return <div className="cvmaker" aria-busy="true" />;
   }
 
@@ -158,6 +190,17 @@ export function EditorPage() {
           </div>
         </Link>
         <div className="actions">
+          {!isCloud && authStatus === 'signedIn' && (
+            <Link to="/cvs" className="btn ghost">
+              {t('nav.cvs')}
+            </Link>
+          )}
+          {!isCloud && authStatus === 'signedOut' && (
+            <Link to="/signin" search={{ redirect: '/cvs' }} className="btn ghost">
+              {t('guest.signIn')}
+            </Link>
+          )}
+          {cloud?.toolbar}
           <div className="lang-switch" role="group" aria-label="Language">
             {(['en', 'pl'] as const).map((code) => (
               <button
@@ -173,33 +216,37 @@ export function EditorPage() {
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            className="btn ghost"
-            title={t('btn.saved.title')}
-            onClick={() => {
-              setSavedOpen(true);
-            }}
-          >
-            <span>{t('btn.saved')}</span>
-            {savedCount > 0 && <span className="badge">{savedCount}</span>}
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            title={t('btn.save.title')}
-            onClick={() => {
-              const name = window.prompt(t('saved.promptName'), defaultCvName(cv));
-              if (name === null) {
-                return;
-              }
+          {!isCloud && (
+            <>
+              <button
+                type="button"
+                className="btn ghost"
+                title={t('btn.saved.title')}
+                onClick={() => {
+                  setSavedOpen(true);
+                }}
+              >
+                <span>{t('btn.saved')}</span>
+                {savedCount > 0 && <span className="badge">{savedCount}</span>}
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                title={t('btn.save.title')}
+                onClick={() => {
+                  const name = window.prompt(t('saved.promptName'), defaultCvName(cv));
+                  if (name === null) {
+                    return;
+                  }
 
-              const entry = saveCurrent(name.trim() || defaultCvName(cv));
-              showToast(t('saved.toastSaved', { name: entry.name }));
-            }}
-          >
-            {t('btn.save')}
-          </button>
+                  const entry = saveCurrent(name.trim() || defaultCvName(cv));
+                  showToast(t('saved.toastSaved', { name: entry.name }));
+                }}
+              >
+                {t('btn.save')}
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="btn ghost"

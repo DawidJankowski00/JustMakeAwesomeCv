@@ -42,6 +42,9 @@ param identityId string
 param identityClientId string
 
 var useRegistry = !empty(registryUsername) && !empty(registryPassword)
+
+// The same origins for the app's own CORS policy (Cors:AllowedOrigins).
+var corsEnv = [for (origin, i) in allowedOrigins: { name: 'Cors__AllowedOrigins__${i}', value: origin }]
 var registryServer = split(image, '/')[0]
 
 // The placeholder image used before CI pushes the API listens on port 80 and has no health endpoints.
@@ -119,7 +122,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
               allowedOrigins: allowedOrigins
               allowedMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
               allowedHeaders: ['*']
-              exposeHeaders: ['ETag', 'Location']
+              exposeHeaders: ['ETag', 'Location', 'Retry-After']
               maxAge: 600
             }
       }
@@ -158,7 +161,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             cpu: json('0.25')
             memory: '0.5Gi'
           }
-          env: [
+          env: concat([
             { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
             { name: 'AZURE_CLIENT_ID', value: identityClientId }
             {
@@ -169,7 +172,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'Auth__Authority', value: authAuthority }
             { name: 'Auth__Audience', value: authAudience }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'appinsights-connection-string' }
-          ]
+          ], corsEnv)
           probes: probes
         }
       ]

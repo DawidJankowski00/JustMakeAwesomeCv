@@ -14,22 +14,13 @@ import {
 } from '@jmac/cv-engine';
 import { del, get, set } from 'idb-keyval';
 import { create } from 'zustand';
+import { GUEST_KEYS, normalizeSaved, readLegacy, type SavedCv } from '../../shared/guestStorage';
 
-/** A CV saved in this browser (guest mode). */
-export interface SavedCv {
-  id: string;
-  name: string;
-  updatedAt: number;
-  data: CvState;
-}
+export type { SavedCv };
+export const STORAGE_KEYS = GUEST_KEYS;
 
-export const STORAGE_KEYS = {
-  current: 'jmac:cv:current',
-  saved: 'jmac:cv:saved',
-  /** Keys of the original CVMaker, migrated once when the app runs on the same origin. */
-  legacyCurrent: 'cvmaker:v1',
-  legacySaved: 'cvmaker:saved:v1',
-} as const;
+/** What the editor shows: the guest CV in this browser or a CV of the account ("cloud:<id>"). */
+export type EditorSource = 'guest' | `cloud:${string}`;
 
 interface Toast {
   id: number;
@@ -40,9 +31,13 @@ interface EditorState {
   cv: CvState;
   saved: SavedCv[];
   hydrated: boolean;
+  source: EditorSource | null;
   toast: Toast | null;
   storageError: boolean;
+  /** Loads the guest CV and the saved list from this browser. */
   hydrate: () => Promise<void>;
+  /** Shows a CV from another source (a CV of the account). */
+  load: (source: EditorSource, cv: CvState) => void;
   /** Sets a form field by its path, e.g. "personal.fullName" or "extra.disability". */
   setPath: (path: FieldPath, value: string | boolean) => void;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -70,34 +65,6 @@ export type FieldPath =
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-function readLegacy(key: string): unknown {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as unknown) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function normalizeSaved(list: unknown): SavedCv[] {
-  if (!Array.isArray(list)) {
-    return [];
-  }
-
-  return list
-    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
-    .map((item) => {
-      const data = mergeState(emptyState(), item.data);
-      data.personal.photo = sanitizePhoto(data.personal.photo);
-      return {
-        id: typeof item.id === 'string' ? item.id : newId(),
-        name: typeof item.name === 'string' ? item.name : 'CV',
-        updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : Date.now(),
-        data,
-      };
-    });
-}
-
 /** Applies a mutation to a deep copy, so React sees a new object. */
 const mutate = (cv: CvState, change: (draft: CvState) => void): CvState => {
   const draft = cloneState(cv);
@@ -109,6 +76,7 @@ export const useEditorStore = create<EditorState>()((setState, getState) => ({
   cv: emptyState(detectLanguage(typeof navigator === 'undefined' ? undefined : navigator.language)),
   saved: [],
   hydrated: false,
+  source: null,
   toast: null,
   storageError: false,
 
@@ -125,10 +93,15 @@ export const useEditorStore = create<EditorState>()((setState, getState) => ({
     current ??= readLegacy(STORAGE_KEYS.legacyCurrent);
     saved ??= readLegacy(STORAGE_KEYS.legacySaved);
 
-    const base = getState().cv;
-    const cv = current === undefined ? base : mergeState(emptyState(base.settings.lang), current);
+    // Nothing stored: a fresh form in the language of the CV shown before (or the browser's).
+    const lang = getState().cv.settings.lang;
+    const cv = mergeState(emptyState(lang), current);
     cv.personal.photo = sanitizePhoto(cv.personal.photo);
-    setState({ cv, saved: normalizeSaved(saved), hydrated: true });
+    setState({ cv, saved: normalizeSaved(saved), hydrated: true, source: 'guest' });
+  },
+
+  load: (source, cv) => {
+    setState({ cv, hydrated: true, source });
   },
 
   setPath: (path, value) => {
@@ -279,7 +252,7 @@ export function startPersistence(delayMs = 250): () => void {
   };
 
   const unsubscribe = useEditorStore.subscribe((state, previous) => {
-    if (!state.hydrated) {
+    if (!state.hydrated || state.source !== 'guest') {
       return;
     }
 

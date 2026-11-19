@@ -159,7 +159,7 @@ test('Download PDF on a narrow screen shows the preview and prints it', async ({
     .toEqual(['Small_Screen_CV']);
 });
 
-for (const path of ['/', '/editor']) {
+for (const path of ['/', '/editor', '/signin']) {
   test(`${path} has no serious accessibility violations`, async ({ page }) => {
     await page.goto(path);
     await page.locator('main').waitFor();
