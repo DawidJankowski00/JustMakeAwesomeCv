@@ -7,6 +7,7 @@ import {
   emptyState,
   exampleData,
   fileBaseName,
+  hasContent,
   listTemplates,
   loadSample,
   mergeList,
@@ -68,6 +69,34 @@ describe('templates', () => {
     }
   });
 
+  it('never renders script links in any template', () => {
+    for (const { id } of listTemplates(t)) {
+      const data = emptyState('en');
+      data.settings.template = id;
+      data.personal.website = 'javascript:alert(1)';
+      data.personal.linkedin = 'JavaScript:alert(1)';
+      data.personal.github = ' javascript:alert(1)';
+      data.projects = [{ name: 'P', link: 'javascript:alert(1)' }];
+
+      const master = renderMaster(document, data, t);
+
+      for (const link of master.querySelectorAll('a')) {
+        expect(link.getAttribute('href')).toMatch(/^https?:\/\//);
+      }
+    }
+  });
+
+  it('uses only known fonts and hex accents in the rendered CSS', () => {
+    const data = emptyState('en');
+    data.settings.font = 'inter is-cont';
+    data.settings.accent = 'url(https://evil.example/x.png)';
+
+    const master = renderMaster(document, data, t);
+
+    expect(master.className).toBe('cv tpl-awesome font-inter');
+    expect(master.style.getPropertyValue('--accent')).toBe('#2f6fed');
+  });
+
   it('drops photos that are not image data URLs', () => {
     const data = emptyState('en');
     data.settings.template = 'awesome';
@@ -108,6 +137,48 @@ describe('model', () => {
     expect(merged.experience).toEqual([]);
     expect(merged.projects).toEqual([{ name: 'A' }]);
     expect((merged as unknown as Record<string, unknown>).custom).toBe(42);
+  });
+
+  it('replaces values of the wrong type with defaults', () => {
+    const merged = mergeState(emptyState('pl'), {
+      settings: {
+        accent: null,
+        font: 'inter is-cont',
+        template: 7,
+        fit: '5',
+        showExample: 'yes',
+        breaks: JSON.parse(
+          '{"skills": true, "summary": "yes", "__proto__": {"polluted": true}}',
+        ) as unknown,
+      },
+      personal: { fullName: null, title: 42, email: 'a@b.c' },
+      extra: { disability: 'yes', disabilityDegree: null, other: ['x'] },
+      summary: null,
+      skills: { a: 1 },
+      experience: [{ role: 'Dev', description: 5, tech: null, pageBreak: true }],
+    });
+
+    expect(merged.settings).toEqual({ ...emptyState('pl').settings, breaks: { skills: true } });
+    expect(merged.personal).toEqual({ ...emptyState('pl').personal, email: 'a@b.c' });
+    expect(merged.extra).toEqual(emptyState('pl').extra);
+    expect(merged.summary).toBe('');
+    expect(merged.skills).toBe('');
+    expect(merged.experience).toEqual([{ role: 'Dev', pageBreak: true }]);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(hasContent(merged)).toBe(true);
+  });
+
+  it('accepts only hex accents, known fonts and fit values 0–2', () => {
+    const merged = mergeState(emptyState('en'), {
+      settings: { accent: '#ABCDEF', font: 'playfair', fit: '2' },
+    });
+
+    expect(merged.settings.accent).toBe('#ABCDEF');
+    expect(merged.settings.font).toBe('playfair');
+    expect(merged.settings.fit).toBe(2);
+    expect(mergeState(emptyState('en'), { settings: { accent: 'url(x)' } }).settings.accent).toBe(
+      '#2f6fed',
+    );
   });
 
   it('keeps settings and photo when loading the sample', () => {
@@ -176,6 +247,35 @@ describe('import', () => {
     [JSON.stringify({ experience: Array.from({ length: 101 }, () => ({})) }), 'invalid_structure'],
   ])('rejects %s', (json, error) => {
     expect(parseCvDocument(json, 'en')).toEqual({ ok: false, error });
+  });
+
+  it('imports files with nulls and hostile settings as a usable state', () => {
+    const result = parseCvDocument(
+      JSON.stringify({
+        personal: { fullName: null },
+        settings: {
+          breaks: null,
+          accent: 'url(https://evil.example/x.png)',
+          font: 'inter extra-class',
+          template: 'constructor',
+        },
+      }),
+      'en',
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+
+    expect(result.state.personal.fullName).toBe('');
+    expect(result.state.settings.breaks).toEqual({});
+    expect(result.state.settings.accent).toBe('#2f6fed');
+    expect(result.state.settings.font).toBe('inter');
+    expect(hasContent(result.state)).toBe(false);
+
+    const master = renderMaster(document, result.state, createTranslator('en').t);
+    expect(master.className).toBe('cv tpl-awesome font-inter');
   });
 });
 

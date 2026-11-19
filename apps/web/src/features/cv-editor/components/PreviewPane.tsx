@@ -4,8 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../store';
 import { CvFrame, type CvFrameHandle, type PageLayoutInfo } from './CvFrame';
 
+interface PreviewPaneProps {
+  /** Print as soon as the user's CV is laid out (the pane was hidden when printing was asked for). */
+  printRequested: boolean;
+  onPrinted: () => void;
+}
+
 /** Live A4 preview of the user's CV and, optionally, a filled-in example next to it. */
-export const PreviewPane = forwardRef<CvFrameHandle>(function PreviewPane(_, ref) {
+export const PreviewPane = forwardRef<CvFrameHandle, PreviewPaneProps>(function PreviewPane(
+  { printRequested, onPrinted },
+  ref,
+) {
   const { t } = useTranslation();
   const cv = useEditorStore((s) => s.cv);
   const updateSettings = useEditorStore((s) => s.updateSettings);
@@ -81,6 +90,8 @@ export const PreviewPane = forwardRef<CvFrameHandle>(function PreviewPane(_, ref
               width={columnWidth}
               title={t('preview.yours')}
               onLayout={setLayout}
+              printRequested={printRequested}
+              onPrinted={onPrinted}
             />
           )}
         </div>

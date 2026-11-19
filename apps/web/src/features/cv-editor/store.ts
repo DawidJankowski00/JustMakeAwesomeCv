@@ -7,7 +7,9 @@ import {
   mergeState,
   sanitizePhoto,
   type CvState,
+  type Extra,
   type ListKey,
+  type Personal,
   type Settings,
 } from '@jmac/cv-engine';
 import { del, get, set } from 'idb-keyval';
@@ -41,8 +43,8 @@ interface EditorState {
   toast: Toast | null;
   storageError: boolean;
   hydrate: () => Promise<void>;
-  /** Sets a value by dotted path, e.g. "personal.fullName" or "extra.disability". */
-  setPath: (path: string, value: string | boolean) => void;
+  /** Sets a form field by its path, e.g. "personal.fullName" or "extra.disability". */
+  setPath: (path: FieldPath, value: string | boolean) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   setBreak: (section: string, on: boolean) => void;
   addItem: (list: ListKey) => void;
@@ -58,6 +60,13 @@ interface EditorState {
   loadSaved: (id: string) => SavedCv | undefined;
   showToast: (message: string) => void;
 }
+
+const TEXT_FIELDS = ['summary', 'skills', 'interests', 'consent'] as const;
+const PERSONAL_FIELDS = Object.keys(emptyState().personal) as (keyof Personal)[];
+
+/** Paths of the form fields that `setPath` can change. */
+export type FieldPath =
+  (typeof TEXT_FIELDS)[number] | `personal.${keyof Personal}` | `extra.${keyof Extra}`;
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -123,25 +132,19 @@ export const useEditorStore = create<EditorState>()((setState, getState) => ({
   },
 
   setPath: (path, value) => {
+    // Only the form fields can be set; anything else (e.g. "__proto__.x" from untyped callers) is ignored.
+    const [group = '', field] = path.split('.');
     setState(({ cv }) => ({
       cv: mutate(cv, (draft) => {
-        const keys = path.split('.');
-        const last = keys.pop();
-        if (!last) {
-          return;
+        if (field === undefined && (TEXT_FIELDS as readonly string[]).includes(group)) {
+          draft[group as (typeof TEXT_FIELDS)[number]] = String(value);
+        } else if (group === 'personal' && (PERSONAL_FIELDS as string[]).includes(field ?? '')) {
+          draft.personal[field as keyof Personal] = String(value);
+        } else if (group === 'extra' && field === 'disability') {
+          draft.extra.disability = value === true;
+        } else if (group === 'extra' && (field === 'disabilityDegree' || field === 'other')) {
+          draft.extra[field] = String(value);
         }
-
-        let target = draft as unknown as Record<string, unknown>;
-        for (const key of keys) {
-          const next = target[key];
-          if (typeof next !== 'object' || next === null) {
-            target[key] = {};
-          }
-
-          target = target[key] as Record<string, unknown>;
-        }
-
-        target[last] = value;
       }),
     }));
   },
@@ -243,9 +246,14 @@ export const useEditorStore = create<EditorState>()((setState, getState) => ({
   },
 }));
 
-/** Persists the current CV (debounced) and the saved list to IndexedDB. Returns an unsubscribe function. */
+/**
+ * Persists the current CV (debounced) and the saved list to IndexedDB. A pending change is written at
+ * once when the page is hidden or closed and when persistence stops (leaving the editor), so quick edits
+ * are not lost. Returns the stop function.
+ */
 export function startPersistence(delayMs = 250): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: CvState | undefined;
 
   const write = async (key: string, value: unknown) => {
     try {
@@ -255,14 +263,30 @@ export function startPersistence(delayMs = 250): () => void {
     }
   };
 
+  const flush = () => {
+    clearTimeout(timer);
+    if (pending) {
+      const cv = pending;
+      pending = undefined;
+      void write(STORAGE_KEYS.current, cv);
+    }
+  };
+
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') {
+      flush();
+    }
+  };
+
   const unsubscribe = useEditorStore.subscribe((state, previous) => {
     if (!state.hydrated) {
       return;
     }
 
     if (state.cv !== previous.cv) {
+      pending = state.cv;
       clearTimeout(timer);
-      timer = setTimeout(() => void write(STORAGE_KEYS.current, state.cv), delayMs);
+      timer = setTimeout(flush, delayMs);
     }
 
     if (state.saved !== previous.saved) {
@@ -270,9 +294,14 @@ export function startPersistence(delayMs = 250): () => void {
     }
   });
 
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
   return () => {
-    clearTimeout(timer);
     unsubscribe();
+    window.removeEventListener('pagehide', flush);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    flush();
   };
 }
 

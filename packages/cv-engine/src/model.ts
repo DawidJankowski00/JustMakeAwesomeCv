@@ -241,24 +241,85 @@ export function emptyState(lang: Language = 'en'): CvState {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Accent colours are hex colours only: the value ends up in CSS (`background: var(--accent)`). */
+export const isAccent = (value: unknown): value is string =>
+  typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value);
+
+export const isFont = (value: unknown): value is string =>
+  typeof value === 'string' && FONTS.some((font) => font.id === value);
+
+/** Keeps only the string fields of `value` (own properties, created without the prototype setter). */
+const stringFields = (value: unknown): Record<string, string> =>
+  isRecord(value)
+    ? Object.fromEntries(
+        Object.entries(value).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string',
+        ),
+      )
+    : {};
+
+const textOr = (value: unknown, fallback: string): string =>
+  typeof value === 'string' ? value : fallback;
+
+function mergeSettings(base: Settings, value: unknown): Settings {
+  const input = isRecord(value) ? value : {};
+  const fit = Number(input.fit ?? base.fit);
+  const breaks = isRecord(input.breaks)
+    ? Object.fromEntries(
+        Object.entries(input.breaks).filter(
+          (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
+        ),
+      )
+    : base.breaks;
+  return {
+    ...input,
+    template: textOr(input.template, base.template),
+    accent: isAccent(input.accent) ? input.accent : base.accent,
+    font: isFont(input.font) ? input.font : base.font,
+    lang: input.lang === 'pl' ? 'pl' : input.lang === 'en' ? 'en' : base.lang,
+    showExample: typeof input.showExample === 'boolean' ? input.showExample : base.showExample,
+    fit: fit === 1 || fit === 2 ? fit : 0,
+    breaks,
+  };
+}
+
 /**
- * Merges loaded or imported data over defaults, exactly like CVMaker: unknown top-level properties are
- * kept, nested objects are merged, lists that are not arrays become empty.
+ * Merges loaded or imported data over defaults, like CVMaker: unknown top-level properties are kept,
+ * nested objects are merged, lists that are not arrays become empty. Unlike CVMaker, values of the wrong
+ * type (imported files and old browser storage are untrusted) fall back to the defaults, so the editor
+ * and the templates can rely on the types of `CvState`.
  */
 export function mergeState(base: CvState, data: unknown): CvState {
   const input = isRecord(data) ? data : {};
+  const extra = isRecord(input.extra) ? input.extra : {};
   const out = { ...base, ...input } as CvState & Record<string, unknown>;
-  out.settings = { ...base.settings, ...(isRecord(input.settings) ? input.settings : {}) };
-  out.personal = { ...base.personal, ...(isRecord(input.personal) ? input.personal : {}) };
-  out.extra = { ...base.extra, ...(isRecord(input.extra) ? input.extra : {}) };
+  out.settings = mergeSettings(base.settings, input.settings);
+  out.personal = { ...base.personal, ...stringFields(input.personal) };
+  out.extra = {
+    disability: typeof extra.disability === 'boolean' ? extra.disability : base.extra.disability,
+    disabilityDegree: textOr(extra.disabilityDegree, base.extra.disabilityDegree),
+    other: textOr(extra.other, base.extra.other),
+  };
+  for (const key of ['summary', 'skills', 'interests', 'consent'] as const) {
+    out[key] = textOr(input[key], base[key]);
+  }
+
   for (const key of LIST_KEYS) {
     const list: unknown = out[key];
     out[key] = Array.isArray(list)
-      ? list.filter(isRecord).map((item) => ({ ...item }) as ListItem)
+      ? list
+          .filter(isRecord)
+          .map((item) =>
+            Object.fromEntries(
+              Object.entries(item).filter(
+                (entry): entry is [string, string | boolean] =>
+                  typeof entry[1] === 'string' || typeof entry[1] === 'boolean',
+              ),
+            ),
+          )
       : [];
   }
 
-  out.settings.lang = out.settings.lang === 'pl' ? 'pl' : 'en';
   return out;
 }
 

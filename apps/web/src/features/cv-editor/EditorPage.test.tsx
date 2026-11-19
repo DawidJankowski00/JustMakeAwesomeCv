@@ -3,7 +3,24 @@ import userEvent from '@testing-library/user-event';
 import { get, set } from 'idb-keyval';
 import i18n from '../../i18n';
 import { renderApp } from '../../test-utils';
-import { clearStorage, resetEditorStore, STORAGE_KEYS, useEditorStore } from './store';
+import {
+  clearStorage,
+  resetEditorStore,
+  STORAGE_KEYS,
+  useEditorStore,
+  type FieldPath,
+} from './store';
+
+// IndexedDB can fail (private mode, full disk): tests switch the failure on through this flag.
+const storage = vi.hoisted(() => ({ failing: false }));
+vi.mock('idb-keyval', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('idb-keyval')>();
+  const guard =
+    <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+    (...args: A) =>
+      storage.failing ? Promise.reject(new Error('QuotaExceededError')) : fn(...args);
+  return { ...actual, get: guard(actual.get), set: guard(actual.set) };
+});
 
 const cv = () => useEditorStore.getState().cv;
 
@@ -14,6 +31,7 @@ async function openEditor() {
 
 describe('EditorPage (guest mode)', () => {
   beforeEach(async () => {
+    storage.failing = false;
     resetEditorStore();
     await clearStorage();
     localStorage.clear();
@@ -167,5 +185,70 @@ describe('EditorPage (guest mode)', () => {
     await user.click(screen.getByRole('button', { name: /Saved CVs/ }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete/ }));
     expect(useEditorStore.getState().saved).toHaveLength(0);
+  });
+
+  it('writes a pending change at once when the user leaves the editor', async () => {
+    const user = userEvent.setup();
+    await openEditor();
+
+    await user.type(screen.getByLabelText('Full name'), 'Quick');
+    await user.click(screen.getByRole('link', { name: /^JustMakeAwsomeCv/ }));
+
+    await screen.findByRole('link', { name: 'Create your CV' });
+    expect(await get(STORAGE_KEYS.current)).toMatchObject({ personal: { fullName: 'Quick' } });
+  });
+
+  it('writes a pending change at once when the page is hidden', async () => {
+    const user = userEvent.setup();
+    await openEditor();
+    await user.type(screen.getByLabelText('Full name'), 'Hidden');
+
+    window.dispatchEvent(new Event('pagehide'));
+
+    await waitFor(async () => {
+      expect(await get(STORAGE_KEYS.current)).toMatchObject({ personal: { fullName: 'Hidden' } });
+    });
+  });
+
+  it('keeps working and tells the user when the browser storage fails', async () => {
+    const user = userEvent.setup();
+    storage.failing = true;
+    await openEditor();
+
+    expect(
+      await screen.findByText('Could not save in this browser (storage full or blocked).'),
+    ).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Full name'), 'Still editable');
+    expect(cv().personal.fullName).toBe('Still editable');
+  });
+
+  it('sets only form fields by path', () => {
+    const { setPath } = useEditorStore.getState();
+    const before = cv();
+
+    for (const path of [
+      '__proto__.polluted',
+      'constructor.prototype.polluted',
+      'settings.accent',
+    ]) {
+      setPath(path as FieldPath, 'x');
+    }
+
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(cv()).toEqual(before);
+
+    setPath('personal.fullName', 'Jane');
+    setPath('extra.disability', true);
+    expect(cv().personal.fullName).toBe('Jane');
+    expect(cv().extra.disability).toBe(true);
+  });
+
+  it('shows the hidden preview when printing on a narrow screen', async () => {
+    const user = userEvent.setup();
+    await openEditor();
+
+    await user.click(screen.getByRole('button', { name: 'Download PDF' }));
+
+    expect(screen.getByRole('button', { name: /Edit/ })).toBeInTheDocument();
   });
 });

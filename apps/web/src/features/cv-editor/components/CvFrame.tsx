@@ -30,6 +30,21 @@ interface CvFrameProps {
   title: string;
   example?: boolean;
   onLayout?: (info: PageLayoutInfo) => void;
+  /** Prints once the next layout is done (used when the preview was hidden when printing was asked for). */
+  printRequested?: boolean;
+  onPrinted?: () => void;
+}
+
+/** Prints the frame; its document title becomes the default PDF file name. */
+function printFrame(frame: HTMLIFrameElement | null, cv: CvState): void {
+  const win = frame?.contentWindow;
+  if (!win) {
+    return;
+  }
+
+  win.document.title = fileBaseName(cv);
+  win.focus();
+  win.print();
 }
 
 /**
@@ -37,15 +52,15 @@ interface CvFrameProps {
  * cannot change the CV. The iframe runs no scripts; this component lays the pages out from outside.
  */
 export const CvFrame = forwardRef<CvFrameHandle, CvFrameProps>(function CvFrame(
-  { cv, target, width, title, example = false, onLayout },
+  { cv, target, width, title, example = false, onLayout, printRequested = false, onPrinted },
   ref,
 ) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [fontsVersion, setFontsVersion] = useState(0);
   const srcDoc = useMemo(() => frameDocument('en'), []);
-  const latest = useRef({ cv, target, width, example, onLayout });
-  latest.current = { cv, target, width, example, onLayout };
+  const latest = useRef({ cv, target, width, example, onLayout, printRequested, onPrinted });
+  latest.current = { cv, target, width, example, onLayout, printRequested, onPrinted };
 
   const render = useCallback(() => {
     const doc = frame.current?.contentDocument;
@@ -73,20 +88,9 @@ export const CvFrame = forwardRef<CvFrameHandle, CvFrameProps>(function CvFrame(
     frame.current.style.width = `${String(Math.round(w * scale))}px`;
     frame.current.style.height = `${String(Math.ceil(h * scale))}px`;
     report?.(result);
-  }, []);
-
-  // Page breaks depend on text metrics: lay out again once web fonts have loaded (also after a font switch).
-  const handleLoad = useCallback(() => {
-    const doc = frame.current?.contentDocument;
-    setLoaded(true);
-    if (doc && !doc.body.dataset.watched) {
-      doc.body.dataset.watched = 'true';
-      void doc.fonts.ready.then(() => {
-        setFontsVersion((v) => v + 1);
-      });
-      doc.fonts.addEventListener('loadingdone', () => {
-        setFontsVersion((v) => v + 1);
-      });
+    if (latest.current.printRequested) {
+      latest.current.onPrinted?.();
+      printFrame(frame.current, data);
     }
   }, []);
 
@@ -97,7 +101,7 @@ export const CvFrame = forwardRef<CvFrameHandle, CvFrameProps>(function CvFrame(
     const check = () => {
       const doc = frame.current?.contentDocument;
       if (doc?.readyState === 'complete' && doc.getElementById('cv')) {
-        handleLoad();
+        setLoaded(true);
       } else {
         handle = setTimeout(check, 30);
       }
@@ -107,7 +111,28 @@ export const CvFrame = forwardRef<CvFrameHandle, CvFrameProps>(function CvFrame(
     return () => {
       clearTimeout(handle);
     };
-  }, [handleLoad]);
+  }, []);
+
+  // Page breaks depend on text metrics: lay out again once web fonts have loaded (also after a font switch).
+  useEffect(() => {
+    const fonts = loaded ? frame.current?.contentDocument?.fonts : undefined;
+    if (!fonts) {
+      return;
+    }
+
+    let active = true;
+    const relayout = () => {
+      if (active) {
+        setFontsVersion((v) => v + 1);
+      }
+    };
+    void fonts.ready.then(relayout);
+    fonts.addEventListener('loadingdone', relayout);
+    return () => {
+      active = false;
+      fonts.removeEventListener('loadingdone', relayout);
+    };
+  }, [loaded]);
 
   useEffect(() => {
     if (!loaded) {
@@ -119,21 +144,13 @@ export const CvFrame = forwardRef<CvFrameHandle, CvFrameProps>(function CvFrame(
     return () => {
       clearTimeout(handle);
     };
-  }, [loaded, cv, target, width, example, fontsVersion, render]);
+  }, [loaded, cv, target, width, example, fontsVersion, printRequested, render]);
 
   useImperativeHandle(
     ref,
     () => ({
       print: () => {
-        const win = frame.current?.contentWindow;
-        if (!win) {
-          return;
-        }
-
-        // The document title becomes the default PDF file name.
-        win.document.title = fileBaseName(latest.current.cv);
-        win.focus();
-        win.print();
+        printFrame(frame.current, latest.current.cv);
       },
     }),
     [],

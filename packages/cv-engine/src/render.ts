@@ -1,6 +1,14 @@
 import { paginate } from './legacy/paginate.js';
 import { createTemplates, type CvTemplate } from './legacy/templates.js';
-import { FIT_STEPS, sanitizePhoto, type CvState, type Translate } from './model';
+import {
+  ACCENTS,
+  FIT_STEPS,
+  isAccent,
+  isFont,
+  sanitizePhoto,
+  type CvState,
+  type Translate,
+} from './model';
 
 export type { CvTemplate };
 
@@ -19,7 +27,9 @@ const escapeText = (value: string) => value.replace(/&/g, '&amp;').replace(/</g,
  */
 export function renderMaster(doc: Document, data: CvState, t: Translate): HTMLElement {
   const { templates, parts } = createTemplates(t);
-  const templateId = templates[data.settings.template] ? data.settings.template : DEFAULT_TEMPLATE;
+  const templateId = Object.hasOwn(templates, data.settings.template)
+    ? data.settings.template
+    : DEFAULT_TEMPLATE;
   const template = templates[templateId];
   if (!template) {
     throw new Error(`Template ${templateId} is not available.`);
@@ -31,8 +41,13 @@ export function renderMaster(doc: Document, data: CvState, t: Translate): HTMLEl
   };
 
   const master = doc.createElement('div');
-  master.className = `cv tpl-${templateId} font-${data.settings.font}`;
-  master.style.setProperty('--accent', data.settings.accent);
+  // Settings may also come from URL parameters (render.html): only known values reach the CSS.
+  const font = isFont(data.settings.font) ? data.settings.font : 'inter';
+  master.className = `cv tpl-${templateId} font-${font}`;
+  master.style.setProperty(
+    '--accent',
+    isAccent(data.settings.accent) ? data.settings.accent : ACCENTS[0],
+  );
   master.innerHTML = template.render(safe);
 
   const host = master.querySelector('.main, .body') ?? master;

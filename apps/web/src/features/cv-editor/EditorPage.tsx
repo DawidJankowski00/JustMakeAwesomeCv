@@ -67,6 +67,7 @@ export function EditorPage() {
   const preview = useRef<CvFrameHandle>(null);
   const [savedOpen, setSavedOpen] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [printRequested, setPrintRequested] = useState(false);
   const lang = cv.settings.lang;
 
   useEffect(() => {
@@ -90,7 +91,16 @@ export function EditorPage() {
   }, [storageError, showToast, t]);
 
   const print = useCallback(() => {
-    preview.current?.print();
+    if (preview.current) {
+      preview.current.print();
+    } else {
+      // On narrow screens the preview is hidden and not rendered: show it and print once it is laid out.
+      setShowPreview(true);
+      setPrintRequested(true);
+    }
+  }, [setShowPreview, setPrintRequested]);
+  const onPrinted = useCallback(() => {
+    setPrintRequested(false);
   }, []);
 
   // Ctrl+P prints the CV pages, not the editor.
@@ -257,7 +267,7 @@ export function EditorPage() {
           {/* Static markup from the built-in dictionary (<code>, <em>). */}
           <p className="footnote" dangerouslySetInnerHTML={{ __html: t('footnote') }} />
         </section>
-        <PreviewPane ref={preview} />
+        <PreviewPane ref={preview} printRequested={printRequested} onPrinted={onPrinted} />
       </main>
 
       <button
