@@ -9,16 +9,17 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Scalar.AspNetCore" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Jmac.ServiceDefaults\Jmac.ServiceDefaults.csproj" />
     <ProjectReference Include="..\Jmac.SharedKernel\Jmac.SharedKernel.csproj" />
     <ProjectReference Include="..\Jmac.Infrastructure\Jmac.Infrastructure.csproj" />
+    <ProjectReference Include="..\Jmac.Modules.Identity\Jmac.Modules.Identity.csproj" />
   </ItemGroup>
 
   <ItemGroup>

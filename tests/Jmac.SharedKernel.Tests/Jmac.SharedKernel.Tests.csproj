@@ -6,4 +6,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\backend\Jmac.SharedKernel\Jmac.SharedKernel.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\fixtures\url-normalization.json" Link="fixtures\url-normalization.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
