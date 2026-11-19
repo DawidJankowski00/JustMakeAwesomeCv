@@ -53,6 +53,7 @@ describe('My CVs', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Make main: Keep me' }));
     expect(await screen.findByText('"Keep me" is now your main CV (English).')).toBeInTheDocument();
+    await set('jmac:cv:draft:' + String([...api.cvs.values()][1]?.id), { name: 'x', cv: {} });
     await user.click(screen.getByRole('button', { name: 'Delete: Remove me' }));
 
     await waitFor(() => {
@@ -63,6 +64,8 @@ describe('My CVs', () => {
     expect(api.requests.find((r) => r.method === 'PUT')?.body).toEqual({
       cvId: [...api.cvs.values()][0]?.id,
     });
+    // Unsaved edits of the deleted CV are removed with it.
+    expect(await get('jmac:cv:draft:cv-2')).toBeUndefined();
   });
 
   it('shows the version history with a preview and restores an old version', async () => {
@@ -160,5 +163,29 @@ describe('My CVs', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('You have no CVs in your account yet.')).toBeInTheDocument();
+  });
+
+  it('moves guest CVs with the same content but different names', async () => {
+    const user = userEvent.setup();
+    const same = content('Same Person');
+    await set(GUEST_KEYS.current, same);
+    await set(GUEST_KEYS.saved, [
+      { id: 's1', name: 'Backend version', updatedAt: 1, data: same },
+      { id: 's2', name: 'Frontend version', updatedAt: 2, data: same },
+    ]);
+    await renderApp('/cvs');
+
+    await user.click(await screen.findByRole('button', { name: 'Move to my account' }));
+
+    expect(await screen.findByText('CVs moved to your account: 3.')).toBeInTheDocument();
+    expect([...api.cvs.values()].map((cv) => cv.name).sort()).toEqual([
+      'Backend version',
+      'Frontend version',
+      'Same Person',
+    ]);
+    const keys = api.requests
+      .filter((r) => r.method === 'POST')
+      .map((r) => r.headers.get('Idempotency-Key'));
+    expect(new Set(keys).size).toBe(3);
   });
 });

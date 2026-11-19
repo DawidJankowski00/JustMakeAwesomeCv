@@ -7,11 +7,15 @@ import { createCv, cvKeys } from './api';
 
 const DISMISSED_KEY = 'jmac:migrate:dismissed';
 
-/** The same content always gets the same key, so a retried move does not create a second copy. */
-async function contentKey(cv: CvState): Promise<string> {
+/**
+ * The same guest CV (id, name and content) always gets the same key, so a retried move does not create
+ * a second copy. The key covers everything the API compares: two guest CVs with the same content but
+ * different names get different keys (the API rejects a key reused with another request body).
+ */
+async function moveKey(id: string, name: string, cv: CvState): Promise<string> {
   const digest = await crypto.subtle.digest(
     'SHA-256',
-    new TextEncoder().encode(JSON.stringify(cv)),
+    new TextEncoder().encode(JSON.stringify({ id, name, cv })),
   );
   const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
   return `guest-${hex.slice(0, 48)}`;
@@ -56,11 +60,8 @@ export function GuestMigration({ onMessage }: { onMessage: (message: string) => 
     // One by one, removing each from the browser once it is in the account: a retry moves only the rest.
     for (const item of guest.data ?? []) {
       try {
-        await createCv(
-          guestName(item, t('migrate.current')),
-          item.data,
-          await contentKey(item.data),
-        );
+        const name = guestName(item, t('migrate.current'));
+        await createCv(name, item.data, await moveKey(item.id, name, item.data));
         await removeGuestCv(item.id);
         moved++;
       } catch {

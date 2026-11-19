@@ -1,8 +1,8 @@
-import { Link, Outlet, useRouter } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { Link, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { isSupportedLanguage, supportedLanguages } from '../../i18n';
 import { useAuth } from '../auth';
+import { useSignInWhenSignedOut } from '../auth/useSignInWhenSignedOut';
 
 const navLink =
   'rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600';
@@ -11,18 +11,8 @@ const navLink =
 export function AppLayout() {
   const { t, i18n } = useTranslation();
   const user = useAuth((s) => s.user);
-  const status = useAuth((s) => s.status);
   const signOut = useAuth((s) => s.signOut);
-  const router = useRouter();
-
-  // The session can end while a page is open (expired token, signed out): back to the sign-in page,
-  // returning to the page that was open.
-  useEffect(() => {
-    if (status === 'signedOut') {
-      const { href } = router.state.location;
-      void router.navigate({ to: '/signin', search: { redirect: href }, replace: true });
-    }
-  }, [status, router]);
+  useSignInWhenSignedOut();
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">

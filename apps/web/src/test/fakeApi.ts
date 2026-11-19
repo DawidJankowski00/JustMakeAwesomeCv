@@ -49,7 +49,11 @@ const settingsOf = (content: unknown) => {
 export class FakeCvApi {
   readonly cvs = new Map<string, StoredCv>();
   readonly requests: { method: string; path: string; headers: Headers; body: unknown }[] = [];
-  private readonly idempotent = new Map<string, { status: number; body: JsonBodyType }>();
+  /** Like the API: a key replays its first response, but only for the same request body. */
+  private readonly idempotent = new Map<
+    string,
+    { request: string; status: number; body: JsonBodyType }
+  >();
   private nextId = 1;
   private clock = Date.parse('2026-11-01T10:00:00Z');
 
@@ -182,12 +186,14 @@ export class FakeCvApi {
         const key = request.headers.get('Idempotency-Key') ?? '';
         const replay = this.idempotent.get(key);
         if (replay) {
-          return HttpResponse.json(replay.body, { status: replay.status });
+          return replay.request === JSON.stringify(body)
+            ? HttpResponse.json(replay.body, { status: replay.status })
+            : problem(422, 'idempotency_key_reused');
         }
 
         const cv = this.seed(body.name, body.content);
         const created = this.response(cv);
-        this.idempotent.set(key, { status: 201, body: created });
+        this.idempotent.set(key, { request: JSON.stringify(body), status: 201, body: created });
         return this.withETag(cv, created, 201);
       }),
 

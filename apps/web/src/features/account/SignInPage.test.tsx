@@ -75,6 +75,9 @@ describe('sign-in', () => {
     expect(safeReturnPath('https://evil.example')).toBe('/cvs');
     expect(safeReturnPath('/\\evil.example')).toBe('/cvs');
     expect(safeReturnPath(undefined)).toBe('/cvs');
+    expect(safeReturnPath('/signin?redirect=/cvs')).toBe('/cvs');
+    expect(safeReturnPath('/signin')).toBe('/cvs');
+    expect(safeReturnPath('/signing-tips')).toBe('/signing-tips');
   });
 
   it('picks the sign-in method from the build configuration', () => {

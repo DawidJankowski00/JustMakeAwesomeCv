@@ -2,6 +2,7 @@ import { emptyState, parseCvData, toDocument, type CvState, type Language } from
 import { del, get, set } from 'idb-keyval';
 import { create } from 'zustand';
 import { api, ApiError, newIdempotencyKey, unwrapWithETag } from '../../shared/api';
+import { cloudDraftKey as draftKey } from '../../shared/cloudDrafts';
 import { toCvState } from '../../shared/guestStorage';
 import { useEditorStore } from './store';
 
@@ -11,7 +12,6 @@ interface Draft {
   cv: unknown;
 }
 
-const draftKey = (cvId: string) => `jmac:cv:draft:${cvId}`;
 const serialize = (cv: CvState) => JSON.stringify(cv);
 
 type Phase = 'loading' | 'ready' | 'failed';
@@ -21,6 +21,11 @@ export type SaveResult =
 
 interface CloudEditorState {
   cvId: string | null;
+  /**
+   * Increases with every `open`: a response that arrives after another CV (or the same CV again) was
+   * opened belongs to an older session and must not change the state.
+   */
+  session: number;
   phase: Phase;
   error: unknown;
   name: string;
@@ -45,6 +50,7 @@ interface CloudEditorState {
  */
 export const useCloudEditor = create<CloudEditorState>()((setState, getState) => ({
   cvId: null,
+  session: 0,
   phase: 'loading',
   error: null,
   name: '',
@@ -55,7 +61,17 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
   saved: { etag: null, versionNo: 0, json: '', name: '' },
 
   open: async (cvId, { useDraft = true } = {}) => {
-    setState({ cvId, phase: 'loading', error: null, conflict: false, draftRestored: false });
+    const session = getState().session + 1;
+    setState({
+      cvId,
+      session,
+      phase: 'loading',
+      error: null,
+      saving: false,
+      conflict: false,
+      draftRestored: false,
+    });
+    const current = () => getState().session === session;
     try {
       const { data, etag } = await unwrapWithETag(
         api.GET('/api/v1/cvs/{id}', { params: { path: { id: cvId } } }),
@@ -76,7 +92,7 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
         draft = undefined;
       }
 
-      if (getState().cvId !== cvId) {
+      if (!current()) {
         return;
       }
 
@@ -97,7 +113,7 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
         draftRestored: restore,
       });
     } catch (error) {
-      if (getState().cvId === cvId) {
+      if (current()) {
         setState({ phase: 'failed', error });
       }
     }
@@ -109,11 +125,12 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
 
   syncDraft: async () => {
     const { cvId, name, saved, phase } = getState();
-    if (!cvId || phase !== 'ready') {
+    const { cv, source } = useEditorStore.getState();
+    // The editor may already show another CV (or the guest CV): never store that as this CV's draft.
+    if (!cvId || phase !== 'ready' || source !== `cloud:${cvId}`) {
       return;
     }
 
-    const { cv } = useEditorStore.getState();
     const dirty = serialize(cv) !== saved.json || name !== saved.name;
     setState({ dirty });
     try {
@@ -124,8 +141,8 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
   },
 
   save: async ({ overwrite = false, fallbackName = 'CV' } = {}) => {
-    const { cvId, saving, saved, name } = getState();
-    if (!cvId || saving) {
+    const { cvId, session, saving, saved, name, phase } = getState();
+    if (!cvId || saving || phase !== 'ready') {
       return { ok: false, conflict: false, error: null };
     }
 
@@ -143,12 +160,21 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
           },
         }),
       );
+      if (getState().session !== session) {
+        // Another CV was opened meanwhile. The version is saved; a leftover draft of this CV equals it
+        // now and is ignored when the CV is opened again.
+        return { ok: true, versionNo: result.data.versionNo };
+      }
+
       const json = serialize(cv);
-      const stillDirty = serialize(useEditorStore.getState().cv) !== json;
+      // Edits made while the request was running (content or name) stay unsaved.
+      const nameNow = getState().name;
+      const nameChanged = nameNow !== name;
+      const stillDirty = serialize(useEditorStore.getState().cv) !== json || nameChanged;
       setState({
         saving: false,
         conflict: false,
-        name: cvName,
+        name: nameChanged ? nameNow : cvName,
         dirty: stillDirty,
         saved: { etag: result.etag, versionNo: result.data.versionNo, json, name: cvName },
       });
@@ -159,7 +185,10 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
       return { ok: true, versionNo: result.data.versionNo };
     } catch (error) {
       const conflict = error instanceof ApiError && error.status === 412;
-      setState({ saving: false, conflict });
+      if (getState().session === session) {
+        setState({ saving: false, conflict });
+      }
+
       return { ok: false, conflict, error };
     }
   },

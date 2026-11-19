@@ -40,12 +40,15 @@ public sealed class DevelopmentSignInTests(ApiFactory factory)
         Assert.True(token.ExpiresAt > DateTimeOffset.UtcNow.AddHours(7));
     }
 
-    [Fact]
-    public async Task Rejects_an_invalid_email_in_development()
+    [Theory]
+    [InlineData("not-an-email")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task Rejects_a_missing_or_invalid_email_in_development(string? email)
     {
         using var development = CreateDevelopmentHost();
 
-        var response = await development.CreateClient().PostJsonAsync(TokenUri, new DevTokenRequest("not-an-email", null));
+        var response = await development.CreateClient().PostJsonAsync(TokenUri, new { email, name = (string?)null });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("validation_failed", (await response.ReadProblemAsync()).Code);

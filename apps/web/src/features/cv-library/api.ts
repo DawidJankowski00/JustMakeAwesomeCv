@@ -1,6 +1,8 @@
 import { emptyState, toDocument, type CvState, type Language } from '@jmac/cv-engine';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { del } from 'idb-keyval';
 import { api, newIdempotencyKey, unwrap, type Schemas } from '../../shared/api';
+import { cloudDraftKey } from '../../shared/cloudDrafts';
 
 export type CvSummary = Schemas['CvSummary'];
 export type CvVersionSummary = Schemas['CvVersionSummary'];
@@ -41,8 +43,11 @@ export function useCreateCv() {
 export function useDeleteCv() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) =>
-      unwrap(api.DELETE('/api/v1/cvs/{id}', { params: { path: { id } } })),
+    mutationFn: async (id: string) => {
+      await unwrap(api.DELETE('/api/v1/cvs/{id}', { params: { path: { id } } }));
+      // Unsaved edits of a deleted CV are of no use any more.
+      await del(cloudDraftKey(id)).catch(() => undefined);
+    },
     onSuccess: () => client.invalidateQueries({ queryKey: cvKeys.all }),
   });
 }

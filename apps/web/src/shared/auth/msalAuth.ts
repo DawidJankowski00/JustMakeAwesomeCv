@@ -76,7 +76,10 @@ export function createMsalAuth(settings: MsalSettings): AuthService {
     },
 
     forget: () => {
-      // MSAL refreshes tokens itself; a rejected token means the session has to be renewed.
+      // A token the API rejected: stop sending it; signing in again picks the account anew.
+      void app?.then((instance) => {
+        instance.setActiveAccount(null);
+      });
     },
   };
 }

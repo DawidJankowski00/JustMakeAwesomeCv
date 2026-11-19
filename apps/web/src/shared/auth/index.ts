@@ -85,10 +85,9 @@ export const useAuth = create<AuthState>()((setState, getState) => ({
       return;
     }
 
+    // The API rejected the token: whatever the sign-in method, the user has to sign in again.
     service?.forget();
-    if (service?.kind === 'development') {
-      setState({ user: null, status: 'signedOut', expired: true });
-    }
+    setState({ user: null, status: 'signedOut', expired: true });
   },
 }));
 

@@ -1,7 +1,8 @@
 import { emptyState } from '@jmac/cv-engine';
-import { screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { clear, del, get, set } from 'idb-keyval';
+import { http, HttpResponse } from 'msw';
 import i18n from '../../i18n';
 import { fakeAuth } from '../../test/auth';
 import { FakeCvApi } from '../../test/fakeApi';
@@ -18,8 +19,26 @@ const content = (fullName: string) => {
 const draftKey = (id: string) => `jmac:cv:draft:${id}`;
 
 async function openCv(id: string) {
-  await renderApp(`/editor/${id}`);
-  return screen.findByRole('textbox', { name: 'CV name' }, { timeout: 10_000 });
+  const router = await renderApp(`/editor/${id}`);
+  await screen.findByRole('textbox', { name: 'CV name' }, { timeout: 10_000 });
+  return router;
+}
+
+/** Holds PUT requests until `release` is called, then lets the fake API answer them. */
+function holdSaves() {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  server.use(
+    http.put('*/api/v1/cvs/:id', async () => {
+      await gate;
+      return undefined;
+    }),
+  );
+  return () => {
+    release();
+  };
 }
 
 describe('editor of a CV in the account', () => {
@@ -88,7 +107,7 @@ describe('editor of a CV in the account', () => {
     });
 
     resetEditorStore();
-    document.body.innerHTML = '';
+    cleanup();
     await openCv(cv.id);
 
     expect(screen.getByLabelText('Full name')).toHaveValue('Jane Unsaved');
@@ -160,5 +179,74 @@ describe('editor of a CV in the account', () => {
       expect(await get(draftKey(cv.id))).toBeDefined();
     });
     expect(await get('jmac:cv:current')).toMatchObject({ personal: { fullName: 'Guest' } });
+  });
+
+  it('keeps the state of another CV opened while a save is still running', async () => {
+    const user = userEvent.setup();
+    const first = api.seed('First CV', content('Ann'));
+    const second = api.seed('Second CV', content('Bob'));
+    const release = holdSaves();
+    const router = await openCv(first.id);
+
+    await user.type(screen.getByLabelText('Full name'), ' Edited');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await act(() => router.navigate({ to: '/editor/$cvId', params: { cvId: second.id } }));
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'CV name' })).toHaveValue('Second CV');
+    });
+    release();
+
+    await waitFor(() => {
+      expect(api.current(first.id)?.versionNo).toBe(2);
+    });
+    expect(screen.getByRole('textbox', { name: 'CV name' })).toHaveValue('Second CV');
+    expect(screen.getByLabelText('Full name')).toHaveValue('Bob');
+
+    // The second CV still saves with its own ETag (no 412) and its own name.
+    const etag = `"${second.rowVersion.toString(16).padStart(16, '0')}"`;
+    await user.type(screen.getByLabelText('Full name'), ' Two');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved as version 2.')).toBeInTheDocument();
+    const put = api.requests.filter((r) => r.method === 'PUT').at(-1);
+    expect(put?.headers.get('If-Match')).toBe(etag);
+    expect(put?.body).toMatchObject({ name: 'Second CV' });
+  });
+
+  it('keeps a name typed while the save was running', async () => {
+    const user = userEvent.setup();
+    const cv = api.seed('V0', content('Jane'));
+    const release = holdSaves();
+    await openCv(cv.id);
+    const name = screen.getByRole('textbox', { name: 'CV name' });
+
+    await user.clear(name);
+    await user.type(name, 'V1');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.clear(name);
+    await user.type(name, 'V2');
+    release();
+
+    expect(await screen.findByText('Saved as version 2.')).toBeInTheDocument();
+    expect(name).toHaveValue('V2');
+    expect(api.cvs.get(cv.id)?.name).toBe('V1');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+
+  it('goes to the sign-in page when the API rejects the session, keeping the edits', async () => {
+    const user = userEvent.setup();
+    const cv = api.seed('Session CV', content('Jane'));
+    await openCv(cv.id);
+    server.use(http.put('*/api/v1/cvs/:id', () => new HttpResponse(null, { status: 401 })));
+
+    await user.type(screen.getByLabelText('Full name'), ' Kept');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Your session has ended. Sign in again.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    await waitFor(async () => {
+      expect(await get(draftKey(cv.id))).toMatchObject({
+        cv: { personal: { fullName: 'Jane Kept' } },
+      });
+    });
   });
 });

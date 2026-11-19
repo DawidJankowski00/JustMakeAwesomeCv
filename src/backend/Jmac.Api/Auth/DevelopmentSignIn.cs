@@ -75,7 +75,9 @@ internal static class DevelopmentSignIn
 
     public static void MapDevelopmentSignIn(this RouteGroupBuilder api) =>
         api.MapPost("/dev/token", (DevTokenRequest request, DevelopmentTokenIssuer issuer) =>
-            new EmailAddressAttribute().IsValid(request.Email) && request.Email.Length <= 254 && (request.Name?.Length ?? 0) <= 200
+            // EmailAddressAttribute accepts null (that is [Required]'s job), so null and blanks are checked first.
+            !string.IsNullOrWhiteSpace(request.Email) && request.Email.Length <= 254
+                && new EmailAddressAttribute().IsValid(request.Email) && (request.Name?.Length ?? 0) <= 200
                 ? Results.Ok(issuer.Issue(request.Email, request.Name))
                 : Error.Validation("validation_failed", "A valid e-mail address is required.").ToProblem())
             .AllowAnonymous()

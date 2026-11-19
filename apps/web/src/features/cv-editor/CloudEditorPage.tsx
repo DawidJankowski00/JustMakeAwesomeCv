@@ -3,6 +3,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
+import { useSignInWhenSignedOut } from '../../shared/auth/useSignInWhenSignedOut';
 import { useCloudEditor } from './cloudStore';
 import { EditorPage } from './EditorPage';
 import { useEditorStore } from './store';
@@ -23,6 +24,8 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
   const conflict = useCloudEditor((s) => s.conflict);
   const draftRestored = useCloudEditor((s) => s.draftRestored);
   const { open, setName, syncDraft } = useCloudEditor.getState();
+  // Unsaved edits stay in the draft, so the editor can go to the sign-in page when the session ends.
+  useSignInWhenSignedOut();
 
   useEffect(() => {
     void open(cvId);

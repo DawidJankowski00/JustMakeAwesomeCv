@@ -60,8 +60,10 @@ export function normalizeSaved(list: unknown): SavedCv[] {
 
 /** Raw guest data: this app's IndexedDB entries, otherwise the original CVMaker's localStorage. */
 export async function readGuestData(): Promise<{ current: unknown; saved: unknown }> {
-  const current: unknown = (await get(GUEST_KEYS.current)) ?? readLegacy(GUEST_KEYS.legacyCurrent);
-  const saved: unknown = (await get(GUEST_KEYS.saved)) ?? readLegacy(GUEST_KEYS.legacySaved);
+  // IndexedDB can be blocked (private mode, policies): then only the localStorage keys are left.
+  const read = (key: string) => get<unknown>(key).catch(() => undefined);
+  const current = (await read(GUEST_KEYS.current)) ?? readLegacy(GUEST_KEYS.legacyCurrent);
+  const saved = (await read(GUEST_KEYS.saved)) ?? readLegacy(GUEST_KEYS.legacySaved);
   return { current, saved };
 }
 
