@@ -70,12 +70,51 @@ const cvsRoute = createRoute({
   component: lazyRouteComponent(() => import('./features/cv-library/CvListPage'), 'CvListPage'),
 });
 
+const offersRoute = createRoute({
+  getParentRoute: () => accountRoute,
+  path: '/offers',
+  component: lazyRouteComponent(() => import('./features/offers/OffersPage'), 'OffersPage'),
+});
+
+const boardRoute = createRoute({
+  getParentRoute: () => accountRoute,
+  path: '/offers/board',
+  component: lazyRouteComponent(() => import('./features/offers/BoardPage'), 'BoardPage'),
+});
+
+const newOfferRoute = createRoute({
+  getParentRoute: () => accountRoute,
+  path: '/offers/new',
+  validateSearch: (search: Record<string, unknown>): { url?: string } =>
+    typeof search.url === 'string' ? { url: search.url.slice(0, 2000) } : {},
+  component: lazyRouteComponent(() => import('./features/offers/NewOfferPage'), 'NewOfferRoute'),
+});
+
+const offerRoute = createRoute({
+  getParentRoute: () => accountRoute,
+  path: '/offers/$offerId',
+  component: lazyRouteComponent(() => import('./features/offers/OfferPage'), 'OfferRoute'),
+});
+
+const statsRoute = createRoute({
+  getParentRoute: () => accountRoute,
+  path: '/stats',
+  component: lazyRouteComponent(() => import('./features/stats/StatsPage'), 'StatsPage'),
+});
+
 export const routeTree = rootRoute.addChildren([
   landingRoute,
   signInRoute,
   editorRoute,
   cloudEditorRoute,
-  accountRoute.addChildren([cvsRoute]),
+  accountRoute.addChildren([
+    cvsRoute,
+    offersRoute,
+    boardRoute,
+    newOfferRoute,
+    offerRoute,
+    statsRoute,
+  ]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

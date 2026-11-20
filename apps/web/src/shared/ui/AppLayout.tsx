@@ -29,6 +29,21 @@ export function AppLayout() {
             >
               {t('nav.cvs')}
             </Link>
+            <Link
+              to="/offers"
+              className={navLink}
+              activeOptions={{ exact: false }}
+              activeProps={{ 'aria-current': 'page', className: 'bg-slate-100' }}
+            >
+              {t('nav.offers')}
+            </Link>
+            <Link
+              to="/stats"
+              className={navLink}
+              activeProps={{ 'aria-current': 'page', className: 'bg-slate-100' }}
+            >
+              {t('nav.stats')}
+            </Link>
           </nav>
           <select
             aria-label={t('landing.language')}

@@ -1,0 +1,282 @@
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+} from '@tanstack/react-query';
+import { api, newIdempotencyKey, unwrap, unwrapWithETag, type Schemas } from '../../shared/api';
+
+export type OfferSummary = Schemas['OfferSummary'];
+export type OfferDetails = Schemas['OfferDetails'];
+export type StageId = Schemas['StageId'];
+export type Stage = Schemas['StageResponse'];
+export type WorkMode = Schemas['WorkMode'];
+export type OfferSource = Schemas['OfferSource'];
+export type SalaryPeriod = NonNullable<Schemas['SalaryPeriod']>;
+export type CreateOfferRequest = Schemas['CreateOfferRequest'];
+export type UpdateOfferRequest = Schemas['UpdateOfferRequest'];
+export type TimelineEntry = Schemas['TimelineEntry'];
+export type FileResponse = Schemas['FileResponse'];
+export type FolderResponse = Schemas['FolderResponse'];
+
+type Page = Schemas['PageOfOfferSummary'];
+
+export const WORK_MODES: WorkMode[] = ['Remote', 'Hybrid', 'OnSite', 'Unknown'];
+export const SOURCES: OfferSource[] = [
+  'JustJoinIt',
+  'TheProtocol',
+  'Olx',
+  'PracaPl',
+  'LinkedIn',
+  'Manual',
+  'Other',
+];
+export const PERIODS: SalaryPeriod[] = ['Month', 'Hour', 'Day', 'Year'];
+
+export interface OfferFilters {
+  q?: string;
+  /** A stage, "inProgress" (any active recruitment stage) or nothing. */
+  stage?: StageId | 'inProgress';
+  source?: OfferSource;
+  workMode?: WorkMode;
+  sort?: 'updated' | 'applied' | 'company' | 'title' | 'stage';
+}
+
+export const offerKeys = {
+  all: ['offers'] as const,
+  list: (filters: OfferFilters) => ['offers', 'list', filters] as const,
+  board: ['offers', 'board'] as const,
+  detail: (id: string) => ['offers', 'detail', id] as const,
+  timeline: (id: string) => ['offers', 'timeline', id] as const,
+  files: (id: string) => ['offers', 'files', id] as const,
+  stats: ['stats'] as const,
+};
+
+export function useStages() {
+  return useQuery({
+    queryKey: ['stages'],
+    staleTime: Infinity,
+    queryFn: () => unwrap(api.GET('/api/v1/stages')),
+  });
+}
+
+const listQuery = (filters: OfferFilters, cursor: string | undefined, limit?: number) => ({
+  ...(filters.q?.trim() ? { q: filters.q.trim() } : {}),
+  ...(filters.stage === 'inProgress'
+    ? { inProgress: true }
+    : filters.stage
+      ? { stage: filters.stage }
+      : {}),
+  ...(filters.source ? { source: filters.source } : {}),
+  ...(filters.workMode ? { workMode: filters.workMode } : {}),
+  ...(filters.sort ? { sort: filters.sort } : {}),
+  ...(cursor ? { cursor } : {}),
+  ...(limit ? { limit } : {}),
+});
+
+export function useOffers(filters: OfferFilters) {
+  return useInfiniteQuery({
+    queryKey: offerKeys.list(filters),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      unwrap(api.GET('/api/v1/offers', { params: { query: listQuery(filters, pageParam) } })),
+    getNextPageParam: (page: Page) => page.nextCursor ?? undefined,
+  });
+}
+
+/** Every offer, for the board (personal volumes: a few pages at most). */
+export function useAllOffers() {
+  return useQuery({
+    queryKey: offerKeys.board,
+    queryFn: async () => {
+      const items: OfferSummary[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await unwrap(
+          api.GET('/api/v1/offers', { params: { query: listQuery({}, cursor, 200) } }),
+        );
+        items.push(...page.items);
+        // A cursor that does not move would loop for ever: stop instead.
+        const next = page.nextCursor ?? undefined;
+        cursor = next !== cursor ? next : undefined;
+      } while (cursor);
+      return items;
+    },
+  });
+}
+
+export function useOffer(id: string) {
+  return useQuery({
+    queryKey: offerKeys.detail(id),
+    queryFn: () => unwrapWithETag(api.GET('/api/v1/offers/{id}', { params: { path: { id } } })),
+  });
+}
+
+export function useTimeline(id: string) {
+  return useQuery({
+    queryKey: offerKeys.timeline(id),
+    queryFn: () => unwrap(api.GET('/api/v1/offers/{id}/timeline', { params: { path: { id } } })),
+  });
+}
+
+export function useDuplicates(input: { url: string; company: string; title: string }) {
+  const url = input.url.trim();
+  const company = input.company.trim();
+  const title = input.title.trim();
+  return useQuery({
+    queryKey: ['offers', 'duplicates', url, company, title],
+    enabled: url.length > 0 || (company.length > 0 && title.length > 0),
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/offers/duplicates', {
+          params: {
+            query: {
+              ...(url ? { url } : {}),
+              ...(company ? { company } : {}),
+              ...(title ? { title } : {}),
+            },
+          },
+        }),
+      ),
+  });
+}
+
+export function useCreateOffer() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, key }: { body: CreateOfferRequest; key: string }) =>
+      unwrap(api.POST('/api/v1/offers', { body, headers: { 'Idempotency-Key': key } })),
+    onSuccess: () => invalidateOffers(client),
+  });
+}
+
+export function useUpdateOffer(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, etag }: { body: UpdateOfferRequest; etag: string | null }) =>
+      unwrapWithETag(
+        api.PUT('/api/v1/offers/{id}', {
+          params: { path: { id } },
+          body,
+          headers: {
+            'Idempotency-Key': newIdempotencyKey(),
+            ...(etag ? { 'If-Match': etag } : {}),
+          },
+        }),
+      ),
+    onSuccess: (result) => {
+      client.setQueryData(offerKeys.detail(id), result);
+      void invalidateOffers(client, id);
+    },
+  });
+}
+
+export function useDeleteOffer() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(
+        api.DELETE('/api/v1/offers/{id}', {
+          params: { path: { id } },
+          headers: { 'Idempotency-Key': newIdempotencyKey() },
+        }),
+      ),
+    onSuccess: () => invalidateOffers(client),
+  });
+}
+
+type ListData = InfiniteData<Page, string | undefined>;
+
+interface Detail {
+  data: OfferDetails;
+  etag: string | null;
+}
+
+/** Applies a stage to every cached copy of the offer (lists, board, details). */
+function setCachedStage(client: QueryClient, id: string, stage: StageId) {
+  client.setQueriesData<ListData>({ queryKey: ['offers', 'list'] }, (data) =>
+    data
+      ? {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            items: page.items.map((offer) => (offer.id === id ? { ...offer, stage } : offer)),
+          })),
+        }
+      : data,
+  );
+  client.setQueryData<OfferSummary[]>(offerKeys.board, (data) =>
+    data?.map((offer) => (offer.id === id ? { ...offer, stage } : offer)),
+  );
+  client.setQueryData<Detail>(offerKeys.detail(id), (detail) =>
+    detail ? { ...detail, data: { ...detail.data, stage } } : detail,
+  );
+}
+
+/** The stage of the offer as currently cached anywhere. */
+function cachedStage(client: QueryClient, id: string): StageId | undefined {
+  const fromBoard = client.getQueryData<OfferSummary[]>(offerKeys.board)?.find((o) => o.id === id);
+  const fromDetail = client.getQueryData<Detail>(offerKeys.detail(id))?.data;
+  const fromLists = client
+    .getQueriesData<ListData>({ queryKey: ['offers', 'list'] })
+    .flatMap(([, data]) => data?.pages.flatMap((page) => page.items) ?? [])
+    .find((o) => o.id === id);
+  return (fromBoard ?? fromDetail ?? fromLists)?.stage;
+}
+
+const changeStageKey = ['offers', 'changeStage'] as const;
+
+/**
+ * Changes the stage at once in every cached list (optimistic). A refused change puts back only that
+ * offer's previous stage, so other changes made meanwhile stay; the data is reloaded once the last
+ * running change has finished.
+ */
+export function useChangeStage() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: changeStageKey,
+    mutationFn: ({ id, stage, note }: { id: string; stage: StageId; note?: string }) =>
+      unwrap(
+        api.POST('/api/v1/offers/{id}/stage', {
+          params: { path: { id } },
+          body: { stage, note: note?.trim() ? note.trim() : null, source: 'Web' },
+          headers: { 'Idempotency-Key': newIdempotencyKey() },
+        }),
+      ),
+    onMutate: async ({ id, stage }) => {
+      await client.cancelQueries({ queryKey: offerKeys.all });
+      const previous = cachedStage(client, id);
+      setCachedStage(client, id, stage);
+      return { previous };
+    },
+    onError: (_error, { id }, context) => {
+      if (context?.previous) {
+        setCachedStage(client, id, context.previous);
+      }
+    },
+    onSettled: () => {
+      // This mutation still counts as running here; reload only after the last one. The reload runs in
+      // the background, so the result of the change is reported at once.
+      if (client.isMutating({ mutationKey: changeStageKey }) <= 1) {
+        void client.invalidateQueries({ queryKey: offerKeys.all });
+        void client.invalidateQueries({ queryKey: offerKeys.stats });
+      }
+    },
+  });
+}
+
+export function invalidateOffers(client: QueryClient, id?: string) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: ['offers', 'list'] }),
+    client.invalidateQueries({ queryKey: offerKeys.board }),
+    client.invalidateQueries({ queryKey: offerKeys.stats }),
+    ...(id
+      ? [
+          client.invalidateQueries({ queryKey: offerKeys.detail(id) }),
+          client.invalidateQueries({ queryKey: offerKeys.timeline(id) }),
+        ]
+      : []),
+  ]);
+}

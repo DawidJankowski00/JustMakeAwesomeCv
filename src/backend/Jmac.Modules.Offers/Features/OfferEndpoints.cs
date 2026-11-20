@@ -62,6 +62,7 @@ internal static class OfferEndpoints
         StageId? stage,
         bool? inProgress,
         OfferSource? source,
+        WorkMode? workMode,
         string? q,
         string? sort,
         string? dir,
@@ -85,6 +86,11 @@ internal static class OfferEndpoints
         if (source is not null)
         {
             query = query.Where(o => o.Source == source);
+        }
+
+        if (workMode is not null)
+        {
+            query = query.Where(o => o.WorkMode == workMode);
         }
 
         if (!string.IsNullOrWhiteSpace(q))

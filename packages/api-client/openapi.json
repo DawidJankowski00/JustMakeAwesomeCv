@@ -94,6 +94,27 @@
         }
       }
     },
+    "/api/v1/stats/funnel": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "Recruitment funnel, current stages, response rate and average time per stage.",
+        "operationId": "GetFunnel",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FunnelResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/skills/search": {
       "get": {
         "tags": [
@@ -162,6 +183,13 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/OfferSource"
+            }
+          },
+          {
+            "name": "workMode",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/WorkMode"
             }
           },
           {
@@ -3263,6 +3291,82 @@
           }
         }
       },
+      "FunnelResponse": {
+        "required": [
+          "totalOffers",
+          "applied",
+          "inProgress",
+          "responseRate",
+          "funnel",
+          "current",
+          "timeInStage"
+        ],
+        "type": "object",
+        "properties": {
+          "totalOffers": {
+            "type": "integer",
+            "description": "All offers that are not deleted.",
+            "format": "int32"
+          },
+          "applied": {
+            "type": "integer",
+            "description": "Offers that were applied to (reached \"Applied\" or any later stage).",
+            "format": "int32"
+          },
+          "inProgress": {
+            "type": "integer",
+            "description": "Offers currently in an active recruitment stage.",
+            "format": "int32"
+          },
+          "responseRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Share of applied offers with any answer (a later stage or a rejection); null without applications.",
+            "format": "double"
+          },
+          "funnel": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FunnelStep"
+            },
+            "description": "Applied → job offer, each with the number of offers that got at least that far."
+          },
+          "current": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageCount"
+            },
+            "description": "Offers per current stage."
+          },
+          "timeInStage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageDuration"
+            },
+            "description": "Average days per stage."
+          }
+        },
+        "description": "Recruitment statistics of the signed-in user."
+      },
+      "FunnelStep": {
+        "required": [
+          "stage",
+          "reached"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "$ref": "#/components/schemas/StageId"
+          },
+          "reached": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Offers that reached a recruitment stage (directly or by skipping it)."
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -4218,6 +4322,44 @@
           }
         }
       },
+      "StageCount": {
+        "required": [
+          "stage",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "$ref": "#/components/schemas/StageId"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "StageDuration": {
+        "required": [
+          "stage",
+          "averageDays",
+          "samples"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "$ref": "#/components/schemas/StageId"
+          },
+          "averageDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "samples": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Average time spent in a stage, from stage changes that were followed by another one."
+      },
       "StageId": {
         "enum": [
           "Saved",
@@ -4773,6 +4915,9 @@
     },
     {
       "name": "Offers"
+    },
+    {
+      "name": "Statistics"
     },
     {
       "name": "Profile"
