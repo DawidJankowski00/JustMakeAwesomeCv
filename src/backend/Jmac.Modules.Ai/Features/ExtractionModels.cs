@@ -53,10 +53,10 @@ public sealed record OfferExtractionResponse(
 public sealed record AiUsageResponse(
     bool Enabled, DateOnly Day, DateTimeOffset ResetsAt, int Used, int Limit, IReadOnlyList<AiFeatureStatus> Features);
 
-/// <summary>
-/// Whether a feature can be used now; when not, the error code (<c>ai_disabled</c>, <c>ai_not_configured</c>,
-/// <c>ai_quota_exhausted</c>) and when it is expected back.
-/// </summary>
+// The summary stays on one line: the OpenAPI document copies it, and a line break would differ between
+// the Windows and Linux builds (CI checks that the committed document is current).
+
+/// <summary>Whether a feature can be used now; if not, the error code in <c>Reason</c> and when it is expected back.</summary>
 public sealed record AiFeatureStatus(string Feature, bool Available, string? Reason, DateTimeOffset? AvailableAt);
 
 /// <summary>The JSON object the model is asked for (its schema is sent with the request).</summary>

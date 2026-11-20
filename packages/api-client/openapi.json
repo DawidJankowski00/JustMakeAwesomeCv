@@ -2501,7 +2501,7 @@
             "format": "date-time"
           }
         },
-        "description": "Whether a feature can be used now; when not, the error code (`ai_disabled`, `ai_not_configured`,\r\n`ai_quota_exhausted`) and when it is expected back."
+        "description": "Whether a feature can be used now; if not, the error code in `Reason` and when it is expected back."
       },
       "AiUsageResponse": {
         "required": [
