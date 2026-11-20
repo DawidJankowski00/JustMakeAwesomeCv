@@ -62,6 +62,8 @@ export class FakeOffersApi {
     | Schemas['OfferExtractionResponse']
     | { status: number; problem: Record<string, unknown> & { code: string } }
     | null = null;
+  /** When set, the extraction answers only after this promise settles (to type while it runs). */
+  extractionHold: Promise<void> | null = null;
   /** Stage changes of these offers fail with the given status. */
   readonly failStageFor = new Map<string, number>();
   private nextId = 1;
@@ -424,6 +426,10 @@ export class FakeOffersApi {
 
       http.post('*/api/v1/ai/extract-offer', async ({ request }) => {
         await this.record(request);
+        if (this.extractionHold) {
+          await this.extractionHold;
+        }
+
         const answer = this.extraction;
         if (answer && 'problem' in answer) {
           return HttpResponse.json(

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Options;
 
 namespace Jmac.Modules.Ai;
 
@@ -21,11 +22,20 @@ public sealed class AiOptions
     [Required]
     public string QuotaTimeZone { get; set; } = "America/Los_Angeles";
 
+    [ValidateObjectMembers]
     public GeminiOptions Gemini { get; set; } = new();
 
     /// <summary>Offer data extraction.</summary>
+    [ValidateObjectMembers]
     public AiFeatureOptions Extraction { get; set; } = new();
 }
+
+/// <summary>
+/// Checks the whole section, nested objects included, at start-up: a zero limit or a negative timeout
+/// must stop the API from starting instead of failing every AI request later.
+/// </summary>
+[OptionsValidator]
+internal sealed partial class AiOptionsValidator : IValidateOptions<AiOptions>;
 
 /// <summary>Connection to the Gemini API (the key comes from user secrets or a Container Apps secret).</summary>
 public sealed class GeminiOptions

@@ -28,6 +28,7 @@ internal sealed record AiAnswer<T>(T Value, string Provider, string Model, int? 
 internal sealed partial class AiRunner(
     AiChatClients clients,
     AiQuotaGate gate,
+    AiUserLocks userLocks,
     AiQuotaClock clock,
     AiDbContext db,
     IAiUserQuota userQuota,
@@ -59,9 +60,10 @@ internal sealed partial class AiRunner(
             return AiErrors.Disabled;
         }
 
-        if (!clients.Get(settings).IsSuccess)
+        var client = clients.Get(settings);
+        if (!client.IsSuccess)
         {
-            return clients.Get(settings).Error;
+            return client.Error;
         }
 
         return await CheckDailyLimitsAsync(settings, cancellationToken);
@@ -92,23 +94,29 @@ internal sealed partial class AiRunner(
             return client.Error;
         }
 
+        // From the quota check to the count, one call per user at a time (see AiUserLocks).
+        using var userLock = await userLocks.AcquireAsync(currentUser.RequiredUserId, cancellationToken);
         if (await CheckDailyLimitsAsync(settings, cancellationToken) is { } limit)
         {
             return limit;
         }
 
         var modelKey = $"{settings.Provider}:{settings.Model}";
+        var maxWait = TimeSpan.FromSeconds(settings.MaxWaitSeconds);
         var estimatedTokens = (messages.Sum(m => m.Text.Length) / 4) + settings.MaxOutputTokens;
         var waited = TimeSpan.Zero;
         var stopwatch = Stopwatch.StartNew();
 
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)
         {
-            var slot = await gate.AcquireAsync(modelKey, settings, estimatedTokens, cancellationToken);
+            // One wait budget for the whole request: slot waits and retry delays together.
+            var slot = await gate.AcquireAsync(modelKey, settings, estimatedTokens, maxWait - waited, cancellationToken);
             if (!slot.IsSuccess)
             {
                 return slot.Error;
             }
+
+            waited += slot.Value;
 
             var (day, resetsAt) = clock.Today();
             var sentToday = await db.AddModelRequestAsync(day, settings.Provider, settings.Model, exhausted: false, cancellationToken);
@@ -173,7 +181,7 @@ internal sealed partial class AiRunner(
             }
 
             // Out of attempts, or the provider asks for a longer wait than a request should take.
-            if (attempt >= MaxAttempts || waited + retryIn > TimeSpan.FromSeconds(settings.MaxWaitSeconds))
+            if (attempt >= MaxAttempts || waited + retryIn > maxWait)
             {
                 return failure;
             }

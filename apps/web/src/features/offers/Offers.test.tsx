@@ -503,6 +503,41 @@ describe('offers', { timeout: 20_000 }, () => {
       expect(screen.getByLabelText(/Position/)).toHaveValue('');
     });
 
+    it('keeps what the user types while the AI is still reading the offer', async () => {
+      const user = userEvent.setup();
+      api.extraction = extraction;
+      let release: () => void = () => undefined;
+      api.extractionHold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await renderApp('/offers/new');
+
+      await user.click(await screen.findByLabelText('Offer text', undefined, { timeout: 10_000 }));
+      await user.paste(offerText);
+      await user.click(screen.getByRole('button', { name: 'Fill in the form' }));
+      expect(await screen.findByRole('button', { name: 'Reading the offer…' })).toBeDisabled();
+      await user.type(screen.getByLabelText('Location'), 'Gdańsk');
+      release();
+
+      expect(await screen.findByText(/^Filled in [0-9]+ fields/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Location')).toHaveValue('Gdańsk');
+      expect(screen.getByLabelText(/Position/)).toHaveValue('.NET Developer');
+    });
+
+    it('says in how many seconds to try again after too many requests', async () => {
+      const user = userEvent.setup();
+      api.extraction = { status: 429, problem: { code: 'rate_limited', retryAfter: 5 } };
+      await renderApp('/offers/new');
+
+      await user.click(await screen.findByLabelText('Offer text', undefined, { timeout: 10_000 }));
+      await user.paste(offerText);
+      await user.click(screen.getByRole('button', { name: 'Fill in the form' }));
+
+      expect(
+        await screen.findByText('Too many AI requests. Try again in 5 s.'),
+      ).toBeInTheDocument();
+    });
+
     it('asks for the text before calling the AI', async () => {
       const user = userEvent.setup();
       await renderApp('/offers/new');

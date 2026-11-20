@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using System.Threading.RateLimiting;
 using FluentValidation;
 using Jmac.Infrastructure.Persistence;
@@ -6,12 +5,15 @@ using Jmac.Modules.Ai.Features;
 using Jmac.Modules.Ai.Persistence;
 using Jmac.Modules.Ai.Providers;
 using Jmac.Modules.Ai.Quotas;
+using Jmac.SharedKernel.Results;
+using Jmac.SharedKernel.Users;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace Jmac.Modules.Ai;
 
@@ -28,11 +30,12 @@ public static class AiModule
         builder.AddModuleDbContext<AiDbContext>(AiDbContext.SchemaName);
         builder.Services.AddOptions<AiOptions>()
             .Bind(builder.Configuration.GetSection(AiOptions.SectionName))
-            .ValidateDataAnnotations()
             .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<AiOptions>, AiOptionsValidator>();
 
         builder.Services.AddSingleton<AiChatClients>();
         builder.Services.AddSingleton<AiQuotaGate>();
+        builder.Services.AddSingleton<AiUserLocks>();
         builder.Services.AddSingleton<AiQuotaClock>();
         builder.Services.AddScoped<AiRunner>();
         builder.Services.AddScoped<OfferExtractor>();
@@ -40,9 +43,11 @@ public static class AiModule
 
         builder.Services.AddRateLimiter(limiter =>
         {
+            // Per internal user (resolved by the current-user middleware), like every other user-scoped limit.
             limiter.AddPolicy(AiEndpoints.RateLimitPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    context.User.FindFirstValue("sub") ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                    context.RequestServices.GetRequiredService<ICurrentUser>().UserId?.ToString()
+                        ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = RequestsPerMinutePerUser,
@@ -53,15 +58,16 @@ public static class AiModule
             {
                 var response = rejected.HttpContext.Response;
                 response.StatusCode = StatusCodes.Status429TooManyRequests;
-                if (rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-                {
-                    response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                }
+                // The same shape as the other limits: the header and the retryAfter detail (clients read the latter).
+                var seconds = rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
+                    ? Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
+                    : 60;
+                response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
                 await TypedResults.Problem(
                     detail: "Too many AI requests; try again in a minute.",
                     statusCode: StatusCodes.Status429TooManyRequests,
-                    extensions: new Dictionary<string, object?> { ["code"] = "rate_limited" })
+                    extensions: new Dictionary<string, object?> { ["code"] = "rate_limited", [Error.RetryAfterDetail] = seconds })
                     .ExecuteAsync(rejected.HttpContext);
             };
         });

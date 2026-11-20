@@ -22,10 +22,19 @@ internal sealed class LenientEnumConverter : JsonConverterFactory
     }
 
     private static T? ReadValue<T>(ref Utf8JsonReader reader)
-        where T : struct, Enum =>
-        reader.TokenType == JsonTokenType.String && Enum.TryParse<T>(reader.GetString(), ignoreCase: true, out var value) && Enum.IsDefined(value)
+        where T : struct, Enum
+    {
+        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+        {
+            // A converter must read the whole value: an object or array in place of the enum is passed over.
+            reader.Skip();
+            return null;
+        }
+
+        return reader.TokenType == JsonTokenType.String && Enum.TryParse<T>(reader.GetString(), ignoreCase: true, out var value) && Enum.IsDefined(value)
             ? value
             : null;
+    }
 
     private sealed class EnumConverter<T> : JsonConverter<T>
         where T : struct, Enum

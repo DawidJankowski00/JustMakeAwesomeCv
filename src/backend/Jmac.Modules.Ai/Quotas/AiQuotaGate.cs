@@ -1,7 +1,38 @@
+using System.Collections.Concurrent;
 using Jmac.SharedKernel.Results;
 using Microsoft.Extensions.Options;
 
 namespace Jmac.Modules.Ai.Quotas;
+
+/// <summary>
+/// One AI call at a time per user: the daily quota is checked before the call and counted after it, so
+/// parallel requests of one user could otherwise all pass the check on the last free request. In memory,
+/// like the per-minute gate (one API instance).
+/// </summary>
+internal sealed class AiUserLocks
+{
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _locks = new();
+
+    public async Task<IDisposable> AcquireAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var semaphore = _locks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
+        await semaphore.WaitAsync(cancellationToken);
+        return new Release(semaphore);
+    }
+
+    private sealed class Release(SemaphoreSlim semaphore) : IDisposable
+    {
+        private int _released;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) == 0)
+            {
+                semaphore.Release();
+            }
+        }
+    }
+}
 
 /// <summary>The quota day: the provider's daily limits and the per-user quotas reset at its end.</summary>
 internal sealed class AiQuotaClock(IOptions<AiOptions> options, TimeProvider time)
@@ -35,15 +66,15 @@ internal sealed class AiQuotaGate(TimeProvider time)
     private readonly Lock _lock = new();
 
     /// <summary>
-    /// Waits for a free slot of the model (at most <see cref="AiFeatureOptions.MaxWaitSeconds"/>) and takes
-    /// it; answers <c>ai_busy</c> with the time to the next slot when waiting longer would be needed.
+    /// Waits for a free slot of the model (at most <paramref name="maxWait"/>, what is left of the request's
+    /// wait budget) and takes it, returning how long it waited; answers <c>ai_busy</c> with the time to
+    /// the next slot when waiting longer would be needed.
     /// </summary>
-    public async Task<Result<bool>> AcquireAsync(
-        string modelKey, AiFeatureOptions limits, int estimatedTokens, CancellationToken cancellationToken)
+    public async Task<Result<TimeSpan>> AcquireAsync(
+        string modelKey, AiFeatureOptions limits, int estimatedTokens, TimeSpan maxWait, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(limits);
         var tokens = Math.Clamp(estimatedTokens, 1, limits.TokensPerMinute);
-        var maxWait = TimeSpan.FromSeconds(limits.MaxWaitSeconds);
         var waited = TimeSpan.Zero;
 
         while (true)
@@ -51,7 +82,7 @@ internal sealed class AiQuotaGate(TimeProvider time)
             var wait = TryTake(modelKey, limits, tokens);
             if (wait == TimeSpan.Zero)
             {
-                return true;
+                return waited;
             }
 
             if (waited + wait > maxWait)

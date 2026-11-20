@@ -93,9 +93,10 @@ internal sealed partial class OfferExtractor(
     internal static string OfferBlock(ExtractOfferRequest request)
     {
         var text = OfferTag().Replace(request.Text, match => match.Value.Replace("<", "< ", StringComparison.Ordinal));
-        var url = string.IsNullOrWhiteSpace(request.Url)
-            ? string.Empty
-            : $" url=\"{request.Url.Trim().Replace("\"", "%22", StringComparison.Ordinal)}\"";
+        // The request validator accepts only plain http(s) addresses; anything else is left out here too.
+        var url = ExtractOfferRequestValidator.IsHttpUrl(request.Url?.Trim()) && Uri.TryCreate(request.Url!.Trim(), UriKind.Absolute, out var uri)
+            ? $" url=\"{uri.AbsoluteUri}\""
+            : string.Empty;
         return $"<offer{url}>\n{text.Trim()}\n</offer>";
     }
 
@@ -139,7 +140,7 @@ internal sealed partial class OfferExtractor(
             List(output.RequiredSkills, 50, 100),
             List(output.NiceToHaveSkills, 50, 100),
             List(output.Responsibilities, 10, 300),
-            Text(output.Language, 5)?.ToLowerInvariant());
+            Text(output.Language, 5)?.ToLowerInvariant() is { Length: 2 } language && language.All(char.IsAsciiLetterLower) ? language : null);
     }
 
     private async Task<Result<OfferExtractionResponse>> ToResponseAsync(
@@ -212,7 +213,13 @@ internal sealed partial class OfferExtractor(
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
 
-    [GeneratedRegex("<[^>]{0,200}>")]
+    /// <summary>
+    /// HTML elements only: "Task&lt;Result&gt;", "IEnumerable&lt;T&gt;" or "&lt;3 years, salary &gt;10k" are text
+    /// and stay (everything is shown as plain text anyway; this only keeps markup out of stored data).
+    /// </summary>
+    [GeneratedRegex(
+        @"</?(?:a|abbr|b|big|blockquote|body|br|button|center|code|div|em|font|form|h[1-6]|head|hr|html|i|iframe|img|input|label|li|link|meta|object|ol|p|pre|s|script|small|span|strike|strong|style|sub|sup|svg|table|tbody|td|textarea|th|thead|title|tr|u|ul)(?:s[^<>]{0,200})?/?>",
+        RegexOptions.IgnoreCase)]
     private static partial Regex Tag();
 
     [GeneratedRegex("</?\\s*offer", RegexOptions.IgnoreCase)]

@@ -25,11 +25,29 @@ public sealed class GeminiFake : IDisposable
     public static string NewMarker() => $"marker-{Guid.NewGuid():N}";
 
     /// <summary>Answers requests containing <paramref name="marker"/> with <paramref name="output"/> as the model's JSON.</summary>
-    public void Answer(string marker, object output, string finishReason = "STOP") =>
-        _server.Given(RequestWith(marker)).AtPriority(10).RespondWith(Response.Create()
+    public void Answer(string marker, object output, string finishReason = "STOP", TimeSpan? delay = null)
+    {
+        var response = Response.Create()
             .WithStatusCode(200)
             .WithHeader("Content-Type", "application/json")
-            .WithBody(Candidate(JsonSerializer.Serialize(output, HttpJson.Options), finishReason)));
+            .WithBody(Candidate(JsonSerializer.Serialize(output, HttpJson.Options), finishReason));
+        _server.Given(RequestWith(marker)).AtPriority(10).RespondWith(delay is { } wait ? response.WithDelay(wait) : response);
+    }
+
+    /// <summary>The first request gets <paramref name="status"/> (a server error), the next ones <paramref name="output"/>.</summary>
+    public void FailOnceThenAnswer(string marker, int status, object output)
+    {
+        _server.Given(RequestWith(marker)).InScenario(marker).WillSetStateTo("failed").AtPriority(1)
+            .RespondWith(Response.Create().WithStatusCode(status).WithHeader("Content-Type", "application/json")
+                .WithBody(ErrorBody(status, "Simulated failure", "UNAVAILABLE")));
+        Answer(marker, output);
+    }
+
+    /// <summary>Every request is rejected with <paramref name="status"/> (e.g. 400 for an unknown model, 403 for a bad key).</summary>
+    public void Reject(string marker, int status) =>
+        _server.Given(RequestWith(marker)).AtPriority(1)
+            .RespondWith(Response.Create().WithStatusCode(status).WithHeader("Content-Type", "application/json")
+                .WithBody(ErrorBody(status, "Simulated rejection", "INVALID_ARGUMENT")));
 
     /// <summary>Answers with a blocked candidate (no text, <c>SAFETY</c>).</summary>
     public void Refuse(string marker) =>
@@ -99,6 +117,9 @@ public sealed class GeminiFake : IDisposable
         usageMetadata = new { promptTokenCount = 120, candidatesTokenCount = 80, totalTokenCount = 200 },
         modelVersion = Model,
     });
+
+    private static string ErrorBody(int code, string message, string status) =>
+        JsonSerializer.Serialize(new { error = new { code, message, status } });
 
     private static IResponseBuilder Error429(string quotaId, string retryDelay) => Response.Create()
         .WithStatusCode(429)

@@ -89,6 +89,17 @@ public sealed class ExtractOfferRequestValidator : AbstractValidator<ExtractOffe
     public ExtractOfferRequestValidator()
     {
         RuleFor(r => r.Text).NotEmpty().MaximumLength(MaxTextLength);
-        RuleFor(r => r.Url).MaximumLength(2048);
+        RuleFor(r => r.Url).MaximumLength(2048)
+            .Must(IsHttpUrl).When(r => !string.IsNullOrWhiteSpace(r.Url)).WithMessage("Must be an absolute http(s) URL.");
     }
+
+    /// <summary>
+    /// An absolute http(s) address without spaces, control characters or markup characters: the address
+    /// goes into the prompt next to the offer, so it must not be able to close the offer block.
+    /// </summary>
+    internal static bool IsHttpUrl(string? url) =>
+        url is not null
+        && !url.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c is '<' or '>' or '"')
+        && Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 }
