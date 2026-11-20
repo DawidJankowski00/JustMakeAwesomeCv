@@ -6,6 +6,9 @@ import type { AccountState, Draft, Message, SaveResult } from '../src/shared/mes
 import { defaultSettings } from '../src/shared/settings';
 import { initialValues, serverErrors, toRequest, validate } from '../src/sidepanel/formValues';
 import { OfferForm } from '../src/sidepanel/OfferForm';
+import { App } from '../src/sidepanel/App';
+import { browser } from 'wxt/browser';
+import { act, waitFor } from '@testing-library/react';
 
 const send = vi.hoisted(() => vi.fn());
 vi.mock('../src/shared/send', () => ({ send }));
@@ -123,6 +126,29 @@ describe('form values', () => {
       url: 'Enter an http(s) link.',
       salaryMax: 'The lower amount is above the upper one.',
     });
+  });
+
+  it('applies the limits of the API, so a queued offer is not rejected later', () => {
+    const values = {
+      ...initialValues(draft(), defaultSettings()),
+      title: 'x'.repeat(301),
+      company: 'y'.repeat(201),
+      salaryMin: '10000000',
+      salaryCurrency: 'zł',
+      notes: 'n'.repeat(20_001),
+      // Within the limit alone, over it with the technologies added.
+      description: 'd'.repeat(60_000),
+    };
+
+    expect(validate(values, t)).toEqual({
+      title: 'At most 300 characters.',
+      company: 'At most 200 characters.',
+      notes: 'At most 20000 characters.',
+      description: 'At most 60000 characters.',
+      salaryMin: 'Must be below 10,000,000.',
+      salaryCurrency: 'Use a three-letter code, e.g. PLN.',
+    });
+    expect(validate({ ...values, ...initialValues(draft(), defaultSettings()) }, t)).toEqual({});
   });
 
   it('maps the API validation errors to the fields', () => {
@@ -255,5 +281,62 @@ describe('side panel form', () => {
 
     expect(screen.getByLabelText('Job title')).toHaveValue('<img src=x onerror=alert(1)>');
     expect(document.querySelector('img')).toBeNull();
+  });
+});
+
+describe('side panel', () => {
+  beforeEach(() => {
+    send.mockReset();
+    window.history.replaceState({}, '', '/sidepanel.html?tab=7');
+  });
+
+  it('asks before a new read of the page replaces the edits in the form', async () => {
+    send.mockImplementation((message: Message) =>
+      Promise.resolve(
+        message.type === 'account' ? account : message.type === 'draft' ? draft() : undefined,
+      ),
+    );
+    const user = userEvent.setup();
+    render(<App />);
+    const note = await screen.findByLabelText('Note');
+    await user.type(note, 'Referral from Bob');
+
+    // The user clicks the page's button again: a new draft of the same tab.
+    await act(() =>
+      browser.storage.session.set({
+        'draft.7': { ...draft({ title: 'Read again' }), capturedAt: '2026-11-20T11:00:00.000Z' },
+      }),
+    );
+
+    expect(await screen.findByText(/The page was read again/)).toBeVisible();
+    expect(screen.getByLabelText('Note')).toHaveValue('Referral from Bob');
+    expect(screen.getByLabelText('Job title')).toHaveValue('Senior .NET Developer');
+
+    await user.click(screen.getByRole('button', { name: 'Replace' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Job title')).toHaveValue('Read again');
+    });
+    expect(screen.getByLabelText('Note')).toHaveValue('');
+  });
+
+  it('shows a new read of the page right away when nothing was edited', async () => {
+    send.mockImplementation((message: Message) =>
+      Promise.resolve(
+        message.type === 'account' ? account : message.type === 'draft' ? draft() : undefined,
+      ),
+    );
+    render(<App />);
+    await screen.findByLabelText('Note');
+
+    await act(() =>
+      browser.storage.session.set({
+        'draft.7': { ...draft({ title: 'Read again' }), capturedAt: '2026-11-20T11:00:00.000Z' },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Job title')).toHaveValue('Read again');
+    });
+    expect(screen.queryByText(/The page was read again/)).toBeNull();
   });
 });

@@ -26,7 +26,13 @@ export function useFakeApi() {
     tokens: new Set<string>(),
     /** Responses forced on the next offer creations, in order. */
     failures: [] as Failure[],
-    replays: new Map<string, Offer>(),
+    /** The response and request body stored per idempotency key. */
+    replays: new Map<string, { offer: Offer; body: string }>(),
+    /** When set, offer creation waits for it before answering (to interleave other calls). */
+    hold: null as Promise<void> | null,
+    /** The user of each token (`token -> e-mail`), to check who created an offer. */
+    owners: new Map<string, string>(),
+    createdBy: [] as string[],
   };
 
   const record = async (request: Request) => {
@@ -70,6 +76,7 @@ export function useFakeApi() {
       const { email } = (await request.json()) as { email: string };
       const token = `token-${email}-${String(state.tokens.size)}`;
       state.tokens.add(token);
+      state.owners.set(token, email);
       return HttpResponse.json({
         accessToken: token,
         expiresAt: new Date(Date.now() + 8 * 3600_000).toISOString(),
@@ -93,6 +100,10 @@ export function useFakeApi() {
         return unauthorized();
       }
 
+      if (state.hold) {
+        await state.hold;
+      }
+
       const failure = state.failures.shift();
       if (failure === 'network') {
         return HttpResponse.error();
@@ -103,12 +114,16 @@ export function useFakeApi() {
       }
 
       const key = request.headers.get('Idempotency-Key') ?? '';
+      const text = await request.text();
       const replay = state.replays.get(key);
       if (replay) {
-        return HttpResponse.json(replay, { status: 201 });
+        // The API replays the first response; the same key with another body is an error.
+        return replay.body === text
+          ? HttpResponse.json(replay.offer, { status: 201 })
+          : HttpResponse.json({ code: 'idempotency_key_reused' }, { status: 422 });
       }
 
-      const body = (await request.json()) as Schemas['CreateOfferRequest'];
+      const body = JSON.parse(text) as Schemas['CreateOfferRequest'];
       if (!body.title.trim()) {
         return HttpResponse.json(
           { code: 'validation_failed', errors: { Title: ["'Title' must not be empty."] } },
@@ -158,7 +173,9 @@ export function useFakeApi() {
         folders: [],
       };
       state.offers.push(offer);
-      state.replays.set(key, offer);
+      state.replays.set(key, { offer, body: text });
+      const token = request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? '';
+      state.createdBy.push(state.owners.get(token) ?? '');
       return HttpResponse.json(offer, { status: 201 });
     }),
   );

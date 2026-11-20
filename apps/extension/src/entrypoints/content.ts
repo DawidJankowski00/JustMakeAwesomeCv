@@ -1,48 +1,31 @@
-import { browser } from 'wxt/browser';
+import { browser, type Browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { createOfferButton, extractOffer } from '../content/controller';
+import { debounce } from '../content/debounce';
 import type { TabMessage } from '../shared/messages';
 import { portalMatches } from '../shared/portals';
-
-/**
- * Runs `action` once the page has been quiet for `ms` (SPA re-rendering), but at least every `maxWait`
- * on pages that never stop changing.
- */
-function debounce(action: () => void, ms: number, maxWait: number) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let first: number | undefined;
-  return () => {
-    const now = Date.now();
-    first ??= now;
-    clearTimeout(timer);
-    timer = setTimeout(
-      () => {
-        first = undefined;
-        action();
-      },
-      Math.max(0, Math.min(ms, first + maxWait - now)),
-    );
-  };
-}
 
 export default defineContentScript({
   matches: portalMatches,
   runAt: 'document_idle',
   main(ctx) {
     const button = createOfferButton(ctx);
-    const update = debounce(() => void button.update(), 300, 1500);
-
-    update();
-    ctx.addEventListener(window, 'wxt:locationchange', update);
-    const observer = new MutationObserver(update);
-    observer.observe(document.body, { childList: true, subtree: true });
-    ctx.onInvalidated(() => {
-      observer.disconnect();
-      button.unmount();
-    });
+    const update = debounce(
+      () => {
+        if (!ctx.isInvalid) {
+          void button.update();
+        }
+      },
+      300,
+      1500,
+    );
 
     // From the service worker: read the offer (shortcut, context menu) or refresh the button.
-    browser.runtime.onMessage.addListener((message: TabMessage, sender, sendResponse) => {
+    const onMessage = (
+      message: TabMessage,
+      sender: Browser.runtime.MessageSender,
+      sendResponse: (response: unknown) => void,
+    ) => {
       if (sender.id !== browser.runtime.id) {
         return false;
       }
@@ -54,6 +37,20 @@ export default defineContentScript({
       }
 
       return false;
+    };
+
+    update.run();
+    ctx.addEventListener(window, 'wxt:locationchange', update.run);
+    const observer = new MutationObserver(update.run);
+    observer.observe(document.body, { childList: true, subtree: true });
+    browser.runtime.onMessage.addListener(onMessage);
+
+    // The extension was updated or reloaded: this copy of the script stops for good.
+    ctx.onInvalidated(() => {
+      update.cancel();
+      observer.disconnect();
+      browser.runtime.onMessage.removeListener(onMessage);
+      button.unmount();
     });
   },
 });

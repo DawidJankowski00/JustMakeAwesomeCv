@@ -7,6 +7,8 @@ Saves the job offer the user has open on JustJoinIT, theprotocol.it, OLX, praca.
 - **Side panel**: the form with the fields read from the page, to check and correct before saving.
 - **Popup**: account, waiting offers, recently saved offers. **Options**: language, stage and CV language of saved offers.
 
+Signing out removes everything the extension keeps for the user (waiting offers, recently saved offers, drafts, cached checks and the account). When another account signs in after a session expired, it starts clean, so offers are never sent under the wrong account.
+
 Permissions: `storage`, `identity`, `sidePanel`, `contextMenus`, `alarms`; hosts: the API (and the sign-in authority in Entra builds). On LinkedIn the extension reads only the job that is open, after the user asks, and sends nothing to LinkedIn.
 
 ## Build configuration

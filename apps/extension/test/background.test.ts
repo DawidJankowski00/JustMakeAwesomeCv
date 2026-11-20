@@ -13,8 +13,8 @@ import {
   recentOffers,
   saveOffer,
 } from '../src/background/save';
-import type { Draft, OfferRequest } from '../src/shared/messages';
-import { read } from '../src/shared/store';
+import type { Draft, OfferRequest, QueueItem } from '../src/shared/messages';
+import { read, update } from '../src/shared/store';
 import { useFakeApi } from './fakeApi';
 
 const OFFER_URL = 'https://justjoin.it/job-offer/acme-senior-dotnet-developer-warszawa';
@@ -292,6 +292,102 @@ describe('service worker', () => {
       });
     });
 
+    it('stops retrying while signed out, without losing or skipping offers', async () => {
+      await signedIn();
+      api.state.failures.push('network', 'network');
+      await saveOffer(request(), key(), null);
+      await saveOffer(request({ url: null, title: 'Second' }), key(), null);
+      api.revokeTokens();
+      const posts = api.requests('POST', '/api/v1/offers').length;
+
+      expect(await flushQueue()).toEqual({ pending: 2, failed: [] });
+
+      // One attempt (401), nothing after it, and no alarm waking the worker every minute.
+      expect(api.requests('POST', '/api/v1/offers')).toHaveLength(posts + 1);
+      expect(await browser.alarms.get(FLUSH_ALARM)).toBeUndefined();
+      expect(await badge()).toBe('2');
+    });
+
+    it('does not send an offer discarded while the queue is being sent', async () => {
+      await signedIn();
+      api.state.failures.push('network', 'network');
+      await saveOffer(request(), key(), null);
+      await saveOffer(request({ url: null, title: 'Discarded' }), key(), null);
+      const discarded = (await read<{ key: string }[]>('local', 'queue'))?.[1]?.key ?? '';
+      let release: () => void = () => undefined;
+      api.state.hold = new Promise((resolve) => {
+        release = resolve;
+      });
+
+      const flushed = flushQueue();
+      await vi.waitFor(() => {
+        expect(api.requests('POST', '/api/v1/offers')).toHaveLength(3);
+      });
+      await discardQueued(discarded);
+      api.state.hold = null;
+      release();
+
+      expect(await flushed).toEqual({ pending: 0, failed: [] });
+      expect(api.state.offers.map((offer) => offer.title)).toEqual(['Senior .NET Developer']);
+    });
+
+    it('sends an offer queued while the queue is being sent in the same run', async () => {
+      await signedIn();
+      api.state.failures.push('network');
+      await saveOffer(request(), key(), null);
+      let release: () => void = () => undefined;
+      api.state.hold = new Promise((resolve) => {
+        release = resolve;
+      });
+
+      const flushed = flushQueue();
+      await vi.waitFor(() => {
+        expect(api.requests('POST', '/api/v1/offers')).toHaveLength(2);
+      });
+      // Queued meanwhile (e.g. another tab saved while offline).
+      await update<QueueItem[]>('local', 'queue', (items = []) => [
+        ...items,
+        { key: key(), offer: request({ url: null, title: 'Late' }), queuedAt: '', attempts: 1 },
+      ]);
+      api.state.hold = null;
+      release();
+
+      expect(await flushed).toEqual({ pending: 0, failed: [] });
+      expect(api.state.offers.map((offer) => offer.title).sort()).toEqual([
+        'Late',
+        'Senior .NET Developer',
+      ]);
+    });
+
+    it('sets aside an offer whose key the API already used for other values', async () => {
+      await signedIn();
+      const reused = key();
+      await saveOffer(request(), reused, null);
+      api.state.failures.push('network');
+      await saveOffer(request({ title: 'Changed later' }), reused, null);
+
+      const state = await flushQueue();
+
+      expect(state.pending).toBe(0);
+      expect(state.failed).toMatchObject([
+        { title: 'Changed later', error: 'idempotency_key_reused' },
+      ]);
+    });
+
+    it('keeps both offers in the recent list when two tabs save at once', async () => {
+      await signedIn();
+
+      await Promise.all([
+        saveOffer(request(), key(), 1),
+        saveOffer(request({ url: null, title: 'Other tab' }), key(), 2),
+      ]);
+
+      expect((await recentOffers()).map((offer) => offer.title).sort()).toEqual([
+        'Other tab',
+        'Senior .NET Developer',
+      ]);
+    });
+
     it('sets aside an offer the API rejects, until the user discards it', async () => {
       await signedIn();
       api.state.failures.push('network');
@@ -450,16 +546,56 @@ describe('service worker', () => {
       });
       expect(fakeBrowser.sidePanel.open).toHaveBeenCalledWith({ tabId: 5 });
     });
+  });
 
-    it('signs out and forgets the cached checks', async () => {
+  describe('accounts on a shared browser', () => {
+    const signInAs = (email: string) => handleMessage({ type: 'signIn', email }, page());
+
+    it('forgets everything of the user on sign-out', async () => {
       await signedIn();
       await offerStatus(OFFER_URL);
+      await saveOffer(request(), key(), null);
+      api.state.failures.push('network');
+      await saveOffer(request({ url: null, title: 'Waiting' }), key(), null);
+      await handleMessage({ type: 'open', url: OFFER_URL, offer: null }, contentScript);
 
       const state = await handleMessage({ type: 'signOut' }, page());
 
-      expect(state).toMatchObject({ user: null, lastEmail: 'ada@example.com' });
+      expect(state).toEqual({ mode: 'development', user: null, lastEmail: null });
+      expect(await queueState()).toEqual({ pending: 0, failed: [] });
+      expect(await recentOffers()).toEqual([]);
+      expect(await read('session', 'draft.7')).toBeUndefined();
       expect(await read('session', 'duplicates')).toBeUndefined();
+      expect(await badge()).toBe('');
+      expect(await browser.alarms.get(FLUSH_ALARM)).toBeUndefined();
       expect(await offerStatus(OFFER_URL)).toEqual({ kind: 'signedOut' });
+    });
+
+    it("never sends a previous user's waiting offers under another account", async () => {
+      await signedIn();
+      api.state.failures.push('network');
+      await saveOffer(request(), key(), null);
+      api.revokeTokens(); // Ada's session ended without a sign-out.
+
+      await signInAs('bob@example.com');
+      await flushQueue();
+
+      expect(api.state.createdBy).toEqual([]);
+      expect(await queueState()).toEqual({ pending: 0, failed: [] });
+      expect(await recentOffers()).toEqual([]);
+    });
+
+    it('sends the waiting offers right after the same user signs in again', async () => {
+      await signedIn();
+      api.state.failures.push('network');
+      await saveOffer(request(), key(), null);
+      api.revokeTokens();
+
+      await signInAs('ada@example.com');
+
+      await vi.waitFor(() => {
+        expect(api.state.createdBy).toEqual(['ada@example.com']);
+      });
     });
   });
 });

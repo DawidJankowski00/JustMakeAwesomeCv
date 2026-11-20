@@ -1,5 +1,12 @@
 import type { MessageKey, Translate } from '../shared/i18n';
-import type { Draft, OfferRequest, PageOffer, StageId } from '../shared/messages';
+import {
+  CURRENCY,
+  OFFER_LIMITS,
+  type Draft,
+  type OfferRequest,
+  type PageOffer,
+  type StageId,
+} from '../shared/messages';
 import type { Settings } from '../shared/settings';
 
 type WorkMode = 'Unknown' | 'Remote' | 'Hybrid' | 'OnSite';
@@ -72,6 +79,7 @@ export function parseAmount(value: string): number | null | 'invalid' {
   return Number.isFinite(amount) && amount >= 0 ? amount : 'invalid';
 }
 
+/** The same rules as the API's offer validator, so a queued offer is not rejected later. */
 export function validate(values: FormValues, t: Translate): FormErrors {
   const errors: FormErrors = {};
   const required = (field: 'title' | 'company') => {
@@ -82,24 +90,54 @@ export function validate(values: FormValues, t: Translate): FormErrors {
   required('title');
   required('company');
 
+  const lengths: [FormField, string, number][] = [
+    ['title', values.title, OFFER_LIMITS.title],
+    ['company', values.company, OFFER_LIMITS.company],
+    ['location', values.location, OFFER_LIMITS.location],
+    ['url', values.url, OFFER_LIMITS.url],
+    ['applyUrl', values.applyUrl, OFFER_LIMITS.url],
+    ['notes', values.notes, OFFER_LIMITS.notes],
+    // The description as sent, with the technologies added.
+    ['description', toRequest(values, t).descriptionText ?? '', OFFER_LIMITS.description],
+  ];
+  for (const [field, value, max] of lengths) {
+    if (value.trim().length > max) {
+      errors[field] = t('validation.tooLong', { max });
+    }
+  }
+
   for (const field of ['url', 'applyUrl'] as const) {
-    if (values[field].trim() && !isHttpUrl(values[field].trim())) {
+    if (!errors[field] && values[field].trim() && !isHttpUrl(values[field].trim())) {
       errors[field] = t('validation.url');
     }
   }
 
-  const min = parseAmount(values.salaryMin);
-  const max = parseAmount(values.salaryMax);
-  if (min === 'invalid') {
-    errors.salaryMin = t('validation.amount');
+  const amounts = [
+    ['salaryMin', parseAmount(values.salaryMin)],
+    ['salaryMax', parseAmount(values.salaryMax)],
+  ] as const;
+  for (const [field, amount] of amounts) {
+    if (amount === 'invalid') {
+      errors[field] = t('validation.amount');
+    } else if (amount !== null && amount >= OFFER_LIMITS.salary) {
+      errors[field] = t('validation.amountMax');
+    }
   }
 
-  if (max === 'invalid') {
-    errors.salaryMax = t('validation.amount');
-  }
-
-  if (typeof min === 'number' && typeof max === 'number' && min > max) {
+  const [[, min], [, max]] = amounts;
+  if (
+    !errors.salaryMin &&
+    !errors.salaryMax &&
+    typeof min === 'number' &&
+    typeof max === 'number' &&
+    min > max
+  ) {
     errors.salaryMax = t('validation.salaryRange');
+  }
+
+  const currency = values.salaryCurrency.trim();
+  if (currency && !CURRENCY.test(currency)) {
+    errors.salaryCurrency = t('validation.currency');
   }
 
   return errors;

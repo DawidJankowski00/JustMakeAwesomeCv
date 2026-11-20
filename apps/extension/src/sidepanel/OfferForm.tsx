@@ -2,7 +2,7 @@ import { newIdempotencyKey } from '@jmac/api-client';
 import { useId, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { config } from '../shared/config';
 import { stageKey, type Translate } from '../shared/i18n';
-import type { AccountState, SaveResult, StageId } from '../shared/messages';
+import { OFFER_LIMITS, type AccountState, type SaveResult, type StageId } from '../shared/messages';
 import { send } from '../shared/send';
 import { SignIn } from '../ui/SignIn';
 import {
@@ -28,10 +28,12 @@ interface Props {
   unreadable: boolean;
   account: AccountState;
   onSignedIn: () => void;
+  /** Whether the form holds edits that are not saved (a new draft must not replace them silently). */
+  onEdited?: (edited: boolean) => void;
 }
 
 /** Preview of the offer read from the page; nothing is sent until the user clicks Save. */
-export function OfferForm({ t, tabId, initial, unreadable, account, onSignedIn }: Props) {
+export function OfferForm({ t, tabId, initial, unreadable, account, onSignedIn, onEdited }: Props) {
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<FormErrors>({});
   const [busy, setBusy] = useState(false);
@@ -42,6 +44,7 @@ export function OfferForm({ t, tabId, initial, unreadable, account, onSignedIn }
 
   const change = <F extends FormField>(field: F, value: FormValues[F]) => {
     setKey(null);
+    onEdited?.(true);
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
@@ -66,6 +69,10 @@ export function OfferForm({ t, tabId, initial, unreadable, account, onSignedIn }
         offer: toRequest(values, t),
       });
       setResult(saved);
+      if (saved.kind === 'saved' || saved.kind === 'queued' || saved.kind === 'duplicate') {
+        onEdited?.(false);
+      }
+
       if (saved.kind === 'invalid') {
         setErrors(serverErrors(saved.errors));
       }
@@ -126,10 +133,16 @@ export function OfferForm({ t, tabId, initial, unreadable, account, onSignedIn }
         <p className="rounded-md bg-slate-100 p-2 text-xs text-slate-700">
           {unreadable ? t('panel.unreadable') : t('panel.checkFields')}
         </p>
-        {field('title', t('field.title'), text('title'))}
-        {field('company', t('field.company'), text('company'))}
+        {field('title', t('field.title'), (props) =>
+          text('title')({ ...props, maxLength: OFFER_LIMITS.title }),
+        )}
+        {field('company', t('field.company'), (props) =>
+          text('company')({ ...props, maxLength: OFFER_LIMITS.company }),
+        )}
         <div className="grid grid-cols-2 gap-2">
-          {field('location', t('field.location'), text('location'))}
+          {field('location', t('field.location'), (props) =>
+            text('location')({ ...props, maxLength: OFFER_LIMITS.location }),
+          )}
           {field('workMode', t('field.workMode'), (props) => (
             <select
               {...props}
@@ -156,7 +169,7 @@ export function OfferForm({ t, tabId, initial, unreadable, account, onSignedIn }
               text('salaryMax')({ ...props, inputMode: 'decimal' }),
             )}
             {field('salaryCurrency', t('field.currency'), (props) =>
-              text('salaryCurrency')({ ...props, maxLength: 10 }),
+              text('salaryCurrency')({ ...props, maxLength: 3 }),
             )}
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -211,9 +224,11 @@ export function OfferForm({ t, tabId, initial, unreadable, account, onSignedIn }
             }}
           />
         ))}
-        {field('url', t('field.url'), (props) => text('url')({ ...props, type: 'url' }))}
+        {field('url', t('field.url'), (props) =>
+          text('url')({ ...props, type: 'url', maxLength: OFFER_LIMITS.url }),
+        )}
         {field('applyUrl', t('field.applyUrl'), (props) =>
-          text('applyUrl')({ ...props, type: 'url' }),
+          text('applyUrl')({ ...props, type: 'url', maxLength: OFFER_LIMITS.url }),
         )}
         <div className="grid grid-cols-2 gap-2">
           {field('stage', t('field.stage'), (props) => (

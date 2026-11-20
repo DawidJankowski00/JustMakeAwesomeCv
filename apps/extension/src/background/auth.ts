@@ -65,12 +65,23 @@ export async function signIn(input: { email?: string; name?: string }): Promise<
   }
 }
 
-export async function signOut(): Promise<void> {
+/**
+ * Ends the session. When the session merely expired, the e-mail is kept to prefill the sign-in form;
+ * an explicit sign-out (`forget`) removes the account too (the browser may be shared).
+ */
+export async function signOut(options: { forget?: boolean } = {}): Promise<void> {
   const account = await read<StoredAccount>('local', ACCOUNT);
   await remove('session', SESSION);
-  if (account) {
+  if (options.forget) {
+    await remove('local', ACCOUNT);
+  } else if (account) {
     await write('local', ACCOUNT, { email: account.email, name: account.name });
   }
+}
+
+/** The e-mail of the account the stored data belongs to (signed in or not). */
+export async function accountEmail(): Promise<string | null> {
+  return (await read<StoredAccount>('local', ACCOUNT))?.email ?? null;
 }
 
 async function storeSession(account: StoredAccount, session: Session): Promise<Account> {
@@ -177,7 +188,12 @@ async function entraSignIn(): Promise<Account> {
     throw new SignInError('cancelled');
   }
 
-  const params = new URL(redirect ?? redirectUri).searchParams;
+  // Some browsers resolve without a URL when the window is closed.
+  if (!redirect) {
+    throw new SignInError('cancelled');
+  }
+
+  const params = new URL(redirect).searchParams;
   if (params.get('state') !== state) {
     throw new SignInError('invalid_state');
   }

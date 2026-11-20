@@ -113,6 +113,12 @@ describe('Entra sign-in (authorization code + PKCE)', () => {
     expect(await signIn({})).toEqual({ ok: false, code: 'cancelled' });
   });
 
+  it('reports a sign-in window closed without a redirect as cancelled', async () => {
+    fakeBrowser.identity.launchWebAuthFlow = vi.fn(() => Promise.resolve(undefined));
+
+    expect(await signIn({})).toEqual({ ok: false, code: 'cancelled' });
+  });
+
   it('renews an expired access token with the refresh token', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     approve();

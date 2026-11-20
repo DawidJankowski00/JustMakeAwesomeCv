@@ -11,6 +11,21 @@ import { z } from 'zod';
 export type StageId = Schemas['StageId'];
 export type OfferRequest = Omit<Schemas['CreateOfferRequest'], 'source' | 'id'>;
 
+/** Limits of the API's offer validator (OfferValidators.cs). */
+export const OFFER_LIMITS = {
+  url: 2048,
+  title: 300,
+  company: 200,
+  location: 200,
+  description: 60_000,
+  notes: 20_000,
+  /** Salary amounts must be below this. */
+  salary: 10_000_000,
+} as const;
+
+/** ISO 4217 code, as the API accepts it. */
+export const CURRENCY = /^[A-Za-z]{3}$/;
+
 const capped = (max: number) => z.string().transform((value) => value.slice(0, max));
 const httpUrl = z
   .string()
@@ -40,7 +55,9 @@ export const STAGES = [
   'Withdrawn',
 ] as const satisfies readonly StageId[];
 
+/** Amounts read from a page (checked against the API's limit in the form). */
 const amount = z.number().nonnegative().max(1e9);
+const salaryAmount = z.number().nonnegative().lt(OFFER_LIMITS.salary);
 
 /** The offer as read from the page by an adapter (`RawOffer` of `@jmac/job-adapters`). */
 export const pageOfferSchema = z.object({
@@ -82,19 +99,23 @@ export type ExtractResult = z.input<typeof extractResultSchema>;
 
 const offerRequestSchema = z.object({
   url: httpUrl.nullable(),
-  title: z.string().trim().min(1).max(300),
-  company: z.string().trim().min(1).max(200),
-  location: z.string().max(200).nullable().default(null),
+  title: z.string().trim().min(1).max(OFFER_LIMITS.title),
+  company: z.string().trim().min(1).max(OFFER_LIMITS.company),
+  location: z.string().max(OFFER_LIMITS.location).nullable().default(null),
   workMode: z.enum(['Unknown', ...WORK_MODES]).default('Unknown'),
-  salaryMin: amount.nullable().default(null),
-  salaryMax: amount.nullable().default(null),
-  salaryCurrency: z.string().max(10).nullable().default(null),
+  salaryMin: salaryAmount.nullable().default(null),
+  salaryMax: salaryAmount.nullable().default(null),
+  salaryCurrency: z.string().regex(CURRENCY).nullable().default(null),
   salaryPeriod: z.enum(PERIODS).nullable().default(null),
   salaryIsGross: z.boolean().nullable().default(null),
-  descriptionText: z.string().max(60_000).nullable().default(null),
+  descriptionText: z.string().max(OFFER_LIMITS.description).nullable().default(null),
   applyUrl: httpUrl.nullable().default(null),
-  cvLanguage: z.string().max(10).nullable().default(null),
-  notes: z.string().max(20_000).nullable().default(null),
+  cvLanguage: z
+    .string()
+    .regex(/^(pl|en)$/i)
+    .nullable()
+    .default(null),
+  notes: z.string().max(OFFER_LIMITS.notes).nullable().default(null),
   stage: z.enum(STAGES).default('Saved'),
 });
 

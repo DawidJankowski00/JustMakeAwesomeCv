@@ -1,6 +1,6 @@
 import { parseOfferUrl } from '@jmac/offer-url';
 import type { OfferStatus, SavedOffer } from '../shared/messages';
-import { read, remove, write } from '../shared/store';
+import { read, remove, update } from '../shared/store';
 import { api, withSession } from './api';
 import { toSaved } from './offers';
 
@@ -53,13 +53,12 @@ export async function rememberStatus(url: string | null, offer: SavedOffer | nul
   }
 
   const now = Date.now();
-  const cache = Object.fromEntries(
-    Object.entries((await read<Cache>('session', KEY)) ?? {}).filter(
-      ([, entry]) => now - entry.at < DUPLICATE_TTL_MS,
+  await update<Cache>('session', KEY, (cache) => ({
+    ...Object.fromEntries(
+      Object.entries(cache ?? {}).filter(([, entry]) => now - entry.at < DUPLICATE_TTL_MS),
     ),
-  );
-  cache[normalized] = { at: now, offer };
-  await write('session', KEY, cache);
+    [normalized]: { at: now, offer },
+  }));
 }
 
 /** Forgets all checks (another user may sign in next). */

@@ -10,7 +10,7 @@ import {
   type StageId,
   type TabMessage,
 } from '../shared/messages';
-import { read, write } from '../shared/store';
+import { read, remove, update } from '../shared/store';
 import { api, toProblem, withSession } from './api';
 import { rememberStatus } from './duplicates';
 import { toSaved } from './offers';
@@ -108,10 +108,7 @@ function existingOffer(problem: Record<string, unknown>, offer: OfferRequest): S
 
 async function onSaved(url: string | null, offer: SavedOffer, tabId: number | null) {
   await rememberStatus(url, offer);
-  const recent = (await read<RecentOffer[]>('local', RECENT)) ?? [];
-  await write(
-    'local',
-    RECENT,
+  await update<RecentOffer[]>('local', RECENT, (recent = []) =>
     [
       { ...offer, savedAt: new Date().toISOString() },
       ...recent.filter((item) => item.id !== offer.id),
@@ -137,18 +134,12 @@ export const recentOffers = async () => (await read<RecentOffer[]>('local', RECE
 
 // ---- Offline queue -------------------------------------------------------------------------------
 
-let queueLock: Promise<unknown> = Promise.resolve();
-
-/** Changes the queue one at a time (saves and flushes interleave in the service worker). */
-function updateQueue(change: (items: QueueItem[]) => QueueItem[]): Promise<QueueItem[]> {
-  const run = queueLock.then(async () => {
-    const items = change((await read<QueueItem[]>('local', QUEUE)) ?? []);
-    await write('local', QUEUE, items);
-    await showQueue(items);
-    return items;
-  });
-  queueLock = run.catch(() => undefined);
-  return run;
+/** Changes the queue one change at a time (saves and flushes interleave in the service worker). */
+async function updateQueue(change: (items: QueueItem[]) => QueueItem[]): Promise<QueueItem[]> {
+  const items =
+    (await update<QueueItem[]>('local', QUEUE, (current = []) => change(current))) ?? [];
+  await showQueue(items);
+  return items;
 }
 
 const pendingOf = (items: QueueItem[]) => items.filter((item) => item.error === undefined);
@@ -195,10 +186,25 @@ export function flushQueue(): Promise<QueueState> {
 }
 
 async function runFlush(): Promise<QueueState> {
-  const waiting = pendingOf((await read<QueueItem[]>('local', QUEUE)) ?? []);
-  for (const item of waiting) {
+  const tried = new Set<string>();
+  for (;;) {
+    // The queue as it is now: items discarded meanwhile are not sent, items added meanwhile are.
+    const item = pendingOf((await read<QueueItem[]>('local', QUEUE)) ?? []).find(
+      (candidate) => !tried.has(candidate.key),
+    );
+    if (!item) {
+      break;
+    }
+
+    tried.add(item.key);
     const result = await attempt(item.offer, item.key, item.tabId ?? null);
-    if (result.kind === 'retry' || result.kind === 'signedOut') {
+    if (result.kind === 'signedOut') {
+      // Nothing can be sent until the user signs in (which flushes again): stop the retries.
+      await browser.alarms.clear(FLUSH_ALARM);
+      break;
+    }
+
+    if (result.kind === 'retry') {
       await updateQueue((items) =>
         items.map((other) =>
           other.key === item.key ? { ...other, attempts: other.attempts + 1 } : other,
@@ -228,6 +234,15 @@ async function runFlush(): Promise<QueueState> {
 export async function discardQueued(key: string): Promise<QueueState> {
   await updateQueue((items) => items.filter((item) => item.key !== key));
   return queueState();
+}
+
+/**
+ * Forgets what belongs to the signed-in user: waiting offers (never sent under another account) and
+ * the recently saved list.
+ */
+export async function clearUserData(): Promise<void> {
+  await updateQueue(() => []);
+  await remove('local', RECENT);
 }
 
 /** Restores the badge and the alarm (after the browser starts or the extension updates). */

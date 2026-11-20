@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import type { AccountState, Draft } from '../shared/messages';
 import { send } from '../shared/send';
@@ -25,6 +25,9 @@ export function App() {
   const [tabId, setTabId] = useState<number | null | undefined>(undefined);
   const [account, setAccount] = useState<AccountState | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // A newer draft of the tab while the user is editing the form: applied only if the user agrees.
+  const [incoming, setIncoming] = useState<Draft | null>(null);
+  const edited = useRef(false);
 
   const loadAccount = useCallback(() => {
     void send({ type: 'account' }).then(setAccount);
@@ -48,7 +51,14 @@ export function App() {
     });
     // A new draft arrives when the user saves another offer in the same tab.
     const unwatch = watch('session', `draft.${String(tabId)}`, (value) => {
-      setDraft((value as Draft | undefined) ?? null);
+      const next = (value as Draft | undefined) ?? null;
+      if (next && edited.current) {
+        setIncoming(next);
+      } else {
+        edited.current = false;
+        setIncoming(null);
+        setDraft(next);
+      }
     });
     return () => {
       active = false;
@@ -64,16 +74,51 @@ export function App() {
       ) : draft === null ? (
         <p className="text-slate-700">{t('panel.empty')}</p>
       ) : (
-        <OfferForm
-          // A new draft starts a new form.
-          key={draft.capturedAt}
-          t={t}
-          tabId={tabId}
-          initial={initialValues(draft, settings)}
-          unreadable={draft.offer === null}
-          account={account}
-          onSignedIn={loadAccount}
-        />
+        <>
+          {incoming && (
+            <div
+              role="status"
+              className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900"
+            >
+              <p>{t('panel.newDraft')}</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="button-secondary"
+                  onClick={() => {
+                    edited.current = false;
+                    setDraft(incoming);
+                    setIncoming(null);
+                  }}
+                >
+                  {t('panel.replace')}
+                </button>
+                <button
+                  type="button"
+                  className="button-secondary"
+                  onClick={() => {
+                    setIncoming(null);
+                  }}
+                >
+                  {t('panel.keep')}
+                </button>
+              </div>
+            </div>
+          )}
+          <OfferForm
+            // A new draft starts a new form.
+            key={draft.capturedAt}
+            t={t}
+            tabId={tabId}
+            initial={initialValues(draft, settings)}
+            unreadable={draft.offer === null}
+            account={account}
+            onSignedIn={loadAccount}
+            onEdited={(value) => {
+              edited.current = value;
+            }}
+          />
+        </>
       )}
     </main>
   );

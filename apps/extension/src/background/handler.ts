@@ -7,12 +7,20 @@ import {
   type Draft,
   type PageOffer,
   type Responses,
+  type SignInResult,
   type TabMessage,
 } from '../shared/messages';
-import { read, remove, write } from '../shared/store';
-import { accountState, signIn, signOut } from './auth';
+import { read, remove, removePrefixed, write } from '../shared/store';
+import { accountEmail, accountState, signIn, signOut } from './auth';
 import { clearStatuses, offerStatus } from './duplicates';
-import { discardQueued, flushQueue, queueState, recentOffers, saveOffer } from './save';
+import {
+  clearUserData,
+  discardQueued,
+  flushQueue,
+  queueState,
+  recentOffers,
+  saveOffer,
+} from './save';
 
 type Sender = Browser.runtime.MessageSender;
 
@@ -101,15 +109,13 @@ export function handleMessage(raw: unknown, sender: Sender): Promise<unknown> | 
     case 'signIn':
       return reply(
         'signIn',
-        clearStatuses().then(() =>
-          signIn({
-            ...(message.email ? { email: message.email } : {}),
-            ...(message.name ? { name: message.name } : {}),
-          }),
-        ),
+        signInAs({
+          ...(message.email ? { email: message.email } : {}),
+          ...(message.name ? { name: message.name } : {}),
+        }),
       );
     case 'signOut':
-      return reply('signOut', signOut().then(clearStatuses).then(accountState));
+      return reply('signOut', signOut({ forget: true }).then(clearSignedInData).then(accountState));
     case 'queue':
       return reply('queue', queueState());
     case 'flush':
@@ -119,6 +125,32 @@ export function handleMessage(raw: unknown, sender: Sender): Promise<unknown> | 
     case 'recent':
       return reply('recent', recentOffers());
   }
+}
+
+/** Data of the signed-in user kept in the browser: drafts, checks, waiting and recent offers. */
+async function clearSignedInData(): Promise<void> {
+  await clearUserData();
+  await clearStatuses();
+  await removePrefixed('session', 'draft.');
+}
+
+/**
+ * Signs in; another account than the one the stored data belongs to starts clean, so it never sends
+ * or sees the previous user's offers. Waiting offers of the same user are sent right away.
+ */
+async function signInAs(input: { email?: string; name?: string }): Promise<SignInResult> {
+  const previous = await accountEmail();
+  await clearStatuses();
+  const result = await signIn(input);
+  if (result.ok) {
+    if (previous !== null && previous !== result.user.email) {
+      await clearSignedInData();
+    }
+
+    void flushQueue();
+  }
+
+  return result;
 }
 
 /**

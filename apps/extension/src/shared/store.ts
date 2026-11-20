@@ -20,6 +20,41 @@ export async function remove(area: Area, ...keys: string[]): Promise<void> {
   await browser.storage[area].remove(keys);
 }
 
+/** Removes every key that starts with `prefix` (e.g. the drafts of all tabs). */
+export async function removePrefixed(area: Area, prefix: string): Promise<void> {
+  const keys = Object.keys(await browser.storage[area].get(null)).filter((key) =>
+    key.startsWith(prefix),
+  );
+  if (keys.length > 0) {
+    await browser.storage[area].remove(keys);
+  }
+}
+
+const pending = new Map<string, Promise<unknown>>();
+
+/**
+ * Read-modify-write of one key, one change at a time: the service worker handles several messages at
+ * once (two tabs saving, a flush and a save), and unserialized writes would lose each other's changes.
+ * Returning undefined removes the key.
+ */
+export function update<T>(
+  area: Area,
+  key: string,
+  change: (value: T | undefined) => T | undefined,
+): Promise<T | undefined> {
+  const id = `${area}:${key}`;
+  const run = (pending.get(id) ?? Promise.resolve()).then(async () => {
+    const next = change(await read<T>(area, key));
+    await (next === undefined ? remove(area, key) : write(area, key, next));
+    return next;
+  });
+  pending.set(
+    id,
+    run.catch(() => undefined),
+  );
+  return run;
+}
+
 /** Calls `listener` with the new value whenever `key` changes; returns the unsubscribe function. */
 export function watch(area: Area, key: string, listener: (value: unknown) => void): () => void {
   const onChanged = (changes: Record<string, { newValue?: unknown }>, areaName: string) => {
