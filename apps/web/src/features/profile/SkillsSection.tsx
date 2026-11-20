@@ -1,7 +1,7 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
-import { buttonClass, inputClass, primaryClass } from '../../shared/ui/styles';
+import { buttonClass, inputClass, primaryClass, tableWrapClass } from '../../shared/ui/styles';
 import {
   SKILL_CATEGORIES,
   useReplaceSkills,
@@ -27,18 +27,38 @@ function useDebounced<T>(value: T, delayMs: number): T {
 
 let nextKey = 0;
 
-function AddSkill({ rows, onAdd }: { rows: SkillRow[]; onAdd: (row: SkillRow) => void }) {
+function AddSkill({
+  rows,
+  inputId,
+  onAdd,
+}: {
+  rows: SkillRow[];
+  inputId: string;
+  onAdd: (row: SkillRow) => void;
+}) {
   const { t } = useTranslation();
   const prefix = useId();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('other');
-  const search = useSkillSearch(useDebounced(query, 250));
+  const debounced = useDebounced(query, 250);
+  const search = useSkillSearch(debounced);
   const name = query.trim();
+  // The catalogue answer for exactly what is typed: until then a known name could be added as new.
+  // A failed search counts as "no matches", so skills can still be added; saving reports any merge.
+  const settled =
+    debounced.trim() === name && !search.isFetching && (search.isSuccess || search.isError);
+  const found = settled ? (search.data ?? []) : [];
   const taken = (skill: CatalogSkill) => rows.some((row) => row.skillId === skill.id);
-  const suggestions = (search.data ?? []).filter((skill) => !taken(skill));
-  const exact = (search.data ?? []).some(
-    (skill) => skill.name.toLowerCase() === name.toLowerCase(),
-  );
+  const suggestions = found.filter((skill) => !taken(skill));
+  // Matches by name or alias that are already listed ("k8s" while Kubernetes is on the list): the API
+  // would resolve a new "k8s" to the same skill and keep only one of the two rows.
+  const listed = found.filter(taken);
+  const exact = found.some((skill) => skill.name.toLowerCase() === name.toLowerCase());
+  const canAddNew =
+    settled &&
+    !exact &&
+    listed.length === 0 &&
+    !rows.some((row) => row.name.toLowerCase() === name.toLowerCase());
 
   const add = (row: Omit<SkillRow, 'key'>) => {
     onAdd({ ...row, key: `new-${String(++nextKey)}` });
@@ -47,13 +67,13 @@ function AddSkill({ rows, onAdd }: { rows: SkillRow[]; onAdd: (row: SkillRow) =>
 
   return (
     <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4">
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+      <div>
         <div>
-          <label htmlFor={`${prefix}-q`} className="text-sm font-medium">
+          <label htmlFor={inputId} className="text-sm font-medium">
             {t('profile.skills.add')}
           </label>
           <input
-            id={`${prefix}-q`}
+            id={inputId}
             className={inputClass}
             value={query}
             maxLength={100}
@@ -90,7 +110,14 @@ function AddSkill({ rows, onAdd }: { rows: SkillRow[]; onAdd: (row: SkillRow) =>
               ))}
             </ul>
           )}
-          {!exact && !search.isFetching && (
+          {listed.length > 0 && (
+            <p className="text-sm text-slate-700">
+              {t('profile.skills.alreadyListed', {
+                names: listed.map((skill) => skill.name).join(', '),
+              })}
+            </p>
+          )}
+          {canAddNew && (
             <div className="flex flex-wrap items-end gap-2">
               <div>
                 <label htmlFor={`${prefix}-category`} className="text-sm">
@@ -114,7 +141,6 @@ function AddSkill({ rows, onAdd }: { rows: SkillRow[]; onAdd: (row: SkillRow) =>
               <button
                 type="button"
                 className={buttonClass}
-                disabled={rows.some((row) => row.name.toLowerCase() === name.toLowerCase())}
                 onClick={() => {
                   add({
                     skillId: null,
@@ -154,6 +180,18 @@ export function SkillsSection({ skills }: { skills: UserSkill[] }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const save = useReplaceSkills();
+  const addId = `${prefix}-add`;
+  const fieldId = (key: string, field: string) => `${prefix}-${key}-${field}`;
+
+  // A control that disappears (a removed row, the Discard button) would drop the keyboard focus on
+  // the page body: the element to focus instead is focused after the next render.
+  const focusNext = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusNext.current) {
+      document.getElementById(focusNext.current)?.focus();
+      focusNext.current = null;
+    }
+  });
 
   const edit = (change: (current: SkillRow[]) => SkillRow[]) => {
     setEdits(change(rows));
@@ -166,16 +204,35 @@ export function SkillsSection({ skills }: { skills: UserSkill[] }) {
   const submit = () => {
     const found = validateSkills(rows, t);
     setErrors(found);
+    const first = Object.keys(found).find((key) => key !== 'count');
     if (Object.keys(found).length > 0) {
       setMessage(found.count ?? t('profile.skills.invalid'));
+      if (first) {
+        const [key = '', field = ''] = first.split('.');
+        focusNext.current = fieldId(key, field);
+      }
+
       return;
     }
 
-    save.mutate(rowsToRequest(rows), {
-      onSuccess: () => {
+    const sent = rows;
+    save.mutate(rowsToRequest(sent), {
+      onSuccess: (saved) => {
         // The mutation put the saved list into the cache, which `skills` now holds.
         setEdits(null);
-        setMessage(t('profile.skills.saved'));
+        setErrors({});
+        // A new name the API resolved to a skill already on the list is merged into it: say so.
+        const kept = new Set(saved.map((skill) => skill.skill.name.toLowerCase()));
+        const merged =
+          saved.length < sent.length
+            ? sent.filter((row) => !row.skillId && !kept.has(row.name.toLowerCase()))
+            : [];
+        setMessage(
+          merged.length > 0
+            ? t('profile.skills.merged', { names: merged.map((row) => row.name).join(', ') })
+            : t('profile.skills.saved'),
+        );
+        focusNext.current = addId;
       },
       onError: (error) => {
         setMessage(t(errorKey(error)));
@@ -184,7 +241,7 @@ export function SkillsSection({ skills }: { skills: UserSkill[] }) {
   };
 
   const cell = (row: SkillRow, field: 'years' | 'lastUsedYear' | 'note', label: string) => {
-    const id = `${prefix}-${row.key}-${field}`;
+    const id = fieldId(row.key, field);
     const error = errors[`${row.key}.${field}`];
     return (
       <td className="px-2 py-2 align-top">
@@ -224,6 +281,7 @@ export function SkillsSection({ skills }: { skills: UserSkill[] }) {
                 setEdits(null);
                 setErrors({});
                 setMessage('');
+                focusNext.current = addId;
               }}
             >
               {t('profile.skills.discard')}
@@ -245,6 +303,7 @@ export function SkillsSection({ skills }: { skills: UserSkill[] }) {
 
       <AddSkill
         rows={rows}
+        inputId={addId}
         onAdd={(row) => {
           edit((current) => [...current, row]);
         }}
@@ -253,7 +312,7 @@ export function SkillsSection({ skills }: { skills: UserSkill[] }) {
       {rows.length === 0 ? (
         <p className="text-slate-600">{t('profile.empty.skills')}</p>
       ) : (
-        <div className="relative min-w-0 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className={tableWrapClass}>
           <table className="w-full min-w-[760px] text-left text-sm">
             <caption className="sr-only">{t('profile.section.skills')}</caption>
             <thead className="border-b border-slate-200 bg-slate-50">
@@ -324,10 +383,15 @@ export function SkillsSection({ skills }: { skills: UserSkill[] }) {
                   {cell(row, 'note', 'profile.skills.noteOf')}
                   <td className="px-2 py-2 align-top">
                     <button
+                      id={fieldId(row.key, 'remove')}
                       type="button"
                       className={buttonClass}
                       aria-label={t('profile.skills.removeOf', { name: row.name })}
                       onClick={() => {
+                        // The focus moves to the next row's Remove (or the previous one, or the search).
+                        const index = rows.findIndex((r) => r.key === row.key);
+                        const neighbour = rows[index + 1] ?? rows[index - 1];
+                        focusNext.current = neighbour ? fieldId(neighbour.key, 'remove') : addId;
                         edit((current) => current.filter((r) => r.key !== row.key));
                       }}
                     >

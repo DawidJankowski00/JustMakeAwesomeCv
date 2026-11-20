@@ -44,6 +44,9 @@ export interface FieldSpec {
   wide?: boolean;
 }
 
+/** What the form needs from a spec: its fields and child rows (the same for every kind). */
+export type FormSpec = Pick<EntrySpec<EntryKind>, 'fields' | 'items'>;
+
 export interface EntrySpec<K extends EntryKind> {
   kind: K;
   fields: FieldSpec[];
@@ -296,17 +299,13 @@ export const languageSpec: EntrySpec<'languages'> = {
   details: () => '',
 };
 
-/** Errors by field name, by `items.<index>` for child rows, or `items` for the row count. */
+/** Errors by field name, by `items.<index>.pl|en` for child rows, or `items` for the row count. */
 export type EntryErrors = Record<string, string>;
 
 type Translate = TFunction;
 
 /** The rules of the API validators, checked before sending. */
-export function validateEntry(
-  spec: EntrySpec<EntryKind>,
-  value: EntryValues,
-  t: Translate,
-): EntryErrors {
+export function validateEntry(spec: FormSpec, value: EntryValues, t: Translate): EntryErrors {
   const errors: EntryErrors = {};
   for (const field of spec.fields) {
     const current = value.fields[field.name] ?? '';
@@ -324,8 +323,13 @@ export function validateEntry(
     }
 
     value.items.forEach((row, index) => {
-      if (row.textPl.trim().length > ITEM_MAX || row.textEn.trim().length > ITEM_MAX) {
-        errors[`items.${String(index)}`] = t('profile.error.tooLong', { max: ITEM_MAX });
+      // Per language, so the error and the focus land on the field that is too long.
+      if (row.textPl.trim().length > ITEM_MAX) {
+        errors[`items.${String(index)}.pl`] = t('profile.error.tooLong', { max: ITEM_MAX });
+      }
+
+      if (row.textEn.trim().length > ITEM_MAX) {
+        errors[`items.${String(index)}.en`] = t('profile.error.tooLong', { max: ITEM_MAX });
       }
     });
   }

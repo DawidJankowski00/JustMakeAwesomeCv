@@ -7,6 +7,37 @@ import { useImportCvMaker, type ImportResult } from './api';
 /** CVMaker files are small; a larger file is not a CV (or holds a huge photo the library ignores). */
 const MAX_BYTES = 5 * 1024 * 1024;
 
+/** The parts of a CVMaker document the library import reads; the rest never leaves the browser. */
+const LIBRARY_PARTS = [
+  'experience',
+  'projects',
+  'certifications',
+  'education',
+  'languages',
+  'skills',
+] as const;
+
+/**
+ * Keeps only what the import uses: the library sections and the CV language (which says whether
+ * project descriptions are Polish or English). Personal data, the photo, the summary, interests and
+ * the consent clause are not sent.
+ */
+function libraryPayload(document: Record<string, unknown>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  for (const part of LIBRARY_PARTS) {
+    if (part in document) {
+      payload[part] = document[part];
+    }
+  }
+
+  const settings = document.settings;
+  if (typeof settings === 'object' && settings !== null && 'lang' in settings) {
+    payload.settings = { lang: settings.lang };
+  }
+
+  return payload;
+}
+
 /**
  * Fills the library from a CVMaker JSON file: experience with its bullets, projects, certificates,
  * education, languages and skills. Without "replace" the entries are added to the current library.
@@ -52,7 +83,7 @@ export function ImportSection() {
     }
 
     importer.mutate(
-      { document: document as Record<string, unknown>, replace },
+      { document: libraryPayload(document as Record<string, unknown>), replace },
       {
         onSuccess: setResult,
         onError: (failure) => {

@@ -15,6 +15,7 @@ import {
 } from './api';
 import { OffersHeader } from './components';
 import { buttonClass, useDateFormat, useOfferShortcuts, useSalary, useStageLabel } from './hooks';
+import { tableWrapClass } from '../../shared/ui/styles';
 
 const selectClass =
   'mt-1 block rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-blue-600';
@@ -191,7 +192,7 @@ export function OffersPage() {
       )}
 
       {items.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className={tableWrapClass}>
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-slate-600">
               <tr>

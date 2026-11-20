@@ -391,4 +391,8 @@ export const pl: Translation = {
   'error.education_not_found': 'Ta pozycja wykształcenia już nie istnieje. Odśwież stronę.',
   'error.language_not_found': 'Ten język już nie istnieje. Odśwież stronę.',
   'error.spokenlanguage_not_found': 'Ten język już nie istnieje. Odśwież stronę.',
+  'profile.error.oneDecimal': 'Najwyżej jedno miejsce po przecinku, np. 2,5.',
+  'profile.skills.alreadyListed': 'Już na Twojej liście: {names}.',
+  'profile.skills.merged':
+    'Umiejętności zapisane. Te nazwy były już na liście pod inną nazwą, więc zostały z nią połączone: {names}.',
 };

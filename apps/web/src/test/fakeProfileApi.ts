@@ -58,6 +58,10 @@ export class FakeProfileApi {
   readonly requests: { method: string; url: URL; body: unknown }[] = [];
   /** Entry updates fail with this status when set. */
   failUpdates: number | null = null;
+  /** Updates of these entries fail with the given status (e.g. the second step of a reorder). */
+  readonly failUpdatesFor = new Map<string, number>();
+  /** The catalogue search fails with this status when set. */
+  failSearch: number | null = null;
   private nextId = 1;
 
   private id(prefix: string) {
@@ -164,8 +168,12 @@ export class FakeProfileApi {
       return this.catalog.find((skill) => skill.id === item.skillId) ?? null;
     }
 
+    // Like the API: a name is matched by catalogue name or alias ("k8s" is Kubernetes).
     const name = (item.name ?? '').trim();
-    const known = this.catalog.find((skill) => skill.name.toLowerCase() === name.toLowerCase());
+    const key = name.toLowerCase();
+    const known =
+      this.catalog.find((skill) => skill.name.toLowerCase() === key) ??
+      this.catalog.find((skill) => CATALOG.find((c) => c.id === skill.id)?.aliases.includes(key));
     if (known) {
       return known;
     }
@@ -190,8 +198,9 @@ export class FakeProfileApi {
       http.put(`*/api/v1/profile/${kind}/:id`, async ({ request, params }) => {
         const body = (await this.record(request)) as never;
         const id = String(params.id);
-        if (this.failUpdates) {
-          return problem(this.failUpdates, 'http_500');
+        const failure = this.failUpdates ?? this.failUpdatesFor.get(id);
+        if (failure) {
+          return problem(failure, 'http_500');
         }
 
         if (!(this.profile[kind] as { id: string }[]).some((e) => e.id === id)) {
@@ -226,6 +235,10 @@ export class FakeProfileApi {
 
       http.get('*/api/v1/skills/search', async ({ request }) => {
         await this.record(request);
+        if (this.failSearch) {
+          return problem(this.failSearch, 'http_500');
+        }
+
         const q = (new URL(request.url).searchParams.get('q') ?? '').trim().toLowerCase();
         const found = CATALOG.filter((skill) => skill.aliases.some((alias) => alias.startsWith(q)))
           .map(toSkill)
@@ -240,6 +253,11 @@ export class FakeProfileApi {
           const skill = this.resolveSkill(item);
           if (!skill) {
             return problem(400, 'skill_not_found');
+          }
+
+          // Like the API: a second row for the same skill is dropped.
+          if (skills.some((s) => s.skill.id === skill.id)) {
+            continue;
           }
 
           const existing = this.profile.skills.find((s) => s.skill.id === skill.id);

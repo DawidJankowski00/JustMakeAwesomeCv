@@ -1,6 +1,7 @@
 import type { MockInstance } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import i18n from '../../i18n';
 import { fakeAuth } from '../../test/auth';
 import { FakeProfileApi } from '../../test/fakeProfileApi';
@@ -285,5 +286,318 @@ describe('profile library', { timeout: 20_000 }, () => {
     await user.click(screen.getByRole('link', { name: 'Experience' }));
     expect(await screen.findByRole('heading', { name: 'Imported — Initech' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Old — Gone' })).toBeNull();
+  });
+
+  it('sends only the library parts of a CVMaker file, never personal data or the photo', async () => {
+    const user = userEvent.setup();
+    await open('import');
+
+    const experience = [{ role: 'Developer', company: 'Acme', description: '- Built things' }];
+    const cv = {
+      settings: { lang: 'pl', template: 'awesome', accent: '#123456' },
+      personal: {
+        fullName: 'Ada Lovelace',
+        email: 'ada@example.com',
+        phone: '+48 600 000 000',
+        photo: 'data:image/png;base64,AAAA',
+      },
+      summary: 'About me',
+      experience,
+      skills: 'Languages: C#',
+      interests: 'Chess',
+      consent: 'I agree…',
+    };
+    await user.upload(
+      screen.getByLabelText('CVMaker JSON file'),
+      new File([JSON.stringify(cv)], 'cv.json', { type: 'application/json' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Import' }));
+
+    expect(await screen.findByText('Import finished.')).toBeVisible();
+    expect(sent('POST', '/api/v1/profile/import-cvmaker')[0]?.body).toEqual({
+      settings: { lang: 'pl' },
+      experience,
+      skills: 'Languages: C#',
+    });
+  });
+
+  it('refuses files that are not a CVMaker object or too large, and stops when replace is cancelled', async () => {
+    const user = userEvent.setup();
+    await open('import');
+    const input = screen.getByLabelText('CVMaker JSON file');
+    const tryFile = async (file: File) => {
+      await user.upload(input, file);
+      await user.click(screen.getByRole('button', { name: 'Import' }));
+    };
+
+    for (const text of ['[]', 'null', '123']) {
+      await tryFile(new File([text], 'cv.json', { type: 'application/json' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'This is not a CVMaker JSON file.',
+      );
+    }
+
+    await tryFile(new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.json'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The file is larger than 5 MB.');
+
+    confirm.mockReturnValue(false);
+    await user.click(screen.getByLabelText('Replace the current library'));
+    await tryFile(new File(['{"experience":[]}'], 'cv.json', { type: 'application/json' }));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(sent('POST', '/api/v1/profile/import-cvmaker')).toHaveLength(0);
+  });
+
+  it('offers a new skill only once the catalogue was searched for exactly what was typed', async () => {
+    const user = userEvent.setup();
+    await open('skills');
+
+    await user.type(screen.getByLabelText('Add a skill'), 'React');
+    // Still waiting for the search: React is in the catalogue, so it must not be added as new.
+    expect(screen.queryByRole('button', { name: 'Add "React" as a new skill' })).toBeNull();
+
+    expect(await screen.findByRole('button', { name: 'Add React (Frontend)' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add "React" as a new skill' })).toBeNull();
+  });
+
+  it('does not add an alias of a listed skill as a new skill', async () => {
+    const user = userEvent.setup();
+    api.seedSkill('kubernetes');
+    await open('skills');
+
+    await user.type(screen.getByLabelText('Add a skill'), 'k8s');
+
+    expect(await screen.findByText('Already on your list: Kubernetes.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add "k8s" as a new skill' })).toBeNull();
+  });
+
+  it('says which new names the API merged into skills already on the list', async () => {
+    const user = userEvent.setup();
+    api.seedSkill('kubernetes');
+    // Without the catalogue the page cannot tell that "k8s" is Kubernetes; the API can.
+    api.failSearch = 500;
+    await open('skills');
+
+    await user.type(screen.getByLabelText('Add a skill'), 'k8s');
+    await user.click(await screen.findByRole('button', { name: 'Add "k8s" as a new skill' }));
+    await user.click(screen.getByRole('button', { name: 'Save skills' }));
+
+    expect(
+      await screen.findByText(
+        'Skills saved. Already on the list under another name, so merged into it: k8s.',
+      ),
+    ).toBeVisible();
+    expect(screen.getAllByRole('rowheader')).toHaveLength(1);
+  });
+
+  it('checks the precision of years and the year, and moves to the first invalid field', async () => {
+    const user = userEvent.setup();
+    api.seedSkill('csharp');
+    await open('skills');
+
+    await user.type(screen.getByLabelText('Years of C#'), '2,25');
+    await user.type(screen.getByLabelText('Year C# was last used'), '1960');
+    await user.click(screen.getByRole('button', { name: 'Save skills' }));
+
+    const years = screen.getByLabelText('Years of C#');
+    expect(years).toHaveFocus();
+    expect(years).toHaveAccessibleDescription('At most one decimal place, e.g. 2.5.');
+    expect(screen.getByLabelText('Year C# was last used')).toHaveAccessibleDescription(
+      'A year between 1970 and 2100.',
+    );
+    expect(sent('PUT', '/api/v1/profile/skills')).toHaveLength(0);
+
+    await user.clear(years);
+    await user.type(years, '2,5');
+    await user.clear(screen.getByLabelText('Year C# was last used'));
+    await user.click(screen.getByRole('button', { name: 'Save skills' }));
+    expect(await screen.findByText('Skills saved.')).toBeVisible();
+    expect(screen.getByLabelText('Add a skill')).toHaveFocus();
+  });
+
+  it('shows the API error when a skill is no longer in the catalogue', async () => {
+    const user = userEvent.setup();
+    api.seedSkill('csharp');
+    server.use(
+      http.put('*/api/v1/profile/skills', () =>
+        HttpResponse.json(
+          { status: 400, title: 'skill_not_found', code: 'skill_not_found' },
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      ),
+    );
+    await open('skills');
+
+    await user.selectOptions(screen.getByLabelText('Level of C#'), '3');
+    await user.click(screen.getByRole('button', { name: 'Save skills' }));
+
+    expect(
+      await screen.findByText(
+        'This skill is no longer in the catalogue. Remove it and add it again.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Discard changes' })).toBeVisible();
+  });
+
+  it('locks the list while an entry is edited, so a reorder cannot write old values back', async () => {
+    const user = userEvent.setup();
+    api.seedExperience({ role: 'First', company: 'A' });
+    api.seedExperience({ role: 'Second', company: 'B' });
+    await open('experiences');
+
+    await user.click(screen.getByRole('button', { name: 'Edit First — A' }));
+
+    for (const name of ['Move Second — B up', 'Delete Second — B', 'Edit Second — B']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+    expect(screen.getByRole('button', { name: 'Add position' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Move Second — B up' })).toBeEnabled();
+  });
+
+  it('gives the keyboard focus back after saving, cancelling and deleting', async () => {
+    const user = userEvent.setup();
+    api.seedExperience({ role: 'First', company: 'A' });
+    api.seedExperience({ role: 'Second', company: 'B' });
+    await open('experiences');
+
+    await user.click(screen.getByRole('button', { name: 'Edit First — A' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Edit First — A' })).toHaveFocus();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Edit Second — B' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Edit Second — B' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Add position' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Add position' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Delete First — A' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Edit Second — B' })).toHaveFocus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Delete Second — B' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Add position' })).toHaveFocus();
+    });
+  });
+
+  it('moves the focus to the bullets when a position has more than the API accepts', async () => {
+    const user = userEvent.setup();
+    const bullets = Array.from({ length: 31 }, (_, i) => ({
+      id: null,
+      textPl: null,
+      textEn: `Fact ${String(i + 1)}`,
+    }));
+    api.seedExperience({ role: 'Developer', company: 'Acme', bullets });
+    await open('experiences');
+
+    await user.click(screen.getByRole('button', { name: 'Edit Developer — Acme' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    const group = screen.getByRole('group', { name: 'Achievement bullets' });
+    expect(group).toHaveFocus();
+    expect(group).toHaveAccessibleDescription('At most 30.');
+    expect(sent('PUT', '/api/v1/profile/experiences/experience-32')).toHaveLength(0);
+  });
+
+  it('keeps the bullet IDs and stored dates of positions when they are reordered', async () => {
+    const user = userEvent.setup();
+    const first = api.seedExperience({
+      role: 'First',
+      company: 'A',
+      startDate: '2021-03-01',
+      endDate: '2023-06-30',
+      bullets: [
+        { id: null, textPl: 'Punkt', textEn: 'Bullet' },
+        { id: null, textPl: null, textEn: 'Only English' },
+      ],
+    });
+    api.seedExperience({ role: 'Second', company: 'B' });
+    await open('experiences');
+
+    await user.click(screen.getByRole('button', { name: 'Move Second — B up' }));
+
+    await waitFor(() => {
+      expect(sent('PUT', `/api/v1/profile/experiences/${first.id}`)).toHaveLength(1);
+    });
+    expect(sent('PUT', `/api/v1/profile/experiences/${first.id}`)[0]?.body).toMatchObject({
+      sortOrder: 1,
+      startDate: '2021-03-01',
+      endDate: '2023-06-30',
+      bullets: first.bullets.map((b) => ({ id: b.id, textPl: b.textPl, textEn: b.textEn })),
+    });
+  });
+
+  it('reports a reorder that fails half way and shows the order the API holds', async () => {
+    const user = userEvent.setup();
+    const first = api.seedExperience({ role: 'First', company: 'A' });
+    api.seedExperience({ role: 'Second', company: 'B' });
+    api.failUpdatesFor.set(first.id, 500);
+    await open('experiences');
+    const loads = () => sent('GET', '/api/v1/profile').length;
+    const before = loads();
+
+    await user.click(screen.getByRole('button', { name: 'Move Second — B up' }));
+
+    expect(
+      await screen.findByText('Something went wrong on the server. Try again later.'),
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(loads()).toBeGreaterThan(before);
+    });
+  });
+
+  it('says so when the entry was deleted elsewhere', async () => {
+    const user = userEvent.setup();
+    const job = api.seedExperience({ role: 'Developer', company: 'Acme' });
+    await open('experiences');
+    api.profile.experiences = api.profile.experiences.filter((e) => e.id !== job.id);
+
+    await user.click(screen.getByRole('button', { name: 'Edit Developer — Acme' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This position no longer exists. Reload the page.',
+    );
+  });
+
+  it('adds a certificate with an expiry date and an education entry', async () => {
+    const user = userEvent.setup();
+    await open('certifications');
+
+    await user.click(screen.getByRole('button', { name: 'Add certificate' }));
+    let form = screen.getByRole('form', { name: 'New certificate' });
+    await user.type(within(form).getByLabelText(/Certificate/), 'AZ-204');
+    await user.type(within(form).getByLabelText('Issuer'), 'Microsoft');
+    await user.type(within(form).getByLabelText('Expires'), '2027-05-31');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('heading', { name: 'AZ-204' })).toBeVisible();
+    expect(sent('POST', '/api/v1/profile/certifications')[0]?.body).toEqual({
+      name: 'AZ-204',
+      issuer: 'Microsoft',
+      date: null,
+      credentialUrl: null,
+      expiresAt: '2027-05-31',
+      sortOrder: 0,
+    });
+
+    await user.click(screen.getByRole('link', { name: 'Education' }));
+    await user.click(await screen.findByRole('button', { name: 'Add education' }));
+    form = screen.getByRole('form', { name: 'New education' });
+    await user.type(within(form).getByLabelText(/Degree or course/), 'Computer Science');
+    await user.type(within(form).getByLabelText('School'), 'Warsaw University of Technology');
+    await user.type(within(form).getByLabelText('From (e.g. 03.2021)'), '2015');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('heading', { name: 'Computer Science' })).toBeVisible();
+    expect(sent('POST', '/api/v1/profile/educations')[0]?.body).toMatchObject({
+      degree: 'Computer Science',
+      school: 'Warsaw University of Technology',
+      start: '2015',
+      sortOrder: 0,
+    });
   });
 });

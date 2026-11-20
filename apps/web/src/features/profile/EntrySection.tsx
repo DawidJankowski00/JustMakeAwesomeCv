@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
 import { buttonClass, primaryClass } from '../../shared/ui/styles';
@@ -32,9 +32,27 @@ export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectio
   const reorder = useReorderEntries(spec.kind, (entry, sortOrder) =>
     spec.toRequest(spec.toValues(entry), sortOrder, entry),
   );
-  const generic = spec as unknown as EntrySpec<EntryKind>;
   // As a plain union (not the type parameter), so the translation keys below type-check.
   const kind: EntryKind = spec.kind;
+  const prefix = useId();
+  const addId = `${prefix}-add`;
+  const editId = (id: string) => `${prefix}-edit-${id}`;
+
+  // When a form closes or an entry is deleted, the focused control disappears; the element to focus
+  // instead (the entry's Edit button, a neighbour, or Add) is focused after the next render.
+  const focusNext = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusNext.current) {
+      document.getElementById(focusNext.current)?.focus();
+      focusNext.current = null;
+    }
+  });
+
+  const close = (focus: string) => {
+    save.reset();
+    setEditing(null);
+    focusNext.current = focus;
+  };
 
   const submit = (entry: EntryTypes[K]['entry'] | undefined, value: EntryValues) => {
     const sortOrder = entry ? entry.sortOrder : entries.length;
@@ -42,7 +60,7 @@ export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectio
       { id: entry?.id ?? null, body: spec.toRequest(value, sortOrder, entry) },
       {
         onSuccess: (saved) => {
-          setEditing(null);
+          close(editId(saved.id));
           setMessage(t('profile.saved', { name: spec.heading(saved) }));
         },
       },
@@ -51,7 +69,7 @@ export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectio
 
   const form = (entry?: EntryTypes[K]['entry']) => (
     <EntryForm
-      spec={generic}
+      spec={spec}
       initial={spec.toValues(entry)}
       title={
         entry ? t('profile.editTitle', { name: spec.heading(entry) }) : t(`profile.new.${kind}`)
@@ -62,8 +80,7 @@ export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectio
         submit(entry, value);
       }}
       onCancel={() => {
-        save.reset();
-        setEditing(null);
+        close(entry ? editId(entry.id) : addId);
       }}
     />
   );
@@ -81,7 +98,10 @@ export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectio
     }
   };
 
-  const busy = reorder.isPending || remove.isPending;
+  // One change at a time: a reorder sends whole entries built from the cached copies, so it must not
+  // run while an entry is being edited or saved (it would write the old values back), and opening
+  // another form would drop the unsaved edits of the open one.
+  const locked = editing !== null || save.isPending || reorder.isPending || remove.isPending;
 
   return (
     <section aria-labelledby={`${kind}-title`} className="grid gap-4">
@@ -91,8 +111,10 @@ export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectio
         </h2>
         {editing?.mode !== 'new' && (
           <button
+            id={addId}
             type="button"
             className={primaryClass}
+            disabled={locked}
             onClick={() => {
               save.reset();
               setEditing({ mode: 'new' });
@@ -141,7 +163,7 @@ export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectio
                   <button
                     type="button"
                     className={buttonClass}
-                    disabled={busy || index === 0}
+                    disabled={locked || index === 0}
                     aria-label={t('profile.moveUp', { name: heading })}
                     onClick={() => {
                       moveTo(index, index - 1);
@@ -152,7 +174,7 @@ export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectio
                   <button
                     type="button"
                     className={buttonClass}
-                    disabled={busy || index === entries.length - 1}
+                    disabled={locked || index === entries.length - 1}
                     aria-label={t('profile.moveDown', { name: heading })}
                     onClick={() => {
                       moveTo(index, index + 1);
@@ -161,8 +183,10 @@ export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectio
                     ↓
                   </button>
                   <button
+                    id={editId(entry.id)}
                     type="button"
                     className={buttonClass}
+                    disabled={locked}
                     aria-label={t('profile.editNamed', { name: heading })}
                     onClick={() => {
                       save.reset();
@@ -174,13 +198,15 @@ export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectio
                   <button
                     type="button"
                     className={buttonClass}
-                    disabled={busy}
+                    disabled={locked}
                     aria-label={t('profile.deleteNamed', { name: heading })}
                     onClick={() => {
                       if (window.confirm(t('profile.confirmDelete', { name: heading }))) {
                         remove.mutate(entry.id, {
                           onSuccess: () => {
                             setMessage(t('profile.deleted', { name: heading }));
+                            const neighbour = entries[index + 1] ?? entries[index - 1];
+                            focusNext.current = neighbour ? editId(neighbour.id) : addId;
                           },
                           onError: (error) => {
                             setMessage(t(errorKey(error)));

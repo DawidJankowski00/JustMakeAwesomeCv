@@ -1,6 +1,6 @@
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ELEMENT_KINDS, type EntryKind, type ProjectElementKind } from './api';
+import { ELEMENT_KINDS, type ProjectElementKind } from './api';
 import { buttonClass, inputClass, primaryClass } from '../../shared/ui/styles';
 import {
   emptyItem,
@@ -8,14 +8,14 @@ import {
   LANGUAGE_LEVELS,
   validateEntry,
   type EntryErrors,
-  type EntrySpec,
+  type FormSpec,
   type EntryValues,
   type FieldSpec,
   type ItemValues,
 } from './values';
 
 interface EntryFormProps {
-  spec: EntrySpec<EntryKind>;
+  spec: FormSpec;
   initial: EntryValues;
   /** Accessible name of the form ("New experience", "Edit: Developer — Acme"). */
   title: string;
@@ -60,8 +60,8 @@ export function EntryForm({
       onSubmit(value);
     } else {
       // Move to the first invalid field, so keyboard and screen reader users find it.
-      const first = Object.keys(found)[0] ?? '';
-      document.getElementById(id(first.startsWith('items.') ? `${first}.pl` : first))?.focus();
+      // Keys are element IDs too: a field, `items.<n>.pl|en`, or `items` (the fieldset).
+      document.getElementById(id(Object.keys(found)[0] ?? ''))?.focus();
     }
   };
 
@@ -191,7 +191,12 @@ export function EntryForm({
       {spec.fields.map(renderField)}
 
       {items && (
-        <fieldset className="grid gap-3 sm:col-span-2" {...described('items')}>
+        <fieldset
+          id={id('items')}
+          tabIndex={-1}
+          className="grid gap-3 sm:col-span-2"
+          {...described('items')}
+        >
           <legend className="mb-2 text-sm font-medium">{t(items.label)}</legend>
           <p className="text-sm text-slate-600">{t('profile.itemsHint')}</p>
           {value.items.map((item, index) => (
@@ -211,7 +216,7 @@ export function EntryForm({
                   rows={2}
                   maxLength={ITEM_MAX}
                   value={item.textPl}
-                  {...described(`items.${String(index)}`)}
+                  {...described(`items.${String(index)}.pl`)}
                   onChange={(event) => {
                     const next = event.target.value;
                     setItems((rows) =>
@@ -219,6 +224,7 @@ export function EntryForm({
                     );
                   }}
                 />
+                {fieldError(`items.${String(index)}.pl`)}
               </div>
               <div>
                 <label htmlFor={id(`items.${String(index)}.en`)} className="text-sm">
@@ -230,7 +236,7 @@ export function EntryForm({
                   rows={2}
                   maxLength={ITEM_MAX}
                   value={item.textEn}
-                  {...described(`items.${String(index)}`)}
+                  {...described(`items.${String(index)}.en`)}
                   onChange={(event) => {
                     const next = event.target.value;
                     setItems((rows) =>
@@ -238,8 +244,8 @@ export function EntryForm({
                     );
                   }}
                 />
+                {fieldError(`items.${String(index)}.en`)}
               </div>
-              {fieldError(`items.${String(index)}`)}
               <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                 {items.withKind && (
                   <>

@@ -387,6 +387,10 @@ export const en = {
   'error.education_not_found': 'This education entry no longer exists. Reload the page.',
   'error.language_not_found': 'This language no longer exists. Reload the page.',
   'error.spokenlanguage_not_found': 'This language no longer exists. Reload the page.',
+  'profile.error.oneDecimal': 'At most one decimal place, e.g. 2.5.',
+  'profile.skills.alreadyListed': 'Already on your list: {names}.',
+  'profile.skills.merged':
+    'Skills saved. Already on the list under another name, so merged into it: {names}.',
 } as const;
 
 /** Shape every translation must follow (same keys as English, any string values). */

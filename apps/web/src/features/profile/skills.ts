@@ -68,8 +68,12 @@ export function validateSkills(rows: SkillRow[], t: Translate): Record<string, s
       (integer && !Number.isInteger(value)));
 
   for (const row of rows) {
-    if (outside(number(row.years), 0, 60, false)) {
+    const years = number(row.years);
+    if (outside(years, 0, 60, false)) {
       errors[`${row.key}.years`] = t('profile.error.between', { min: 0, max: 60 });
+    } else if (years !== null && Math.abs(years * 10 - Math.round(years * 10)) > 1e-9) {
+      // Stored with one decimal place: 2.25 would be rounded silently.
+      errors[`${row.key}.years`] = t('profile.error.oneDecimal');
     }
 
     if (outside(number(row.lastUsedYear), 1970, 2100, true)) {
