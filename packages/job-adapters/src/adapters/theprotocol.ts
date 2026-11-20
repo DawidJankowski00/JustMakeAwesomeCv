@@ -26,14 +26,14 @@ export const theProtocol: JobSiteAdapter = {
   extract: (doc, url) => {
     const title = first(doc, SELECTORS.title);
     const header = headerText(title);
-    const salaryText = textAt(doc, SELECTORS.salary) ?? header;
+    const salary = parseSalaryText(textAt(doc, SELECTORS.salary) ?? header);
     const offer = composeOffer(
       doc,
       url,
       {
         title: title?.textContent ?? undefined,
         company: textAt(doc, SELECTORS.company),
-        salary: parseSalaryText(salaryText),
+        salary,
         workMode: workModeFromText(header),
         skills: skillsAfterHeading(doc, SELECTORS.technologies),
       },
@@ -41,7 +41,7 @@ export const theProtocol: JobSiteAdapter = {
     );
 
     // The structured data has no salary period: take it from the page when it says one.
-    const period = parseSalaryText(salaryText)?.period;
+    const period = salary?.period;
     return period
       ? {
           ...offer,

@@ -52,8 +52,12 @@ export const linkedIn: JobSiteAdapter = {
   id: 'linkedin',
   matches: (url) => url.hostname === 'linkedin.com' || url.hostname.endsWith('.linkedin.com'),
   // A job is open when the URL names one (/jobs/view/<id>/ or ?currentJobId=<id>) and its title is shown.
+  // Only job pages: a currentJobId on a profile or company page must not make it an offer (its h1 would
+  // be a person's or a company's name).
   isOfferPage: (doc, url) =>
-    parseOfferUrl(url.href)?.externalId != null && first(doc, SELECTORS.title) !== null,
+    /^\/jobs\//i.test(url.pathname) &&
+    parseOfferUrl(url.href)?.externalId != null &&
+    first(doc, SELECTORS.title) !== null,
   extract: (doc, url) => {
     const container = first(doc, SELECTORS.container) ?? doc.body;
     const visible = without(container, SELECTORS.excluded);

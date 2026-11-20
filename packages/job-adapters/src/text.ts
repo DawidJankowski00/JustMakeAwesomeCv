@@ -10,7 +10,7 @@ export function clean(value: string | null | undefined, max = MAX_FIELD): string
 }
 
 /** Keeps paragraphs (block elements become line breaks), drops markup; never returns HTML. */
-export function textOf(element: Element | null | undefined): string {
+export function textOf(element: Node | null | undefined): string {
   if (!element) {
     return '';
   }
@@ -35,6 +35,12 @@ export function textOf(element: Element | null | undefined): string {
   const walk = (node: Node) => {
     if (node.nodeType === 3) {
       parts.push(node.textContent ?? '');
+      return;
+    }
+
+    // A document fragment (template content): its children.
+    if (node.nodeType === 11) {
+      node.childNodes.forEach(walk);
       return;
     }
 
@@ -64,11 +70,11 @@ export function textOf(element: Element | null | undefined): string {
 
 /** Text from an HTML string (JSON-LD descriptions are HTML), parsed without running or loading anything. */
 export function htmlToText(html: string, doc: Document): string {
+  // The template's content belongs to an inert document: nothing in it loads or runs (images, event
+  // handlers). It is read where it is and never moved into the page's document.
   const template = doc.createElement('template');
   template.innerHTML = html;
-  const container = doc.createElement('div');
-  container.appendChild(template.content.cloneNode(true));
-  return textOf(container);
+  return textOf(template.content);
 }
 
 export function normalizeText(text: string): string {

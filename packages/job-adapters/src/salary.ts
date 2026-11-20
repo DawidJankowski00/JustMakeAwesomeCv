@@ -28,7 +28,8 @@ const PERIOD_WORDS: [RegExp, SalaryPeriod][] = [
 const C = String.raw`(?:(?<![${L}])(?:pln|zł|zl|eur|usd|gbp|chf)(?![${L}])|€|\$|£)`;
 // An amount: "15 000", "15,000.00", "15.000", "18.5", "120", optionally followed by "k".
 const N = String.raw`(\d{1,3}(?:[ ,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(k)?`;
-const SEPARATOR = String.raw`(?:-|–|—|do|to)`;
+// "do" / "to" only as words ("5 000 PLN do 2026-12-31" is not a range either: see findRange).
+const SEPARATOR = String.raw`(?:-|–|—|(?<![${L}])(?:do|to)(?![${L}]))`;
 const UNIT = String.raw`(?:\s*\/\s*[${L}.]+)?`;
 
 const RANGE = new RegExp(
@@ -64,8 +65,12 @@ interface Found {
   min: number | undefined;
   max: number | undefined;
   currency: string | undefined;
+  start: number;
   end: number;
 }
+
+const ONLY_MIN = /(?:^|[^a-ząćęłńóśźż])(?:od|from|min\.?|minimum)\s*$/i;
+const ONLY_MAX = /(?:^|[^a-ząćęłńóśźż])(?:do|up to|to|max\.?|maximum)\s*$/i;
 
 function findRange(text: string): Found | undefined {
   const range = RANGE.exec(text);
@@ -80,11 +85,33 @@ function findRange(text: string): Found | undefined {
   }
 
   // "18k-25k": each side its own "k"; "18-25k": the "k" applies to both.
+  const min = parseAmount(from, Boolean(fromK ?? toK));
+  const max = parseAmount(to, Boolean(toK ?? fromK));
+  // A "range" going down is two unrelated numbers (an amount and a date, a count, …).
+  if (min !== undefined && max !== undefined && min > max) {
+    return undefined;
+  }
+
+  return { min, max, currency, start: range.index, end: range.index + range[0].length };
+}
+
+/** One amount: "od 9 500 zł" is a minimum, "do 15 000 PLN" a maximum, otherwise both. */
+function single(
+  text: string,
+  index: number,
+  length: number,
+  amount: number | undefined,
+  currency: string | undefined,
+): Found {
+  const before = text.slice(Math.max(0, index - 12), index);
+  const onlyMin = ONLY_MIN.test(before);
+  const onlyMax = !onlyMin && ONLY_MAX.test(before);
   return {
-    min: parseAmount(from, Boolean(fromK ?? toK)),
-    max: parseAmount(to, Boolean(toK ?? fromK)),
+    min: onlyMax ? undefined : amount,
+    max: onlyMin ? undefined : amount,
     currency,
-    end: range.index + range[0].length,
+    start: index,
+    end: index + length,
   };
 }
 
@@ -94,22 +121,12 @@ function findSingle(text: string): Found | undefined {
   const useAfter = after !== null && (before === null || after.index <= before.index);
   if (useAfter) {
     const amount = parseAmount(after[1] ?? '', Boolean(after[2]));
-    return {
-      min: amount,
-      max: amount,
-      currency: currencyOf(after[3]),
-      end: after.index + after[0].length,
-    };
+    return single(text, after.index, after[0].length, amount, currencyOf(after[3]));
   }
 
   if (before) {
     const amount = parseAmount(before[2] ?? '', Boolean(before[3]));
-    return {
-      min: amount,
-      max: amount,
-      currency: currencyOf(before[1]),
-      end: before.index + before[0].length,
-    };
+    return single(text, before.index, before[0].length, amount, currencyOf(before[1]));
   }
 
   return undefined;
@@ -130,10 +147,28 @@ export function parseSalaryText(input: string | null | undefined): Salary | unde
     return undefined;
   }
 
-  // The period follows the amounts ("/month", "zł/h", "miesięcznie"): look at the rest of the line.
-  const rest = text.slice(Math.max(0, found.end - 12)).split('\n')[0] ?? '';
-  const period = PERIOD_WORDS.find(([pattern]) => pattern.test(rest))?.[1];
-  const gross = /brutto|gross/i.test(text) ? true : /netto|\bnet\b/i.test(text) ? false : undefined;
+  // Period and gross/net are read only next to the amounts ("/month", "zł netto/h", "brutto
+  // miesięcznie"), up to the next separator: "· Added 1 day ago" or ".NET Developer" around a salary in
+  // the offer header are not about it.
+  const after =
+    text
+      .slice(found.end)
+      .split(/[·•|,;\n]/)[0]
+      ?.slice(0, 30) ?? '';
+  const near = `${
+    text
+      .slice(Math.max(0, found.start - 12), found.start)
+      .split(/[·•|,;\n]/)
+      .at(-1) ?? ''
+  } ${text.slice(found.start, found.end)} ${after}`;
+  const period = PERIOD_WORDS.find(([pattern]) =>
+    pattern.test(`${text.slice(found.start, found.end)} ${after}`),
+  )?.[1];
+  const gross = /brutto|gross/i.test(near)
+    ? true
+    : /netto|(?<![.\w])net(?![\w])/i.test(near)
+      ? false
+      : undefined;
   return {
     ...(found.min !== undefined ? { min: found.min } : {}),
     ...(found.max !== undefined ? { max: found.max } : {}),

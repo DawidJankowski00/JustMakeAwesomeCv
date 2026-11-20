@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { findAdapter, readOffer, type RawOffer } from '../src/index';
+import { htmlToText } from '../src/text';
 
 /** A fixture page parsed like the browser does (its scripts never run). */
 function page(fixture: string, href: string) {
@@ -55,6 +56,7 @@ describe('JustJoinIT', () => {
     expect(offer.descriptionText).toBe(
       'We build a payments platform.\n- Design APIs\n- Review code',
     );
+    expect(offer.salary).toEqual([{ min: 18000, max: 24000, currency: 'PLN', period: 'Month' }]);
     expect(offer.confidence).toMatchObject({ title: 0.95, salary: 0.8, skills: 0.8 });
     // The salary of a similar offer next to it is not taken.
     expect(JSON.stringify(offer)).not.toContain('30000');
@@ -160,6 +162,34 @@ describe('OLX', () => {
     expectNoneOf(offer, ['Maria Przykładowa-Nowicka', 'Wszystkie ogłoszenia Marii']);
   });
 
+  it('reads a long description with its paragraphs from an ad without structured data', () => {
+    const offer = read(
+      'olx/offer-long-description.html',
+      'https://www.olx.pl/d/oferta/programista-python-praca-zdalna-CID4-ID1abcD2.html',
+    );
+
+    expect(offer).toMatchObject({
+      source: 'Olx',
+      externalId: '1ABCD2',
+      title: 'Programista Python - praca zdalna',
+      workMode: 'Remote',
+    });
+    expect(offer.salary).toEqual([
+      { min: 12000, max: 15000, currency: 'PLN', period: 'Month', gross: false },
+    ]);
+    expect(offer.descriptionText.length).toBeGreaterThan(300);
+    expect(offer.descriptionText).toContain('\n- Python 3.12 i FastAPI\n');
+    expect(offer.descriptionText).toMatch(/budżet szkoleniowy i sprzęt do wyboru\.$/);
+  });
+
+  it('handles job ads under the generic ad URLs (category CID4)', () => {
+    expect(
+      findAdapter(
+        new URL('https://www.olx.pl/d/oferta/programista-python-praca-zdalna-CID4-ID1abcD2.html'),
+      )?.id,
+    ).toBe('olx');
+  });
+
   it('only handles job offers', () => {
     expect(
       findAdapter(new URL('https://www.olx.pl/d/oferta/rower-CID767-ID123.html')),
@@ -242,6 +272,16 @@ describe('LinkedIn (ADR-0011)', () => {
     expectNoneOf(offer, [...people, 'Frontend Developer', 'applicants', 'Your profile matches']);
   });
 
+  it('ignores a job ID on pages that are not jobs (profiles, companies)', () => {
+    const { doc } = page('linkedin/search-signed-in.html', 'https://www.linkedin.com/in/someone/');
+    for (const href of [
+      'https://www.linkedin.com/in/jan-przykladowy/?currentJobId=4098765432',
+      'https://www.linkedin.com/company/initech/?currentJobId=4098765432',
+    ]) {
+      expect(readOffer(doc, new URL(href))).toBeNull();
+    }
+  });
+
   it('does nothing outside a job', () => {
     const { doc } = page('linkedin/search-signed-in.html', 'https://www.linkedin.com/feed/');
     expect(readOffer(doc, new URL('https://www.linkedin.com/feed/'))).toBeNull();
@@ -276,5 +316,29 @@ describe('LinkedIn (ADR-0011)', () => {
     }
 
     expect(calls).toEqual([]);
+  });
+});
+
+describe('reading HTML from structured data', () => {
+  it('never moves the HTML into the page, so nothing in it loads or runs', () => {
+    const { doc } = page(
+      'pracapl/offer.html',
+      'https://www.praca.pl/programista-java_11635291.html',
+    );
+    const created = vi.spyOn(doc, 'createElement');
+    const adopted = vi.spyOn(doc, 'adoptNode');
+    const imported = vi.spyOn(doc, 'importNode');
+
+    const text = htmlToText(
+      '<p>Opis</p><img src="https://tracker.example/pixel.png" onerror="window.hacked = true">',
+      doc,
+    );
+
+    expect(text).toBe('Opis');
+    expect(created.mock.calls.map(([tag]) => tag)).toEqual(['template']);
+    expect(adopted).not.toHaveBeenCalled();
+    expect(imported).not.toHaveBeenCalled();
+    expect(doc.querySelector('img[src*="tracker"]')).toBeNull();
+    expect((window as Window & { hacked?: boolean }).hacked).toBeUndefined();
   });
 });
