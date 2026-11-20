@@ -47,6 +47,8 @@ The Aspire AppHost starts SQL Server 2025, Azurite, the API and the web app, and
 | `apps/web` | React SPA (Vite, TanStack Router, Zustand, i18next, PWA) |
 | `packages/cv-engine` | CV data model (CVMaker JSON schema), 41 templates and A4 pagination shared by the editor and the PDF renderer |
 | `packages/api-client` | Typed API client generated from the API's OpenAPI document |
+| `packages/offer-url` | Job offer URL normalization (portal, posting ID, canonical URL), the same rules as the API |
+| `packages/job-adapters` | Reads the offer open on OLX, JustJoinIT, theprotocol.it, praca.pl and LinkedIn (for the browser extension) |
 | `src/backend` | API (`Jmac.Api`), shared kernel, infrastructure, Aspire service defaults and AppHost |
 | `tests` | Unit, architecture and integration tests (xUnit v3, Testcontainers) |
 | `infra` | Bicep templates for Azure |

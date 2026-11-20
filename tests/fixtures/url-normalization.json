@@ -144,6 +144,60 @@
       "normalized": "https://example.com",
       "source": "Other",
       "externalId": null
+    },
+    {
+      "input": "https://praca.łódź.pl/oferta/1",
+      "normalized": "https://praca.xn--d-uga0v4h.pl/oferta/1",
+      "source": "Other",
+      "externalId": null
+    },
+    {
+      "input": "https://example.com:8443/job/1",
+      "normalized": "https://example.com/job/1",
+      "source": "Other",
+      "externalId": null
+    },
+    {
+      "input": "https://example.com/job?tag=z&tag=a&b=1",
+      "normalized": "https://example.com/job?b=1&tag=a&tag=z",
+      "source": "Other",
+      "externalId": null
+    },
+    {
+      "input": "https://example.com/job?remote=&a",
+      "normalized": "https://example.com/job?a&remote",
+      "source": "Other",
+      "externalId": null
+    },
+    {
+      "input": "https://www.www.example.com/job",
+      "normalized": "https://www.example.com/job",
+      "source": "Other",
+      "externalId": null
+    },
+    {
+      "input": "https://example.com/oferta/kraków?miasto=Łódź",
+      "normalized": "https://example.com/oferta/krak%C3%B3w?miasto=%C5%81%C3%B3d%C5%BA",
+      "source": "Other",
+      "externalId": null
+    },
+    {
+      "input": "https://example.com/job///",
+      "normalized": "https://example.com/job",
+      "source": "Other",
+      "externalId": null
+    },
+    {
+      "input": "https://example.com/job#apply",
+      "normalized": "https://example.com/job",
+      "source": "Other",
+      "externalId": null
+    },
+    {
+      "input": "https://justjoin.it/job-offer/acme-dev?UTM_Source=x&Ref=y&page=2",
+      "normalized": "https://justjoin.it/job-offer/acme-dev?page=2",
+      "source": "JustJoinIt",
+      "externalId": "acme-dev"
     }
   ],
   "invalid": [
