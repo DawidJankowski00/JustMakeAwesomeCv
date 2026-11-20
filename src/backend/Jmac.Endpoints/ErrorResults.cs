@@ -19,6 +19,9 @@ public static class ErrorResults
             ErrorType.Conflict => StatusCodes.Status409Conflict,
             ErrorType.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
             ErrorType.Forbidden => StatusCodes.Status403Forbidden,
+            ErrorType.Unprocessable => StatusCodes.Status422UnprocessableEntity,
+            ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
+            ErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status500InternalServerError,
         };
 
@@ -31,7 +34,23 @@ public static class ErrorResults
             }
         }
 
-        return TypedResults.Problem(detail: error.Message, statusCode: status, extensions: extensions);
+        var problem = TypedResults.Problem(detail: error.Message, statusCode: status, extensions: extensions);
+        return extensions.TryGetValue(Error.RetryAfterDetail, out var seconds) && seconds is int retryAfter
+            ? new WithRetryAfter(problem, retryAfter)
+            : problem;
+    }
+
+    /// <summary>Adds the <c>Retry-After</c> header (seconds) next to the <c>retryAfter</c> detail.</summary>
+    private sealed class WithRetryAfter(IResult inner, int seconds) : IResult, IStatusCodeHttpResult
+    {
+        public int? StatusCode => (inner as IStatusCodeHttpResult)?.StatusCode;
+
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            ArgumentNullException.ThrowIfNull(httpContext);
+            httpContext.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return inner.ExecuteAsync(httpContext);
+        }
     }
 
     /// <summary>Returns <paramref name="onSuccess"/> for a successful result, Problem Details otherwise.</summary>

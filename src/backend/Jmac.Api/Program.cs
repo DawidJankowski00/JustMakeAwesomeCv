@@ -4,6 +4,7 @@ using Jmac.Api;
 using Jmac.Api.Auth;
 using Jmac.Infrastructure.Files;
 using Jmac.Infrastructure.Persistence;
+using Jmac.Modules.Ai;
 using Jmac.Modules.Cv;
 using Jmac.Modules.Identity;
 using Jmac.Modules.Identity.Persistence;
@@ -26,6 +27,7 @@ builder.AddOffersModule();
 builder.AddProfileModule();
 builder.AddCvModule();
 builder.AddSyncModule();
+builder.AddAiModule();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database", tags: [ServiceDefaultsExtensions.DatabaseTag]);
@@ -103,6 +105,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseCurrentUser();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapOpenApi();
 if (app.Environment.IsDevelopment())
@@ -118,6 +121,7 @@ api.MapOffersEndpoints();
 api.MapProfileEndpoints();
 api.MapCvEndpoints();
 api.MapSyncEndpoints();
+api.MapAiEndpoints();
 if (developmentSignIn)
 {
     api.MapDevelopmentSignIn();

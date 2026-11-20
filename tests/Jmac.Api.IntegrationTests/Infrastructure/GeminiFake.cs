@@ -1,0 +1,128 @@
+using System.Text.Json;
+using WireMock.Logging;
+using WireMock.Matchers;
+using WireMock.RequestBuilders;
+using WireMock.ResponseBuilders;
+using WireMock.Server;
+
+namespace Jmac.Api.IntegrationTests.Infrastructure;
+
+/// <summary>
+/// Stands in for the Gemini API: the API's real Google client talks to this server. Each test puts a
+/// unique marker into its offer text and sets up the answers for requests that contain it, so tests
+/// never see each other's requests.
+/// </summary>
+public sealed class GeminiFake : IDisposable
+{
+    public const string Model = "test-model";
+    public const string ApiKey = "test-gemini-key";
+
+    private readonly WireMockServer _server = WireMockServer.Start();
+
+    public string Url => _server.Url!;
+
+    /// <summary>A unique marker to put into the offer text of one test.</summary>
+    public static string NewMarker() => $"marker-{Guid.NewGuid():N}";
+
+    /// <summary>Answers requests containing <paramref name="marker"/> with <paramref name="output"/> as the model's JSON.</summary>
+    public void Answer(string marker, object output, string finishReason = "STOP") =>
+        _server.Given(RequestWith(marker)).AtPriority(10).RespondWith(Response.Create()
+            .WithStatusCode(200)
+            .WithHeader("Content-Type", "application/json")
+            .WithBody(Candidate(JsonSerializer.Serialize(output, HttpJson.Options), finishReason)));
+
+    /// <summary>Answers with a blocked candidate (no text, <c>SAFETY</c>).</summary>
+    public void Refuse(string marker) =>
+        _server.Given(RequestWith(marker)).AtPriority(10).RespondWith(Response.Create()
+            .WithStatusCode(200)
+            .WithHeader("Content-Type", "application/json")
+            .WithBody("""{"candidates":[{"finishReason":"SAFETY","index":0}],"modelVersion":"test-model"}"""));
+
+    /// <summary>The first <paramref name="times"/> requests get a per-minute <c>429</c> with a retry delay, then <paramref name="output"/>.</summary>
+    public void RateLimitThenAnswer(string marker, int times, string retryDelay, object output)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            var step = _server.Given(RequestWith(marker)).InScenario(marker);
+            if (i > 0)
+            {
+                step = step.WhenStateIs($"limited-{i}");
+            }
+
+            step.WillSetStateTo($"limited-{i + 1}")
+                .AtPriority(1)
+                .RespondWith(Error429("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", retryDelay));
+        }
+
+        Answer(marker, output);
+    }
+
+    /// <summary>Every request gets a <c>429</c> for the daily limit.</summary>
+    public void DailyLimit(string marker) =>
+        _server.Given(RequestWith(marker)).AtPriority(1)
+            .RespondWith(Error429("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "30s"));
+
+    /// <summary>The bodies of the requests that contained <paramref name="marker"/>.</summary>
+    public IReadOnlyList<JsonElement> Requests(string marker) =>
+        _server.LogEntries
+            .Where(entry => entry.RequestMessage?.Body?.Contains(marker, StringComparison.Ordinal) == true)
+            .Select(Body)
+            .ToList();
+
+    /// <summary>The request paths and API keys of the requests that contained <paramref name="marker"/>.</summary>
+    public IReadOnlyList<(string Path, string? ApiKey)> Calls(string marker) =>
+        _server.LogEntries
+            .Where(entry => entry.RequestMessage?.Body?.Contains(marker, StringComparison.Ordinal) == true)
+            .Select(entry => (
+                entry.RequestMessage!.Path,
+                entry.RequestMessage.Headers?.TryGetValue("x-goog-api-key", out var key) == true ? key.FirstOrDefault() : null))
+            .ToList();
+
+    public void Dispose() => _server.Dispose();
+
+    private static IRequestBuilder RequestWith(string marker) =>
+        Request.Create().UsingPost().WithPath(new WildcardMatcher("*:generateContent")).WithBody(new WildcardMatcher($"*{marker}*"));
+
+    private static JsonElement Body(ILogEntry entry) => JsonDocument.Parse(entry.RequestMessage!.Body!).RootElement.Clone();
+
+    private static string Candidate(string text, string finishReason) => JsonSerializer.Serialize(new
+    {
+        candidates = new[]
+        {
+            new
+            {
+                content = new { role = "model", parts = new[] { new { text } } },
+                finishReason,
+                index = 0,
+            },
+        },
+        usageMetadata = new { promptTokenCount = 120, candidatesTokenCount = 80, totalTokenCount = 200 },
+        modelVersion = Model,
+    });
+
+    private static IResponseBuilder Error429(string quotaId, string retryDelay) => Response.Create()
+        .WithStatusCode(429)
+        .WithHeader("Content-Type", "application/json")
+        .WithBody(JsonSerializer.Serialize(new
+        {
+            error = new
+            {
+                code = 429,
+                message = "You exceeded your current quota, please check your plan and billing details.",
+                status = "RESOURCE_EXHAUSTED",
+                details = new object[]
+                {
+                    new Dictionary<string, object>
+                    {
+                        ["@type"] = "type.googleapis.com/google.rpc.QuotaFailure",
+                        ["violations"] = new[] { new { quotaMetric = "generativelanguage.googleapis.com/generate_content_free_tier_requests", quotaId } },
+                    },
+                    new Dictionary<string, object>
+                    {
+                        ["@type"] = "type.googleapis.com/google.rpc.RetryInfo",
+                        ["retryDelay"] = retryDelay,
+                    },
+                },
+            },
+        }));
+}

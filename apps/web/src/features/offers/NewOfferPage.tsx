@@ -3,9 +3,15 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey, newIdempotencyKey } from '../../shared/api';
 import { useCreateOffer, useDuplicates, useStages, type StageId } from './api';
+import { ExtractPanel } from './ExtractPanel';
 import { inputClass, useStageLabel } from './hooks';
 import { OfferForm } from './OfferForm';
-import { emptyOfferForm, formToRequest, type OfferFormValues } from './offerFormValues';
+import {
+  applyExtraction,
+  emptyOfferForm,
+  formToRequest,
+  type OfferFormValues,
+} from './offerFormValues';
 
 /** Delays a value, so typing does not send a request per key press. */
 function useDebounced<T>(value: T, delayMs: number): T {
@@ -101,6 +107,11 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
   };
   const [error, setError] = useState('');
   const stageId = useId();
+  // The extraction answers later: merge it into the form as it is then, not as it was when sent.
+  const latestForm = useRef(form);
+  useEffect(() => {
+    latestForm.current = form;
+  });
 
   const submit = () => {
     if (!form.title.trim() || !form.company.trim()) {
@@ -130,6 +141,14 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
         ← {t('offer.back')}
       </Link>
       <h1 className="mb-6 mt-2 text-3xl font-bold">{t('offers.new')}</h1>
+      <ExtractPanel
+        url={form.url}
+        onExtracted={(extraction, text) => {
+          const result = applyExtraction(latestForm.current, extraction, text);
+          changeForm(result.form);
+          return result.filled.length;
+        }}
+      />
       <DuplicateWarning form={form} />
       <div className="rounded-xl border border-slate-200 bg-white p-6">
         <OfferForm

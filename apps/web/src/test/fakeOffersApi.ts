@@ -57,6 +57,11 @@ export class FakeOffersApi {
   readonly requests: { method: string; url: URL; headers: Headers; body: unknown }[] = [];
   /** Stage changes fail with this status when set (to test rollbacks). */
   failStageChanges: number | null = null;
+  /** The AI extraction's answer, or a Problem Details failure (status and extra fields). */
+  extraction:
+    | Schemas['OfferExtractionResponse']
+    | { status: number; problem: Record<string, unknown> & { code: string } }
+    | null = null;
   /** Stage changes of these offers fail with the given status. */
   readonly failStageFor = new Map<string, number>();
   private nextId = 1;
@@ -415,6 +420,19 @@ export class FakeOffersApi {
         };
         stored.offer.folders.push(folder);
         return HttpResponse.json(folder, { status: 201 });
+      }),
+
+      http.post('*/api/v1/ai/extract-offer', async ({ request }) => {
+        await this.record(request);
+        const answer = this.extraction;
+        if (answer && 'problem' in answer) {
+          return HttpResponse.json(
+            { status: answer.status, title: answer.problem.code, ...answer.problem },
+            { status: answer.status, headers: { 'Content-Type': 'application/problem+json' } },
+          );
+        }
+
+        return answer ? HttpResponse.json(answer) : problem(503, 'ai_unavailable');
       }),
 
       http.get('*/api/v1/stats/funnel', async ({ request }) => {

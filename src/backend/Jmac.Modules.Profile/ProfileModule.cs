@@ -2,6 +2,7 @@ using FluentValidation;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Profile.Features;
 using Jmac.Modules.Profile.Persistence;
+using Jmac.SharedKernel.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -18,6 +19,7 @@ public static class ProfileModule
         builder.AddModuleDbContext<ProfileDbContext>(ProfileDbContext.SchemaName);
         builder.Services.AddScoped<ProfileLibrary>();
         builder.Services.AddScoped<CvMakerImporter>();
+        builder.Services.AddScoped<ISkillCatalog, SkillCatalog>();
         builder.Services.AddValidatorsFromAssemblyContaining<ExperienceRequestValidator>(includeInternalTypes: true);
         return builder;
     }

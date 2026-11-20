@@ -129,3 +129,27 @@ test('offers: add, spot a duplicate, attach a file, move on the board, see stati
   await expect(funnel.getByRole('row', { name: /HR contact/ })).toContainText('1');
   await expectNoSeriousViolations(page);
 });
+
+test('offers: fill in a new offer from its pasted text with AI', async ({ page }) => {
+  const suffix = `${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}`;
+
+  await page.goto('/offers/new');
+  await page.getByLabel('E-mail').fill(`ai-${suffix}@example.com`);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'New offer' })).toBeVisible();
+
+  // The local API answers with its development stand-in: no AI key or external call.
+  await page
+    .getByLabel('Offer text', { exact: true })
+    .fill(`Kotlin Developer ${suffix}\nFully remote, Kotlin and Docker.`);
+  await page.getByRole('button', { name: 'Fill in the form' }).click();
+  await expect(page.getByText(/Filled in \d+ fields from the offer/)).toBeVisible();
+  await expect(page.getByLabel(/Position/)).toHaveValue(`Kotlin Developer ${suffix}`);
+  await expect(page.getByLabel('Work mode')).toHaveValue('Remote');
+  await expect(page.getByText('Skills in the offer: Docker')).toBeVisible();
+  await expectNoSeriousViolations(page);
+
+  await page.getByLabel(/Company/).fill('Acme AI');
+  await page.getByRole('button', { name: 'Add offer' }).click();
+  await expect(page.getByRole('heading', { name: `Kotlin Developer ${suffix}` })).toBeVisible();
+});

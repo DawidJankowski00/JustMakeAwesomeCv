@@ -49,7 +49,11 @@ The second role is needed because the template grants the API identity access to
 
 Create a fine-grained or classic GitHub token with only `read:packages`. Container Apps uses it to pull the API image from GHCR when it scales from zero.
 
-## 5. Repository variables and secrets
+## 5. Gemini API key (optional)
+
+The AI features use the Gemini API free tier. In [Google AI Studio](https://aistudio.google.com/) create a project **without billing** and an API key for it. Check the current free-tier limits of the models in `src/backend/Jmac.Api/appsettings.json` (`Ai:Extraction`) and the data-use terms for unpaid usage before turning the features on for other people. Without the key the API runs normally and the AI features answer `ai_not_configured`.
+
+## 6. Repository variables and secrets
 
 ```bash
 gh variable set AZURE_CLIENT_ID --body <appId>
@@ -66,9 +70,10 @@ gh variable set AUTH_WEB_SCOPES --body "api://jmac/cv.readwrite api://jmac/offer
 gh variable set BUDGET_CONTACT_EMAIL --body <e-mail for cost alerts>
 gh variable set BUDGET_START_DATE --body 2026-12-01
 gh secret set GHCR_PULL_TOKEN
+gh secret set GEMINI_API_KEY   # optional, see step 5
 ```
 
-## 6. First deployment
+## 7. First deployment
 
 Run the **Deploy** workflow (Actions → Deploy → Run workflow) or push to `main`. Then grant the API identity access to the database once — connect to the `jmacdb` database as the SQL administrator (Azure portal query editor or `sqlcmd` with Entra authentication) and run `infra/sql/grant-api-identity.sql` with the `apiIdentityName` output (`id-jmac-prod-api`).
 

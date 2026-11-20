@@ -395,4 +395,25 @@ export const pl: Translation = {
   'profile.skills.alreadyListed': 'Już na Twojej liście: {names}.',
   'profile.skills.merged':
     'Umiejętności zapisane. Te nazwy były już na liście pod inną nazwą, więc zostały z nią połączone: {names}.',
+  'offer.ai.title': 'Uzupełnij z treści oferty',
+  'offer.ai.hint':
+    'Wklej ofertę ze strony. AI odczyta stanowisko, firmę, lokalizację, wynagrodzenie i umiejętności i uzupełni puste pola; sprawdź je przed zapisaniem. Tekst przetwarza usługa AI i nie jest używany do niczego innego.',
+  'offer.ai.text': 'Treść oferty',
+  'offer.ai.submit': 'Uzupełnij formularz',
+  'offer.ai.running': 'Czytam ofertę…',
+  'offer.ai.empty': 'Najpierw wklej treść oferty.',
+  'offer.ai.done': 'Uzupełniono pola z oferty: {n}. Sprawdź je przed zapisaniem.',
+  'offer.ai.nothing': 'Nie znaleziono nic nowego: wypełnione przez Ciebie pola zostają bez zmian.',
+  'offer.ai.skills': 'Umiejętności w ofercie: {skills}',
+  'error.ai_quota_exhausted':
+    'Twój dzienny limit AI się wyczerpał. AI będzie znów dostępne: {time}.',
+  'error.ai_quota_exhausted_provider':
+    'Wspólny dzienny limit AI się wyczerpał. AI będzie znów dostępne: {time}.',
+  'error.ai_busy': 'AI jest teraz zajęte. Spróbuj ponownie za {seconds} s.',
+  'error.rate_limited': 'Za dużo zapytań do AI. Spróbuj ponownie za {seconds} s.',
+  'error.ai_disabled': 'Funkcje AI są wyłączone.',
+  'error.ai_not_configured': 'AI nie jest skonfigurowane na tym serwerze.',
+  'error.ai_unavailable': 'Usługa AI jest teraz niedostępna. Spróbuj później.',
+  'error.ai_refused': 'Model AI odmówił przetworzenia tego tekstu.',
+  'error.ai_invalid_response': 'Nie udało się wykorzystać odpowiedzi AI. Spróbuj ponownie.',
 };
