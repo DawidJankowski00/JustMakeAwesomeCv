@@ -20,7 +20,7 @@ public sealed class SyncEndpointTests(ApiFactory factory)
         var client = factory.CreateClientForNewUser();
         var offer = await CreateOfferAsync(client, "First");
 
-        var initial = await GetChangesAsync(client, null);
+        var initial = await WaitForChangesAsync(client, null, page => page.Changes.Count(c => c.Entity == "offerFolder") == 5);
         Assert.Contains(initial.Changes, c => c.Entity == "offer" && c.Id == offer.Id && !c.Deleted);
         Assert.Contains(initial.Changes, c => c.Entity == "offerStageHistory");
         Assert.Equal(5, initial.Changes.Count(c => c.Entity == "offerFolder"));
@@ -30,12 +30,12 @@ public sealed class SyncEndpointTests(ApiFactory factory)
         Assert.Empty(nothing.Changes);
 
         await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/stage", new ChangeStageRequest(StageId.HrContact));
-        var afterStage = await GetChangesAsync(client, nothing.Token);
+        var afterStage = await WaitForChangesAsync(client, nothing.Token, page => page.Changes.Count == 2);
         Assert.Equal(["offer", "offerStageHistory"], afterStage.Changes.Select(c => c.Entity).Order(StringComparer.Ordinal));
         Assert.Equal("HrContact", afterStage.Changes.Single(c => c.Entity == "offer").Data!.Value.GetProperty("stage").GetString());
 
         await client.DeleteAsync(new Uri($"/api/v1/offers/{offer.Id}", UriKind.Relative), Ct);
-        var afterDelete = await GetChangesAsync(client, afterStage.Token);
+        var afterDelete = await WaitForChangesAsync(client, afterStage.Token, page => page.Changes.Any(c => c.Entity == "offer"));
         var tombstone = afterDelete.Changes.Single(c => c.Entity == "offer");
         Assert.True(tombstone.Deleted);
         Assert.Null(tombstone.Data);
@@ -51,9 +51,11 @@ public sealed class SyncEndpointTests(ApiFactory factory)
             await CreateOfferAsync(client, $"Offer {i}");
         }
 
+        const int expected = 3 * (1 + 1 + 5);
         var seen = new List<Guid>();
         string? token = null;
         var pages = 0;
+        var deadline = DateTimeOffset.UtcNow + ReleaseTimeout;
         ChangesPage page;
         do
         {
@@ -61,10 +63,16 @@ public sealed class SyncEndpointTests(ApiFactory factory)
             seen.AddRange(page.Changes.Select(c => c.Id));
             token = page.Token;
             pages++;
-        }
-        while (page.HasMore && pages < 20);
 
-        Assert.Equal(3 * (1 + 1 + 5), seen.Count);
+            // The last pages may still be held back by other tests' open transactions: read on from the token.
+            if (!page.HasMore && seen.Count < expected)
+            {
+                await Task.Delay(100, Ct);
+            }
+        }
+        while ((page.HasMore || (seen.Count < expected && DateTimeOffset.UtcNow < deadline)) && pages < 200);
+
+        Assert.Equal(expected, seen.Count);
         Assert.Equal(seen.Count, seen.Distinct().Count());
         Assert.True(pages > 1);
     }
@@ -197,6 +205,29 @@ public sealed class SyncEndpointTests(ApiFactory factory)
 
     private static async Task<OfferDetails> CreateOfferAsync(HttpClient client, string title) =>
         await (await client.PostJsonAsync("/api/v1/offers", new CreateOfferRequest(null, title, "Acme"))).ReadJsonAsync<OfferDetails>();
+
+    /// <summary>Longest wait for a committed change to be released by the feed.</summary>
+    private static readonly TimeSpan ReleaseTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// Reads the feed from <paramref name="since"/> until <paramref name="complete"/> holds. The feed holds
+    /// back every change newer than the oldest transaction still open in the database (so a client never
+    /// skips one), and other tests write in parallel: a committed change can show up one read later.
+    /// </summary>
+    private static async Task<ChangesPage> WaitForChangesAsync(HttpClient client, string? since, Func<ChangesPage, bool> complete)
+    {
+        var deadline = DateTimeOffset.UtcNow + ReleaseTimeout;
+        while (true)
+        {
+            var page = await GetChangesAsync(client, since);
+            if (complete(page) || DateTimeOffset.UtcNow >= deadline)
+            {
+                return page;
+            }
+
+            await Task.Delay(100, Ct);
+        }
+    }
 
     private static Task<ChangesPage> GetChangesAsync(HttpClient client, string? since, int? limit = null)
     {
