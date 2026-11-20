@@ -16,7 +16,7 @@ A platform for software developers looking for a job: a CV generator (successor 
 
 ## Status
 
-Early development: API with the core data model; the guest-mode CV editor (41 templates, live A4 preview, PDF via print, JSON import/export, works offline); signed-in CVs in the cloud (version history, main PL/EN CVs, moving guest CVs to the account); job offers (table, Kanban board, duplicate detection, stages and timeline, files stored in Blob Storage) and recruitment statistics; the browser extension that saves offers from JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn.
+Early development: API with the core data model; the guest-mode CV editor (41 templates, live A4 preview, PDF via print, JSON import/export, works offline); signed-in CVs in the cloud (version history, main PL/EN CVs, moving guest CVs to the account); job offers (table, Kanban board, duplicate detection, stages and timeline, files stored in Blob Storage) and recruitment statistics; the profile library (skills from the technology catalogue, positions with separate bullets, projects with their elements, certificates, education, languages, import from a CVMaker file); the browser extension that saves offers from JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn.
 
 ## Development
 
@@ -36,7 +36,7 @@ The Aspire AppHost starts SQL Server 2025, Azurite, the API and the web app, and
 | .NET formatting | `dotnet format JustMakeAwsomeCv.slnx` |
 | Web typecheck, lint, tests, build | `pnpm turbo run typecheck lint test build` |
 | Browser tests: editor E2E, accessibility, visual regression (uses the installed Chrome) | `pnpm --filter @jmac/web test:e2e` |
-| Signed-in browser tests against a running API (Development environment) | `E2E_API_URL=http://localhost:5180 pnpm --filter @jmac/web test:e2e account offers` |
+| Signed-in browser tests against a running API (Development environment) | `E2E_API_URL=http://localhost:5180 pnpm --filter @jmac/web test:e2e account offers profile` |
 | Regenerate the API client after changing endpoints | `dotnet build src/backend/Jmac.Api` (writes `packages/api-client/openapi.json`), then `pnpm --filter @jmac/api-client build` |
 | Browser extension: build (load `apps/extension/.output/chrome-mv3` unpacked) | `pnpm --filter @jmac/extension build` |
 | Browser extension E2E (Playwright's Chromium with the extension loaded) | `pnpm --filter @jmac/extension test:e2e` |

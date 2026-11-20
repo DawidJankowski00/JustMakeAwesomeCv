@@ -38,6 +38,13 @@ export function AppLayout() {
               {t('nav.offers')}
             </Link>
             <Link
+              to="/profile"
+              className={navLink}
+              activeProps={{ 'aria-current': 'page', className: 'bg-slate-100' }}
+            >
+              {t('nav.profile')}
+            </Link>
+            <Link
               to="/stats"
               className={navLink}
               activeProps={{ 'aria-current': 'page', className: 'bg-slate-100' }}

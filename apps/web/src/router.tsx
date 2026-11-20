@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { SignInPage } from './features/account/SignInPage';
 import { LandingPage } from './features/landing/LandingPage';
+import { isProfileSection, type ProfileSection } from './features/profile/sections';
 import { authReady, useAuth } from './shared/auth';
 import { safeReturnPath } from './shared/auth/returnPath';
 import { AppLayout } from './shared/ui/AppLayout';
@@ -96,6 +97,14 @@ const offerRoute = createRoute({
   component: lazyRouteComponent(() => import('./features/offers/OfferPage'), 'OfferRoute'),
 });
 
+const profileRoute = createRoute({
+  getParentRoute: () => accountRoute,
+  path: '/profile',
+  validateSearch: (search: Record<string, unknown>): { section?: ProfileSection } =>
+    isProfileSection(search.section) ? { section: search.section } : {},
+  component: lazyRouteComponent(() => import('./features/profile/ProfilePage'), 'ProfileRoute'),
+});
+
 const statsRoute = createRoute({
   getParentRoute: () => accountRoute,
   path: '/stats',
@@ -113,6 +122,7 @@ export const routeTree = rootRoute.addChildren([
     boardRoute,
     newOfferRoute,
     offerRoute,
+    profileRoute,
     statsRoute,
   ]),
 ]);
