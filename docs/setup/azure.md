@@ -22,6 +22,7 @@ If a service is not available in the region, use `westeurope`.
 1. In the Entra admin center create an **external tenant** (free up to 50,000 monthly active users).
 2. In that tenant register the **API** app: expose an API with the Application ID URI `api://jmac` and scopes `cv.readwrite`, `offers.readwrite`, `files.readwrite`, `ai.use`.
 3. Register the **web** app as a single-page application with redirect URIs `http://localhost:5173/signin` and `<Static Web Apps URL>/signin` (known after the first deployment); grant it the API scopes.
+   Add the **browser extension** as a single-page application redirect URI `https://<extension-id>.chromiumapp.org/`: `https://jcjjajnknigjogdgigefgijfmhfccgha.chromiumapp.org/` for development builds (the ID is fixed by the key in `apps/extension/wxt.config.ts`) and the Chrome Web Store ID after publishing.
 4. Add the Google and Microsoft identity providers and the e-mail one-time passcode sign-in method to a user flow.
 5. Note the authority: `https://<tenant-subdomain>.ciamlogin.com/<tenant-id>/v2.0`.
 

@@ -1,0 +1,48 @@
+{
+  "name": "@jmac/extension",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Browser extension that saves the job offer the user has open on a supported portal.",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "prepare:types": "wxt prepare",
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "lint": "wxt prepare && eslint .",
+    "test": "wxt prepare && vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@jmac/api-client": "workspace:*",
+    "@jmac/job-adapters": "workspace:*",
+    "@jmac/offer-url": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.12",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@wxt-dev/module-react": "^1.2.2",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "happy-dom": "^21.0.4",
+    "msw": "^3.0.7",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^5.1.1",
+    "wxt": "^0.21.5"
+  }
+}

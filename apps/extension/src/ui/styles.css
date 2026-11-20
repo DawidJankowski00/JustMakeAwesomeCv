@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-white text-sm text-slate-900 antialiased;
+    font-family:
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      sans-serif;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-amber-500;
+  }
+}
+
+@layer components {
+  .field-label {
+    @apply mb-1 block text-xs font-semibold text-slate-700;
+  }
+
+  .field-input {
+    @apply w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900;
+  }
+
+  .field-input[aria-invalid='true'] {
+    @apply border-red-600;
+  }
+
+  .field-error {
+    @apply mt-1 text-xs text-red-700;
+  }
+
+  .button-primary {
+    @apply inline-flex items-center justify-center rounded-md bg-indigo-700 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-progress disabled:opacity-70;
+  }
+
+  .button-secondary {
+    @apply inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50;
+  }
+
+  .link {
+    @apply font-medium text-indigo-700 underline hover:text-indigo-900;
+  }
+}
