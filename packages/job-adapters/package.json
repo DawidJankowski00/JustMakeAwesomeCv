@@ -1,0 +1,30 @@
+{
+  "name": "@jmac/job-adapters",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Reads the job offer the user has open on a supported portal (JSON-LD, portal markup, Readability fallback).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@jmac/offer-url": "workspace:*",
+    "@mozilla/readability": "^0.6.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
+    "happy-dom": "^21.0.4",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^5.1.1"
+  }
+}
