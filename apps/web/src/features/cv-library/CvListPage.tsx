@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
+import { tableWrapClass } from '../../shared/ui/styles';
 import { useCreateCv, useCvs, useDeleteCv, useSetMaster, type CvSummary } from './api';
 import { GuestMigration } from './GuestMigration';
 import { VersionsDialog } from './VersionsDialog';
@@ -114,7 +115,7 @@ export function CvListPage() {
             {cvs.data.length === 0 ? (
               <p className="mt-4 text-slate-600">{t('cvs.empty')}</p>
             ) : (
-              <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+              <div className={`mt-4 ${tableWrapClass}`}>
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 text-slate-600">
                     <tr>

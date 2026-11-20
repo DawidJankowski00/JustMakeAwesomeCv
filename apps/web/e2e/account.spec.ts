@@ -68,6 +68,12 @@ test('a signed-in user creates, saves, restores and promotes a CV', async ({ pag
   await expect(
     page.getByRole('region', { name: 'Main CVs' }).getByRole('link', { name: 'E2E CV' }),
   ).toBeVisible();
+
+  // On a phone the CV table scrolls inside its box; the page itself does not scroll sideways.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(375);
 });
 
 test('CVs made in guest mode move to the account after signing in', async ({ page }) => {

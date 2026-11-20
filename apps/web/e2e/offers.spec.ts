@@ -96,8 +96,13 @@ test('offers: add, spot a duplicate, attach a file, move on the board, see stati
   await expect(card).toBeVisible();
   await expectNoSeriousViolations(page);
   await card.focus();
+  // Each key waits for the board's spoken announcement: on a busy runner an arrow pressed before the
+  // columns are measured is ignored, and the card is dropped where it was. Once measured, the card
+  // is announced over its own column.
   await page.keyboard.press('Space');
+  await expect(page.getByText('.NET Developer is over the Applied column.')).toBeAttached();
   await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('.NET Developer is over the HR contact column.')).toBeAttached();
   const saved = page.waitForResponse(
     (response) => response.url().endsWith('/stage') && response.request().method() === 'POST',
   );
