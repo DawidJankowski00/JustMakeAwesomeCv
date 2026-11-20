@@ -1,5 +1,5 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey, newIdempotencyKey } from '../../shared/api';
 import { useCreateOffer, useDuplicates, useStages, type StageId } from './api';
@@ -92,6 +92,13 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
   const create = useCreateOffer();
   const [form, setForm] = useState(() => emptyOfferForm(url ?? ''));
   const [stage, setStage] = useState<StageId>('Applied');
+  // One key per form content: resending the same offer after a lost response cannot create it twice;
+  // any change to the form makes it a new request with a new key.
+  const idempotencyKey = useRef<string | null>(null);
+  const changeForm = (value: typeof form) => {
+    idempotencyKey.current = null;
+    setForm(value);
+  };
   const [error, setError] = useState('');
   const stageId = useId();
 
@@ -103,7 +110,10 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
 
     setError('');
     create.mutate(
-      { body: { ...formToRequest(form), stage, source: 'Web' }, key: newIdempotencyKey() },
+      {
+        body: { ...formToRequest(form), stage, source: 'Web' },
+        key: (idempotencyKey.current ??= newIdempotencyKey()),
+      },
       {
         onSuccess: (offer) =>
           void navigate({ to: '/offers/$offerId', params: { offerId: offer.id } }),
@@ -124,7 +134,7 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
       <div className="rounded-xl border border-slate-200 bg-white p-6">
         <OfferForm
           value={form}
-          onChange={setForm}
+          onChange={changeForm}
           onSubmit={submit}
           submitLabel={t('offer.create')}
           busy={create.isPending}
@@ -139,6 +149,7 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
                 className={inputClass}
                 value={stage}
                 onChange={(event) => {
+                  idempotencyKey.current = null;
                   setStage(event.target.value as StageId);
                 }}
               >

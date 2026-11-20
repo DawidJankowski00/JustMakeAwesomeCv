@@ -60,22 +60,32 @@ internal static class StatsEndpoints
             .ToListAsync(cancellationToken);
         var offerIds = offers.Select(o => o.Id).ToHashSet();
         var history = (await db.StageHistory.AsNoTracking()
-                .Select(h => new { h.OfferId, h.FromStageId, h.ToStageId, h.ChangedAt })
+                .Select(h => new { h.Id, h.OfferId, h.FromStageId, h.ToStageId, h.ChangedAt })
                 .ToListAsync(cancellationToken))
             .Where(h => offerIds.Contains(h.OfferId))
+            // Chronological; ids (UUIDv7, time-ordered) settle changes recorded in the same instant.
+            .OrderBy(h => h.ChangedAt)
+            .ThenBy(h => h.Id)
             .ToList();
 
-        var reachedIndex = offers.ToDictionary(o => o.Id, o => PipelineIndex(o.StageId));
+        // Walk each offer's history in order: a rejection counts as an answer only once the offer had been
+        // applied to (a rejection of an offer that was only saved is not a response to an application).
+        var reachedIndex = offers.ToDictionary(o => o.Id, _ => -1);
         var rejected = new HashSet<Guid>();
         foreach (var change in history)
         {
-            // A rejection after applying is an answer; the stage it came from was reached.
+            // The stage a change comes from was reached too (e.g. Applied before a rejection).
             var index = Math.Max(PipelineIndex(change.ToStageId), PipelineIndex(change.FromStageId));
             reachedIndex[change.OfferId] = Math.Max(reachedIndex[change.OfferId], index);
-            if (change.ToStageId == StageId.Rejected)
+            if (change.ToStageId == StageId.Rejected && reachedIndex[change.OfferId] >= 0)
             {
                 rejected.Add(change.OfferId);
             }
+        }
+
+        foreach (var offer in offers)
+        {
+            reachedIndex[offer.Id] = Math.Max(reachedIndex[offer.Id], PipelineIndex(offer.StageId));
         }
 
         var applied = reachedIndex.Where(r => r.Value >= 0).Select(r => r.Key).ToList();
@@ -92,7 +102,7 @@ internal static class StatsEndpoints
             .GroupBy(h => h.OfferId)
             .SelectMany(changes =>
             {
-                var ordered = changes.OrderBy(c => c.ChangedAt).ToList();
+                var ordered = changes.ToList();
                 return ordered.Zip(ordered.Skip(1), (entered, left) => (entered.ToStageId, Days: (left.ChangedAt - entered.ChangedAt).TotalDays));
             })
             .GroupBy(d => d.ToStageId)

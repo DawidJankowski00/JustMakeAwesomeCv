@@ -45,8 +45,9 @@ export const offerToForm = (offer: OfferDetails): OfferFormValues => ({
   contractTypes: offer.contractTypes ?? '',
   salaryMin: offer.salaryMin === null ? '' : String(offer.salaryMin),
   salaryMax: offer.salaryMax === null ? '' : String(offer.salaryMax),
-  salaryCurrency: offer.salaryCurrency ?? '',
-  salaryPeriod: offer.salaryPeriod ?? '',
+  // The selects show these defaults, so the values must hold them too (they are sent only with a salary).
+  salaryCurrency: offer.salaryCurrency ?? 'PLN',
+  salaryPeriod: offer.salaryPeriod ?? 'Month',
   description: offer.descriptionText ?? '',
   notes: offer.notes ?? '',
   cvLanguage: offer.cvLanguage ?? '',

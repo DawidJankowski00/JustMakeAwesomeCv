@@ -243,22 +243,21 @@ export function OffersPage() {
                           value={offer.stage}
                           onChange={(event) => {
                             const next = event.target.value as StageId;
-                            changeStage.mutate(
-                              { id: offer.id, stage: next },
-                              {
-                                onSuccess: () => {
-                                  setMessage(
-                                    t('offers.stageChanged', {
-                                      title: offer.title,
-                                      stage: stageLabel(next),
-                                    }),
-                                  );
-                                },
-                                onError: (error) => {
-                                  setMessage(
-                                    t(errorKey(error), { defaultValue: t('error.unknown') }),
-                                  );
-                                },
+                            // mutateAsync: every change reports its own result, also when
+                            // several overlap (mutate callbacks fire for the latest call only).
+                            changeStage.mutateAsync({ id: offer.id, stage: next }).then(
+                              () => {
+                                setMessage(
+                                  t('offers.stageChanged', {
+                                    title: offer.title,
+                                    stage: stageLabel(next),
+                                  }),
+                                );
+                              },
+                              (error: unknown) => {
+                                setMessage(
+                                  t(errorKey(error), { defaultValue: t('error.unknown') }),
+                                );
                               },
                             );
                           }}

@@ -12,7 +12,7 @@ import {
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
 import {
@@ -48,11 +48,28 @@ const toNeighbourColumn: KeyboardCoordinateGetter = (event, { context }) => {
   return next ? { x: next.rect.left + 12, y: next.rect.top + 48 } : undefined;
 };
 
-function OfferCard({ offer }: { offer: OfferSummary }) {
+/** Asks a card to take the keyboard focus (after it moved to another column and was mounted anew). */
+interface FocusRequest {
+  target: { id: string; stage: StageId } | null;
+  done: () => void;
+}
+
+function OfferCard({ offer, focus }: { offer: OfferSummary; focus: FocusRequest }) {
   const { t } = useTranslation();
   const salary = useSalary();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging } =
     useDraggable({ id: offer.id, data: { offer } });
+  const handle = useRef<HTMLButtonElement | null>(null);
+  const { target, done } = focus;
+  // Only once the card shows in its new column (the cache update is asynchronous).
+  const focusHere = target?.id === offer.id && target.stage === offer.stage;
+
+  useEffect(() => {
+    if (focusHere) {
+      handle.current?.focus();
+      done();
+    }
+  }, [focusHere, done]);
 
   // The handle is the only draggable control, so the link stays a plain link (no nested controls).
   return (
@@ -62,7 +79,10 @@ function OfferCard({ offer }: { offer: OfferSummary }) {
       className={`flex gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-sm ${isDragging ? 'relative z-10 shadow-lg' : ''}`}
     >
       <button
-        ref={setActivatorNodeRef}
+        ref={(node) => {
+          setActivatorNodeRef(node);
+          handle.current = node;
+        }}
         type="button"
         className="-my-1 -ml-1 cursor-grab touch-none self-start rounded px-1 text-lg leading-none text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600"
         {...attributes}
@@ -86,7 +106,17 @@ function OfferCard({ offer }: { offer: OfferSummary }) {
   );
 }
 
-function Column({ stage, label, offers }: { stage: Stage; label: string; offers: OfferSummary[] }) {
+function Column({
+  stage,
+  label,
+  offers,
+  focus,
+}: {
+  stage: Stage;
+  label: string;
+  offers: OfferSummary[];
+  focus: FocusRequest;
+}) {
   const { t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({ id: stage.id, data: { label } });
 
@@ -112,7 +142,7 @@ function Column({ stage, label, offers }: { stage: Stage; label: string; offers:
       ) : (
         <ul className="grid gap-2">
           {offers.map((offer) => (
-            <OfferCard key={offer.id} offer={offer} />
+            <OfferCard key={offer.id} offer={offer} focus={focus} />
           ))}
         </ul>
       )}
@@ -128,6 +158,12 @@ export function BoardPage() {
   const offers = useAllOffers();
   const changeStage = useChangeStage();
   const [message, setMessage] = useState('');
+  // The moved card is mounted again in its new column: give the focus back to its handle.
+  const [focusTarget, setFocusTarget] = useState<FocusRequest['target']>(null);
+  const focusDone = useCallback(() => {
+    setFocusTarget(null);
+  }, []);
+  const focus = { target: focusTarget, done: focusDone };
   const sensors = useSensors(
     // A short distance keeps clicks on the card's link working.
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -157,14 +193,11 @@ export function BoardPage() {
       return;
     }
 
-    changeStage.mutate(
-      { id: offer.id, stage },
-      {
-        onError: (error) => {
-          setMessage(t(errorKey(error), { defaultValue: t('error.unknown') }));
-        },
-      },
-    );
+    setFocusTarget({ id: offer.id, stage });
+    // mutateAsync: each move reports its own failure, also when several overlap.
+    changeStage.mutateAsync({ id: offer.id, stage }).catch((error: unknown) => {
+      setMessage(t(errorKey(error), { defaultValue: t('error.unknown') }));
+    });
   };
 
   return (
@@ -210,6 +243,7 @@ export function BoardPage() {
                 stage={stage}
                 label={stageLabel(stage.id)}
                 offers={offers.data.filter((offer) => offer.stage === stage.id)}
+                focus={focus}
               />
             ))}
           </div>

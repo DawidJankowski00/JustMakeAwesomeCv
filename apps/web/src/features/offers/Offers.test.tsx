@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import i18n from '../../i18n';
 import { fakeAuth } from '../../test/auth';
 import { FakeOffersApi } from '../../test/fakeOffersApi';
@@ -279,5 +280,144 @@ describe('offers', { timeout: 20_000 }, () => {
     expect(
       within(screen.getByRole('region', { name: 'Average time in stage' })).getByText('4.5 days'),
     ).toBeInTheDocument();
+  });
+
+  it('saves the salary period and currency shown in the form of an offer without a salary', async () => {
+    const user = userEvent.setup();
+    const offer = api.seed({ title: 'No salary yet', company: 'Acme' });
+    await renderApp(`/offers/${offer.id}`);
+
+    const period = await screen.findByLabelText('Period', undefined, { timeout: 10_000 });
+    expect(period).toHaveValue('Month');
+    expect(screen.getByLabelText('Currency')).toHaveValue('PLN');
+    await user.type(screen.getByLabelText('Salary from'), '15000');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await screen.findByText('Offer saved.');
+    expect(api.requests.find((r) => r.method === 'PUT')?.body).toMatchObject({
+      salaryMin: 15000,
+      salaryCurrency: 'PLN',
+      salaryPeriod: 'Month',
+    });
+  });
+
+  it('resends the same offer with the same idempotency key after a lost response', async () => {
+    const user = userEvent.setup();
+    const keys: (string | null)[] = [];
+    let first = true;
+    server.use(
+      http.post('*/api/v1/offers', ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'));
+        if (first) {
+          first = false;
+          return HttpResponse.error();
+        }
+
+        return undefined;
+      }),
+    );
+    await renderApp('/offers/new');
+    await user.type(
+      await screen.findByLabelText(/Position/, undefined, { timeout: 10_000 }),
+      'Go Developer',
+    );
+    await user.type(screen.getByLabelText(/Company/), 'Hooli');
+
+    await user.click(screen.getByRole('button', { name: 'Add offer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server');
+    await user.click(screen.getByRole('button', { name: 'Add offer' }));
+
+    expect(await screen.findByRole('heading', { name: 'Go Developer' })).toBeInTheDocument();
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('uses a new idempotency key once the form changed', async () => {
+    const user = userEvent.setup();
+    const keys: (string | null)[] = [];
+    server.use(
+      http.post('*/api/v1/offers', ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'));
+        return HttpResponse.error();
+      }),
+    );
+    await renderApp('/offers/new');
+    await user.type(
+      await screen.findByLabelText(/Position/, undefined, { timeout: 10_000 }),
+      'Go Developer',
+    );
+    await user.type(screen.getByLabelText(/Company/), 'Hooli');
+
+    await user.click(screen.getByRole('button', { name: 'Add offer' }));
+    await screen.findByRole('alert');
+    await user.type(screen.getByLabelText(/Company/), ' Inc');
+    await user.click(screen.getByRole('button', { name: 'Add offer' }));
+
+    await waitFor(() => {
+      expect(keys).toHaveLength(2);
+    });
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('reports a failed deletion', async () => {
+    const user = userEvent.setup();
+    const offer = api.seed({ title: 'Stays', company: 'Acme' });
+    server.use(
+      http.delete('*/api/v1/offers/:id', () =>
+        HttpResponse.json({ code: 'offer_not_found' }, { status: 404 }),
+      ),
+    );
+    await renderApp(`/offers/${offer.id}`);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete offer' }, { timeout: 10_000 }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This offer no longer exists.');
+    expect(screen.getByRole('heading', { name: 'Stays' })).toBeInTheDocument();
+  });
+
+  it('rolls back only the refused stage change when two changes overlap', async () => {
+    const user = userEvent.setup();
+    const refused = api.seed({ title: 'Refused', company: 'A' });
+    api.seed({ title: 'Accepted', company: 'B' });
+    api.failStageFor.set(refused.id, 500);
+    // The refused change answers only after the other one has been saved.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post(`*/api/v1/offers/${refused.id}/stage`, async () => {
+        await gate;
+        return undefined;
+      }),
+    );
+    await renderApp('/offers');
+
+    const refusedSelect = await screen.findByLabelText('Stage of Refused', undefined, {
+      timeout: 10_000,
+    });
+    const acceptedSelect = screen.getByLabelText('Stage of Accepted');
+    await user.selectOptions(refusedSelect, 'Job offer');
+    await user.selectOptions(acceptedSelect, 'Final stage');
+    expect(await screen.findByText('"Accepted" moved to Final stage.')).toBeInTheDocument();
+    // Hold reloads of the list, so what is seen is the rollback itself, not fresh server data.
+    let releaseLists: () => void = () => undefined;
+    const lists = new Promise<void>((resolve) => {
+      releaseLists = resolve;
+    });
+    server.use(
+      http.get('*/api/v1/offers', async () => {
+        await lists;
+        return undefined;
+      }),
+    );
+    release();
+
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument();
+    expect(refusedSelect).toHaveValue('Applied');
+    expect(acceptedSelect).toHaveValue('FinalStage');
+    releaseLists();
   });
 });

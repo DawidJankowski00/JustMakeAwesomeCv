@@ -98,7 +98,9 @@ export function useAllOffers() {
           api.GET('/api/v1/offers', { params: { query: listQuery({}, cursor, 200) } }),
         );
         items.push(...page.items);
-        cursor = page.nextCursor ?? undefined;
+        // A cursor that does not move would loop for ever: stop instead.
+        const next = page.nextCursor ?? undefined;
+        cursor = next !== cursor ? next : undefined;
       } while (cursor);
       return items;
     },
@@ -187,6 +189,11 @@ export function useDeleteOffer() {
 
 type ListData = InfiniteData<Page, string | undefined>;
 
+interface Detail {
+  data: OfferDetails;
+  etag: string | null;
+}
+
 /** Applies a stage to every cached copy of the offer (lists, board, details). */
 function setCachedStage(client: QueryClient, id: string, stage: StageId) {
   client.setQueriesData<ListData>({ queryKey: ['offers', 'list'] }, (data) =>
@@ -203,15 +210,33 @@ function setCachedStage(client: QueryClient, id: string, stage: StageId) {
   client.setQueryData<OfferSummary[]>(offerKeys.board, (data) =>
     data?.map((offer) => (offer.id === id ? { ...offer, stage } : offer)),
   );
+  client.setQueryData<Detail>(offerKeys.detail(id), (detail) =>
+    detail ? { ...detail, data: { ...detail.data, stage } } : detail,
+  );
 }
 
+/** The stage of the offer as currently cached anywhere. */
+function cachedStage(client: QueryClient, id: string): StageId | undefined {
+  const fromBoard = client.getQueryData<OfferSummary[]>(offerKeys.board)?.find((o) => o.id === id);
+  const fromDetail = client.getQueryData<Detail>(offerKeys.detail(id))?.data;
+  const fromLists = client
+    .getQueriesData<ListData>({ queryKey: ['offers', 'list'] })
+    .flatMap(([, data]) => data?.pages.flatMap((page) => page.items) ?? [])
+    .find((o) => o.id === id);
+  return (fromBoard ?? fromDetail ?? fromLists)?.stage;
+}
+
+const changeStageKey = ['offers', 'changeStage'] as const;
+
 /**
- * Changes the stage at once in every list (optimistic), restoring the previous state if the API
- * refuses the change.
+ * Changes the stage at once in every cached list (optimistic). A refused change puts back only that
+ * offer's previous stage, so other changes made meanwhile stay; the data is reloaded once the last
+ * running change has finished.
  */
 export function useChangeStage() {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: changeStageKey,
     mutationFn: ({ id, stage, note }: { id: string; stage: StageId; note?: string }) =>
       unwrap(
         api.POST('/api/v1/offers/{id}/stage', {
@@ -222,19 +247,23 @@ export function useChangeStage() {
       ),
     onMutate: async ({ id, stage }) => {
       await client.cancelQueries({ queryKey: offerKeys.all });
-      const lists = client.getQueriesData<ListData>({ queryKey: ['offers', 'list'] });
-      const board = client.getQueryData<OfferSummary[]>(offerKeys.board);
+      const previous = cachedStage(client, id);
       setCachedStage(client, id, stage);
-      return { lists, board };
+      return { previous };
     },
-    onError: (_error, _variables, context) => {
-      for (const [key, data] of context?.lists ?? []) {
-        client.setQueryData(key, data);
+    onError: (_error, { id }, context) => {
+      if (context?.previous) {
+        setCachedStage(client, id, context.previous);
       }
-
-      client.setQueryData(offerKeys.board, context?.board);
     },
-    onSettled: (_data, _error, { id }) => invalidateOffers(client, id),
+    onSettled: () => {
+      // This mutation still counts as running here; reload only after the last one. The reload runs in
+      // the background, so the result of the change is reported at once.
+      if (client.isMutating({ mutationKey: changeStageKey }) <= 1) {
+        void client.invalidateQueries({ queryKey: offerKeys.all });
+        void client.invalidateQueries({ queryKey: offerKeys.stats });
+      }
+    },
   });
 }
 

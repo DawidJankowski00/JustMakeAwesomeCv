@@ -228,6 +228,7 @@ export function OfferPage({ offerId }: { offerId: string }) {
   const navigate = useNavigate();
   const offer = useOffer(offerId);
   const remove = useDeleteOffer();
+  const [deleteError, setDeleteError] = useState('');
   const salary = useSalary();
   const dates = useDateFormat();
 
@@ -283,6 +284,9 @@ export function OfferPage({ offerId }: { offerId: string }) {
             if (window.confirm(t('offer.confirmDelete', { title: details.title }))) {
               remove.mutate(details.id, {
                 onSuccess: () => void navigate({ to: '/offers' }),
+                onError: (error) => {
+                  setDeleteError(t(errorKey(error), { defaultValue: t('error.unknown') }));
+                },
               });
             }
           }}
@@ -290,6 +294,11 @@ export function OfferPage({ offerId }: { offerId: string }) {
           {t('offer.delete')}
         </button>
       </div>
+      {deleteError && (
+        <p role="alert" className="mb-6 rounded-md bg-red-50 p-3 text-red-800">
+          {deleteError}
+        </p>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="grid min-w-0 gap-6">
           <EditCard offer={details} etag={etag} />

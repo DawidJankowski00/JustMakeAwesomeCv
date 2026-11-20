@@ -41,6 +41,32 @@ public sealed class StatsEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Moves_back_rejections_before_applying_and_later_starts_are_counted_by_history()
+    {
+        var client = factory.CreateClientForNewUser();
+        // Reached the interview, then moved back: the interview still counts as reached.
+        await CreateAsync(client, "Moved back", StageId.TechnicalInterview, StageId.Applied);
+        // Rejected while only saved, applied later: the rejection is not an answer to the application.
+        var saved = await (await client.PostJsonAsync("/api/v1/offers", new CreateOfferRequest(null, "Saved first", "Acme", Stage: StageId.Saved)))
+            .ReadJsonAsync<OfferDetails>();
+        foreach (var stage in new[] { StageId.Rejected, StageId.Applied })
+        {
+            (await client.PostJsonAsync($"/api/v1/offers/{saved.Id}/stage", new ChangeStageRequest(stage))).EnsureSuccessStatusCode();
+        }
+
+        // Added when the interview was already scheduled.
+        await client.PostJsonAsync("/api/v1/offers", new CreateOfferRequest(null, "Started later", "Acme", Stage: StageId.TechnicalInterview));
+
+        var stats = await client.GetJsonAsync<FunnelResponse>("/api/v1/stats/funnel");
+
+        Assert.Equal(3, stats.Applied);
+        Assert.Equal(0.667, stats.ResponseRate);
+        Assert.Equal(
+            [(StageId.Applied, 3), (StageId.HrContact, 2), (StageId.RecruitmentTask, 2), (StageId.TechnicalInterview, 2), (StageId.FinalStage, 0), (StageId.JobOffer, 0)],
+            stats.Funnel.Select(step => (step.Stage, step.Reached)));
+    }
+
+    [Fact]
     public async Task A_new_user_has_empty_statistics()
     {
         var stats = await factory.CreateClientForNewUser().GetJsonAsync<FunnelResponse>("/api/v1/stats/funnel");

@@ -54,7 +54,7 @@ export function OfferForm({
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit} noValidate>
       <div className="sm:col-span-2">
         {label('url', 'offer.field.url')}
-        <input {...field('url')} type="url" inputMode="url" autoComplete="off" />
+        <input {...field('url')} type="url" inputMode="url" autoComplete="off" maxLength={2048} />
       </div>
       <div>
         {label('title', 'offer.field.title', true)}
@@ -80,7 +80,7 @@ export function OfferForm({
       </div>
       <div>
         {label('seniority', 'offer.field.seniority')}
-        <input {...field('seniority')} maxLength={100} />
+        <input {...field('seniority')} maxLength={60} />
       </div>
       <div>
         {label('contractTypes', 'offer.field.contractTypes')}
@@ -121,11 +121,11 @@ export function OfferForm({
       {extra}
       <div className="sm:col-span-2">
         {label('description', 'offer.field.description')}
-        <textarea {...field('description')} rows={8} />
+        <textarea {...field('description')} rows={8} maxLength={60000} />
       </div>
       <div className="sm:col-span-2">
         {label('notes', 'offer.field.notes')}
-        <textarea {...field('notes')} rows={4} />
+        <textarea {...field('notes')} rows={4} maxLength={20000} />
       </div>
       <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
         <button type="submit" className={primaryClass} disabled={busy}>

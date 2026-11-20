@@ -57,6 +57,8 @@ export class FakeOffersApi {
   readonly requests: { method: string; url: URL; headers: Headers; body: unknown }[] = [];
   /** Stage changes fail with this status when set (to test rollbacks). */
   failStageChanges: number | null = null;
+  /** Stage changes of these offers fail with the given status. */
+  readonly failStageFor = new Map<string, number>();
   private nextId = 1;
   private clock = Date.parse('2026-11-01T10:00:00Z');
 
@@ -223,7 +225,20 @@ export class FakeOffersApi {
           );
         }
 
-        list.sort((a, b) => b.offer.updatedAt.localeCompare(a.offer.updatedAt));
+        // Like the API: descending by default, ascending with dir=asc.
+        const sort = query.get('sort') ?? 'updated';
+        const key = (s: Stored) =>
+          sort === 'company'
+            ? s.offer.company.toLowerCase()
+            : sort === 'title'
+              ? s.offer.title.toLowerCase()
+              : sort === 'applied'
+                ? (s.offer.appliedAt ?? '')
+                : sort === 'stage'
+                  ? String(STAGES.findIndex((stage) => stage.id === s.offer.stage)).padStart(2, '0')
+                  : s.offer.updatedAt;
+        const direction = query.get('dir') === 'asc' ? 1 : -1;
+        list.sort((a, b) => key(a).localeCompare(key(b)) * direction);
         const offset = Number(query.get('cursor') ?? 0);
         const limit = Number(query.get('limit') ?? 50);
         const page = list.slice(offset, offset + limit);
@@ -297,7 +312,8 @@ export class FakeOffersApi {
 
       http.post('*/api/v1/offers/:id/stage', async ({ request, params }) => {
         const body = (await this.record(request)) as { stage: StageId; note: string | null };
-        if (this.failStageChanges) return problem(this.failStageChanges, 'unexpected');
+        const failure = this.failStageChanges ?? this.failStageFor.get(String(params.id));
+        if (failure) return problem(failure, 'unexpected');
         const stored = this.offers.get(String(params.id));
         if (!stored) return problem(404, 'offer_not_found');
         this.changeStage(stored, body.stage, body.note);
@@ -363,7 +379,7 @@ export class FakeOffersApi {
         await this.record(request);
         const file = this.files.get(String(params.id));
         if (!file) return problem(404, 'file_not_found');
-        if (!this.stored.has(file.id)) return problem(409, 'file_not_uploaded');
+        if (!this.stored.has(file.id)) return problem(400, 'file_not_uploaded');
         file.status = 'Available';
         file.uploadedAt = this.now();
         return HttpResponse.json(file);

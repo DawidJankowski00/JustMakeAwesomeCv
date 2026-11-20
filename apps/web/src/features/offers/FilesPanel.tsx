@@ -20,6 +20,16 @@ const sizeLabel = (bytes: number) =>
     ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
     : `${String(Math.max(1, Math.round(bytes / 1024)))} kB`;
 
+/** Loads a file through its signed link (blob CORS allows GET) into a local object URL. */
+async function previewUrl(signedUrl: string, contentType: string): Promise<string> {
+  const response = await fetch(signedUrl);
+  if (!response.ok) {
+    throw new Error(`Preview failed with status ${String(response.status)}.`);
+  }
+
+  return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: contentType }));
+}
+
 interface Preview {
   file: FileResponse;
   url: string;
@@ -74,8 +84,8 @@ function PreviewDialog({ preview, onClose }: { preview: Preview; onClose: () => 
             className="min-h-0 flex-1 object-contain"
           />
         ) : (
-          // The PDF comes from storage, another origin, so it cannot reach this page. A sandbox would
-          // stop the browser's PDF viewer.
+          // Only PDFs get here (canPreview), typed as PDF by the API after it checked the file
+          // signature, so the browser's PDF viewer renders them; a sandbox would stop that viewer.
           <iframe
             src={preview.url}
             title={preview.file.fileName}
@@ -105,7 +115,13 @@ function FolderSection({
   const [preview, setPreview] = useState<Preview | null>(null);
   const inputId = useId();
   const closePreview = useCallback(() => {
-    setPreview(null);
+    setPreview((current) => {
+      if (current) {
+        URL.revokeObjectURL(current.url);
+      }
+
+      return null;
+    });
   }, []);
 
   const send = async (list: FileList | File[]) => {
@@ -134,7 +150,9 @@ function FolderSection({
     try {
       const { url } = await downloadUrl(file.id);
       if (inline) {
-        setPreview({ file, url });
+        // Signed links download the file (Content-Disposition: attachment), so the preview shows the
+        // bytes from a local blob: URL instead; the page never frames the storage host.
+        setPreview({ file, url: await previewUrl(url, file.contentType) });
       } else {
         window.open(url, '_blank', 'noopener');
       }

@@ -10,6 +10,11 @@ const PNG = Buffer.from(
   'base64',
 );
 
+/** A minimal PDF: the API checks the %PDF signature. */
+const PDF = Buffer.from(
+  '%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n',
+);
+
 async function expectNoSeriousViolations(page: Page) {
   const results = await new AxeBuilder({ page }).exclude('iframe').analyze();
   const serious = results.violations.filter(
@@ -59,6 +64,23 @@ test('offers: add, spot a duplicate, attach a file, move on the board, see stati
     .toBe(1);
   await page.getByRole('button', { name: 'Close' }).click();
 
+  // PDFs too: the signed link would download the file, so the preview shows it from a blob: URL.
+  await page.getByLabel('Add files to CV').setInputFiles({
+    name: 'cv.pdf',
+    mimeType: 'application/pdf',
+    buffer: PDF,
+  });
+  await expect(page.getByText('cv.pdf uploaded.')).toBeVisible();
+  await page
+    .getByRole('region', { name: 'CV', exact: true })
+    .getByRole('button', { name: 'Preview: cv.pdf' })
+    .click();
+  await expect(page.getByRole('dialog').locator('iframe[title="cv.pdf"]')).toHaveAttribute(
+    'src',
+    /^blob:/,
+  );
+  await page.getByRole('button', { name: 'Close' }).click();
+
   // The same link again is reported as a duplicate while typing.
   await page.getByRole('link', { name: 'All offers' }).click();
   await page.getByRole('link', { name: 'New offer' }).click();
@@ -81,6 +103,12 @@ test('offers: add, spot a duplicate, attach a file, move on the board, see stati
   );
   await page.keyboard.press('Space');
   expect((await saved).ok()).toBe(true);
+  // The keyboard focus stays on the moved card.
+  await expect(
+    page
+      .getByRole('region', { name: 'HR contact' })
+      .getByRole('button', { name: 'Move .NET Developer' }),
+  ).toBeFocused();
   await expect(
     page.getByRole('region', { name: 'HR contact' }).getByRole('link', { name: '.NET Developer' }),
   ).toBeVisible();
