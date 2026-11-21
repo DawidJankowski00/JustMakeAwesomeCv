@@ -11,6 +11,9 @@ namespace Jmac.Api.IntegrationTests.Evaluation;
 /// Runs the evaluation set through the real API, as a user would: for each offer a new user with the sample
 /// profile library reads the offer with AI, saves it, and asks for a tailored CV. A new user per offer keeps
 /// every run inside the per-user limits; the provider's per-minute limits are waited out.
+/// Extraction and tailoring are scored separately, as the app uses them: tailoring reads the saved offer
+/// (title, company and description) with its own extraction, so a run makes three model calls per offer,
+/// and an offer whose extraction failed is still tailored.
 /// </summary>
 public sealed class EvaluationRunner(Func<HttpClient> newUser)
 {

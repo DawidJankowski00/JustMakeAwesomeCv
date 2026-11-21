@@ -100,6 +100,26 @@ public sealed partial class RenderEndpointTests(RendererFactory factory) : IClas
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Stops_reading_a_body_without_a_length_at_the_size_limit()
+    {
+        // A chunked body has no Content-Length to check first. This one never ends, and reading far past
+        // the limit fails. (The in-memory test server buffers request bodies itself, so the reader is
+        // tested directly.)
+        await using var body = new EndlessBody(failAfterBytes: 3_000_000);
+
+        Assert.Null(await RequestDocument.ReadAsync(body, 2_000_000, Ct));
+        Assert.InRange(body.Position, 2_000_000, 2_100_000);
+    }
+
+    [Fact]
+    public async Task Reads_a_body_within_the_limit_as_text()
+    {
+        await using var body = new MemoryStream(Encoding.UTF8.GetBytes("{\"summary\":\"Zażółć gęślą jaźń\"}"));
+
+        Assert.Equal("{\"summary\":\"Zażółć gęślą jaźń\"}", await RequestDocument.ReadAsync(body, 1000, Ct));
+    }
+
     [Theory]
     [InlineData("https://render.invalid/render.html", true)]
     [InlineData("https://render.invalid/render.html?mode=document", true)]

@@ -66,6 +66,33 @@ public sealed class CvPdfEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Two_requests_at_the_same_time_both_get_the_pdf()
+    {
+        var client = factory.CreateClientForNewUser();
+        var marker = GeminiFake.NewMarker();
+        var cv = await CreateCvAsync(client, marker);
+        // A slow renderer, so both requests find no PDF yet and both print it.
+        Renderer.Given(Request.Create().UsingPost().WithPath("/render").WithBody(new WildcardMatcher($"*{marker}*")))
+            .RespondWith(Response.Create().WithStatusCode(200).WithHeader("Content-Type", "application/pdf").WithBody(Pdf(marker)).WithDelay(TimeSpan.FromMilliseconds(500)));
+
+        var responses = await Task.WhenAll(
+            client.PostJsonAsync<object?>($"/api/v1/cvs/{cv.Id}/versions/1/pdf", null),
+            client.PostJsonAsync<object?>($"/api/v1/cvs/{cv.Id}/versions/1/pdf", null));
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.Equal(2, RenderCalls(marker));
+        using var storage = new HttpClient();
+        foreach (var response in responses)
+        {
+            Assert.Equal(Pdf(marker), await storage.GetByteArrayAsync((await response.ReadJsonAsync<CvPdfResponse>()).Url, Ct));
+        }
+
+        // Recorded once: the next request uses the stored PDF.
+        Assert.Equal(HttpStatusCode.OK, (await client.PostJsonAsync<object?>($"/api/v1/cvs/{cv.Id}/versions/1/pdf", null)).StatusCode);
+        Assert.Equal(2, RenderCalls(marker));
+    }
+
+    [Fact]
     public async Task Each_version_gets_its_own_pdf()
     {
         var client = factory.CreateClientForNewUser();

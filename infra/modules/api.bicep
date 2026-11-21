@@ -271,6 +271,8 @@ resource pdfRenderer 'Microsoft.App/containerApps@2024-03-01' = if (deployRender
           env: [
             { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'appinsights-connection-string' }
+            // One document at a time within 1 GiB (photos are embedded as data URLs).
+            { name: 'Renderer__MaxConcurrency', value: '1' }
           ]
           probes: [
             {

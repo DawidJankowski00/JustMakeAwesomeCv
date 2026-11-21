@@ -25,7 +25,8 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends libatomic1 \
     && dotnet Jmac.PdfRenderer.dll --install-browser \
     && rm -rf /var/lib/apt/lists/* \
-    && chmod a+rx /app/.playwright/node/*/node
+    && chmod a+rx /app/.playwright/node/*/node \
+    && chmod -R a+rX /ms-playwright
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Jmac.PdfRenderer.dll"]

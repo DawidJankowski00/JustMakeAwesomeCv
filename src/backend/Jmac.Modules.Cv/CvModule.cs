@@ -23,7 +23,8 @@ public static class CvModule
 
         builder.Services.AddOptions<PdfRendererOptions>()
             .Bind(builder.Configuration.GetSection(PdfRendererOptions.SectionName))
-            .ValidateDataAnnotations();
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         var renderer = builder.Configuration.GetSection(PdfRendererOptions.SectionName).Get<PdfRendererOptions>() ?? new PdfRendererOptions();
         var timeout = TimeSpan.FromSeconds(renderer.TimeoutSeconds);
         // The renderer scales to zero: one long attempt (a cold start) instead of the default short

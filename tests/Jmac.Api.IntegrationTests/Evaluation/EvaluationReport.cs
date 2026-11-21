@@ -24,11 +24,12 @@ public sealed class EvaluationReport(
 
     public IReadOnlyList<TailoringResult> Tailorings => tailorings;
 
-    public double FieldAccuracy => Ratio(extractions.Sum(e => e.Fields.Count(f => f.Ok)), extractions.Sum(e => e.Fields.Count));
+    /// <summary>Null when there is nothing to measure (no offer, no expected or extracted skill), never a vacuous 100%.</summary>
+    public double? FieldAccuracy => Ratio(extractions.Sum(e => e.Fields.Count(f => f.Ok)), extractions.Sum(e => e.Fields.Count));
 
-    public double SkillRecall => Ratio(extractions.Sum(e => e.ExpectedSkills - e.MissingSkills.Count), extractions.Sum(e => e.ExpectedSkills));
+    public double? SkillRecall => Ratio(extractions.Sum(e => e.ExpectedSkills - e.MissingSkills.Count), extractions.Sum(e => e.ExpectedSkills));
 
-    public double SkillGrounding => Ratio(extractions.Sum(e => e.ExtractedSkills - e.UngroundedSkills.Count), extractions.Sum(e => e.ExtractedSkills));
+    public double? SkillGrounding => Ratio(extractions.Sum(e => e.ExtractedSkills - e.UngroundedSkills.Count), extractions.Sum(e => e.ExtractedSkills));
 
     public int ExtractionFailures => extractions.Count(e => e.Error is not null);
 
@@ -42,6 +43,11 @@ public sealed class EvaluationReport(
         get
         {
             var failures = new List<string>();
+            if (extractions.Count == 0)
+            {
+                failures.Add("No offer was scored.");
+            }
+
             if (FieldAccuracy < thresholds.FieldAccuracy)
             {
                 failures.Add($"Extraction field accuracy {Percent(FieldAccuracy)} is below {Percent(thresholds.FieldAccuracy)}.");
@@ -119,9 +125,9 @@ public sealed class EvaluationReport(
         return md.ToString();
     }
 
-    private static double Ratio(int part, int whole) => whole == 0 ? 1 : (double)part / whole;
+    private static double? Ratio(int part, int whole) => whole == 0 ? null : (double)part / whole;
 
-    private static string Percent(double value) => string.Create(CultureInfo.InvariantCulture, $"{value * 100:0.0}%");
+    private static string Percent(double? value) => value is { } ratio ? string.Create(CultureInfo.InvariantCulture, $"{ratio * 100:0.0}%") : "-";
 
     private static string Cell(string value) => value.Replace("|", "\\|", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal);
 }

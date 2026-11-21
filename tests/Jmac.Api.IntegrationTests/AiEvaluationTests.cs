@@ -85,6 +85,34 @@ public sealed partial class AiEvaluationTests(ApiFactory factory)
         Assert.Equal(6, wrong.MissingSkills.Count);
     }
 
+    [Theory]
+    [InlineData("Wymagamy ASP.NET Core i Web API na co dzień.", "ASP.NET Core Web API", true)]
+    [InlineData("Google Workspace w biurze, a produkcja działa w Azure Cloud.", "Google Cloud", false)]
+    [InlineData("Docker oraz Kubernetes.", "Docker", true)]
+    [InlineData("Znajomość PostgreSQL.", "SQL", false)]
+    public void Counts_a_skill_as_named_only_when_its_words_stand_together(string text, string skill, bool named)
+    {
+        Assert.Equal(named, ExtractionScorer.IsNamedIn(text, skill));
+    }
+
+    [Fact]
+    public void An_empty_run_fails_and_nothing_measured_is_not_shown_as_100_percent()
+    {
+        var empty = new EvaluationReport([], [], new EvaluationThresholds(), null, null);
+
+        Assert.Equal(["No offer was scored."], empty.Failures);
+        Assert.Null(empty.FieldAccuracy);
+        Assert.DoesNotContain("100.0%", empty.ToMarkdown(), StringComparison.Ordinal);
+
+        var offer = Offers[0];
+        var noSkills = new ExtractionResult(offer.Id, [.. ExtractionScorer.FieldNames.Select(f => new FieldResult(f, true, "x", "x"))], 3, ["a", "b", "c"], 0, []);
+        var report = new EvaluationReport([noSkills], [new TailoringResult(offer.Id, 0, [])], new EvaluationThresholds(), "a", "b");
+
+        Assert.Null(report.SkillGrounding);
+        Assert.Contains("| Extraction: skills named in the offer | - |", report.ToMarkdown(), StringComparison.Ordinal);
+        Assert.Contains(report.Failures, f => f.StartsWith("Skill recall 0.0%", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void The_report_fails_below_a_threshold_and_on_any_technology_outside_the_profile()
     {

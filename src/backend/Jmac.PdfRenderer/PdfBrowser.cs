@@ -36,46 +36,77 @@ public sealed partial class PdfBrowser(IOptions<RendererOptions> options, ILogge
         try
         {
             var browser = await BrowserAsync(cancellationToken);
-            await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
+            var context = await browser.NewContextAsync(new BrowserNewContextOptions
             {
                 // No storage, downloads or permissions carried between documents.
                 AcceptDownloads = false,
                 ServiceWorkers = ServiceWorkerPolicy.Block,
             });
-            await context.RouteAsync("**/*", ServePageFilesOnlyAsync);
-
-            var page = await context.NewPageAsync();
-            page.SetDefaultTimeout(_options.TimeoutSeconds * 1000);
-            await page.GotoAsync($"{PageOrigin}/render.html?mode=document");
-            await page.WaitForFunctionAsync("() => typeof window.jmacRenderDocument === 'function'");
-
-            int pages;
             try
             {
-                pages = await page.EvaluateAsync<int>("json => window.jmacRenderDocument(json)", document);
+                // Playwright's calls take no cancellation token, and a script or a print can hang: closing the
+                // context ends whatever still runs in it, so the time limit holds and the slot is freed.
+                await using var abort = cancellationToken.Register(() => _ = CloseQuietlyAsync(context));
+                return await PrintAsync(context, document);
             }
-            catch (PlaywrightException)
+            catch (PlaywrightException) when (cancellationToken.IsCancellationRequested)
             {
-                var reason = await page.EvaluateAsync<string?>("() => document.body.dataset.error ?? null");
-                if (reason is not null)
-                {
-                    throw new InvalidCvDocumentException(reason);
-                }
-
-                throw;
+                throw new OperationCanceledException(cancellationToken);
             }
-
-            var pdf = await page.PdfAsync(new PagePdfOptions
+            finally
             {
-                Format = "A4",
-                PrintBackground = true,
-                PreferCSSPageSize = true,
-            });
-            return (pdf, pages);
+                await CloseQuietlyAsync(context);
+            }
         }
         finally
         {
             _slots.Release();
+        }
+    }
+
+    private async Task<(byte[] Pdf, int Pages)> PrintAsync(IBrowserContext context, string document)
+    {
+        await context.RouteAsync("**/*", ServePageFilesOnlyAsync);
+
+        var page = await context.NewPageAsync();
+        page.SetDefaultTimeout(_options.TimeoutSeconds * 1000);
+        await page.GotoAsync($"{PageOrigin}/render.html?mode=document");
+        await page.WaitForFunctionAsync("() => typeof window.jmacRenderDocument === 'function'");
+
+        int pages;
+        try
+        {
+            pages = await page.EvaluateAsync<int>("json => window.jmacRenderDocument(json)", document);
+        }
+        catch (PlaywrightException)
+        {
+            var reason = await page.EvaluateAsync<string?>("() => document.body.dataset.error ?? null");
+            if (reason is not null)
+            {
+                throw new InvalidCvDocumentException(reason);
+            }
+
+            throw;
+        }
+
+        var pdf = await page.PdfAsync(new PagePdfOptions
+        {
+            Format = "A4",
+            PrintBackground = true,
+            PreferCSSPageSize = true,
+        });
+        return (pdf, pages);
+    }
+
+    private static async Task CloseQuietlyAsync(IBrowserContext context)
+    {
+        try
+        {
+            await context.CloseAsync();
+        }
+        catch (PlaywrightException)
+        {
+            // Already closed, or the browser is gone (it is started again for the next document).
         }
     }
 
@@ -113,7 +144,12 @@ public sealed partial class PdfBrowser(IOptions<RendererOptions> options, ILogge
             }
 
             _playwright ??= await Playwright.CreateAsync();
-            _browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+            _browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+            {
+                Headless = true,
+                // A second wall behind the request interception: no host name resolves at all.
+                Args = ["--host-resolver-rules=MAP * ~NOTFOUND"],
+            });
             return _browser;
         }
         finally

@@ -227,13 +227,15 @@ internal static class CvEndpoints
         var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         var version = document is null
             ? null
-            : await db.Versions.FirstOrDefaultAsync(v => v.CvDocumentId == id && v.VersionNo == versionNo, cancellationToken);
+            : await db.Versions.AsNoTracking().FirstOrDefaultAsync(v => v.CvDocumentId == id && v.VersionNo == versionNo, cancellationToken);
         if (version is null)
         {
             return NotFound(id, versionNo);
         }
 
-        // Versions never change, so a PDF made once stays right for that version.
+        // Versions never change, so a PDF made once stays right for that version. Two requests at the same
+        // time may both print it: the blob key is the same, and recording it is idempotent (no row-version
+        // check that would fail the second request).
         if (version.PdfBlobKey is null || await storage.GetAsync(version.PdfBlobKey, cancellationToken) is null)
         {
             var pdf = await renderer.RenderAsync(version.Content, cancellationToken);
@@ -244,8 +246,10 @@ internal static class CvEndpoints
 
             var key = $"users/{version.UserId}/cv/{version.Id}.pdf";
             await storage.PutAsync(key, BinaryData.FromBytes(pdf.Value), "application/pdf", cancellationToken);
+            await db.Versions
+                .Where(v => v.Id == version.Id && v.PdfBlobKey == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(v => v.PdfBlobKey, key), cancellationToken);
             version.AttachPdf(key);
-            await db.SaveChangesAsync(cancellationToken);
         }
 
         var link = await storage.GetDownloadUrlAsync(version.PdfBlobKey!, $"{document!.Name.Trim()} v{versionNo}.pdf", cancellationToken);

@@ -46,9 +46,9 @@ app.MapPost("/render", async (HttpRequest request, PdfBrowser browser, IOptions<
         return Results.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: "The CV document is too large.");
     }
 
-    using var reader = new StreamReader(request.Body, Encoding.UTF8);
-    var document = await reader.ReadToEndAsync(cancellationToken);
-    if (Encoding.UTF8.GetByteCount(document) > settings.MaxDocumentBytes)
+    // Without a Content-Length (chunked), stop reading at the limit instead of buffering everything first.
+    var document = await RequestDocument.ReadAsync(request.Body, settings.MaxDocumentBytes, cancellationToken);
+    if (document is null)
     {
         return Results.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: "The CV document is too large.");
     }

@@ -99,15 +99,44 @@ public static class ExtractionScorer
     private static string Describe(IReadOnlyList<string?> accepted) =>
         string.Join(" | ", accepted.Select(value => value ?? "(none)"));
 
+    /// <summary>
+    /// Whether the offer names a skill: as a phrase, or with all its words close together ("ASP.NET Core
+    /// Web API" in "ASP.NET Core i Web API"), but not words scattered over the offer ("Google Cloud" from
+    /// "Google Workspace" and "Azure Cloud").
+    /// </summary>
     private sealed class OfferText(string text)
     {
+        /// <summary>Other words allowed between the words of a skill name.</summary>
+        private const int Gap = 2;
+
         private readonly string _normalized = EvaluationText.Normalize(text);
-        private readonly HashSet<string> _words = [.. EvaluationText.Normalize(text).Split(' ')];
+        private readonly string[] _words = EvaluationText.Normalize(text).Split(' ');
 
         public bool Names(string skill)
         {
             var name = EvaluationText.Normalize(skill);
-            return name.Length > 0 && (EvaluationText.ContainsPhrase(_normalized, name) || name.Split(' ').All(_words.Contains));
+            if (name.Length == 0)
+            {
+                return false;
+            }
+
+            if (EvaluationText.ContainsPhrase(_normalized, name))
+            {
+                return true;
+            }
+
+            var parts = name.Split(' ');
+            var span = parts.Length + Gap;
+            for (var start = 0; start < _words.Length; start++)
+            {
+                var window = _words.AsSpan(start, Math.Min(span, _words.Length - start)).ToArray();
+                if (Array.IndexOf(window, parts[0]) == 0 && parts.All(window.Contains))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }
