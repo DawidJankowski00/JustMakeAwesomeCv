@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="app.title" xml:space="preserve">
+    <value>JustMakeAwsomeCv</value>
+  </data>
+  <data name="nav.start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="nav.settings" xml:space="preserve">
+    <value>Ustawienia</value>
+  </data>
+  <data name="signIn.title" xml:space="preserve">
+    <value>Zaloguj się</value>
+  </data>
+  <data name="signIn.intro" xml:space="preserve">
+    <value>Zaloguj się kontem, którego używasz w aplikacji webowej. Oferty, CV i pliki są wszędzie te same.</value>
+  </data>
+  <data name="signIn.microsoft" xml:space="preserve">
+    <value>Zaloguj się przez Microsoft</value>
+  </data>
+  <data name="signIn.microsoftHint" xml:space="preserve">
+    <value>Logowanie otworzy się w oknie przeglądarki.</value>
+  </data>
+  <data name="signIn.development" xml:space="preserve">
+    <value>Logowanie deweloperskie</value>
+  </data>
+  <data name="signIn.developmentHint" xml:space="preserve">
+    <value>Lokalne API przyjmuje dowolny adres e-mail.</value>
+  </data>
+  <data name="signIn.email" xml:space="preserve">
+    <value>E-mail</value>
+  </data>
+  <data name="signIn.submit" xml:space="preserve">
+    <value>Zaloguj się</value>
+  </data>
+  <data name="signIn.busy" xml:space="preserve">
+    <value>Logowanie…</value>
+  </data>
+  <data name="signIn.none" xml:space="preserve">
+    <value>Ta wersja nie ma skonfigurowanego logowania.</value>
+  </data>
+  <data name="start.title" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="start.loading" xml:space="preserve">
+    <value>Łączenie z serwerem…</value>
+  </data>
+  <data name="start.signedInAs" xml:space="preserve">
+    <value>Zalogowano jako {0}</value>
+  </data>
+  <data name="start.aiQuota" xml:space="preserve">
+    <value>Zapytania AI na dzień: {0}</value>
+  </data>
+  <data name="start.refresh" xml:space="preserve">
+    <value>Odśwież</value>
+  </data>
+  <data name="start.signOut" xml:space="preserve">
+    <value>Wyloguj się</value>
+  </data>
+  <data name="status.online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="status.offline" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="status.unavailable" xml:space="preserve">
+    <value>Serwer niedostępny</value>
+  </data>
+  <data name="settings.title" xml:space="preserve">
+    <value>Ustawienia</value>
+  </data>
+  <data name="settings.theme" xml:space="preserve">
+    <value>Motyw</value>
+  </data>
+  <data name="settings.language" xml:space="preserve">
+    <value>Język</value>
+  </data>
+  <data name="settings.api" xml:space="preserve">
+    <value>Adres serwera</value>
+  </data>
+  <data name="settings.save" xml:space="preserve">
+    <value>Zapisz</value>
+  </data>
+  <data name="settings.saved" xml:space="preserve">
+    <value>Zapisano.</value>
+  </data>
+  <data name="settings.restart" xml:space="preserve">
+    <value>Zapisano. Uruchom aplikację ponownie, aby użyć nowego języka lub adresu serwera.</value>
+  </data>
+  <data name="theme.System" xml:space="preserve">
+    <value>Jak w systemie</value>
+  </data>
+  <data name="theme.Light" xml:space="preserve">
+    <value>Jasny</value>
+  </data>
+  <data name="theme.Dark" xml:space="preserve">
+    <value>Ciemny</value>
+  </data>
+  <data name="language.System" xml:space="preserve">
+    <value>Jak w systemie</value>
+  </data>
+  <data name="language.English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="language.Polish" xml:space="preserve">
+    <value>Polski</value>
+  </data>
+  <data name="error.email" xml:space="preserve">
+    <value>Podaj poprawny adres e-mail.</value>
+  </data>
+  <data name="error.unavailable" xml:space="preserve">
+    <value>Nie udało się połączyć z serwerem. Sprawdź połączenie i spróbuj ponownie.</value>
+  </data>
+  <data name="error.rejected" xml:space="preserve">
+    <value>Logowanie zostało odrzucone.</value>
+  </data>
+  <data name="error.sessionExpired" xml:space="preserve">
+    <value>Sesja wygasła. Zaloguj się ponownie.</value>
+  </data>
+  <data name="error.apiAddress" xml:space="preserve">
+    <value>Podaj pełny adres http lub https bez parametrów.</value>
+  </data>
+</root>

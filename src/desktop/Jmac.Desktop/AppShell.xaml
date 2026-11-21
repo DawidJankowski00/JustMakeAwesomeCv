@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+       xmlns:l="clr-namespace:Jmac.Desktop.Platform"
+       xmlns:views="clr-namespace:Jmac.Desktop.Views"
+       x:Class="Jmac.Desktop.AppShell"
+       Title="{l:Text app.title}"
+       FlyoutBehavior="Locked">
+
+    <!-- Shown until the user is signed in; no side navigation there. -->
+    <ShellContent Route="signin"
+                  Title="{l:Text signIn.title}"
+                  FlyoutItemIsVisible="False"
+                  Shell.FlyoutBehavior="Disabled"
+                  ContentTemplate="{DataTemplate views:SignInPage}" />
+
+    <FlyoutItem Route="start" Title="{l:Text nav.start}">
+        <ShellContent ContentTemplate="{DataTemplate views:StartPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem Route="settings" Title="{l:Text nav.settings}">
+        <ShellContent ContentTemplate="{DataTemplate views:SettingsPage}" />
+    </FlyoutItem>
+</Shell>

@@ -1,0 +1,12 @@
+<Solution>
+  <!-- The desktop app with its libraries and tests. The MAUI app needs the MAUI workload and builds on
+       Windows (WinUI) or a Mac (Mac Catalyst); the main solution has everything except the app. -->
+  <Folder Name="/src/">
+    <Project Path="Jmac.Desktop/Jmac.Desktop.csproj" />
+    <Project Path="Jmac.Desktop.Core/Jmac.Desktop.Core.csproj" />
+    <Project Path="Jmac.Desktop.Infrastructure/Jmac.Desktop.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="../../tests/Jmac.Desktop.Core.Tests/Jmac.Desktop.Core.Tests.csproj" />
+  </Folder>
+</Solution>

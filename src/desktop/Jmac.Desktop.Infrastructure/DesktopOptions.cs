@@ -1,0 +1,33 @@
+namespace Jmac.Desktop.Infrastructure;
+
+/// <summary>Settings of the desktop app build (its embedded appsettings.json), not the user's preferences.</summary>
+public sealed class DesktopOptions
+{
+    /// <summary>The folder of the local database, logs and the sign-in cache.</summary>
+    public string DataDirectory { get; set; } = string.Empty;
+
+    /// <summary>The API used until the user picks another server in the settings.</summary>
+    public Uri ApiBaseUrl { get; set; } = new("https://localhost:7180/");
+
+    public MicrosoftSignInOptions MicrosoftSignIn { get; set; } = new();
+
+    /// <summary>Offer the local API's development sign-in (debug builds against a local API).</summary>
+    public bool DevelopmentSignIn { get; set; }
+}
+
+/// <summary>The public client registration in Microsoft Entra External ID; without a client ID the option is hidden.</summary>
+public sealed class MicrosoftSignInOptions
+{
+    public string? ClientId { get; set; }
+
+    /// <summary>E.g. https://contoso.ciamlogin.com/&lt;tenant-id&gt;/v2.0 (the same as the API's Auth:Authority).</summary>
+    public string? Authority { get; set; }
+
+    /// <summary>The API scopes, e.g. api://jmac/cv.readwrite.</summary>
+    public IReadOnlyList<string> Scopes { get; set; } = [];
+
+    /// <summary>The loopback address the system browser returns to (registered for the public client).</summary>
+    public string RedirectUri { get; set; } = "http://localhost";
+
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(ClientId) && !string.IsNullOrWhiteSpace(Authority) && Scopes.Count > 0;
+}

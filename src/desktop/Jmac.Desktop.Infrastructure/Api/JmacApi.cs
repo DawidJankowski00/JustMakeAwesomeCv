@@ -1,0 +1,87 @@
+using System.Net;
+using System.Net.Http.Headers;
+using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Users;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
+using Refit;
+
+namespace Jmac.Desktop.Infrastructure.Api;
+
+/// <summary>The API's <c>GET /me</c> answer (the fields the app uses).</summary>
+public sealed record MeDto(Guid Id, string? Email, string? DisplayName, string PreferredLanguage, int AiDailyRequestQuota);
+
+public sealed record DevTokenRequestDto(string Email, string? Name);
+
+public sealed record DevTokenDto(string AccessToken, DateTimeOffset ExpiresAt);
+
+/// <summary>The API for a signed-in user (the access token is added by <see cref="AccessTokenHandler"/>).</summary>
+public interface IJmacApi
+{
+    [Get("/api/v1/me")]
+    Task<MeDto> GetMeAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>The local API's development sign-in (Development environment only), called without a token.</summary>
+public interface IDevelopmentSignInApi
+{
+    [Post("/api/v1/dev/token")]
+    Task<DevTokenDto> GetTokenAsync([Body] DevTokenRequestDto request, CancellationToken cancellationToken);
+}
+
+/// <summary>The API address in use; set at start-up from the user's settings, before the first call.</summary>
+public sealed class ApiEndpoint(Uri baseUrl)
+{
+    public Uri BaseUrl { get; set; } = baseUrl;
+}
+
+/// <summary>Adds the signed-in user's access token to API requests.</summary>
+internal sealed class AccessTokenHandler(IAuthService auth) : DelegatingHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (await auth.GetAccessTokenAsync(cancellationToken) is { } token)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return await base.SendAsync(request, cancellationToken);
+    }
+}
+
+/// <summary>Reads the user from the API and turns transport failures into the app's two cases.</summary>
+internal sealed class UserClient(IJmacApi api) : IUserClient
+{
+    public async Task<CurrentUser> GetCurrentUserAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var me = await api.GetMeAsync(cancellationToken);
+            return new CurrentUser(me.Id, me.Email, me.DisplayName, me.PreferredLanguage, me.AiDailyRequestQuota);
+        }
+        catch (Exception failure) when (ApiFailures.Classify(failure, cancellationToken) is { } classified)
+        {
+            throw classified;
+        }
+    }
+}
+
+/// <summary>How API call failures map to what the user sees.</summary>
+internal static class ApiFailures
+{
+    /// <summary>
+    /// Unauthorized → session expired; no network (Refit wraps transport errors in ApiRequestException),
+    /// timeouts, an open circuit or a server that is starting (502/503/504) → unavailable. Anything else (a bug) is left to the global error handling.
+    /// </summary>
+    public static Exception? Classify(Exception failure, CancellationToken cancellationToken) => failure switch
+    {
+        ApiException { StatusCode: HttpStatusCode.Unauthorized } api => new SessionExpiredException("The API refused the access token.", api),
+        ApiException { StatusCode: HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout } api =>
+            new ApiUnavailableException($"The API answered {(int)api.StatusCode}.", api),
+        ApiRequestException or HttpRequestException or TimeoutRejectedException or BrokenCircuitException =>
+            new ApiUnavailableException("The API could not be reached.", failure),
+        TaskCanceledException when !cancellationToken.IsCancellationRequested =>
+            new ApiUnavailableException("The API did not answer in time.", failure),
+        _ => null,
+    };
+}
