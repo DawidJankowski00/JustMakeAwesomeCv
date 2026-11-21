@@ -428,6 +428,10 @@ export const pl: Translation = {
   'tailor.propose': 'Zaproponuj dopasowane CV',
   'tailor.proposeAgain': 'Zaproponuj ponownie',
   'tailor.running': 'AI wybiera fakty z Twojego profilu…',
+  'tailor.ready': 'Propozycja jest gotowa.',
+  'tailor.baseError':
+    'Nie udało się wczytać bazowego CV, więc nie można pokazać zmian ani jeszcze zapisać CV.',
+  'tailor.reordered': 'Kolejność różni się od bazowego CV.',
   'tailor.hint': 'Wybierz bazowe CV i język, a potem poproś o propozycję.',
   'tailor.goToProfile': 'Uzupełnij bibliotekę profilu',
   'tailor.match.score': 'Dopasowanie do oferty: {score}%',

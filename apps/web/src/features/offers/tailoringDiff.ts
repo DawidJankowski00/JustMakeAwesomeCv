@@ -19,6 +19,8 @@ export interface LineDiff {
 
 /** A position, project or certificate: in both CVs, only in the tailored one, or only in the base one. */
 export interface EntryDiff {
+  /** Unique within the section, also when two entries share a key. */
+  id: string;
   key: string;
   label: string;
   status: 'kept' | 'added' | 'removed';
@@ -35,6 +37,8 @@ export interface SectionDiff {
   lines?: LineDiff[];
   /** Experience, projects, certificates. */
   entries?: EntryDiff[];
+  /** Entries in both CVs come in a different order. */
+  reordered?: boolean;
 }
 
 const isObject = (value: unknown): value is Json =>
@@ -51,16 +55,46 @@ const lines = (value: unknown) =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-/** Lines of the tailored version in its order, then the lines only the base version had. */
+/**
+ * A line-by-line comparison along the longest common subsequence, like a text diff: a line that moved
+ * shows as removed in its old place and added in its new one, and repeated lines are counted.
+ */
 function diffLines(before: string[], after: string[]): LineDiff[] {
-  const kept = new Set(before);
-  const now = new Set(after);
-  return [
-    ...after.map((line) => ({ text: line, status: kept.has(line) ? 'same' : 'added' }) as const),
-    ...before
-      .filter((line) => !now.has(line))
-      .map((line) => ({ text: line, status: 'removed' }) as const),
-  ];
+  // common[i][j]: the length of the longest common subsequence of before[i..] and after[j..].
+  const common = Array.from({ length: before.length + 1 }, () =>
+    new Array<number>(after.length + 1).fill(0),
+  );
+  const at = (i: number, j: number) => common[i]?.[j] ?? 0;
+  for (let i = before.length - 1; i >= 0; i--) {
+    for (let j = after.length - 1; j >= 0; j--) {
+      const row = common[i];
+      if (row) {
+        row[j] =
+          before[i] === after[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+      }
+    }
+  }
+
+  const result: LineDiff[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < before.length || j < after.length) {
+    const old = before[i];
+    const now = after[j];
+    if (old !== undefined && old === now) {
+      result.push({ text: old, status: 'same' });
+      i++;
+      j++;
+    } else if (old !== undefined && (now === undefined || at(i + 1, j) >= at(i, j + 1))) {
+      result.push({ text: old, status: 'removed' });
+      i++;
+    } else if (now !== undefined) {
+      result.push({ text: now, status: 'added' });
+      j++;
+    }
+  }
+
+  return result;
 }
 
 interface Described {
@@ -69,31 +103,54 @@ interface Described {
   lines: string[];
 }
 
-function diffEntries(before: Described[], after: Described[]): EntryDiff[] {
-  const byKey = new Map(before.map((entry) => [entry.key, entry]));
-  const afterKeys = new Set(after.map((entry) => entry.key));
-  return [
-    ...after.map((entry) => {
-      const previous = byKey.get(entry.key);
-      return {
+/**
+ * Entries of the tailored version in its order, then the entries only the base version had. Entries
+ * with the same key are matched one to one in their order, so a repeated key is never shown twice as
+ * kept.
+ */
+function diffEntries(
+  before: Described[],
+  after: Described[],
+): { entries: EntryDiff[]; reordered: boolean } {
+  const unmatched = new Map<string, number[]>();
+  before.forEach((entry, index) => {
+    unmatched.set(entry.key, [...(unmatched.get(entry.key) ?? []), index]);
+  });
+
+  const matched: number[] = [];
+  const entries: EntryDiff[] = after.map((entry, index) => {
+    const previousIndex = unmatched.get(entry.key)?.shift();
+    const previous = previousIndex === undefined ? undefined : before[previousIndex];
+    if (previousIndex !== undefined) {
+      matched.push(previousIndex);
+    }
+
+    return {
+      id: `tailored-${String(index)}`,
+      key: entry.key,
+      label: entry.label,
+      status: previous ? 'kept' : 'added',
+      lines: diffLines(previous?.lines ?? [], entry.lines),
+    };
+  });
+
+  const kept = new Set(matched);
+  before.forEach((entry, index) => {
+    if (!kept.has(index)) {
+      entries.push({
+        id: `base-${String(index)}`,
         key: entry.key,
         label: entry.label,
-        status: previous ? 'kept' : 'added',
-        lines: diffLines(previous?.lines ?? [], entry.lines),
-      } as const;
-    }),
-    ...before
-      .filter((entry) => !afterKeys.has(entry.key))
-      .map(
-        (entry) =>
-          ({
-            key: entry.key,
-            label: entry.label,
-            status: 'removed',
-            lines: entry.lines.map((line) => ({ text: line, status: 'removed' }) as const),
-          }) as const,
-      ),
-  ];
+        status: 'removed',
+        lines: entry.lines.map((line) => ({ text: line, status: 'removed' })),
+      });
+    }
+  });
+
+  const reordered = matched.some(
+    (index, position) => position > 0 && index < (matched[position - 1] ?? 0),
+  );
+  return { entries, reordered };
 }
 
 const positions = (cv: Json | null): Described[] =>
@@ -121,28 +178,33 @@ const headline = (cv: Json | null) => text(isObject(cv?.personal) ? cv.personal.
 
 const changedLines = (diff: LineDiff[]) => diff.some((line) => line.status !== 'same');
 
-const changedEntries = (diff: EntryDiff[]) =>
-  diff.some((entry) => entry.status !== 'kept' || changedLines(entry.lines));
+function entrySection(
+  key: 'experience' | 'projects' | 'certifications',
+  diff: { entries: EntryDiff[]; reordered: boolean },
+): SectionDiff {
+  const changed =
+    diff.reordered ||
+    diff.entries.some((entry) => entry.status !== 'kept' || changedLines(entry.lines));
+  return { key, changed, entries: diff.entries, reordered: diff.reordered };
+}
 
 /**
  * What the tailoring changes in each section, compared with the base CV (without a base CV everything
- * is new). Entries are matched by position and company, project name or certificate name.
+ * is new). Entries are matched by position and company, project name or certificate name; a different
+ * order counts as a change, so the user can keep the base order.
  */
 export function diffCv(base: Json | null, tailored: Json): SectionDiff[] {
   const title = { before: headline(base), after: headline(tailored) };
   const summary = { before: text(base?.summary), after: text(tailored.summary) };
   const skills = diffLines(lines(base?.skills), lines(tailored.skills));
-  const experience = diffEntries(positions(base), positions(tailored));
-  const projectDiff = diffEntries(projects(base), projects(tailored));
-  const certificateDiff = diffEntries(certificates(base), certificates(tailored));
 
   return [
     { key: 'title', changed: title.before !== title.after, ...title },
     { key: 'summary', changed: summary.before !== summary.after, ...summary },
     { key: 'skills', changed: changedLines(skills), lines: skills },
-    { key: 'experience', changed: changedEntries(experience), entries: experience },
-    { key: 'projects', changed: changedEntries(projectDiff), entries: projectDiff },
-    { key: 'certifications', changed: changedEntries(certificateDiff), entries: certificateDiff },
+    entrySection('experience', diffEntries(positions(base), positions(tailored))),
+    entrySection('projects', diffEntries(projects(base), projects(tailored))),
+    entrySection('certifications', diffEntries(certificates(base), certificates(tailored))),
   ];
 }
 

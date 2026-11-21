@@ -1,6 +1,7 @@
 import type { Schemas } from '@jmac/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import i18n from '../../i18n';
 import { fakeAuth } from '../../test/auth';
 import { FakeCvApi } from '../../test/fakeApi';
@@ -170,6 +171,160 @@ describe('tailoring a CV to an offer', { timeout: 20_000 }, () => {
     expect(await screen.findByText(/There is no base CV yet/)).toBeVisible();
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(within(screen.getByRole('region', { name: 'Summary' })).getByText('New')).toBeVisible();
+  });
+
+  it('announces the proposal and moves the focus to it', async () => {
+    const user = userEvent.setup();
+    const offer = offers.seed({ title: 'Developer', company: 'Acme' });
+    offers.tailoring = tailoring(offer.id, cvs.seed('Main CV', baseContent).id);
+    await renderApp(`/offers/${offer.id}/tailor`);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Propose a tailored CV' }, { timeout: 10_000 }),
+    );
+
+    const heading = await screen.findByRole('heading', { name: 'Match with the offer: 57%' });
+    expect(screen.getByRole('status')).toHaveTextContent('The proposal is ready.');
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
+  });
+
+  it('neither compares nor saves while the base CV cannot be loaded, and loads it again on request', async () => {
+    const user = userEvent.setup();
+    const offer = offers.seed({ title: 'Developer', company: 'Acme' });
+    const base = cvs.seed('Main CV', baseContent);
+    offers.tailoring = tailoring(offer.id, base.id);
+    let baseFails = true;
+    server.use(
+      http.get('*/api/v1/cvs/:id', ({ params }) =>
+        baseFails && params.id === base.id
+          ? HttpResponse.json(
+              { status: 404, title: 'cv_not_found', code: 'cv_not_found' },
+              { status: 404, headers: { 'Content-Type': 'application/problem+json' } },
+            )
+          : undefined,
+      ),
+    );
+    await renderApp(`/offers/${offer.id}/tailor`);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Propose a tailored CV' }, { timeout: 10_000 }),
+    );
+
+    const changes = await screen.findByRole('region', { name: 'Changes' });
+    expect(await within(changes).findByRole('alert')).toHaveTextContent(
+      'The base CV could not be loaded',
+    );
+    expect(screen.queryByText(/There is no base CV yet/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Summary' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save as a new CV' })).toBeDisabled();
+
+    baseFails = false;
+    await user.click(within(changes).getByRole('button', { name: 'Try again' }));
+
+    const summary = await screen.findByRole('region', { name: 'Summary' });
+    expect(within(summary).getByRole('radio', { name: 'Base CV' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save as a new CV' })).toBeEnabled();
+  });
+
+  it('replaces the previous proposal while a new one runs and starts its choices again', async () => {
+    const user = userEvent.setup();
+    const offer = offers.seed({ title: '.NET Developer', company: 'Acme' });
+    offers.tailoring = tailoring(offer.id, cvs.seed('Main CV', baseContent).id);
+    await renderApp(`/offers/${offer.id}/tailor`);
+    await user.click(
+      await screen.findByRole('button', { name: 'Propose a tailored CV' }, { timeout: 10_000 }),
+    );
+    const summary = await screen.findByRole('region', { name: 'Summary' });
+    await user.click(within(summary).getByRole('radio', { name: 'Base CV' }));
+    await user.clear(screen.getByLabelText('Name of the new CV'));
+    await user.type(screen.getByLabelText('Name of the new CV'), 'My name');
+
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post('*/api/v1/ai/offers/:offerId/tailor-cv', async () => {
+        await held;
+        return undefined;
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Propose again' }));
+
+    // While the new proposal runs, the old one (and its save button) is gone.
+    expect(await screen.findByText('AI is choosing facts from your profile…')).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: /^Match with the offer/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save as a new CV' })).not.toBeInTheDocument();
+
+    answer();
+    const again = await screen.findByRole('region', { name: 'Summary' });
+    expect(within(again).getByRole('radio', { name: 'Tailored' })).toBeChecked();
+    expect(screen.getByLabelText('Name of the new CV')).toHaveValue('.NET Developer — Acme');
+  });
+
+  it('keeps the idempotency key when saving again after an error, and uses a new one after a change', async () => {
+    const user = userEvent.setup();
+    const offer = offers.seed({ title: '.NET Developer', company: 'Acme' });
+    offers.tailoring = tailoring(offer.id, cvs.seed('Main CV', baseContent).id);
+    const keys: (string | null)[] = [];
+    server.use(
+      http.post('*/api/v1/cvs', ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'));
+        return keys.length < 4
+          ? HttpResponse.json(
+              { status: 500, title: 'unexpected', code: 'unexpected' },
+              { status: 500, headers: { 'Content-Type': 'application/problem+json' } },
+            )
+          : undefined;
+      }),
+    );
+    const router = await renderApp(`/offers/${offer.id}/tailor`);
+    await user.click(
+      await screen.findByRole('button', { name: 'Propose a tailored CV' }, { timeout: 10_000 }),
+    );
+    const saveButton = await screen.findByRole('button', { name: 'Save as a new CV' });
+    const saveOnce = async (count: number) => {
+      await user.click(saveButton);
+      await waitFor(() => {
+        expect(keys).toHaveLength(count);
+      });
+      await waitFor(() => {
+        expect(saveButton).toBeEnabled();
+      });
+    };
+
+    await saveOnce(1);
+    await saveOnce(2);
+    await user.click(
+      within(screen.getByRole('region', { name: 'Summary' })).getByRole('radio', {
+        name: 'Base CV',
+      }),
+    );
+    await saveOnce(3);
+    await user.type(screen.getByLabelText('Name of the new CV'), ' 2');
+    await user.click(saveButton);
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toMatch(/^\/editor\/cv-/);
+    });
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
+    expect(keys[3]).not.toBe(keys[2]);
+  });
+
+  it('says when the offer cannot be loaded instead of offering to tailor', async () => {
+    await renderApp('/offers/missing/tailor');
+
+    expect(await screen.findByRole('alert', undefined, { timeout: 10_000 })).toHaveTextContent(
+      'This offer no longer exists.',
+    );
+    expect(screen.queryByRole('button', { name: 'Propose a tailored CV' })).not.toBeInTheDocument();
   });
 
   it('sends the user to the profile when it is empty', async () => {

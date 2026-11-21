@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, newIdempotencyKey } from '../../shared/api';
+import { ApiError, errorKey, newIdempotencyKey } from '../../shared/api';
 import { inputClass, primaryClass } from '../../shared/ui/styles';
 import { useAiError } from './aiErrors';
 import {
@@ -42,7 +42,7 @@ function Line({ line }: { line: LineDiff }) {
   if (line.status === 'removed') {
     return (
       <li>
-        <del className="text-slate-500">
+        <del className="text-slate-600">
           <span className="sr-only">{t('tailor.removed')}: </span>− {line.text}
         </del>
       </li>
@@ -141,14 +141,14 @@ function Section({
         <div className="grid gap-2 text-sm sm:grid-cols-2">
           {hasBase && (
             <div>
-              <p className="text-xs font-medium uppercase text-slate-500">{t('tailor.before')}</p>
+              <p className="text-xs font-medium uppercase text-slate-600">{t('tailor.before')}</p>
               <p className="mt-1 whitespace-pre-line text-slate-600">
                 {diff.before === '' ? '—' : diff.before}
               </p>
             </div>
           )}
           <div>
-            <p className="text-xs font-medium uppercase text-slate-500">{t('tailor.after')}</p>
+            <p className="text-xs font-medium uppercase text-slate-600">{t('tailor.after')}</p>
             <p className="mt-1 whitespace-pre-line">{diff.after === '' ? '—' : diff.after}</p>
           </div>
         </div>
@@ -160,11 +160,14 @@ function Section({
           ))}
         </ul>
       )}
+      {hasBase && diff.reordered && (
+        <p className="text-sm text-slate-700">{t('tailor.reordered')}</p>
+      )}
       {diff.entries &&
         (diff.entries.length > 0 ? (
           <ul className="grid gap-2">
             {diff.entries.map((entry) => (
-              <Entry key={`${entry.status}-${entry.key}`} entry={entry} />
+              <Entry key={entry.id} entry={entry} />
             ))}
           </ul>
         ) : (
@@ -193,7 +196,7 @@ function Match({ result }: { result: TailoringResponse }) {
       aria-labelledby="match-title"
       className="grid gap-2 rounded-xl border border-slate-200 bg-white p-4"
     >
-      <h2 id="match-title" className="text-lg font-semibold">
+      <h2 id="match-title" tabIndex={-1} className="text-lg font-semibold">
         {match.score === null
           ? t('tailor.match.noSkills')
           : t('tailor.match.score', { score: match.score })}
@@ -224,13 +227,26 @@ export function TailorPage({ offerId }: { offerId: string }) {
   const [keepBase, setKeepBase] = useState<ReadonlySet<SectionKey>>(new Set());
   const [name, setName] = useState('');
   const saveKey = useRef<string | null>(null);
+  const results = useRef<HTMLDivElement>(null);
 
+  // A new proposal replaces the previous one (a new request clears the old data while it runs).
   const result = tailor.data;
   const base = useCvContent(result?.baseCvId ?? null);
-  const baseContent = result?.baseCvId ? asJson(base.data?.content) : null;
+  const hasBaseCv = Boolean(result?.baseCvId);
+  const baseContent = hasBaseCv ? asJson(base.data?.content) : null;
   const tailored = asJson(result?.content) ?? {};
   const diffs = result ? diffCv(baseContent, tailored) : [];
-  const waitingForBase = Boolean(result?.baseCvId) && base.isPending;
+  const waitingForBase = hasBaseCv && base.isPending;
+  // Without the base CV the choices cannot be shown or applied, so nothing is compared or saved.
+  const baseFailed = hasBaseCv && base.isError;
+  const baseReady = !hasBaseCv || base.isSuccess;
+
+  // Move to the proposal once it is ready, so keyboard and screen-reader users land on it.
+  useEffect(() => {
+    if (result) {
+      results.current?.querySelector<HTMLElement>('h2[tabindex="-1"]')?.focus();
+    }
+  }, [result]);
 
   const propose = () => {
     setKeepBase(new Set());
@@ -247,7 +263,7 @@ export function TailorPage({ offerId }: { offerId: string }) {
   };
 
   const submit = () => {
-    if (!result || !name.trim()) {
+    if (!result || !baseReady || !name.trim()) {
       return;
     }
 
@@ -265,6 +281,17 @@ export function TailorPage({ offerId }: { offerId: string }) {
 
   const details = offer.data?.data;
   const profileEmpty = tailor.error instanceof ApiError && tailor.error.code === 'profile_empty';
+
+  if (offer.isError) {
+    return (
+      <div role="alert" className="rounded-md bg-red-50 p-4 text-red-800">
+        <p>{t(errorKey(offer.error), { defaultValue: t('error.unknown') })}</p>
+        <Link to="/offers" className="mt-3 inline-block underline">
+          {t('offer.back')}
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -329,7 +356,11 @@ export function TailorPage({ offerId }: { offerId: string }) {
       </form>
 
       <div role="status" className="mt-4">
-        {tailor.isPending && <p>{t('tailor.running')}</p>}
+        {tailor.isPending ? (
+          <p>{t('tailor.running')}</p>
+        ) : (
+          result && <p className="sr-only">{t('tailor.ready')}</p>
+        )}
       </div>
       {tailor.isError && (
         <div role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-red-800">
@@ -343,7 +374,7 @@ export function TailorPage({ offerId }: { offerId: string }) {
       )}
 
       {result && (
-        <div className="mt-6 grid gap-6">
+        <div ref={results} className="mt-6 grid gap-6">
           <Match result={result} />
 
           {result.warnings.length > 0 && (
@@ -384,15 +415,28 @@ export function TailorPage({ offerId }: { offerId: string }) {
           )}
 
           <section aria-labelledby="changes-title" className="grid gap-3">
-            <h2 id="changes-title" className="text-xl font-semibold">
+            <h2 id="changes-title" tabIndex={-1} className="text-xl font-semibold">
               {t('tailor.changes')}
             </h2>
-            <p className="text-sm text-slate-700">
-              {baseContent ? t('tailor.changesHint') : t('tailor.noBase')}
-            </p>
-            {waitingForBase ? (
+            {baseFailed ? (
+              <div role="alert" className="rounded-md bg-red-50 p-3 text-red-800">
+                <p>{t('tailor.baseError')}</p>
+                <button
+                  type="button"
+                  className="mt-1 underline"
+                  onClick={() => void base.refetch()}
+                >
+                  {t('cvs.retry')}
+                </button>
+              </div>
+            ) : waitingForBase ? (
               <p>{t('cvs.loading')}</p>
             ) : (
+              <p className="text-sm text-slate-700">
+                {baseContent ? t('tailor.changesHint') : t('tailor.noBase')}
+              </p>
+            )}
+            {baseReady &&
               TAILORED_SECTIONS.map((key) => {
                 const diff = diffs.find((section) => section.key === key);
                 return diff ? (
@@ -416,8 +460,7 @@ export function TailorPage({ offerId }: { offerId: string }) {
                     }}
                   />
                 ) : null;
-              })
-            )}
+              })}
           </section>
 
           <form
@@ -446,7 +489,7 @@ export function TailorPage({ offerId }: { offerId: string }) {
             <button
               type="submit"
               className={primaryClass}
-              disabled={save.isPending || waitingForBase || !name.trim()}
+              disabled={save.isPending || !baseReady || !name.trim()}
             >
               {t('tailor.save')}
             </button>

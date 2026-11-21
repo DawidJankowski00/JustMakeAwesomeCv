@@ -423,6 +423,10 @@ export const en = {
   'tailor.propose': 'Propose a tailored CV',
   'tailor.proposeAgain': 'Propose again',
   'tailor.running': 'AI is choosing facts from your profile…',
+  'tailor.ready': 'The proposal is ready.',
+  'tailor.baseError':
+    'The base CV could not be loaded, so the changes cannot be shown and the CV cannot be saved yet.',
+  'tailor.reordered': 'The order is different from the base CV.',
   'tailor.hint': 'Choose the base CV and the language, then ask for a proposal.',
   'tailor.goToProfile': 'Fill in your profile library',
   'tailor.match.score': 'Match with the offer: {score}%',

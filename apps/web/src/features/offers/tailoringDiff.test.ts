@@ -1,4 +1,4 @@
-import { diffCv, mergeCv } from './tailoringDiff';
+import { diffCv, mergeCv, TAILORED_SECTIONS } from './tailoringDiff';
 
 const base = {
   settings: { lang: 'pl', template: 'awesome' },
@@ -39,23 +39,25 @@ describe('comparing a tailored CV with its base', () => {
     });
     expect(diffs.summary).toMatchObject({ changed: true, before: 'Stare podsumowanie.' });
     expect(diffs.skills?.lines).toEqual([
+      { text: 'Języki: C#, Python', status: 'removed' },
       { text: 'Języki: C#', status: 'added' },
       { text: 'Narzędzia: Docker', status: 'same' },
-      { text: 'Języki: C#, Python', status: 'removed' },
     ]);
     expect(diffs.experience?.entries).toEqual([
       {
+        id: 'tailored-0',
         key: 'Developer|Acme',
         label: 'Developer — Acme',
         status: 'kept',
         lines: [
           { text: 'System.', status: 'same' },
+          { text: '- Punkt A', status: 'removed' },
           { text: '- Punkt B', status: 'same' },
           { text: '- Punkt C', status: 'added' },
-          { text: '- Punkt A', status: 'removed' },
         ],
       },
       {
+        id: 'base-1',
         key: 'Stażysta|Beta',
         label: 'Stażysta — Beta',
         status: 'removed',
@@ -65,6 +67,55 @@ describe('comparing a tailored CV with its base', () => {
     expect(diffs.projects?.entries?.map((entry) => entry.status)).toEqual(['kept', 'added']);
     expect(diffs.projects?.changed).toBe(true);
     expect(diffs.certifications?.changed).toBe(false);
+    expect(diffs.experience?.reordered).toBe(false);
+  });
+
+  it('counts a different order as a change: of entries and of lines', () => {
+    const reordered = {
+      ...base,
+      skills: 'Narzędzia: Docker\nJęzyki: C#, Python',
+      experience: [...base.experience].reverse(),
+    };
+
+    const diffs = Object.fromEntries(diffCv(base, reordered).map((diff) => [diff.key, diff]));
+
+    expect(diffs.experience).toMatchObject({ changed: true, reordered: true });
+    expect(diffs.experience?.entries?.map((entry) => entry.status)).toEqual(['kept', 'kept']);
+    expect(diffs.skills?.changed).toBe(true);
+    expect(diffs.skills?.lines).toEqual([
+      { text: 'Języki: C#, Python', status: 'removed' },
+      { text: 'Narzędzia: Docker', status: 'same' },
+      { text: 'Języki: C#, Python', status: 'added' },
+    ]);
+    expect(diffCv(base, base).some((diff) => diff.changed)).toBe(false);
+  });
+
+  it('matches entries with the same key one to one and keeps their ids unique', () => {
+    const twice = { role: 'Developer', company: 'Acme', description: 'Druga rola.' };
+    const before = { ...base, experience: [...base.experience, twice] };
+    const after = { ...base, experience: [base.experience[0], twice, twice] };
+
+    const entries = diffCv(before, after).find((diff) => diff.key === 'experience')?.entries ?? [];
+
+    expect(entries.map((entry) => [entry.key, entry.status])).toEqual([
+      ['Developer|Acme', 'kept'],
+      ['Developer|Acme', 'kept'],
+      ['Developer|Acme', 'added'],
+      ['Stażysta|Beta', 'removed'],
+    ]);
+    expect(entries[1]?.lines).toEqual([{ text: 'Druga rola.', status: 'same' }]);
+    expect(new Set(entries.map((entry) => entry.id)).size).toBe(entries.length);
+  });
+
+  it('counts repeated lines', () => {
+    const before = { ...base, skills: 'C#\nC#\nDocker' };
+    const after = { ...base, skills: 'C#\nDocker' };
+
+    expect(diffCv(before, after).find((diff) => diff.key === 'skills')?.lines).toEqual([
+      { text: 'C#', status: 'same' },
+      { text: 'C#', status: 'removed' },
+      { text: 'Docker', status: 'same' },
+    ]);
   });
 
   it('treats everything as new without a base CV', () => {
@@ -108,6 +159,16 @@ describe('merging the chosen versions', () => {
 
     expect('certifications' in merged).toBe(false);
     expect(tailored).toEqual(snapshot);
+  });
+
+  it('keeps every section of the base CV, also a headline it does not have', () => {
+    const noHeadline = { ...base, personal: { fullName: 'Jan Testowy' } };
+    const merged = mergeCv(noHeadline, tailored, new Set(TAILORED_SECTIONS));
+
+    expect(merged.personal).toEqual({ fullName: 'Jan Testowy', photo: base.personal.photo });
+    for (const key of ['summary', 'skills', 'experience', 'projects', 'certifications']) {
+      expect(merged[key]).toEqual(noHeadline[key as keyof typeof noHeadline]);
+    }
   });
 
   it('returns the tailored CV as it is without a base CV', () => {
