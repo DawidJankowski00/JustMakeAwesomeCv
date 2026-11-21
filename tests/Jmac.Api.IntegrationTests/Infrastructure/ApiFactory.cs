@@ -88,6 +88,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Ai:Extraction:TokensPerMinute", "100000000");
         builder.UseSetting("Ai:Extraction:RequestsPerDay", "100000");
         builder.UseSetting("Ai:Extraction:MaxWaitSeconds", "10");
+        builder.UseSetting("Ai:Tailoring:Provider", "Gemini");
+        builder.UseSetting("Ai:Tailoring:Model", GeminiFake.TailoringModel);
+        builder.UseSetting("Ai:Tailoring:RequestsPerMinute", "1000");
+        builder.UseSetting("Ai:Tailoring:TokensPerMinute", "100000000");
+        builder.UseSetting("Ai:Tailoring:RequestsPerDay", "100000");
+        builder.UseSetting("Ai:Tailoring:MaxWaitSeconds", "10");
 
         builder.ConfigureServices(services =>
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>

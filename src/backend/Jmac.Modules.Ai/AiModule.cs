@@ -39,6 +39,7 @@ public static class AiModule
         builder.Services.AddSingleton<AiQuotaClock>();
         builder.Services.AddScoped<AiRunner>();
         builder.Services.AddScoped<OfferExtractor>();
+        builder.Services.AddScoped<CvTailor>();
         builder.Services.AddValidatorsFromAssemblyContaining<ExtractOfferRequestValidator>(includeInternalTypes: true);
 
         builder.Services.AddRateLimiter(limiter =>

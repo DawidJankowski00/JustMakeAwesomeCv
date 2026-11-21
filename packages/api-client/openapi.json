@@ -2448,6 +2448,170 @@
         }
       }
     },
+    "/api/v1/ai/offers/{offerId}/tailor-cv": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Proposes a CV tailored to the offer: facts chosen from the profile library, assembled on the base CV, with a match score.",
+        "operationId": "TailorCv",
+        "parameters": [
+          {
+            "name": "offerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TailorCvRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TailoringResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/offers/{offerId}/tailor-cv/validate": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Checks and assembles a tailoring proposal made elsewhere (e.g. a local AI provider), with the same rules and no model call.",
+        "operationId": "ValidateTailoring",
+        "parameters": [
+          {
+            "name": "offerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateTailoringRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TailoringResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ai/usage": {
       "get": {
         "tags": [
@@ -3348,6 +3512,26 @@
           }
         }
       },
+      "ExperienceSelection": {
+        "required": [
+          "experienceId",
+          "bulletIds"
+        ],
+        "type": "object",
+        "properties": {
+          "experienceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bulletIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "ExtractedSalaryPeriod": {
         "enum": [
           "Month",
@@ -3765,6 +3949,43 @@
             "format": "int32"
           }
         }
+      },
+      "MatchResult": {
+        "required": [
+          "score",
+          "matched",
+          "missing",
+          "niceToHaveMissing"
+        ],
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "matched": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "niceToHaveMissing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "How well the profile covers the offer's skills (no AI: the offer's extracted skills against the profile).\r\nThe score is 0–100, or null when the offer names no skills."
       },
       "MeResponse": {
         "required": [
@@ -4548,6 +4769,26 @@
           }
         }
       },
+      "ProjectSelection": {
+        "required": [
+          "projectId",
+          "elementIds"
+        ],
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "elementIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "RenameFolderRequest": {
         "required": [
           "name"
@@ -4661,6 +4902,25 @@
           "titleSimilarity": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "SkillGroupSelection": {
+        "required": [
+          "category",
+          "skillIds"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "skillIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -4815,6 +5075,163 @@
           "data": { }
         },
         "description": "One changed row for offline clients; bool SyncChange.Deleted rows are tombstones."
+      },
+      "TailorCvRequest": {
+        "type": "object",
+        "properties": {
+          "baseCvId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The CV to start from; null for the main CV in Language.",
+            "format": "uuid"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "CV language (`pl` or `en`); null takes the offer's CV language, then the base CV's."
+          }
+        },
+        "description": "Tailor a CV to an offer. The base CV gives everything the library does not hold (personal data,\r\ntemplate, education and languages); without one the main CV in the language is used."
+      },
+      "TailoringResponse": {
+        "required": [
+          "offerId",
+          "baseCvId",
+          "language",
+          "match",
+          "selection",
+          "content",
+          "warnings",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "offerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baseCvId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "language": {
+            "type": "string"
+          },
+          "match": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MatchResult"
+              }
+            ]
+          },
+          "selection": {
+            "$ref": "#/components/schemas/TailoringSelection"
+          },
+          "content": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TailoringWarning"
+            }
+          },
+          "source": {
+            "$ref": "#/components/schemas/ExtractionSource"
+          }
+        },
+        "description": "A tailored CV ready to review: the chosen facts, the content assembled on the base CV in the CVMaker\r\nJSON schema, and what to check. Match is null when the proposal came from another provider."
+      },
+      "TailoringSelection": {
+        "required": [
+          "title",
+          "summary",
+          "skillGroups",
+          "experiences",
+          "projects",
+          "certificationIds",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "skillGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillGroupSelection"
+            }
+          },
+          "experiences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExperienceSelection"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSelection"
+            }
+          },
+          "certificationIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "The facts chosen for the tailored CV: IDs of the profile library only."
+      },
+      "TailoringWarning": {
+        "required": [
+          "field",
+          "text",
+          "technologies"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "technologies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "A sentence of the summary or title that names a technology the profile does not have: the user should check it."
       },
       "TextItemRequest": {
         "required": [
@@ -5268,6 +5685,31 @@
             ]
           }
         }
+      },
+      "ValidateTailoringRequest": {
+        "required": [
+          "selection"
+        ],
+        "type": "object",
+        "properties": {
+          "selection": {
+            "$ref": "#/components/schemas/TailoringSelection"
+          },
+          "baseCvId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A proposal from another provider (e.g. Claude Code on the user's computer) to check and assemble."
       },
       "WorkMode": {
         "enum": [

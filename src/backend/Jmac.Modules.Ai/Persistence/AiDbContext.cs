@@ -15,6 +15,8 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options, ICurrentU
 
     public DbSet<AiExtraction> Extractions => Set<AiExtraction>();
 
+    public DbSet<AiTailoring> Tailorings => Set<AiTailoring>();
+
     public DbSet<AiUsageDaily> UsageDaily => Set<AiUsageDaily>();
 
     public DbSet<AiModelUsageDaily> ModelUsageDaily => Set<AiModelUsageDaily>();
@@ -76,6 +78,17 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options, ICurrentU
             extraction.Property(e => e.PromptVersion).HasMaxLength(40);
             extraction.Property(e => e.Output).HasColumnType("nvarchar(max)");
             extraction.HasIndex(e => new { e.UserId, e.InputHash, e.PromptVersion, e.Provider, e.Model });
+        });
+
+        modelBuilder.Entity<AiTailoring>(tailoring =>
+        {
+            tailoring.ToTable("Tailorings");
+            tailoring.Property(t => t.InputHash).HasMaxLength(64).IsUnicode(false);
+            tailoring.Property(t => t.Provider).HasMaxLength(40);
+            tailoring.Property(t => t.Model).HasMaxLength(100);
+            tailoring.Property(t => t.PromptVersion).HasMaxLength(40);
+            tailoring.Property(t => t.Selection).HasColumnType("nvarchar(max)");
+            tailoring.HasIndex(t => new { t.UserId, t.OfferId, t.InputHash, t.PromptVersion, t.Provider, t.Model });
         });
 
         modelBuilder.Entity<AiUsageDaily>(usage =>

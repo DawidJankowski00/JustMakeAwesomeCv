@@ -20,6 +20,7 @@ public static class ProfileModule
         builder.Services.AddScoped<ProfileLibrary>();
         builder.Services.AddScoped<CvMakerImporter>();
         builder.Services.AddScoped<ISkillCatalog, SkillCatalog>();
+        builder.Services.AddScoped<IProfileLibraryReader, ProfileLibraryReader>();
         builder.Services.AddValidatorsFromAssemblyContaining<ExperienceRequestValidator>(includeInternalTypes: true);
         return builder;
     }

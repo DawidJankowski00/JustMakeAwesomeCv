@@ -212,7 +212,7 @@ public sealed class AiEndpointTests(ApiFactory factory)
             Assert.Empty(Gemini.Requests(later));
 
             var usage = await client.GetJsonAsync<AiUsageResponse>("/api/v1/ai/usage");
-            var extraction = Assert.Single(usage.Features);
+            var extraction = usage.Features.Single(f => f.Feature == "extraction");
             Assert.False(extraction.Available);
             Assert.Equal("ai_quota_exhausted", extraction.Reason);
             Assert.Equal(usage.ResetsAt, extraction.AvailableAt);
@@ -327,7 +327,8 @@ public sealed class AiEndpointTests(ApiFactory factory)
         Assert.True(before.Enabled);
         Assert.Equal((0, 60), (before.Used, before.Limit));
         Assert.Equal(1, after.Used);
-        Assert.True(Assert.Single(after.Features).Available);
+        Assert.All(after.Features, feature => Assert.True(feature.Available));
+        Assert.Equal(["extraction", "tailoring"], after.Features.Select(f => f.Feature));
         Assert.True(after.ResetsAt > DateTimeOffset.UtcNow);
     }
 
@@ -351,7 +352,7 @@ public sealed class AiEndpointTests(ApiFactory factory)
 
             var usage = await client.GetJsonAsync<AiUsageResponse>("/api/v1/ai/usage");
             Assert.False(usage.Enabled);
-            Assert.Equal("ai_disabled", Assert.Single(usage.Features).Reason);
+            Assert.All(usage.Features, feature => Assert.Equal("ai_disabled", feature.Reason));
 
             var offers = await client.GetAsync(new Uri("/api/v1/offers", UriKind.Relative), Ct);
             Assert.Equal(HttpStatusCode.OK, offers.StatusCode);
@@ -452,7 +453,7 @@ public sealed class AiEndpointTests(ApiFactory factory)
     {
         var marker = GeminiFake.NewMarker();
         string[] skills = ["C#", "C++"];
-        string[] responsibilities = ["Build async APIs with Task<Result> and IEnumerable<T>", "Experience <3 years, salary >10k", "<p>Write <b>tests</b></p>"];
+        string[] responsibilities = ["Build async APIs with Task<Result> and IEnumerable<T>", "Experience <3 years, salary >10k", "<p>Write <b>tests</b></p>", "<a href=\"https://x.test\" target=\"_blank\">Read more</a> about us<script src=\"https://x.test/a.js\"></script>"];
         Gemini.Answer(marker, new
         {
             title = "Developer",
@@ -465,7 +466,7 @@ public sealed class AiEndpointTests(ApiFactory factory)
         var result = await (await client.PostJsonAsync(Extract, new ExtractOfferRequest($"Offer {marker}"))).ReadJsonAsync<OfferExtractionResponse>();
 
         Assert.Equal(
-            ["Build async APIs with Task<Result> and IEnumerable<T>", "Experience <3 years, salary >10k", "Write tests"],
+            ["Build async APIs with Task<Result> and IEnumerable<T>", "Experience <3 years, salary >10k", "Write tests", "Read more about us"],
             result.Responsibilities);
         Assert.Equal(["C#", "C++"], result.RequiredSkills.Select(s => s.Name));
         Assert.Null(result.Language);

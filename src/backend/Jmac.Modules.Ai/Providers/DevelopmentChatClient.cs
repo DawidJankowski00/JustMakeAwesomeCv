@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jmac.Modules.Ai.Features;
 using Jmac.Modules.Ai.Quotas;
@@ -19,6 +20,11 @@ internal sealed partial class DevelopmentChatClient : IChatClient
     public Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
+        if (options?.ResponseFormat is ChatResponseFormatJson { SchemaName: CvTailor.SchemaName })
+        {
+            return Task.FromResult(Answer(Tailor(messages.First(m => m.Role == ChatRole.User).Text)));
+        }
+
         var text = messages.LastOrDefault(m => m.Role == ChatRole.User)?.Text ?? string.Empty;
         var offer = OfferBlock().Match(text) is { Success: true } match ? match.Groups[1].Value : text;
         var lines = offer.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -53,6 +59,46 @@ internal sealed partial class DevelopmentChatClient : IChatClient
             yield return update;
         }
     }
+
+    private static ChatResponse Answer(object output) =>
+        new(new ChatMessage(ChatRole.Assistant, JsonSerializer.Serialize(output, AiRunner.Json)))
+        {
+            FinishReason = ChatFinishReason.Stop,
+            ModelId = AiProviders.Development,
+        };
+
+    /// <summary>
+    /// A tailoring answer by simple rules from the library block: every position with its first three
+    /// bullets, the first two projects with two elements each, skills by category, every certificate.
+    /// </summary>
+    private static TailoringOutput Tailor(string prompt)
+    {
+        var library = LibraryBlock().Match(prompt) is { Success: true } match ? JsonNode.Parse(match.Groups[1].Value) : null;
+        var skills = library?["skills"]?.AsArray().OfType<JsonObject>().ToList() ?? [];
+        var positions = library?["positions"]?.AsArray().OfType<JsonObject>().ToList() ?? [];
+        var projects = library?["projects"]?.AsArray().OfType<JsonObject>().ToList() ?? [];
+        var certificates = library?["certificates"]?.AsArray().OfType<JsonObject>().ToList() ?? [];
+        static string Id(JsonObject node) => node["id"]?.GetValue<string>() ?? string.Empty;
+        static List<string> Ids(JsonNode? items, int take) => items?.AsArray().OfType<JsonObject>().Take(take).Select(Id).ToList() ?? [];
+
+        var role = positions.FirstOrDefault()?["role"]?.GetValue<string>();
+        var named = skills.Take(3).Select(s => s["name"]?.GetValue<string>()).OfType<string>().ToList();
+        return new TailoringOutput(
+            Title: role,
+            Summary: role is null ? null : $"{role} working with {string.Join(", ", named)}.",
+            SkillGroups: skills
+                .GroupBy(s => s["category"]?.GetValue<string>() ?? "other")
+                .Take(5)
+                .Select(group => new TailoringOutputSkillGroup(group.Key, group.Select(Id).ToList()))
+                .ToList(),
+            Experiences: positions.Select(p => new TailoringOutputExperience(Id(p), Ids(p["bullets"], 3))).ToList(),
+            Projects: projects.Take(2).Select(p => new TailoringOutputProject(Id(p), Ids(p["elements"], 2))).ToList(),
+            CertificationIds: certificates.Select(Id).ToList(),
+            Notes: []);
+    }
+
+    [GeneratedRegex("<library>\\n?(.*)\\n?</library>", RegexOptions.Singleline)]
+    private static partial Regex LibraryBlock();
 
     private static ExtractedWorkMode WorkMode(string offer)
     {

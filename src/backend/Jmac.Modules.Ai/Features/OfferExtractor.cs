@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Jmac.Modules.Ai.Domain;
 using Jmac.Modules.Ai.Persistence;
 using Jmac.Modules.Ai.Quotas;
@@ -21,7 +20,7 @@ namespace Jmac.Modules.Ai.Features;
 /// cleaned and trimmed to the offer limits; skills are matched to the catalogue. The same input is
 /// answered from the cache.
 /// </summary>
-internal sealed partial class OfferExtractor(
+internal sealed class OfferExtractor(
     AiRunner runner,
     AiDbContext db,
     ISkillCatalog catalog,
@@ -34,7 +33,7 @@ internal sealed partial class OfferExtractor(
 
     public const string SchemaName = "offer_extraction";
 
-    private static readonly string Instructions = ReadPrompt("extract-offer.v1.md");
+    private static readonly string Instructions = AiText.ReadPrompt("extract-offer.v1.md");
 
     private static readonly ChatResponseFormat Format = ChatResponseFormat.ForJsonSchema(
         AIJsonUtilities.CreateJsonSchema(typeof(ExtractionOutput), serializerOptions: AiRunner.Json),
@@ -92,7 +91,7 @@ internal sealed partial class OfferExtractor(
     /// </summary>
     internal static string OfferBlock(ExtractOfferRequest request)
     {
-        var text = OfferTag().Replace(request.Text, match => match.Value.Replace("<", "< ", StringComparison.Ordinal));
+        var text = AiText.Defuse(request.Text, "offer");
         // The request validator accepts only plain http(s) addresses; anything else is left out here too.
         var url = ExtractOfferRequestValidator.IsHttpUrl(request.Url?.Trim()) && Uri.TryCreate(request.Url!.Trim(), UriKind.Absolute, out var uri)
             ? $" url=\"{uri.AbsoluteUri}\""
@@ -102,7 +101,7 @@ internal sealed partial class OfferExtractor(
 
     private static string Hash(ExtractOfferRequest request)
     {
-        var normalized = $"{request.Url?.Trim()}\n{Whitespace().Replace(request.Text, " ").Trim()}";
+        var normalized = $"{request.Url?.Trim()}\n{AiText.CollapseWhitespace(request.Text).Trim()}";
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
     }
 
@@ -130,17 +129,17 @@ internal sealed partial class OfferExtractor(
             : null;
 
         return new ExtractionOutput(
-            Text(output.Title, 300),
-            Text(output.Company, 200),
-            Text(output.Location, 200),
+            AiText.Plain(output.Title, 300),
+            AiText.Plain(output.Company, 200),
+            AiText.Plain(output.Location, 200),
             output.WorkMode is { } mode && Enum.IsDefined(mode) ? mode : ExtractedWorkMode.Unknown,
-            Text(output.Seniority, 60),
+            AiText.Plain(output.Seniority, 60),
             List(output.ContractTypes, 10, 60),
             cleanSalary,
             List(output.RequiredSkills, 50, 100),
             List(output.NiceToHaveSkills, 50, 100),
             List(output.Responsibilities, 10, 300),
-            Text(output.Language, 5)?.ToLowerInvariant() is { Length: 2 } language && language.All(char.IsAsciiLetterLower) ? language : null);
+            AiText.Plain(output.Language, 5)?.ToLowerInvariant() is { Length: 2 } language && language.All(char.IsAsciiLetterLower) ? language : null);
     }
 
     private async Task<Result<OfferExtractionResponse>> ToResponseAsync(
@@ -155,7 +154,7 @@ internal sealed partial class OfferExtractor(
                 : new ExtractedSkill(name, SkillId: null, CatalogName: null))
             .ToList();
 
-        var contractTypes = output.ContractTypes is { Count: > 0 } types ? Text(string.Join(", ", types), 200) : null;
+        var contractTypes = output.ContractTypes is { Count: > 0 } types ? AiText.Plain(string.Join(", ", types), 200) : null;
         return new OfferExtractionResponse(
             output.Title,
             output.Company,
@@ -175,53 +174,12 @@ internal sealed partial class OfferExtractor(
             source);
     }
 
-    /// <summary>Plain text: no tags, no control characters, single spaces, at most <paramref name="max"/> characters.</summary>
-    private static string? Text(string? value, int max)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        var plain = Whitespace().Replace(Tag().Replace(value, " "), " ").Trim();
-        plain = new string(plain.Where(c => !char.IsControl(c)).ToArray());
-        if (plain.Length == 0 || string.Equals(plain, "null", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        return plain.Length <= max ? plain : plain[..max].TrimEnd();
-    }
-
     private static List<string> List(IReadOnlyList<string>? values, int maxItems, int maxLength) =>
         (values ?? [])
-            .Select(value => Text(value, maxLength))
+            .Select(value => AiText.Plain(value, maxLength))
             .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(maxItems)
             .ToList();
 
-    private static string ReadPrompt(string name)
-    {
-        var assembly = typeof(OfferExtractor).Assembly;
-        var resource = assembly.GetManifestResourceNames().Single(n => n.EndsWith(name, StringComparison.Ordinal));
-        using var stream = assembly.GetManifestResourceStream(resource)!;
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd().Trim();
-    }
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Whitespace();
-
-    /// <summary>
-    /// HTML elements only: "Task&lt;Result&gt;", "IEnumerable&lt;T&gt;" or "&lt;3 years, salary &gt;10k" are text
-    /// and stay (everything is shown as plain text anyway; this only keeps markup out of stored data).
-    /// </summary>
-    [GeneratedRegex(
-        @"</?(?:a|abbr|b|big|blockquote|body|br|button|center|code|div|em|font|form|h[1-6]|head|hr|html|i|iframe|img|input|label|li|link|meta|object|ol|p|pre|s|script|small|span|strike|strong|style|sub|sup|svg|table|tbody|td|textarea|th|thead|title|tr|u|ul)(?:s[^<>]{0,200})?/?>",
-        RegexOptions.IgnoreCase)]
-    private static partial Regex Tag();
-
-    [GeneratedRegex("</?\\s*offer", RegexOptions.IgnoreCase)]
-    private static partial Regex OfferTag();
 }

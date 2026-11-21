@@ -28,6 +28,10 @@ public sealed class AiOptions
     /// <summary>Offer data extraction.</summary>
     [ValidateObjectMembers]
     public AiFeatureOptions Extraction { get; set; } = new();
+
+    /// <summary>CV tailoring: choosing facts of the profile library for an offer.</summary>
+    [ValidateObjectMembers]
+    public AiFeatureOptions Tailoring { get; set; } = new();
 }
 
 /// <summary>
@@ -99,4 +103,6 @@ public static class AiProviders
 public static class AiFeatures
 {
     public const string Extraction = "extraction";
+
+    public const string Tailoring = "tailoring";
 }
