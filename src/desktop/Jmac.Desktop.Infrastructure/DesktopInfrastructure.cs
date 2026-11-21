@@ -1,0 +1,87 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Settings;
+using Jmac.Desktop.Core.Users;
+using Jmac.Desktop.Infrastructure.Api;
+using Jmac.Desktop.Infrastructure.Auth;
+using Jmac.Desktop.Infrastructure.Local;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
+using Refit;
+
+namespace Jmac.Desktop.Infrastructure;
+
+/// <summary>The API's JSON (camelCase, enums as strings), generated at build time: no reflection, trimming-safe.</summary>
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(MeDto))]
+[JsonSerializable(typeof(DevTokenRequestDto))]
+[JsonSerializable(typeof(DevTokenDto))]
+internal sealed partial class JmacApiJsonContext : JsonSerializerContext;
+
+internal static class JmacApiSettings
+{
+    public static RefitSettings Refit { get; } = RefitSettings.ForJsonContext(JmacApiJsonContext.Default);
+}
+
+/// <summary>Registers the desktop infrastructure: local database, settings, sign-in and the API client.</summary>
+public static class DesktopInfrastructure
+{
+    public const string DatabaseFileName = "jmac.db";
+
+    public static IServiceCollection AddDesktopInfrastructure(this IServiceCollection services, DesktopOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (string.IsNullOrWhiteSpace(options.DataDirectory))
+        {
+            throw new ArgumentException("The data directory is required.", nameof(options));
+        }
+
+        Directory.CreateDirectory(options.DataDirectory);
+        services.AddSingleton(options);
+        services.AddSingleton(TimeProvider.System);
+
+        services.AddDbContextFactory<LocalDbContext>(db =>
+            db.UseSqlite($"Data Source={Path.Combine(options.DataDirectory, DatabaseFileName)}"));
+        services.AddSingleton<ISettingsStore, SqliteSettingsStore>();
+        services.AddSingleton(provider => new SettingsService(provider.GetRequiredService<ISettingsStore>(), options.ApiBaseUrl));
+
+        services.AddSingleton(new ApiEndpoint(options.ApiBaseUrl));
+        services.AddSingleton<AuthService>();
+        services.AddSingleton<IAuthService>(provider => provider.GetRequiredService<AuthService>());
+        services.AddTransient<AccessTokenHandler>();
+
+        services.AddHttpClient(AuthService.AnonymousClient, ConfigureBaseAddress).AddResilience();
+        services.AddRefitGeneratedClient<IJmacApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddTransient<IUserClient, UserClient>();
+
+        return services;
+
+        static void ConfigureBaseAddress(IServiceProvider provider, HttpClient client) =>
+            client.BaseAddress = provider.GetRequiredService<ApiEndpoint>().BaseUrl;
+    }
+
+    /// <summary>Creates or updates the local database (at start-up, before anything reads it).</summary>
+    public static async Task MigrateLocalDatabaseAsync(this IServiceProvider services, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        await using var db = await services.GetRequiredService<IDbContextFactory<LocalDbContext>>().CreateDbContextAsync(cancellationToken);
+        await db.Database.MigrateAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The API scales to zero in Azure: the first request after a quiet period may take a while, so one
+    /// attempt may last 30 s and the whole call a minute, with retries for a server that is starting.
+    /// </summary>
+    private static void AddResilience(this IHttpClientBuilder builder) =>
+        builder.AddStandardResilienceHandler(resilience =>
+        {
+            resilience.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
+            resilience.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(65);
+            resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
+        });
+}

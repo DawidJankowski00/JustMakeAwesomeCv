@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:l="clr-namespace:Jmac.Desktop.Platform"
+             xmlns:views="clr-namespace:Jmac.Desktop.Views"
+             xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             x:Class="Jmac.Desktop.Views.SignInPage"
+             x:DataType="vm:SignInViewModel"
+             Shell.NavBarIsVisible="False"
+             Title="{l:Text signIn.title}">
+    <ContentPage.Resources>
+        <views:HasValueConverter x:Key="HasValue" />
+        <views:InvertedBoolConverter x:Key="Not" />
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout MaximumWidthRequest="460" Spacing="20" VerticalOptions="Center">
+            <Label Text="{l:Text app.title}" Style="{StaticResource Heading}" />
+            <Label Text="{l:Text signIn.intro}" Style="{StaticResource Muted}" />
+
+            <Border Style="{StaticResource Card}" IsVisible="{Binding CanUseMicrosoft}">
+                <VerticalStackLayout Spacing="12">
+                    <Button Text="{l:Text signIn.microsoft}"
+                            Command="{Binding SignInWithMicrosoftCommand}"
+                            SemanticProperties.Hint="{l:Text signIn.microsoftHint}" />
+                    <Label Text="{l:Text signIn.microsoftHint}" Style="{StaticResource Muted}" FontSize="13" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}" IsVisible="{Binding CanUseDevelopment}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="{l:Text signIn.development}" Style="{StaticResource Subheading}" />
+                    <Label Text="{l:Text signIn.developmentHint}" Style="{StaticResource Muted}" FontSize="13" />
+                    <Label x:Name="EmailLabel" Text="{l:Text signIn.email}" />
+                    <Entry Text="{Binding Email}"
+                           Keyboard="Email"
+                           IsSpellCheckEnabled="False"
+                           ReturnCommand="{Binding SignInForDevelopmentCommand}"
+                           SemanticProperties.Description="{l:Text signIn.email}" />
+                    <Button Text="{l:Text signIn.submit}" Command="{Binding SignInForDevelopmentCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="{l:Text signIn.none}" IsVisible="{Binding HasNoMethod}" Style="{StaticResource Error}" />
+
+            <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsBusy}">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" HeightRequest="20" WidthRequest="20" />
+                <Label Text="{l:Text signIn.busy}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+
+            <!-- Read out by screen readers as soon as it appears. -->
+            <Label Text="{Binding Error}"
+                   IsVisible="{Binding Error, Converter={StaticResource HasValue}}"
+                   Style="{StaticResource Error}"
+                   SemanticProperties.Description="{Binding Error}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

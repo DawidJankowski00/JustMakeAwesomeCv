@@ -1,0 +1,73 @@
+using Jmac.Desktop.Core.Settings;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace Jmac.Desktop.Infrastructure.Local;
+
+/// <summary>A small value stored on this computer (preferences, later the sync position).</summary>
+public sealed class LocalSetting
+{
+    public required string Key { get; set; }
+
+    public required string Value { get; set; }
+}
+
+/// <summary>
+/// The app's SQLite database on this computer: preferences now, the offer cache and the change queue in the
+/// next milestones. The schema changes only through migrations, applied at start-up.
+/// </summary>
+public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : DbContext(options)
+{
+    public DbSet<LocalSetting> Settings => Set<LocalSetting>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<LocalSetting>(setting =>
+        {
+            setting.ToTable("Settings");
+            setting.HasKey(s => s.Key);
+            setting.Property(s => s.Key).HasMaxLength(100);
+            setting.Property(s => s.Value).HasMaxLength(4000);
+        });
+    }
+}
+
+/// <summary>Stores preferences in the local database.</summary>
+internal sealed class SqliteSettingsStore(IDbContextFactory<LocalDbContext> contexts) : ISettingsStore
+{
+    public async Task<string?> GetAsync(string key, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        return await db.Settings.AsNoTracking().Where(s => s.Key == key).Select(s => s.Value).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task SetAsync(string key, string? value, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        var setting = await db.Settings.FirstOrDefaultAsync(s => s.Key == key, cancellationToken);
+        if (value is null)
+        {
+            if (setting is not null)
+            {
+                db.Settings.Remove(setting);
+            }
+        }
+        else if (setting is null)
+        {
+            db.Settings.Add(new LocalSetting { Key = key, Value = value });
+        }
+        else
+        {
+            setting.Value = value;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+}
+
+/// <summary>For <c>dotnet ef migrations add</c> (a throwaway file path; the app passes its own).</summary>
+internal sealed class LocalDbContextDesignFactory : IDesignTimeDbContextFactory<LocalDbContext>
+{
+    public LocalDbContext CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<LocalDbContext>().UseSqlite("Data Source=design.db").Options);
+}

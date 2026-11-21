@@ -44,7 +44,7 @@ jobs:
       - name: Check that migrations match the model
         run: |
           dotnet tool restore
-          for project in src/backend/Jmac.Modules.*/*.csproj; do
+          for project in src/backend/Jmac.Modules.*/*.csproj src/desktop/Jmac.Desktop.Infrastructure/*.csproj; do
             dotnet ef migrations has-pending-model-changes --project "$project" --configuration Release --no-build
           done
 
@@ -54,6 +54,26 @@ jobs:
             case "$project" in *IntegrationTests*) continue ;; esac
             dotnet test --project "$project" --configuration Release --no-build
           done
+
+  # The MAUI app needs the MAUI workload and Windows (WinUI); its libraries and tests run in the job above.
+  desktop:
+    name: Desktop app (Windows build)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Install the MAUI workload
+        run: dotnet workload install maui-windows
+
+      - name: Build
+        run: dotnet build src/desktop/Jmac.Desktop.slnx --configuration Release
+
+      - name: Check formatting
+        run: dotnet format src/desktop/Jmac.Desktop.slnx --verify-no-changes --no-restore
 
   infra:
     name: Bicep build and lint

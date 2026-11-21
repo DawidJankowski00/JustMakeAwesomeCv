@@ -1,0 +1,88 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Platform;
+using Jmac.Desktop.Core.Resources;
+using Jmac.Desktop.Core.Users;
+
+namespace Jmac.Desktop.Core.ViewModels;
+
+/// <summary>Whether the app can talk to the API right now.</summary>
+public enum ConnectionState
+{
+    Unknown,
+    Online,
+    Offline,
+    Unavailable,
+}
+
+/// <summary>The start page: the signed-in account, the connection to the API, sign-out.</summary>
+public sealed partial class StartViewModel(IUserClient users, IAuthService auth, INavigator navigator, INetworkStatus network) : ObservableObject
+{
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SignedInAs), nameof(AiQuota))]
+    public partial CurrentUser? User { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConnectionText))]
+    public partial ConnectionState Connection { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    /// <summary>The account name: from the API, or from the sign-in while the API cannot be reached.</summary>
+    public string? SignedInAs =>
+        (User?.DisplayName ?? User?.Email ?? auth.Current?.Name ?? auth.Current?.Email) is { } name
+            ? Texts.Format("start.signedInAs", name)
+            : null;
+
+    public string? AiQuota => User is null ? null : Texts.Format("start.aiQuota", User.AiDailyRequestQuota);
+
+    public string? ConnectionText => Connection switch
+    {
+        ConnectionState.Online => Texts.Get("status.online"),
+        ConnectionState.Offline => Texts.Get("status.offline"),
+        ConnectionState.Unavailable => Texts.Get("status.unavailable"),
+        _ => null,
+    };
+
+    [RelayCommand]
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        if (!network.IsOnline)
+        {
+            Connection = ConnectionState.Offline;
+            OnPropertyChanged(nameof(SignedInAs));
+            return;
+        }
+
+        IsLoading = true;
+        try
+        {
+            User = await users.GetCurrentUserAsync(cancellationToken);
+            Connection = ConnectionState.Online;
+        }
+        catch (ApiUnavailableException)
+        {
+            Connection = ConnectionState.Unavailable;
+            OnPropertyChanged(nameof(SignedInAs));
+        }
+        catch (SessionExpiredException)
+        {
+            await auth.SignOutAsync(cancellationToken);
+            await navigator.ShowSignInAsync();
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SignOutAsync(CancellationToken cancellationToken)
+    {
+        await auth.SignOutAsync(cancellationToken);
+        User = null;
+        await navigator.ShowSignInAsync();
+    }
+}

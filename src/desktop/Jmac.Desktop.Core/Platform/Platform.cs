@@ -1,0 +1,23 @@
+using Jmac.Desktop.Core.Settings;
+
+namespace Jmac.Desktop.Core.Platform;
+
+/// <summary>Moves between the main areas of the app (implemented by the MAUI shell).</summary>
+public interface INavigator
+{
+    Task ShowSignInAsync();
+
+    Task ShowMainAsync();
+}
+
+/// <summary>Whether this computer has a network connection.</summary>
+public interface INetworkStatus
+{
+    bool IsOnline { get; }
+}
+
+/// <summary>Applies the theme to the running app.</summary>
+public interface IThemeApplier
+{
+    void Apply(AppTheme theme);
+}

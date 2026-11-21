@@ -1,0 +1,94 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Jmac.Desktop.Core.Platform;
+using Jmac.Desktop.Core.Settings;
+using Jmac.Desktop.Core.ViewModels;
+using Jmac.Desktop.Infrastructure;
+using Jmac.Desktop.Infrastructure.Api;
+using Jmac.Desktop.Platform;
+using Jmac.Desktop.Views;
+using Microsoft.Extensions.Logging;
+using Serilog;
+
+namespace Jmac.Desktop;
+
+/// <summary>The build's settings (embedded appsettings.json).</summary>
+internal sealed record BuildSettings(Uri ApiBaseUrl, MicrosoftSignInOptions? MicrosoftSignIn);
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(BuildSettings))]
+internal sealed partial class BuildSettingsContext : JsonSerializerContext;
+
+public static class MauiProgram
+{
+    public static MauiApp CreateMauiApp()
+    {
+        var dataDirectory = FileSystem.AppDataDirectory;
+        var build = ReadBuildSettings();
+        var options = new DesktopOptions
+        {
+            DataDirectory = dataDirectory,
+            ApiBaseUrl = build.ApiBaseUrl,
+            MicrosoftSignIn = build.MicrosoftSignIn ?? new MicrosoftSignInOptions(),
+#if DEBUG
+            // Debug builds talk to the local API, which has the development sign-in.
+            DevelopmentSignIn = true,
+#endif
+        };
+
+        var builder = MauiApp.CreateBuilder();
+        builder.UseMauiApp<App>();
+
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .MinimumLevel.Override("Microsoft.EntityFrameworkCore", Serilog.Events.LogEventLevel.Warning)
+            .WriteTo.File(Path.Combine(dataDirectory, "logs", "desktop-.log"), rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7, formatProvider: CultureInfo.InvariantCulture)
+            .CreateLogger();
+        builder.Logging.AddSerilog(Log.Logger, dispose: true);
+
+        builder.Services.AddDesktopInfrastructure(options);
+        builder.Services.AddSingleton<INavigator, ShellNavigator>();
+        builder.Services.AddSingleton<INetworkStatus, MauiNetworkStatus>();
+        builder.Services.AddSingleton<IThemeApplier, MauiThemeApplier>();
+
+        builder.Services.AddTransient<SignInViewModel>();
+        builder.Services.AddTransient<StartViewModel>();
+        builder.Services.AddTransient<SettingsViewModel>();
+        builder.Services.AddTransient<SignInPage>();
+        builder.Services.AddTransient<StartPage>();
+        builder.Services.AddTransient<SettingsPage>();
+        builder.Services.AddSingleton<AppShell>();
+
+        var app = builder.Build();
+        Prepare(app.Services);
+        return app;
+    }
+
+    /// <summary>
+    /// Before the first page: the local database is up to date, and the language and API address come from
+    /// the user's settings (the texts and the API client read them when they are created).
+    /// </summary>
+    private static void Prepare(IServiceProvider services)
+    {
+        var settings = Task.Run(async () =>
+        {
+            await services.MigrateLocalDatabaseAsync(CancellationToken.None);
+            return await services.GetRequiredService<SettingsService>().LoadAsync(CancellationToken.None);
+        }).GetAwaiter().GetResult();
+
+        var culture = settings.Culture(CultureInfo.CurrentUICulture);
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+        CultureInfo.CurrentUICulture = culture;
+        services.GetRequiredService<ApiEndpoint>().BaseUrl = settings.ApiBaseUrl;
+        App.InitialTheme = settings.Theme;
+    }
+
+    private static BuildSettings ReadBuildSettings()
+    {
+        using var stream = typeof(MauiProgram).Assembly.GetManifestResourceStream("appsettings.json")
+            ?? throw new InvalidOperationException("appsettings.json is not embedded.");
+        return JsonSerializer.Deserialize(stream, BuildSettingsContext.Default.BuildSettings)
+            ?? throw new InvalidOperationException("appsettings.json is empty.");
+    }
+}

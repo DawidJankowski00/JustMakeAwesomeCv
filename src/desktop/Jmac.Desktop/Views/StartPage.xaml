@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:l="clr-namespace:Jmac.Desktop.Platform"
+             xmlns:views="clr-namespace:Jmac.Desktop.Views"
+             xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             x:Class="Jmac.Desktop.Views.StartPage"
+             x:DataType="vm:StartViewModel"
+             Title="{l:Text start.title}">
+    <ContentPage.Resources>
+        <views:HasValueConverter x:Key="HasValue" />
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout MaximumWidthRequest="720" HorizontalOptions="Start" Spacing="20">
+            <Label Text="{l:Text start.title}" Style="{StaticResource Heading}" />
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding SignedInAs}" Style="{StaticResource Subheading}" />
+                    <Label Text="{Binding AiQuota}"
+                           IsVisible="{Binding AiQuota, Converter={StaticResource HasValue}}"
+                           Style="{StaticResource Muted}" />
+                    <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsLoading}">
+                        <ActivityIndicator IsRunning="{Binding IsLoading}" HeightRequest="18" WidthRequest="18" />
+                        <Label Text="{l:Text start.loading}" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="12" Margin="0,8,0,0">
+                        <Button Text="{l:Text start.refresh}" Command="{Binding LoadCommand}" Style="{StaticResource Secondary}" />
+                        <Button Text="{l:Text start.signOut}" Command="{Binding SignOutCommand}" Style="{StaticResource Secondary}" />
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Status bar: whether the app can reach the server. -->
+            <Label Text="{Binding ConnectionText}"
+                   IsVisible="{Binding ConnectionText, Converter={StaticResource HasValue}}"
+                   Style="{StaticResource Muted}"
+                   SemanticProperties.Description="{Binding ConnectionText}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -15,9 +15,15 @@
     <Project Path="src/backend/Jmac.ServiceDefaults/Jmac.ServiceDefaults.csproj" />
     <Project Path="src/backend/Jmac.SharedKernel/Jmac.SharedKernel.csproj" />
   </Folder>
+  <Folder Name="/src/desktop/">
+    <Project Path="src/desktop/Jmac.Desktop.Core/Jmac.Desktop.Core.csproj" />
+    <Project Path="src/desktop/Jmac.Desktop.Infrastructure/Jmac.Desktop.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Jmac.Api.IntegrationTests/Jmac.Api.IntegrationTests.csproj" />
     <Project Path="tests/Jmac.ArchitectureTests/Jmac.ArchitectureTests.csproj" />
+    <Project Path="tests/Jmac.Desktop.Core.Tests/Jmac.Desktop.Core.Tests.csproj" />
+    <Project Path="tests/Jmac.Desktop.Infrastructure.IntegrationTests/Jmac.Desktop.Infrastructure.IntegrationTests.csproj" />
     <Project Path="tests/Jmac.PdfRenderer.IntegrationTests/Jmac.PdfRenderer.IntegrationTests.csproj" />
     <Project Path="tests/Jmac.SharedKernel.Tests/Jmac.SharedKernel.Tests.csproj" />
   </Folder>

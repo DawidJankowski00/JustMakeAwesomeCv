@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\desktop\Jmac.Desktop.Core\Jmac.Desktop.Core.csproj" />
+  </ItemGroup>
+</Project>

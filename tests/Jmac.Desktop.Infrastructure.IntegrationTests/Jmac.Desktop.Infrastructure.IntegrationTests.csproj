@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="Testcontainers.Azurite" />
+    <PackageReference Include="WireMock.Net" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\desktop\Jmac.Desktop.Infrastructure\Jmac.Desktop.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\backend\Jmac.Api\Jmac.Api.csproj" />
+  </ItemGroup>
+
+  <!-- The API test host (SQL Server and Azurite in containers, test tokens) shared with the API tests. -->
+  <ItemGroup>
+    <Compile Include="..\Jmac.Api.IntegrationTests\Infrastructure\*.cs" LinkBase="ApiHost" />
+  </ItemGroup>
+</Project>
