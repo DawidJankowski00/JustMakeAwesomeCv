@@ -14,7 +14,14 @@ import {
 } from './api';
 import { FilesPanel } from './FilesPanel';
 import { StageBadge } from './components';
-import { buttonClass, inputClass, useDateFormat, useSalary, useStageLabel } from './hooks';
+import {
+  buttonClass,
+  inputClass,
+  primaryClass,
+  useDateFormat,
+  useSalary,
+  useStageLabel,
+} from './hooks';
 import { OfferForm } from './OfferForm';
 import { formToRequest, offerToForm } from './offerFormValues';
 
@@ -276,23 +283,32 @@ export function OfferPage({ offerId }: { offerId: string }) {
             </a>
           )}
         </div>
-        <button
-          type="button"
-          className={`${buttonClass} text-red-700`}
-          disabled={remove.isPending}
-          onClick={() => {
-            if (window.confirm(t('offer.confirmDelete', { title: details.title }))) {
-              remove.mutate(details.id, {
-                onSuccess: () => void navigate({ to: '/offers' }),
-                onError: (error) => {
-                  setDeleteError(t(errorKey(error), { defaultValue: t('error.unknown') }));
-                },
-              });
-            }
-          }}
-        >
-          {t('offer.delete')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/offers/$offerId/tailor"
+            params={{ offerId: details.id }}
+            className={primaryClass}
+          >
+            {t('tailor.open')}
+          </Link>
+          <button
+            type="button"
+            className={`${buttonClass} text-red-700`}
+            disabled={remove.isPending}
+            onClick={() => {
+              if (window.confirm(t('offer.confirmDelete', { title: details.title }))) {
+                remove.mutate(details.id, {
+                  onSuccess: () => void navigate({ to: '/offers' }),
+                  onError: (error) => {
+                    setDeleteError(t(errorKey(error), { defaultValue: t('error.unknown') }));
+                  },
+                });
+              }
+            }}
+          >
+            {t('offer.delete')}
+          </button>
+        </div>
       </div>
       {deleteError && (
         <p role="alert" className="mb-6 rounded-md bg-red-50 p-3 text-red-800">

@@ -1,42 +1,11 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, errorKey } from '../../shared/api';
 import { buttonClass, inputClass } from '../../shared/ui/styles';
+import { useAiError } from './aiErrors';
 import { useExtractOffer, type OfferExtraction } from './api';
 
 /** Longest text the API reads (the same as an offer description). */
 const MAX_TEXT = 60_000;
-
-/** The message of a failed extraction, with when to try again where the API says so. */
-function useAiError() {
-  const { t, i18n } = useTranslation();
-  const time = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-
-  return (error: unknown) => {
-    if (error instanceof ApiError) {
-      const details = error.problem as Record<string, unknown>;
-      if (error.code === 'ai_quota_exhausted') {
-        const at = typeof details.availableAt === 'string' ? new Date(details.availableAt) : null;
-        return t(
-          details.scope === 'provider'
-            ? 'error.ai_quota_exhausted_provider'
-            : 'error.ai_quota_exhausted',
-          { time: at && !Number.isNaN(at.getTime()) ? time.format(at) : '—' },
-        );
-      }
-
-      if (error.code === 'ai_busy' || error.code === 'rate_limited') {
-        const seconds = typeof details.retryAfter === 'number' ? details.retryAfter : 60;
-        return t(`error.${error.code}`, { seconds });
-      }
-    }
-
-    return t(errorKey(error), { defaultValue: t('error.unknown') });
-  };
-}
 
 interface ExtractPanelProps {
   /** The offer link already in the form, sent as context (the server never fetches it). */

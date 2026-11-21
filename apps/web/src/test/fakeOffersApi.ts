@@ -64,6 +64,11 @@ export class FakeOffersApi {
     | null = null;
   /** When set, the extraction answers only after this promise settles (to type while it runs). */
   extractionHold: Promise<void> | null = null;
+  /** The CV tailoring answer, or a Problem Details failure (status and extra fields). */
+  tailoring:
+    | Schemas['TailoringResponse']
+    | { status: number; problem: Record<string, unknown> & { code: string } }
+    | null = null;
   /** Stage changes of these offers fail with the given status. */
   readonly failStageFor = new Map<string, number>();
   private nextId = 1;
@@ -431,6 +436,23 @@ export class FakeOffersApi {
         }
 
         const answer = this.extraction;
+        if (answer && 'problem' in answer) {
+          return HttpResponse.json(
+            { status: answer.status, title: answer.problem.code, ...answer.problem },
+            { status: answer.status, headers: { 'Content-Type': 'application/problem+json' } },
+          );
+        }
+
+        return answer ? HttpResponse.json(answer) : problem(503, 'ai_unavailable');
+      }),
+
+      http.post('*/api/v1/ai/offers/:offerId/tailor-cv', async ({ request, params }) => {
+        await this.record(request);
+        if (!this.offers.has(String(params.offerId))) {
+          return problem(404, 'offer_not_found');
+        }
+
+        const answer = this.tailoring;
         if (answer && 'problem' in answer) {
           return HttpResponse.json(
             { status: answer.status, title: answer.problem.code, ...answer.problem },

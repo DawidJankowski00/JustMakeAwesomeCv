@@ -97,6 +97,12 @@ const offerRoute = createRoute({
   component: lazyRouteComponent(() => import('./features/offers/OfferPage'), 'OfferRoute'),
 });
 
+const tailorRoute = createRoute({
+  getParentRoute: () => accountRoute,
+  path: '/offers/$offerId/tailor',
+  component: lazyRouteComponent(() => import('./features/offers/TailorPage'), 'TailorRoute'),
+});
+
 const profileRoute = createRoute({
   getParentRoute: () => accountRoute,
   path: '/profile',
@@ -122,6 +128,7 @@ export const routeTree = rootRoute.addChildren([
     boardRoute,
     newOfferRoute,
     offerRoute,
+    tailorRoute,
     profileRoute,
     statsRoute,
   ]),
