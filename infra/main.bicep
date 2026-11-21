@@ -20,6 +20,10 @@ param registryUsername string = ''
 @description('Registry token for a private API image (a GitHub token with read:packages for GHCR).')
 param registryPassword string = ''
 
+@secure()
+@description('Gemini API key of an AI Studio project without billing (free tier). Empty: the AI features answer "not configured".')
+param geminiApiKey string = ''
+
 @description('Display name of the Microsoft Entra principal that administers the SQL server.')
 param sqlAdminLogin string
 
@@ -109,6 +113,7 @@ module api 'modules/api.bicep' = {
     image: apiImage
     registryUsername: registryUsername
     registryPassword: registryPassword
+    geminiApiKey: geminiApiKey
     sqlServerFqdn: sql.outputs.serverFqdn
     databaseName: sql.outputs.databaseName
     blobEndpoint: storage.outputs.blobEndpoint

@@ -2376,10 +2376,172 @@
           }
         }
       }
+    },
+    "/api/v1/ai/extract-offer": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Reads the fields of a job offer from its text (the result is cached per input).",
+        "operationId": "ExtractOffer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractOfferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferExtractionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/usage": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Today's AI requests of the user, the daily quota and whether each feature is available.",
+        "operationId": "GetAiUsage",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiUsageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AiFeatureStatus": {
+        "required": [
+          "feature",
+          "available",
+          "reason",
+          "availableAt"
+        ],
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "availableAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "Whether a feature can be used now; if not, the error code in `Reason` and when it is expected back."
+      },
+      "AiUsageResponse": {
+        "required": [
+          "enabled",
+          "day",
+          "resetsAt",
+          "used",
+          "limit",
+          "features"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "resetsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "used": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiFeatureStatus"
+            }
+          }
+        },
+        "description": "Today's AI usage of the current user and the availability of each feature."
+      },
       "CertificationRequest": {
         "required": [
           "name",
@@ -3186,6 +3348,94 @@
           }
         }
       },
+      "ExtractedSalaryPeriod": {
+        "enum": [
+          "Month",
+          "Hour",
+          "Day",
+          "Year",
+          null
+        ]
+      },
+      "ExtractedSkill": {
+        "required": [
+          "name",
+          "skillId",
+          "catalogName"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "skillId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "catalogName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A skill named in the offer, with its catalogue entry when one matches."
+      },
+      "ExtractedWorkMode": {
+        "enum": [
+          "Unknown",
+          "Remote",
+          "Hybrid",
+          "OnSite"
+        ]
+      },
+      "ExtractionSource": {
+        "required": [
+          "provider",
+          "model",
+          "promptVersion",
+          "cached"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "promptVersion": {
+            "type": "string"
+          },
+          "cached": {
+            "type": "boolean"
+          }
+        },
+        "description": "Where the result came from."
+      },
+      "ExtractOfferRequest": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The offer content as plain text."
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The offer's address, as context only: the server never fetches it."
+          }
+        },
+        "description": "Offer text to read (pasted by the user or read from the page by the extension)."
+      },
       "FileResponse": {
         "required": [
           "id",
@@ -3753,6 +4003,126 @@
             }
           }
         }
+      },
+      "OfferExtractionResponse": {
+        "required": [
+          "title",
+          "company",
+          "location",
+          "workMode",
+          "seniority",
+          "contractTypes",
+          "salaryMin",
+          "salaryMax",
+          "salaryCurrency",
+          "salaryPeriod",
+          "salaryIsGross",
+          "requiredSkills",
+          "niceToHaveSkills",
+          "responsibilities",
+          "language",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "company": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "workMode": {
+            "$ref": "#/components/schemas/ExtractedWorkMode"
+          },
+          "seniority": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contractTypes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "salaryMin": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "salaryMax": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "salaryCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "salaryPeriod": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExtractedSalaryPeriod"
+              }
+            ]
+          },
+          "salaryIsGross": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "requiredSkills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtractedSkill"
+            }
+          },
+          "niceToHaveSkills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtractedSkill"
+            }
+          },
+          "responsibilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/ExtractionSource"
+          }
+        },
+        "description": "The offer fields read from the text; anything the offer does not state is null or empty."
       },
       "OfferSource": {
         "enum": [
@@ -4930,6 +5300,9 @@
     },
     {
       "name": "Sync"
+    },
+    {
+      "name": "AI"
     }
   ]
 }

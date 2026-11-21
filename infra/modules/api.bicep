@@ -22,6 +22,10 @@ param registryUsername string = ''
 @description('Registry password or token for a private image registry (empty for a public image).')
 param registryPassword string = ''
 
+@secure()
+@description('Gemini API key (free tier); empty leaves the AI features "not configured".')
+param geminiApiKey string = ''
+
 param sqlServerFqdn string
 param databaseName string
 param blobEndpoint string
@@ -149,7 +153,15 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
                 value: registryPassword
               }
             ]
-          : []
+          : [],
+        empty(geminiApiKey)
+          ? []
+          : [
+              {
+                name: 'gemini-api-key'
+                value: geminiApiKey
+              }
+            ]
       )
     }
     template: {
@@ -172,7 +184,9 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'Auth__Authority', value: authAuthority }
             { name: 'Auth__Audience', value: authAudience }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'appinsights-connection-string' }
-          ], corsEnv)
+          ], corsEnv, empty(geminiApiKey) ? [] : [
+            { name: 'Ai__Gemini__ApiKey', secretRef: 'gemini-api-key' }
+          ])
           probes: probes
         }
       ]

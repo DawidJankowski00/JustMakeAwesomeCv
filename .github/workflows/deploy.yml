@@ -82,6 +82,7 @@ jobs:
               apiImage="${{ steps.image.outputs.name }}" \
               registryUsername="${{ github.repository_owner }}" \
               registryPassword="${{ secrets.GHCR_PULL_TOKEN }}" \
+              geminiApiKey="${{ secrets.GEMINI_API_KEY }}" \
               sqlAdminLogin="${{ vars.SQL_ADMIN_LOGIN }}" \
               sqlAdminObjectId="${{ vars.SQL_ADMIN_OBJECT_ID }}" \
               authAuthority="${{ vars.AUTH_AUTHORITY }}" \

@@ -16,7 +16,7 @@ A platform for software developers looking for a job: a CV generator (successor 
 
 ## Status
 
-Early development: API with the core data model; the guest-mode CV editor (41 templates, live A4 preview, PDF via print, JSON import/export, works offline); signed-in CVs in the cloud (version history, main PL/EN CVs, moving guest CVs to the account); job offers (table, Kanban board, duplicate detection, stages and timeline, files stored in Blob Storage) and recruitment statistics; the profile library (skills from the technology catalogue, positions with separate bullets, projects with their elements, certificates, education, languages, import from a CVMaker file); the browser extension that saves offers from JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn.
+Early development: API with the core data model; the guest-mode CV editor (41 templates, live A4 preview, PDF via print, JSON import/export, works offline); signed-in CVs in the cloud (version history, main PL/EN CVs, moving guest CVs to the account); job offers (table, Kanban board, duplicate detection, stages and timeline, files stored in Blob Storage) and recruitment statistics; the profile library (skills from the technology catalogue, positions with separate bullets, projects with their elements, certificates, education, languages, import from a CVMaker file); AI that fills in a new offer from its pasted text (Gemini API free tier, with per-model and per-user daily limits and a result cache); the browser extension that saves offers from JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn.
 
 ## Development
 
@@ -41,6 +41,17 @@ The Aspire AppHost starts SQL Server 2025, Azurite, the API and the web app, and
 | Browser extension: build (load `apps/extension/.output/chrome-mv3` unpacked) | `pnpm --filter @jmac/extension build` |
 | Browser extension E2E (Playwright's Chromium with the extension loaded) | `pnpm --filter @jmac/extension test:e2e` |
 | Web formatting | `pnpm format` |
+
+### AI
+
+Locally the API answers AI requests with a built-in **development stand-in** (no key, no external call). To use the Gemini API instead, store a free-tier key from Google AI Studio in the API's user secrets:
+
+```bash
+dotnet user-secrets --project src/backend/Jmac.Api set "Ai:Gemini:ApiKey" "<key>"
+dotnet user-secrets --project src/backend/Jmac.Api set "Ai:Extraction:Provider" "Gemini"
+```
+
+Providers, models and their free-tier limits live only in the `Ai` configuration section (`appsettings.json`); `Ai:Enabled` switches every AI feature off at once.
 
 ## Repository layout
 

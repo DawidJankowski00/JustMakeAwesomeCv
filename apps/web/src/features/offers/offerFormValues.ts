@@ -1,4 +1,10 @@
-import type { OfferDetails, SalaryPeriod, UpdateOfferRequest, WorkMode } from './api';
+import type {
+  OfferDetails,
+  OfferExtraction,
+  SalaryPeriod,
+  UpdateOfferRequest,
+  WorkMode,
+} from './api';
 
 /** Form values (text inputs hold strings; numbers are parsed on submit). */
 export interface OfferFormValues {
@@ -84,4 +90,44 @@ export function formToRequest(form: OfferFormValues, offer?: OfferDetails): Upda
     notes: text(form.notes),
     rating: offer?.rating ?? null,
   };
+}
+
+/**
+ * Fills the form from an AI extraction, but only the fields the user has not filled in: what the user
+ * typed always wins. The pasted text becomes the description when there is none. Returns the new
+ * values and the names of the fields that were filled.
+ */
+export function applyExtraction(
+  form: OfferFormValues,
+  extraction: OfferExtraction,
+  text: string,
+): { form: OfferFormValues; filled: (keyof OfferFormValues)[] } {
+  const next = { ...form };
+  const filled: (keyof OfferFormValues)[] = [];
+  const fill = (name: keyof OfferFormValues, value: string | null | undefined, empty = '') => {
+    if (value && next[name].trim() === empty) {
+      (next as Record<keyof OfferFormValues, string>)[name] = value;
+      filled.push(name);
+    }
+  };
+
+  fill('title', extraction.title);
+  fill('company', extraction.company);
+  fill('location', extraction.location);
+  fill('workMode', extraction.workMode === 'Unknown' ? null : extraction.workMode, 'Unknown');
+  fill('seniority', extraction.seniority);
+  fill('contractTypes', extraction.contractTypes);
+
+  // Currency and period belong to the amounts: set them only together with the amounts.
+  if (!form.salaryMin.trim() && !form.salaryMax.trim()) {
+    fill('salaryMin', extraction.salaryMin === null ? null : String(extraction.salaryMin));
+    fill('salaryMax', extraction.salaryMax === null ? null : String(extraction.salaryMax));
+    if (filled.includes('salaryMin') || filled.includes('salaryMax')) {
+      next.salaryCurrency = extraction.salaryCurrency ?? next.salaryCurrency;
+      next.salaryPeriod = extraction.salaryPeriod ?? next.salaryPeriod;
+    }
+  }
+
+  fill('description', text.trim());
+  return { form: next, filled };
 }

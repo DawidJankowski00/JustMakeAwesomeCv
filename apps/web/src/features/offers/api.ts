@@ -20,6 +20,7 @@ export type UpdateOfferRequest = Schemas['UpdateOfferRequest'];
 export type TimelineEntry = Schemas['TimelineEntry'];
 export type FileResponse = Schemas['FileResponse'];
 export type FolderResponse = Schemas['FolderResponse'];
+export type OfferExtraction = Schemas['OfferExtractionResponse'];
 
 type Page = Schemas['PageOfOfferSummary'];
 
@@ -149,6 +150,14 @@ export function useCreateOffer() {
     mutationFn: ({ body, key }: { body: CreateOfferRequest; key: string }) =>
       unwrap(api.POST('/api/v1/offers', { body, headers: { 'Idempotency-Key': key } })),
     onSuccess: () => invalidateOffers(client),
+  });
+}
+
+/** Reads the offer fields from its text with AI (the API caches the result per text). */
+export function useExtractOffer() {
+  return useMutation({
+    mutationFn: (body: { text: string; url: string | null }) =>
+      unwrap(api.POST('/api/v1/ai/extract-offer', { body })),
   });
 }
 

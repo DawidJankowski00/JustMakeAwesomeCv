@@ -420,4 +420,134 @@ describe('offers', { timeout: 20_000 }, () => {
     expect(acceptedSelect).toHaveValue('FinalStage');
     releaseLists();
   });
+
+  describe('filling in a new offer with AI', () => {
+    const offerText =
+      'Senior .NET Developer\nAcme Sp. z o.o.\nWarszawa, hybrid\n18 000 – 24 000 EUR';
+    const extraction = {
+      title: '.NET Developer',
+      company: 'Acme',
+      location: 'Warszawa',
+      workMode: 'Hybrid' as const,
+      seniority: 'Senior',
+      contractTypes: 'B2B, UoP',
+      salaryMin: 18000,
+      salaryMax: 24000,
+      salaryCurrency: 'EUR',
+      salaryPeriod: 'Month' as const,
+      salaryIsGross: false,
+      requiredSkills: [
+        { name: 'C#', skillId: 'skill-1', catalogName: 'C#' },
+        { name: 'k8s', skillId: 'skill-2', catalogName: 'Kubernetes' },
+      ],
+      niceToHaveSkills: [{ name: 'InternalTool', skillId: null, catalogName: null }],
+      responsibilities: ['Build APIs'],
+      language: 'pl',
+      source: { provider: 'Gemini', model: 'm', promptVersion: 'extract-offer/v1', cached: false },
+    };
+
+    it('fills the empty fields from the pasted text and keeps what the user typed', async () => {
+      const user = userEvent.setup();
+      api.extraction = extraction;
+      await renderApp('/offers/new');
+
+      const url = await screen.findByLabelText('Offer link', undefined, { timeout: 10_000 });
+      await user.type(url, 'https://example.com/jobs/9');
+      await user.type(screen.getByLabelText(/Company/), 'My Company');
+      await user.click(screen.getByLabelText('Offer text'));
+      await user.paste(offerText);
+      await user.click(screen.getByRole('button', { name: 'Fill in the form' }));
+
+      expect(
+        await screen.findByText('Filled in 8 fields from the offer. Check them before saving.'),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText(/Position/)).toHaveValue('.NET Developer');
+      expect(screen.getByLabelText(/Company/)).toHaveValue('My Company');
+      expect(screen.getByLabelText('Location')).toHaveValue('Warszawa');
+      expect(screen.getByLabelText('Work mode')).toHaveValue('Hybrid');
+      expect(screen.getByLabelText('Contract type')).toHaveValue('B2B, UoP');
+      expect(screen.getByLabelText('Salary from')).toHaveValue('18000');
+      expect(screen.getByLabelText('Salary to')).toHaveValue('24000');
+      expect(screen.getByLabelText('Currency')).toHaveValue('EUR');
+      expect(screen.getByLabelText('Description')).toHaveValue(offerText);
+      expect(
+        screen.getByText('Skills in the offer: C#, Kubernetes, InternalTool'),
+      ).toBeInTheDocument();
+
+      const sent = api.requests.find((r) => r.url.pathname === '/api/v1/ai/extract-offer');
+      expect(sent?.body).toEqual({ text: offerText, url: 'https://example.com/jobs/9' });
+    });
+
+    it('says when AI can be used again after the daily limit', async () => {
+      const user = userEvent.setup();
+      api.extraction = {
+        status: 429,
+        problem: {
+          code: 'ai_quota_exhausted',
+          scope: 'user',
+          retryAfter: 3600,
+          availableAt: '2026-11-21T08:00:00Z',
+        },
+      };
+      await renderApp('/offers/new');
+
+      await user.click(await screen.findByLabelText('Offer text', undefined, { timeout: 10_000 }));
+      await user.paste(offerText);
+      await user.click(screen.getByRole('button', { name: 'Fill in the form' }));
+
+      expect(
+        await screen.findByText(
+          /^Your daily AI limit is used up\. AI is available again on .*2026/,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText(/Position/)).toHaveValue('');
+    });
+
+    it('keeps what the user types while the AI is still reading the offer', async () => {
+      const user = userEvent.setup();
+      api.extraction = extraction;
+      let release: () => void = () => undefined;
+      api.extractionHold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await renderApp('/offers/new');
+
+      await user.click(await screen.findByLabelText('Offer text', undefined, { timeout: 10_000 }));
+      await user.paste(offerText);
+      await user.click(screen.getByRole('button', { name: 'Fill in the form' }));
+      expect(await screen.findByRole('button', { name: 'Reading the offer…' })).toBeDisabled();
+      await user.type(screen.getByLabelText('Location'), 'Gdańsk');
+      release();
+
+      expect(await screen.findByText(/^Filled in [0-9]+ fields/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Location')).toHaveValue('Gdańsk');
+      expect(screen.getByLabelText(/Position/)).toHaveValue('.NET Developer');
+    });
+
+    it('says in how many seconds to try again after too many requests', async () => {
+      const user = userEvent.setup();
+      api.extraction = { status: 429, problem: { code: 'rate_limited', retryAfter: 5 } };
+      await renderApp('/offers/new');
+
+      await user.click(await screen.findByLabelText('Offer text', undefined, { timeout: 10_000 }));
+      await user.paste(offerText);
+      await user.click(screen.getByRole('button', { name: 'Fill in the form' }));
+
+      expect(
+        await screen.findByText('Too many AI requests. Try again in 5 s.'),
+      ).toBeInTheDocument();
+    });
+
+    it('asks for the text before calling the AI', async () => {
+      const user = userEvent.setup();
+      await renderApp('/offers/new');
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Fill in the form' }, { timeout: 10_000 }),
+      );
+
+      expect(screen.getByText('Paste the offer text first.')).toBeInTheDocument();
+      expect(api.requests.some((r) => r.url.pathname === '/api/v1/ai/extract-offer')).toBe(false);
+    });
+  });
 });

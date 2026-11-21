@@ -1,0 +1,25 @@
+namespace Jmac.SharedKernel.Contracts;
+
+/// <summary>
+/// Public contract between modules: the current user's daily AI request quota. Implemented by the users
+/// module, consumed by the AI module.
+/// </summary>
+public interface IAiUserQuota
+{
+    Task<int> GetDailyRequestQuotaAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>A skill of the technology catalogue.</summary>
+public sealed record CatalogSkillMatch(Guid Id, string Name);
+
+/// <summary>
+/// Public contract between modules: looks names up in the technology catalogue by name or alias ("k8s"
+/// is Kubernetes), among approved skills and the current user's own. Implemented by the profile module,
+/// consumed by the AI module. Unknown names are not added to the catalogue.
+/// </summary>
+public interface ISkillCatalog
+{
+    /// <summary>The matches, keyed by the name as given (names without a match are left out).</summary>
+    Task<IReadOnlyDictionary<string, CatalogSkillMatch>> MatchAsync(
+        IReadOnlyCollection<string> names, CancellationToken cancellationToken);
+}

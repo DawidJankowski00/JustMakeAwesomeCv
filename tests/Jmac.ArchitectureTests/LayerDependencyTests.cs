@@ -1,5 +1,6 @@
 using System.Reflection;
 using Jmac.Infrastructure.Persistence;
+using Jmac.Modules.Ai;
 using Jmac.Modules.Cv;
 using Jmac.Modules.Identity;
 using Jmac.Modules.Offers;
@@ -23,6 +24,7 @@ public sealed class LayerDependencyTests
         typeof(ProfileModule).Assembly,
         typeof(CvModule).Assembly,
         typeof(SyncModule).Assembly,
+        typeof(AiModule).Assembly,
     ];
 
     [Fact]

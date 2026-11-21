@@ -21,6 +21,7 @@ public static class IdentityModule
         builder.Services.AddMemoryCache();
         builder.Services.AddScoped<UserProvisioning>();
         builder.Services.AddScoped<IFolderTemplateProvider, FolderTemplateProvider>();
+        builder.Services.AddScoped<IAiUserQuota, AiUserQuota>();
         builder.Services.AddValidatorsFromAssemblyContaining<UpdateSettingsRequestValidator>(includeInternalTypes: true);
         return builder;
     }

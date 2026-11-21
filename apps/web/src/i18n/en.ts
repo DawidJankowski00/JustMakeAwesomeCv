@@ -391,6 +391,26 @@ export const en = {
   'profile.skills.alreadyListed': 'Already on your list: {names}.',
   'profile.skills.merged':
     'Skills saved. Already on the list under another name, so merged into it: {names}.',
+  'offer.ai.title': 'Fill in from the offer text',
+  'offer.ai.hint':
+    'Paste the offer from its page. AI reads the position, company, location, salary and skills and fills in the empty fields; check them before saving. The text is processed by an AI service and not used for anything else.',
+  'offer.ai.text': 'Offer text',
+  'offer.ai.submit': 'Fill in the form',
+  'offer.ai.running': 'Reading the offer…',
+  'offer.ai.empty': 'Paste the offer text first.',
+  'offer.ai.done': 'Filled in {n} fields from the offer. Check them before saving.',
+  'offer.ai.nothing': 'Nothing new found: the fields you filled in stay as they are.',
+  'offer.ai.skills': 'Skills in the offer: {skills}',
+  'error.ai_quota_exhausted': 'Your daily AI limit is used up. AI is available again on {time}.',
+  'error.ai_quota_exhausted_provider':
+    'The shared daily AI limit is used up. AI is available again on {time}.',
+  'error.ai_busy': 'AI is busy right now. Try again in {seconds} s.',
+  'error.rate_limited': 'Too many AI requests. Try again in {seconds} s.',
+  'error.ai_disabled': 'AI features are switched off.',
+  'error.ai_not_configured': 'AI is not set up on this server.',
+  'error.ai_unavailable': 'The AI service is not available right now. Try again later.',
+  'error.ai_refused': 'The AI model refused to read this text.',
+  'error.ai_invalid_response': 'The AI answer could not be used. Try again.',
 } as const;
 
 /** Shape every translation must follow (same keys as English, any string values). */

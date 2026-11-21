@@ -26,6 +26,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest").Build();
     private readonly AzuriteContainer _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:latest").Build();
 
+    /// <summary>The Gemini API as the API's real Google client sees it in tests.</summary>
+    public GeminiFake Gemini { get; } = new();
+
     /// <summary>Connection as the database owner (migrations, test assertions that bypass RLS).</summary>
     public string AdminConnectionString { get; private set; } = string.Empty;
 
@@ -52,6 +55,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await base.DisposeAsync();
         await _sql.DisposeAsync();
         await _azurite.DisposeAsync();
+        Gemini.Dispose();
     }
 
     /// <summary>Creates a client that authenticates as the user with the given token subject.</summary>
@@ -74,6 +78,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Auth:Audience", TestTokens.Audience);
         builder.UseSetting("ConnectionStrings:blobs", _azurite.GetConnectionString());
         builder.UseSetting("Storage:EnsureContainer", "true");
+
+        // AI: the real Gemini provider against the local fake, with limits the tests do not reach by chance.
+        builder.UseSetting("Ai:Gemini:ApiKey", GeminiFake.ApiKey);
+        builder.UseSetting("Ai:Gemini:BaseUrl", Gemini.Url);
+        builder.UseSetting("Ai:Extraction:Provider", "Gemini");
+        builder.UseSetting("Ai:Extraction:Model", GeminiFake.Model);
+        builder.UseSetting("Ai:Extraction:RequestsPerMinute", "1000");
+        builder.UseSetting("Ai:Extraction:TokensPerMinute", "100000000");
+        builder.UseSetting("Ai:Extraction:RequestsPerDay", "100000");
+        builder.UseSetting("Ai:Extraction:MaxWaitSeconds", "10");
 
         builder.ConfigureServices(services =>
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
