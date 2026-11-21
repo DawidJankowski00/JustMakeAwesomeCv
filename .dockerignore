@@ -1,0 +1,14 @@
+**/node_modules
+**/bin
+**/obj
+**/dist
+**/.output
+**/.turbo
+**/test-results
+**/playwright-report
+.git
+.vs
+.vscode
+.idea
+**/.env
+**/*.user

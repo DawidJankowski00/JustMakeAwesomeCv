@@ -1,0 +1,27 @@
+{
+  "id": "13",
+  "portal": "company site",
+  "format": "summary",
+  "text": "Firma: Company 13 (Słupsk, biuro także w Oslo); przetwórstwo ryb (przemysł spożywczy, traceability, bezpieczeństwo żywności); zespół IT rozwija rozwiązania dla produkcji\nStanowisko: Programista/ka\nLokalizacja: Słupsk (stacjonarnie; o pracy zdalnej/hybrydowej oferta nic nie mówi)\nUmowa: umowa o pracę, praca jednozmianowa\nWidełki: nie podano\nPoziom: nie podano (jest \"przyuczenie do pracy na stanowisku\" i \"pełne wdrożenie\", więc raczej junior/regular)\nOpublikowana: 12.09.2025 (strona aktualizowana 23.06.2026); ważna do: nie podano\nAplikowanie: formularz na stronie (Imię i nazwisko, Email, Temat, Wiadomość + plik CV: PDF/DOC/DOCX/JPG/PNG)\n\nObowiązki: rozwój i utrzymanie aplikacji (Python, JavaScript, React, TypeScript, HTML, CSS); Flask, FastAPI, Node.js;\nzapytania i optymalizacja w MS SQL i PostgreSQL; integracja z systemami ERP/MES; praca zespołowa z Git;\nwspółpraca z użytkownikami wewnętrznymi (zbieranie wymagań, prezentacja rozwiązań).\n\nWymagania:\n- SQL, Python, JavaScript, HTML, CSS, React, TypeScript (PHP – atut)\n- Flask, FastAPI, Node.js\n- MS SQL i PostgreSQL\n- rozumienie architektur (monolit, mikroserwisy)\n- chęć poznania procesów produkcyjnych i logistycznych, rozwój w infrastrukturze IT\n- myślenie analityczne, komunikacja z osobami nietechnicznymi\n- prawo jazdy kat. B\n- angielski biznesowy w stopniu komunikatywnym\n\nOferują: prywatna opieka medyczna, grupowe ubezpieczenie na życie, MultiSport, produkty firmy w niższych cenach, wdrożenie i wsparcie zespołu, awanse wewnętrzne.",
+  "expected": {
+    "title": ["Programista/ka", "Programista"],
+    "company": ["Company 13"],
+    "location": ["Słupsk"],
+    "workMode": ["OnSite", "Unknown"],
+    "seniority": [null, "Junior", "Regular"],
+    "salary": [null],
+    "language": ["pl"],
+    "skills": [
+      "SQL",
+      "Python",
+      "JavaScript",
+      "React",
+      "TypeScript",
+      "Flask",
+      "FastAPI",
+      "Node.js",
+      "PostgreSQL",
+      "MS SQL|SQL Server"
+    ]
+  }
+}

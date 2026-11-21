@@ -1,0 +1,23 @@
+{
+  "id": "06",
+  "portal": "justjoin.it",
+  "format": "summary",
+  "text": "Firma: Company 06 (grupa ubezpieczeniowa)\nStanowisko: Software Engineer (One Identity) | f/m/d\nLokalizacja: Warszawa (firma ma też biuro w Gdańsku)\nTryb: hybrydowy\nUmowa: umowa o pracę na czas nieokreślony, pełny etat\nWidełki: nie podano\nPoziom: Mid\nWażna do: niejasne na stronie (widnieje 14.09.2026, możliwe że oferta jest odświeżana)\nJęzyk oferty: angielski (wymagany biegły)\n\nWymagania:\n- doświadczenie jako Software Engineer, znajomość SDLC\n- praktyczne doświadczenie z One Identity Manager (zaawansowany)\n- IAM (Identity and Access Management) i powiązane technologie (zaawansowany)\n- złożona infrastruktura i środowiska chmurowe\n- automatyzacja systemów, Agile; studia informatyczne\nStack: MS SQL / T-SQL, .NET, C#, VB, PowerShell, JavaScript, Angular, Azure, Azure DevOps,\nWindows Server, Active Directory / Entra ID, Dynatrace\n\nObowiązki: przekładanie wymagań biznesowych na projekt i implementację, techniczne prowadzenie projektów,\nrozwój i utrzymanie, testy (od jednostkowych po wydajnościowe), dokumentacja.\nOferują: pakiet medyczny, karta sportowa, elastyczne godziny, szkolenia i kursy językowe.",
+  "expected": {
+    "title": ["Software Engineer"],
+    "company": ["Company 06"],
+    "location": ["Warszawa"],
+    "workMode": ["Hybrid"],
+    "seniority": ["Mid"],
+    "salary": [null],
+    "language": ["pl", "en"],
+    "skills": [
+      "One Identity",
+      "IAM|Identity and Access Management",
+      "T-SQL|MS SQL",
+      "C#",
+      "PowerShell",
+      "Azure"
+    ]
+  }
+}

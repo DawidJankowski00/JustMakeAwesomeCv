@@ -1,0 +1,16 @@
+{
+  "id": "22",
+  "portal": "theprotocol.it",
+  "format": "summary",
+  "text": "Firma: Company 22 (globalna firma technologiczna dla branży hotelarskiej: PMS, POS, płatności, dystrybucja)\nStanowisko: Fullstack Developer\nLokalizacja: Katowice\nUmowa: kontrakt na 1 rok\nWidełki: nie podano w przekazanym opisie\nPoziom: wymagane 2–3 lata doświadczenia fullstack\n\nPraca: rozwój części rozproszonego systemu (domenowe mikroserwisy, kilka zespołów cross-functional).\nObowiązki: projektowanie, implementacja i utrzymanie nowych funkcji w żyjącym systemie,\ncodzienne code review, wsparcie (guidance) dla innych developerów.\n\nStack: .NET 8, mikroserwisy, Swagger, Docker, PostgreSQL, Redis, Kafka, Elastic Search,\nVisual Studio, ReSharper, Rider, React, TypeScript.\n\nWymagania:\n- min. 2–3 lata doświadczenia jako Fullstack lub podobne stanowisko\n- biegłość w paradygmatach OOP i programowania funkcyjnego\n- dobra znajomość C#, .NET i relacyjnych baz danych\n- doświadczenie z React, RWD, obiektowym JavaScriptem, wzorcami MVC w JS\n- czysty kod z testami\n- otwartość, proaktywność\nMile widziane: podstawy Linux, Docker, DDD; CQRS i Event Sourcing; systemy rozproszone\ni web services; rozwiązania chmurowe.\n\nBenefity: prywatna opieka medyczna z pakietem dentystycznym (też rodzina), grupowe ubezpieczenie\nna życie, Multisport (Worksmile), 40 h na rozwój w godzinach pracy, darmowe lekcje językowe,\nOpenUp / GoodHabitz / Pluralsight, kafeteria Worksmile 520 pkt/mies., bonus polecający\nod 6 500 PLN brutto, chill room.\n\nUWAGA: na rozmowach rekrutacyjnych (zdalnych i stacjonarnych) zakaz używania narzędzi AI\n(chatboty, generatory odpowiedzi, tłumacze), nagrywania bez zgody oraz aplikacji do\nautomatycznych notatek / transkrypcji (Notion AI, Otter.ai, Fireflies itp.).",
+  "expected": {
+    "title": ["Fullstack Developer"],
+    "company": ["Company 22"],
+    "location": ["Katowice"],
+    "workMode": ["Unknown", "OnSite"],
+    "seniority": [null, "Mid", "Regular", "2–3", "2-3"],
+    "salary": [null],
+    "language": ["pl"],
+    "skills": [".NET", "C#", "PostgreSQL", "Redis", "Kafka", "React", "TypeScript", "Docker"]
+  }
+}

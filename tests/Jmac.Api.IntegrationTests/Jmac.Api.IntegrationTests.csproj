@@ -13,5 +13,6 @@
 
   <ItemGroup>
     <None Include="..\fixtures\cvmaker\*.json" LinkBase="fixtures\cvmaker" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\fixtures\ai-evaluation\offers\*.json" LinkBase="fixtures\ai-evaluation\offers" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

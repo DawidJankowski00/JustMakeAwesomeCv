@@ -1,0 +1,16 @@
+{
+  "id": "10",
+  "portal": "justjoin.it",
+  "format": "summary",
+  "text": "Firma: Company 10 (systemy bezpieczeństwa i intruzyjne)\nStanowisko: Junior Software Engineer (Software Engineer Intrusion, Fusion), dział R&D / Engineering\nLokalizacja: Gdańsk, hybrydowo (3 dni w biurze / 2 zdalnie)\nUmowa: pełny etat, umowa o pracę (permanent), poziom Junior\nWidełki: nie podano\nOferta w języku angielskim\n\nPraca: full stack (React + TypeScript, backend NestJS + TypeScript), udział w całym cyklu życia\noprogramowania, współpraca z zespołami Systems, Hardware, Cybersecurity, QA, Cloud, Test Engineering;\ncode review, dokumentacja, Agile, wsparcie integracji i wdrożeń.\n\nWymagania:\n- studia informatyczne (licencjat/magister)\n- doświadczenie jako Full Stack / Frontend / Backend Developer\n- HTML5, CSS3, nowoczesne aplikacje webowe\n- praktyczna znajomość TypeScript\n- doświadczenie z React\n- backend w NestJS lub podobnym frameworku Node.js\n- REST API i architektura klient-serwer\n- bardzo dobry angielski\nMile widziane: C# lub Python; bezpieczeństwo aplikacji; Jira i Git; CI/CD i DevOps;\nchmura i mikroserwisy; automatyczne testy i QA.\n\nProces: rozmowa wstępna z rekruterem, do 2 rozmów z Hiring Managerem i interesariuszami.\nBenefity: Multisport, LuxMed, bony na posiłki, IKE/IKZE, premia roczna, wsparcie relokacji.",
+  "expected": {
+    "title": ["Junior Software Engineer"],
+    "company": ["Company 10"],
+    "location": ["Gdańsk"],
+    "workMode": ["Hybrid"],
+    "seniority": ["Junior"],
+    "salary": [null],
+    "language": ["pl", "en"],
+    "skills": ["TypeScript", "React", "NestJS", "HTML5|HTML", "CSS3|CSS", "REST"]
+  }
+}

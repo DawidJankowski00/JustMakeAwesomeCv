@@ -11,12 +11,14 @@
     <Project Path="src/backend/Jmac.Modules.Offers/Jmac.Modules.Offers.csproj" />
     <Project Path="src/backend/Jmac.Modules.Profile/Jmac.Modules.Profile.csproj" />
     <Project Path="src/backend/Jmac.Modules.Sync/Jmac.Modules.Sync.csproj" />
+    <Project Path="src/backend/Jmac.PdfRenderer/Jmac.PdfRenderer.csproj" />
     <Project Path="src/backend/Jmac.ServiceDefaults/Jmac.ServiceDefaults.csproj" />
     <Project Path="src/backend/Jmac.SharedKernel/Jmac.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Jmac.Api.IntegrationTests/Jmac.Api.IntegrationTests.csproj" />
     <Project Path="tests/Jmac.ArchitectureTests/Jmac.ArchitectureTests.csproj" />
+    <Project Path="tests/Jmac.PdfRenderer.IntegrationTests/Jmac.PdfRenderer.IntegrationTests.csproj" />
     <Project Path="tests/Jmac.SharedKernel.Tests/Jmac.SharedKernel.Tests.csproj" />
   </Folder>
 </Solution>

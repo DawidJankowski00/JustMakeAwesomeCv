@@ -1,0 +1,23 @@
+{
+  "id": "14",
+  "portal": "justjoin.it",
+  "format": "page text",
+  "text": "Job description\nPython · structural engineering calculations · remote-friendly · start ASAP\n\nCompany 14 builds custom, AI-powered software, mostly for manufacturing and construction companies. Our developers don't just write code: they understand how much a feature saves or earns for the client and talk to the client's experts directly.\n\nWe are looking for a Python developer to cooperate with us on a project for a client in the construction sector. The project turns structural engineering calculations, today kept in Excel, into tested Python code running on a server. Engineers rely on these numbers, so every result has to be right, and stay right after every change.\n\n🟪Scope of services\n\nPort structural engineering calculations from Excel spreadsheets into clean, readable Python code.\nDeploy the calculation modules on a server so the client's application can use them.\nBuild automated checks (e.g. pytest regression suites) that verify results after every change to the application.\nCompare code results with the original spreadsheets and hand calculations, and flag any discrepancy early.\nConsult assumptions and edge cases directly with the client's engineers, in English.\nDocument formulas, units and assumptions so every result can be traced back to its source.\n🟪Requirements\n\n1–3 years of commercial experience with Python, or an engineering background with substantial Python projects (e.g. calculation tools or a computational model built for a thesis).\nComfortable reading structural engineering calculations: loads, internal forces, cross-section checks. A civil, structural or mechanical engineering background is a strong plus.\nExperience turning spreadsheet logic into code, and a habit of checking that the numbers still match.\nA QA mindset: you write automated tests as part of the work, not as an afterthought.\nMeticulous and self-driven: you own the result and say early when something does not add up.\nGood English (B2+) for discussing calculations with engineers.\n🟪Nice to have\n\nFamiliarity with Eurocodes or structural software such as Autodesk Robot Structural Analysis or FEM tools.\nNumPy, pandas, openpyxl or similar libraries.\nFastAPI or Flask, Docker, CI/CD.\nUsing AI tools in your workflow, together with a clear way of verifying what they produce.\n🟪What we provide in cooperation\n\nB2B cooperation preffered (other type of cooperation also possible), rate: 40–70 PLN net + VAT / hour, depending on experience and contrac type.\nRemote cooperation, with on-site project coordination in Gliwice possible as needed.\nCooperation framework agreed with you, taking your availability into account. Some calls with the client's team take place between 16:00 and 19:00 (Polish time) and are scheduled in advance.\nStart as soon as possible.\nAccess to technical consultations and knowledge sharing with experienced developers and the client's engineers.\nDirect contact with domain experts: you see how your code is used and what it is worth to the client.\nAdditional cooperation options, such as access to selected partner services, if agreed separately.\n🟪How we cooperate\n\nWe care about Ownership, Results, Discipline, Transparency, Speed, Craftsmanship and Partnership with our clients. In this project that means tests written every day, problems reported early, and calculations you are ready to sign.\n\nRecruitment process\n\nShort call with People Operations (15–20 min): formalities, English, availability.\nTechnical conversation (45–60 min), including a short practical task.\nBusiness and values conversation (20–30 min): how you approach problems and results.",
+  "expected": {
+    "title": ["Python Developer"],
+    "company": ["Company 14"],
+    "location": ["Gliwice", "Remote"],
+    "workMode": ["Remote"],
+    "seniority": [null],
+    "salary": [
+      {
+        "min": 40,
+        "max": 70,
+        "currency": "PLN",
+        "period": "Hour"
+      }
+    ],
+    "language": ["en"],
+    "skills": ["Python", "pytest", "Excel", "NumPy", "pandas", "FastAPI"]
+  }
+}

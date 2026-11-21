@@ -1,0 +1,16 @@
+{
+  "id": "23",
+  "portal": "justjoin.it",
+  "format": "summary",
+  "text": "Firma: Company 23 (spółka IT grupy odzieżowej)\nStanowisko: Junior RPA Developer (AI/ML)\nLokalizacja: Gdańsk, hybrydowo (3 dni w biurze / 2 zdalnie)\nUmowa: pełny etat, umowa o pracę (permanent), poziom Junior\nWidełki: nie podano\nOferta w języku polskim\n\nPraca: wsparcie projektowania i wdrażania automatyzacji (UiPath), analiza procesów, zbieranie\nwymagań od biznesu, makra VBA i drobne narzędzia, Python i rozwiązania AI, utrzymanie robotów,\ndokumentacja techniczna.\n\nWymagania: podstawy RPA (UiPath); VBA lub chęć nauki; SQL (Oracle/PostgreSQL/MySQL); mile widziane\nREST/SOAP; Python lub chęć nauki; umiejętności analityczne; komunikacja; PL i EN min. B2; hybryda\nw Gdańsku; praca z narzędziami AI.\nMile widziane: SAP, UiPath Academy / certyfikaty RPA.\n\nProces: rozmowa online z rekruterką, spotkanie z Hiring Managerem i członkiem zespołu, decyzja.\nBenefity: Lux Med/Enel Med, ubezpieczenie grupowe, program wsparcia pracowników, budżet rozwojowy, core hours 9-15,\nparking, zniżki pracownicze, Multisport.",
+  "expected": {
+    "title": ["Junior RPA Developer"],
+    "company": ["Company 23"],
+    "location": ["Gdańsk"],
+    "workMode": ["Hybrid"],
+    "seniority": ["Junior"],
+    "salary": [null],
+    "language": ["pl"],
+    "skills": ["UiPath", "VBA", "SQL", "Python", "RPA"]
+  }
+}

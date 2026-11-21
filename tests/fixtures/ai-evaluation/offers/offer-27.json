@@ -1,0 +1,35 @@
+{
+  "id": "27",
+  "portal": "justjoin.it",
+  "format": "summary",
+  "text": "Firma: Company 27 (norweska firma technologiczna z sektora energetycznego)\nStanowisko: Software Engineer, zespół Trading Development\nLokalizacja: Gdańsk\nTryb: hybrydowy, 2 dni w tygodniu w biurze\nUmowa: B2B lub umowa o pracę na czas nieokreślony, pełny etat\nWidełki: B2B 18 500 - 21 000 PLN netto/mies. (110-140 PLN/h); UoP 16 000 - 20 000 PLN brutto/mies.\nPoziom: Mid (3-4 lata komercyjnie w C# backend) lub Senior (5+)\nWażna do: 24.10.2026\nJęzyk oferty: angielski (wymagany C1)\n\nWymagania:\n- 3-4 lata komercyjnego doświadczenia w backendzie C#\n- ASP.NET Core i Web API\n- bazy SQL i ORM\n- brokery wiadomości, np. RabbitMQ\n- angielski na poziomie biznesowym\nMile widziane: chmura (AKS), CI/CD (GitHub Actions), Docker, Kubernetes\n\nObowiązki: rozwój aplikacji aukcyjnej dla sieci energetycznych na .NET 9, komunikacja asynchroniczna\nna RabbitMQ, infrastruktura w Azure od architektury po monitoring produkcji.",
+  "expected": {
+    "title": ["Software Engineer"],
+    "company": ["Company 27"],
+    "location": ["Gdańsk"],
+    "workMode": ["Hybrid"],
+    "seniority": ["Mid", "Senior"],
+    "salary": [
+      {
+        "min": 18500,
+        "max": 21000,
+        "currency": "PLN",
+        "period": "Month"
+      },
+      {
+        "min": 110,
+        "max": 140,
+        "currency": "PLN",
+        "period": "Hour"
+      },
+      {
+        "min": 16000,
+        "max": 20000,
+        "currency": "PLN",
+        "period": "Month"
+      }
+    ],
+    "language": ["pl", "en"],
+    "skills": ["C#", "ASP.NET Core", "RabbitMQ", "SQL", "Docker", "Kubernetes", "Azure"]
+  }
+}

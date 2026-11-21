@@ -45,6 +45,12 @@ public sealed class BlobFileStorage(BlobServiceClient service, TimeProvider time
         }
     }
 
+    public async Task PutAsync(string key, BinaryData content, string contentType, CancellationToken cancellationToken) =>
+        await Container.GetBlobClient(key).UploadAsync(
+            content,
+            new BlobUploadOptions { HttpHeaders = new BlobHttpHeaders { ContentType = contentType } },
+            cancellationToken);
+
     public async Task<byte[]> ReadHeaderAsync(string key, int length, CancellationToken cancellationToken)
     {
         var options = new BlobDownloadOptions { Range = new HttpRange(0, length) };

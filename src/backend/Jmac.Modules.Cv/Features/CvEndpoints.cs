@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using Jmac.Endpoints;
+using Jmac.Infrastructure.Files;
 using Jmac.Modules.Cv.Domain;
 using Jmac.Modules.Cv.Persistence;
 using Jmac.SharedKernel;
@@ -28,6 +29,9 @@ public sealed record CvResponse(
     DateTimeOffset UpdatedAt, JsonElement Content);
 
 public sealed record CvVersionSummary(Guid Id, int VersionNo, CvVersionAuthor CreatedBy, string? ChangeNote, DateTimeOffset CreatedAt);
+
+/// <summary>A short-lived link to the PDF of a CV version.</summary>
+public sealed record CvPdfResponse(Uri Url, DateTimeOffset ExpiresAt);
 
 public sealed class CreateCvRequestValidator : AbstractValidator<CreateCvRequest>
 {
@@ -66,6 +70,10 @@ internal static class CvEndpoints
         cvs.MapGet("/{id:guid}/versions/{versionNo:int}", GetVersionAsync).WithName("GetCvVersion").Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound);
         cvs.MapPost("/{id:guid}/versions/{versionNo:int}/restore", RestoreAsync).WithName("RestoreCvVersion")
             .Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        cvs.MapPost("/{id:guid}/versions/{versionNo:int}/pdf", PdfAsync).WithName("GetCvVersionPdf")
+            .Produces<CvPdfResponse>().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithSummary("Prints the version to PDF on the server, with the same templates as the preview, and returns a short-lived download link. The PDF is kept: later requests for the same version reuse it.");
         cvs.MapPut("/masters/{language}", SetMasterAsync).WithName("SetMasterCv")
             .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .WithSummary("Makes the CV the main CV for the language (pl or en).");
@@ -211,6 +219,41 @@ internal static class CvEndpoints
             ? null
             : await db.Versions.AsNoTracking().FirstOrDefaultAsync(v => v.CvDocumentId == id && v.VersionNo == versionNo, cancellationToken);
         return version is null ? NotFound(id, versionNo) : TypedResults.Ok(ToResponse(document!, version));
+    }
+
+    private static async Task<IResult> PdfAsync(
+        Guid id, int versionNo, CvDbContext db, IPdfRenderer renderer, IFileStorage storage, CancellationToken cancellationToken)
+    {
+        var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        var version = document is null
+            ? null
+            : await db.Versions.AsNoTracking().FirstOrDefaultAsync(v => v.CvDocumentId == id && v.VersionNo == versionNo, cancellationToken);
+        if (version is null)
+        {
+            return NotFound(id, versionNo);
+        }
+
+        // Versions never change, so a PDF made once stays right for that version. Two requests at the same
+        // time may both print it: the blob key is the same, and recording it is idempotent (no row-version
+        // check that would fail the second request).
+        if (version.PdfBlobKey is null || await storage.GetAsync(version.PdfBlobKey, cancellationToken) is null)
+        {
+            var pdf = await renderer.RenderAsync(version.Content, cancellationToken);
+            if (!pdf.IsSuccess)
+            {
+                return pdf.Error.ToProblem();
+            }
+
+            var key = $"users/{version.UserId}/cv/{version.Id}.pdf";
+            await storage.PutAsync(key, BinaryData.FromBytes(pdf.Value), "application/pdf", cancellationToken);
+            await db.Versions
+                .Where(v => v.Id == version.Id && v.PdfBlobKey == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(v => v.PdfBlobKey, key), cancellationToken);
+            version.AttachPdf(key);
+        }
+
+        var link = await storage.GetDownloadUrlAsync(version.PdfBlobKey!, $"{document!.Name.Trim()} v{versionNo}.pdf", cancellationToken);
+        return TypedResults.Ok(new CvPdfResponse(link.Url, link.ExpiresAt));
     }
 
     private static async Task<IResult> RestoreAsync(

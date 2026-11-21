@@ -1,0 +1,23 @@
+{
+  "id": "19",
+  "portal": "justjoin.it",
+  "format": "summary",
+  "text": "Firma: Company 19 (Gdańsk; od ok. 20 lat, własny SaaS dla branży transportowej)\nStanowisko: Programista / Programistka Backend (Python) - Junior\nLokalizacja: Gdańsk\nTryb: hybrydowy lub stacjonarny w Gdańsku (zdalnie tylko na okres próbny)\nUmowa: pełny etat, forma umowy do wyboru po okresie próbnym\nWidełki: 5 000 - 10 000 PLN brutto/mies.\nWażna do: 21.10.2026\n\nWymagania:\n- dobre podstawy Pythona: struktury danych, OOP, wyjątki, moduły\n- podstawy Django: ORM, modele, widoki\n- SQL, proste zapytania (PostgreSQL)\n- Git na co dzień (branch, commit, merge)\n- działający, przemyślany kod i umiejętność wyjaśnienia, dlaczego działa (zadania techniczne na rekrutacji)\n- czytanie dokumentacji po angielsku (angielski B1, polski C1)\n\nObowiązki: backend Python/Django, nowe funkcje pod okiem seniorów, PostgreSQL, code review,\ntesty automatyczne i wsparcie testów manualnych, współpraca z działem wdrożeń.\nOferują: mentoring, code review, nacisk na jakość zamiast deadline'ów, płaska struktura.\nŚrodowisko: zdalny serwer przez SSH, Mattermost.",
+  "expected": {
+    "title": ["Backend (Python)", "Backend Python", "Python Backend", "Programista Backend"],
+    "company": ["Company 19"],
+    "location": ["Gdańsk"],
+    "workMode": ["Hybrid", "OnSite"],
+    "seniority": ["Junior"],
+    "salary": [
+      {
+        "min": 5000,
+        "max": 10000,
+        "currency": "PLN",
+        "period": "Month"
+      }
+    ],
+    "language": ["pl"],
+    "skills": ["Python", "Django", "SQL", "PostgreSQL", "Git"]
+  }
+}

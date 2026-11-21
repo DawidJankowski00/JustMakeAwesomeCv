@@ -1,0 +1,31 @@
+{
+  "id": "07",
+  "portal": "justjoin.it",
+  "format": "page text",
+  "text": "Job description\n💼 Junior Python Developer\n\n📍 100% zdalnie / Hybrydowo (biuro)\n\n📑 Forma współpracy: B2B / UoP\n\n💰 Wynagrodzenie: 40 – 60 PLN/h netto + VAT (B2B) lub ekwiwalent na UoP\n\nO FIRMIE\n\nCompany 07 to dynamicznie rozwijająca się firma technologiczna, specjalizująca się w inżynierii oprogramowania, generatywnej sztucznej inteligencji oraz przemyśle IoT. Tworzymy zaawansowane rozwiązania, które wspierają przedsiębiorstwa w automatyzacji procesów, skalowaniu operacji oraz efektywnym zarządzaniu danymi.\n\nBudujemy systemy oparte na wiodących technologiach, takich jak Microsoft Azure, ServiceNow, Power Platform. Współpracujemy z klientami z branż takich jak farmacja, ochrona zdrowia, finanse, motoryzacja, retail i produkcja. Wśród naszych partnerów znajdują się m.in. ABB, Bayer, Carrefour, Pepsico, Sanofi, Toyota Bank czy PKO BP.\n\nKOGO SZUKAMY?\n\nPoszukujemy Junior Python Developera, który dołączy do naszego zespołu w obszarze Digital Products i chce rozwijać swoje umiejętności przy długoterminowym projekcie o dużej skali.\n\nSzukamy osoby z solidnymi podstawami języka Python i frameworka Django, która rozumie relacyjne bazy danych i chce zdobyć komercyjne doświadczenie w pracy z architekturą wysokiej dostępności (High Availability) w chmurze Google Cloud Platform (GCP). Jeśli zrealizowałeś własne projekty, znasz dobre praktyki czystego kodu, swobodnie posługujesz się Gitem i chcesz pracować w zgranym zespole pod okiem doświadczonych inżynierów — to stanowisko jest dla Ciebie. Nie wymagamy wieloletniego stażu komercyjnego, stawiamy na zaangażowanie, solidną bazę warsztatową i chęć ciągłego rozwoju.\n\ndZAKRES OBOWIĄZKÓW:\n\nUdział w pracach rozwojowych i utrzymaniu skalowalnej platformy webowej w architekturze CMS multisite\n\nImplementacja nowych funkcjonalności i modułów (m.in. kalkulatory, wykresy, mechanizmy konkursowe, integracje po REST/SOAP)\n\nTworzenie i rozbudowa endpointów API w oparciu o Django REST Framework (DRF)\n\nPraca z relacyjnymi bazami danych — projektowanie modeli, migracje oraz pisanie zapytań SQL\n\nPraca w metodyce SCRUM w około 10-osobowym, interdyscyplinarnym zespole\n\nDbanie o jakość kodu poprzez udział w procesie Code Review oraz pisanie testów\n\nWYMAGANIA:\n\nPraktyczna znajomość języka Python oraz paradygmatu programowania obiektowego (OOP)\n\nZnajomość frameworka Django oraz Django REST Framework (DRF) poparta projektami (komercyjnymi, uczelnianymi lub portfolio)\n\nRozumienie relacyjnych baz danych oraz praktyczna znajomość języka SQL\n\nUmiejętność pracy z systemem kontroli wersji Git (praca na branchach, Pull Requesty)\n\nPodstawowa znajomość narzędzi do konteneryzacji (Docker)\n\nZrozumienie działania protokołu HTTP oraz architektury aplikacji webowych\n\nDokładność, chęć nauki oraz otwartość na współpracę zespołową\n\nMILE WIDZIANE:\n\nDoświadczenie w pracy z bazą PostgreSQL\n\nPodstawowa znajomość systemów cachowania i wyszukiwania (Redis, Varnish, Elasticsearch)\n\nOrientacja w środowisku orkiestracji kontenerów (Kubernetes / K8s) lub chmurze GCP\n\nWykształcenie wyższe kierunkowe (Informatyka lub pokrewne — również w trakcie studiów)\n\nPodstawowa znajomość frontendowych technologii wspierających (np. JavaScript, jQuery)\n\nOFERUJEMY:\n\nWspółpracę w oparciu o umowę B2B/UoP.\n\nDługoterminowe, stabilne zaangażowanie projektowe — budujemy stały zespół.\n\nPracę w 100% zdalną z dowolnego miejsca w Polsce (lub hybrydowo w biurze) oraz sprzęt komputerowy zapewniany przez Company 07.\n\nPracę przy architekturze o wysokich wymaganiach niezawodnościowych dla lidera sektora bankowego.\n\nBenefity pozapłacowe w ramach systemu kafeteryjnego.",
+  "expected": {
+    "title": ["Junior Python Developer"],
+    "company": ["Company 07"],
+    "location": ["Remote", "Polska", "Poland", null],
+    "workMode": ["Remote", "Hybrid"],
+    "seniority": ["Junior"],
+    "salary": [
+      {
+        "min": 40,
+        "max": 60,
+        "currency": "PLN",
+        "period": "Hour"
+      }
+    ],
+    "language": ["pl"],
+    "skills": [
+      "Python",
+      "Django",
+      "Django REST Framework|DRF",
+      "SQL",
+      "Git",
+      "Docker",
+      "PostgreSQL"
+    ]
+  }
+}
