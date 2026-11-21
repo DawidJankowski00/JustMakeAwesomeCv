@@ -153,6 +153,61 @@ export function useCreateOffer() {
   });
 }
 
+export type TailoringResponse = Schemas['TailoringResponse'];
+export type CvSummary = Schemas['CvSummary'];
+
+/** Proposes a CV tailored to the offer: facts chosen from the profile library, on the base CV. */
+export function useTailorCv(offerId: string) {
+  return useMutation({
+    mutationFn: (body: { baseCvId: string | null; language: 'pl' | 'en' | null }) =>
+      unwrap(
+        api.POST('/api/v1/ai/offers/{offerId}/tailor-cv', {
+          params: { path: { offerId } },
+          body,
+        }),
+      ),
+  });
+}
+
+/** The user's CVs, to choose the base CV (the same cache as the CV list). */
+export function useCvChoices() {
+  return useQuery({ queryKey: ['cvs'], queryFn: () => unwrap(api.GET('/api/v1/cvs')) });
+}
+
+/** The current content of a CV (the base of a tailored CV), or nothing without an ID. */
+export function useCvContent(id: string | null) {
+  return useQuery({
+    queryKey: ['cvs', id, 'content'],
+    enabled: id !== null,
+    queryFn: () => unwrap(api.GET('/api/v1/cvs/{id}', { params: { path: { id: id ?? '' } } })),
+  });
+}
+
+/** Saves the tailored CV as a new CV of the account, linked to the offer and marked as made by AI. */
+export function useSaveTailoredCv() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      name,
+      content,
+      offerId,
+      key,
+    }: {
+      name: string;
+      content: unknown;
+      offerId: string;
+      key: string;
+    }) =>
+      unwrap(
+        api.POST('/api/v1/cvs', {
+          body: { name, content, isMaster: false, sourceOfferId: offerId, author: 'Ai' },
+          headers: { 'Idempotency-Key': key },
+        }),
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['cvs'] }),
+  });
+}
+
 /** Reads the offer fields from its text with AI (the API caches the result per text). */
 export function useExtractOffer() {
   return useMutation({

@@ -23,7 +23,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private const string AppLogin = "jmac_app";
     private static readonly string AppPassword = $"App-{Guid.NewGuid():N}!";
 
-    private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest").Build();
+    /// <summary>Start-up attempts of the SQL Server container (see <see cref="StartSqlAsync"/>).</summary>
+    private const int SqlStartAttempts = 3;
+
+    private MsSqlContainer _sql = CreateSql();
     private readonly AzuriteContainer _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:latest").Build();
 
     /// <summary>The Gemini API as the API's real Google client sees it in tests.</summary>
@@ -37,7 +40,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_sql.StartAsync(), _azurite.StartAsync());
+        await Task.WhenAll(StartSqlAsync(), _azurite.StartAsync());
 
         AdminConnectionString = new SqlConnectionStringBuilder(_sql.GetConnectionString()) { InitialCatalog = DatabaseName }.ConnectionString;
         AppConnectionString = new SqlConnectionStringBuilder(AdminConnectionString)
@@ -56,6 +59,33 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await _sql.DisposeAsync();
         await _azurite.DisposeAsync();
         Gemini.Dispose();
+    }
+
+    private static MsSqlContainer CreateSql() => new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest").Build();
+
+    /// <summary>
+    /// Starts SQL Server, with a fresh container when one exits while starting: on CI runners SQL Server
+    /// occasionally crashes during start-up (a fatal error in its platform layer), which says nothing about
+    /// the code under test. Only the start-up is retried, never a test.
+    /// </summary>
+    private async Task StartSqlAsync()
+    {
+        for (var attempt = 1; attempt < SqlStartAttempts; attempt++)
+        {
+            try
+            {
+                await _sql.StartAsync();
+                return;
+            }
+            catch (DotNet.Testcontainers.Containers.ContainerNotRunningException)
+            {
+                await _sql.DisposeAsync();
+                _sql = CreateSql();
+            }
+        }
+
+        // The last attempt reports its failure.
+        await _sql.StartAsync();
     }
 
     /// <summary>Creates a client that authenticates as the user with the given token subject.</summary>

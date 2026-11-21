@@ -102,7 +102,7 @@ jobs:
         working-directory: apps/web
         env:
           E2E_API_URL: http://localhost:5080
-        run: pnpm exec playwright test account offers profile
+        run: pnpm exec playwright test account offers profile tailor
 
       - name: Upload report and API log
         if: failure()
