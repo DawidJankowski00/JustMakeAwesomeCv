@@ -15,6 +15,9 @@ namespace Jmac.Api.IntegrationTests.Infrastructure;
 public sealed class GeminiFake : IDisposable
 {
     public const string Model = "test-model";
+
+    /// <summary>The tailoring model of the tests (a separate model, so its requests are told apart by the address).</summary>
+    public const string TailoringModel = "test-tailoring-model";
     public const string ApiKey = "test-gemini-key";
 
     private readonly WireMockServer _server = WireMockServer.Start();
@@ -48,6 +51,47 @@ public sealed class GeminiFake : IDisposable
         _server.Given(RequestWith(marker)).AtPriority(1)
             .RespondWith(Response.Create().WithStatusCode(status).WithHeader("Content-Type", "application/json")
                 .WithBody(ErrorBody(status, "Simulated rejection", "INVALID_ARGUMENT")));
+
+    /// <summary>
+    /// Answers tailoring requests containing <paramref name="marker"/>: the first request gets the first
+    /// output, the second the second, and so on (the last one repeats).
+    /// </summary>
+    public void AnswerTailoring(string marker, params object[] outputs)
+    {
+        static IResponseBuilder Reply(object output) => Response.Create()
+            .WithStatusCode(200)
+            .WithHeader("Content-Type", "application/json")
+            .WithBody(Candidate(JsonSerializer.Serialize(output, HttpJson.Options), "STOP"));
+        IRequestBuilder Tailoring() => Request.Create().UsingPost()
+            .WithPath(new WildcardMatcher($"*/{TailoringModel}:generateContent"))
+            .WithBody(new WildcardMatcher($"*{marker}*"));
+
+        if (outputs.Length == 1)
+        {
+            _server.Given(Tailoring()).AtPriority(5).RespondWith(Reply(outputs[0]));
+            return;
+        }
+
+        // Answer i moves the scenario to state i + 1; the last answer keeps its state, so it repeats.
+        for (var i = 0; i < outputs.Length; i++)
+        {
+            var step = _server.Given(Tailoring()).InScenario($"tailoring-{marker}");
+            if (i > 0)
+            {
+                step = step.WhenStateIs($"answered-{i}");
+            }
+
+            step.WillSetStateTo($"answered-{Math.Min(i + 1, outputs.Length - 1)}").AtPriority(5).RespondWith(Reply(outputs[i]));
+        }
+    }
+
+    /// <summary>The bodies of the requests to <paramref name="model"/> that contained <paramref name="marker"/>.</summary>
+    public IReadOnlyList<JsonElement> RequestsTo(string model, string marker) =>
+        _server.LogEntries
+            .Where(entry => entry.RequestMessage?.Body?.Contains(marker, StringComparison.Ordinal) == true
+                && entry.RequestMessage.Path.Contains($"/{model}:", StringComparison.Ordinal))
+            .Select(Body)
+            .ToList();
 
     /// <summary>Answers with a blocked candidate (no text, <c>SAFETY</c>).</summary>
     public void Refuse(string marker) =>
@@ -98,8 +142,9 @@ public sealed class GeminiFake : IDisposable
 
     public void Dispose() => _server.Dispose();
 
+    /// <summary>Requests to the extraction model (the tailoring model has its own answers).</summary>
     private static IRequestBuilder RequestWith(string marker) =>
-        Request.Create().UsingPost().WithPath(new WildcardMatcher("*:generateContent")).WithBody(new WildcardMatcher($"*{marker}*"));
+        Request.Create().UsingPost().WithPath(new WildcardMatcher($"*/{Model}:generateContent")).WithBody(new WildcardMatcher($"*{marker}*"));
 
     private static JsonElement Body(ILogEntry entry) => JsonDocument.Parse(entry.RequestMessage!.Body!).RootElement.Clone();
 

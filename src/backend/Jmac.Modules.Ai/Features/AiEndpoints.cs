@@ -27,6 +27,28 @@ internal static class AiEndpoints
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
+        ai.MapPost("/offers/{offerId:guid}/tailor-cv", TailorAsync)
+            .WithName("TailorCv")
+            .WithSummary("Proposes a CV tailored to the offer: facts chosen from the profile library, assembled on the base CV, with a match score.")
+            .Validate<TailorCvRequest>()
+            .RequireRateLimiting(RateLimitPolicy)
+            .Produces<TailoringResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        ai.MapPost("/offers/{offerId:guid}/tailor-cv/validate", ValidateTailoringAsync)
+            .WithName("ValidateTailoring")
+            .WithSummary("Checks and assembles a tailoring proposal made elsewhere (e.g. a local AI provider), with the same rules and no model call.")
+            .Validate<ValidateTailoringRequest>()
+            .RequireRateLimiting(RateLimitPolicy)
+            .Produces<TailoringResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
         ai.MapGet("/usage", UsageAsync)
             .WithName("GetAiUsage")
             .WithSummary("Today's AI requests of the user, the daily quota and whether each feature is available.");
@@ -38,20 +60,27 @@ internal static class AiEndpoints
         ExtractOfferRequest request, OfferExtractor extractor, CancellationToken cancellationToken) =>
         (await extractor.ExtractAsync(request, cancellationToken)).Match(TypedResults.Ok);
 
+    private static async Task<IResult> TailorAsync(
+        Guid offerId, TailorCvRequest request, CvTailor tailor, CancellationToken cancellationToken) =>
+        (await tailor.TailorAsync(offerId, request, cancellationToken)).Match(TypedResults.Ok);
+
+    private static async Task<IResult> ValidateTailoringAsync(
+        Guid offerId, ValidateTailoringRequest request, CvTailor tailor, CancellationToken cancellationToken) =>
+        (await tailor.ValidateAsync(offerId, request, cancellationToken)).Match(TypedResults.Ok);
+
     private static async Task<Ok<AiUsageResponse>> UsageAsync(
         AiRunner runner, AiQuotaClock clock, IOptionsMonitor<AiOptions> options, CancellationToken cancellationToken)
     {
         var (day, resetsAt) = clock.Today();
         var (used, limit) = await runner.UserUsageAsync(cancellationToken);
-        var error = await runner.CheckAvailabilityAsync(AiFeatures.Extraction, options.CurrentValue.Extraction, cancellationToken);
-        var availableAt = error?.Details?.TryGetValue("availableAt", out var at) == true ? at as DateTimeOffset? : null;
+        var features = new List<AiFeatureStatus>();
+        foreach (var (feature, settings) in new[] { (AiFeatures.Extraction, options.CurrentValue.Extraction), (AiFeatures.Tailoring, options.CurrentValue.Tailoring) })
+        {
+            var error = await runner.CheckAvailabilityAsync(feature, settings, cancellationToken);
+            var availableAt = error?.Details?.TryGetValue("availableAt", out var at) == true ? at as DateTimeOffset? : null;
+            features.Add(new AiFeatureStatus(feature, error is null, error?.Code, availableAt));
+        }
 
-        return TypedResults.Ok(new AiUsageResponse(
-            options.CurrentValue.Enabled,
-            day,
-            resetsAt,
-            used,
-            limit,
-            [new AiFeatureStatus(AiFeatures.Extraction, error is null, error?.Code, availableAt)]));
+        return TypedResults.Ok(new AiUsageResponse(options.CurrentValue.Enabled, day, resetsAt, used, limit, features));
     }
 }

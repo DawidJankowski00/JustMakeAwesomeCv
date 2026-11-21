@@ -76,7 +76,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     // Numbers are numbers: no quoted numbers in requests, and a clean contract for generated clients.
     options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
 });
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.NormalizeLineEndings());
 
 var app = builder.Build();
 

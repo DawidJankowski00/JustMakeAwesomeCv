@@ -47,6 +47,53 @@ public sealed class AiExtraction : UserOwnedEntity
     public int DurationMs { get; private set; }
 }
 
+/// <summary>
+/// A stored CV tailoring proposal for an offer: the same offer text, profile library and language with
+/// the same prompt version and model are answered from here.
+/// </summary>
+public sealed class AiTailoring : UserOwnedEntity
+{
+    private AiTailoring()
+    {
+    }
+
+    public AiTailoring(
+        Guid id, Guid userId, Guid offerId, string inputHash, string provider, string model, string promptVersion,
+        string selection, int? inputTokens, int? outputTokens, int durationMs)
+        : base(id, userId)
+    {
+        OfferId = offerId;
+        InputHash = inputHash;
+        Provider = provider;
+        Model = model;
+        PromptVersion = promptVersion;
+        Selection = selection;
+        InputTokens = inputTokens;
+        OutputTokens = outputTokens;
+        DurationMs = durationMs;
+    }
+
+    public Guid OfferId { get; private set; }
+
+    /// <summary>SHA-256 (hex) of the offer text, the profile library and the language.</summary>
+    public string InputHash { get; private set; } = string.Empty;
+
+    public string Provider { get; private set; } = string.Empty;
+
+    public string Model { get; private set; } = string.Empty;
+
+    public string PromptVersion { get; private set; } = string.Empty;
+
+    /// <summary>The validated selection (library IDs) as JSON.</summary>
+    public string Selection { get; private set; } = string.Empty;
+
+    public int? InputTokens { get; private set; }
+
+    public int? OutputTokens { get; private set; }
+
+    public int DurationMs { get; private set; }
+}
+
 /// <summary>Requests and tokens of one user on one quota day, per feature (per-user daily quota).</summary>
 public sealed class AiUsageDaily : IUserOwned
 {

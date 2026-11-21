@@ -22,4 +22,12 @@ public interface ISkillCatalog
     /// <summary>The matches, keyed by the name as given (names without a match are left out).</summary>
     Task<IReadOnlyDictionary<string, CatalogSkillMatch>> MatchAsync(
         IReadOnlyCollection<string> names, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The catalogue technologies named in each text (by name or alias, as whole words), e.g. to find a
+    /// technology in a generated summary that the user's profile does not have. One result per text, in
+    /// order; the catalogue is read once for all of them.
+    /// </summary>
+    Task<IReadOnlyList<IReadOnlyList<CatalogSkillMatch>>> FindInTextsAsync(
+        IReadOnlyList<string> texts, CancellationToken cancellationToken);
 }

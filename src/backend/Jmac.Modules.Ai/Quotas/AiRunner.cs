@@ -77,9 +77,20 @@ internal sealed partial class AiRunner(
         return (used, await userQuota.GetDailyRequestQuotaAsync(cancellationToken));
     }
 
+    /// <summary>
+    /// Runs one structured call. The optional <c>reject</c> check of a well-formed answer returns null to
+    /// accept it, or the feedback for one more try; a rejected answer is not counted against the user's
+    /// quota, like a malformed one.
+    /// </summary>
     public async Task<Result<AiAnswer<T>>> RunAsync<T>(
-        string feature, AiFeatureOptions settings, IList<ChatMessage> messages, ChatOptions chatOptions, CancellationToken cancellationToken)
+        string feature,
+        AiFeatureOptions settings,
+        IList<ChatMessage> messages,
+        ChatOptions chatOptions,
+        CancellationToken cancellationToken,
+        Func<T, string?>? reject = null)
     {
+        ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(chatOptions);
 
@@ -131,21 +142,30 @@ internal sealed partial class AiRunner(
             {
                 var response = await client.Value.GetResponseAsync(messages, chatOptions, cancellationToken);
                 var answer = Read<T>(response, settings, stopwatch);
-                if (answer.IsSuccess)
+                var feedback = answer.IsSuccess ? reject?.Invoke(answer.Value.Value) : null;
+                if (answer.IsSuccess && feedback is null)
                 {
                     await db.AddUserUsageAsync(
                         currentUser.RequiredUserId, day, feature, answer.Value.InputTokens, answer.Value.OutputTokens, cancellationToken);
                     return answer;
                 }
 
-                // A refusal is final; a malformed answer gets one more try.
-                if (answer.Error == AiErrors.Refused || attempt >= 2)
+                var error = answer.Error ?? AiErrors.InvalidResponse;
+                if (feedback is not null && attempt < 2)
                 {
-                    return answer.Error;
+                    // The model sees its answer and what was wrong with it.
+                    messages.Add(new ChatMessage(ChatRole.Assistant, JsonSerializer.Serialize(answer.Value.Value, Json)));
+                    messages.Add(new ChatMessage(ChatRole.User, feedback));
+                }
+
+                // A refusal is final; a malformed or rejected answer gets one more try.
+                if (error == AiErrors.Refused || attempt >= 2)
+                {
+                    return error;
                 }
 
                 retryIn = TimeSpan.Zero;
-                failure = answer.Error;
+                failure = error;
             }
             catch (ApiException exception) when (exception.StatusCode == 429)
             {

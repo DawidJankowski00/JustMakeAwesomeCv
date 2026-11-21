@@ -2,6 +2,7 @@ using FluentValidation;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Cv.Features;
 using Jmac.Modules.Cv.Persistence;
+using Jmac.SharedKernel.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -16,6 +17,7 @@ public static class CvModule
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.AddModuleDbContext<CvDbContext>(CvDbContext.SchemaName);
+        builder.Services.AddScoped<ICvReader, CvReader>();
         builder.Services.AddValidatorsFromAssemblyContaining<CreateCvRequestValidator>(includeInternalTypes: true);
         return builder;
     }
