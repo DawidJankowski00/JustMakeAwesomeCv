@@ -98,7 +98,7 @@ internal sealed partial class CvTailor(
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return await RespondAsync(offer, baseCv, library, selection, Match(extraction.Value, library.Library), source, cancellationToken);
+        return await RespondAsync(offer, baseCv, library, selection, extraction.Value, source, cancellationToken);
     }
 
     /// <summary>A proposal made elsewhere (e.g. Claude Code on the user's computer): the same checks, no model call, no quota.</summary>
@@ -122,7 +122,7 @@ internal sealed partial class CvTailor(
                 new Dictionary<string, object?> { ["invalidIds"] = invalid.Distinct().ToList() });
         }
 
-        return await RespondAsync(offer, baseCv, library, selection, match: null, new ExtractionSource("external", "external", PromptVersion, Cached: false), cancellationToken);
+        return await RespondAsync(offer, baseCv, library, selection, extraction: null, new ExtractionSource("external", "external", PromptVersion, Cached: false), cancellationToken);
     }
 
     private async Task<Result<(OfferForAi Offer, TailoringLibrary Library, CvForAi? BaseCv)>> LoadAsync(
@@ -159,48 +159,49 @@ internal sealed partial class CvTailor(
         var chatOptions = new ChatOptions { ResponseFormat = Format, MaxOutputTokens = settings.MaxOutputTokens, Temperature = settings.Temperature };
         Providers.GeminiSettings.Apply(chatOptions, settings);
 
-        for (var attempt = 1; attempt <= 2; attempt++)
+        // An answer naming IDs the library does not have (or rows under the wrong position or project) is
+        // rejected with feedback: one more try, and it does not count against the user's quota.
+        var answer = await runner.RunAsync<TailoringOutput>(
+            AiFeatures.Tailoring, settings, messages, chatOptions, cancellationToken, reject: output =>
+            {
+                var wrong = Check(output, library);
+                return wrong.Count == 0
+                    ? null
+                    : $"These IDs are not in the library, or a bullet or element is not of its position or project: {TailoringRules.DescribeForRetry(wrong)}. " +
+                      "Answer again with the same rules, using only IDs from the library.";
+            });
+        if (!answer.IsSuccess)
         {
-            var answer = await runner.RunAsync<TailoringOutput>(AiFeatures.Tailoring, settings, messages, chatOptions, cancellationToken);
-            if (!answer.IsSuccess)
-            {
-                return answer.Error;
-            }
-
-            var (mapped, unknown) = TailoringRules.FromOutput(answer.Value.Value, library);
-            var (selection, invalid) = TailoringRules.Normalize(mapped, library.Library);
-            var wrong = unknown.Concat(invalid).Distinct().ToList();
-            if (wrong.Count == 0)
-            {
-                return (selection, answer.Value);
-            }
-
-            if (attempt >= 2)
-            {
-                return AiErrors.InvalidResponse;
-            }
-
-            messages.Add(new ChatMessage(ChatRole.Assistant, JsonSerializer.Serialize(answer.Value.Value, AiRunner.Json)));
-            messages.Add(new ChatMessage(
-                ChatRole.User,
-                $"These IDs are not in the library, or a bullet or element is not of its position or project: {string.Join(", ", wrong)}. " +
-                "Answer again with the same rules, using only IDs from the library."));
+            return answer.Error;
         }
 
-        return AiErrors.InvalidResponse;
+        var (mapped, _) = TailoringRules.FromOutput(answer.Value.Value, library);
+        return (TailoringRules.Normalize(mapped, library.Library).Selection, answer.Value);
+    }
+
+    /// <summary>The short IDs the model got wrong: unknown ones, and rows proposed under another position or project.</summary>
+    private static List<string> Check(TailoringOutput output, TailoringLibrary library)
+    {
+        var (mapped, unknown) = TailoringRules.FromOutput(output, library);
+        var (_, invalid) = TailoringRules.Normalize(mapped, library.Library);
+        return unknown
+            .Concat(invalid.Select(id => Guid.TryParse(id, out var guid) ? library.ShortId(guid) ?? id : id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     private async Task<Result<TailoringResponse>> RespondAsync(
-        OfferForAi offer, CvForAi? baseCv, TailoringLibrary library, TailoringSelection selection, MatchResult? match,
-        ExtractionSource source, CancellationToken cancellationToken)
+        OfferForAi offer, CvForAi? baseCv, TailoringLibrary library, TailoringSelection selection,
+        OfferExtractionResponse? extraction, ExtractionSource source, CancellationToken cancellationToken)
     {
-        var warnings = await WarningsAsync(library.Library, selection, cancellationToken);
+        var known = await KnownTechnologiesAsync(library.Library, cancellationToken);
+        var warnings = await WarningsAsync(known, selection, cancellationToken);
         var content = CvAssembler.Assemble(baseCv, library, selection);
         return new TailoringResponse(
             offer.Id,
             baseCv?.Id,
             library.Language,
-            match,
+            extraction is null ? null : Match(extraction, known),
             selection,
             JsonSerializer.SerializeToElement(content),
             warnings,
@@ -208,12 +209,10 @@ internal sealed partial class CvTailor(
     }
 
     /// <summary>
-    /// Sentences of the title and summary that name a technology the profile does not have (neither a skill
-    /// nor in the technologies of a position or project): written text is the one place a model could add
-    /// a fact, so the user is asked to check these.
+    /// What the profile shows the user knows: its skills, and the technologies named on its positions and
+    /// projects. The same set decides the match score and the warnings.
     /// </summary>
-    private async Task<List<TailoringWarning>> WarningsAsync(
-        ProfileLibrarySnapshot library, TailoringSelection selection, CancellationToken cancellationToken)
+    private async Task<HashSet<Guid>> KnownTechnologiesAsync(ProfileLibrarySnapshot library, CancellationToken cancellationToken)
     {
         var techNames = library.Experiences.Select(e => e.Tech).Concat(library.Projects.Select(p => p.Tech))
             .Where(tech => !string.IsNullOrWhiteSpace(tech))
@@ -228,38 +227,51 @@ internal sealed partial class CvTailor(
             known.Add(match.Id);
         }
 
-        var warnings = new List<TailoringWarning>();
-        foreach (var (field, text) in new[] { ("title", selection.Title), ("summary", selection.Summary) })
-        {
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                continue;
-            }
-
-            foreach (var sentence in Sentences().Split(text).Where(s => s.Trim().Length > 0))
-            {
-                var unknown = (await catalog.FindInTextAsync(sentence, cancellationToken))
-                    .Where(mention => !known.Contains(mention.Id))
-                    .Select(mention => mention.Name)
-                    .ToList();
-                if (unknown.Count > 0)
-                {
-                    warnings.Add(new TailoringWarning(field, sentence.Trim(), unknown));
-                }
-            }
-        }
-
-        return warnings;
+        return known;
     }
 
-    private static MatchResult Match(OfferExtractionResponse extraction, ProfileLibrarySnapshot library)
+    /// <summary>
+    /// Sentences of the title and summary that name a technology the profile does not have: written text
+    /// is the one place a model could add a fact, so the user is asked to check these. The catalogue is
+    /// searched once for all sentences.
+    /// </summary>
+    private async Task<List<TailoringWarning>> WarningsAsync(
+        HashSet<Guid> known, TailoringSelection selection, CancellationToken cancellationToken)
     {
-        var mine = library.Skills.Select(s => s.SkillId).ToHashSet();
-        bool Has(ExtractedSkill skill) => skill.SkillId is { } id && mine.Contains(id);
-        static string Name(ExtractedSkill skill) => skill.CatalogName ?? skill.Name;
+        var sentences = new[] { ("title", selection.Title), ("summary", selection.Summary) }
+            .Where(field => !string.IsNullOrWhiteSpace(field.Item2))
+            .SelectMany(field => Sentences().Split(field.Item2!)
+                .Select(sentence => sentence.Trim())
+                .Where(sentence => sentence.Length > 0)
+                .Select(sentence => (Field: field.Item1, Text: sentence)))
+            .ToList();
+        if (sentences.Count == 0)
+        {
+            return [];
+        }
 
-        var required = extraction.RequiredSkills;
-        var optional = extraction.NiceToHaveSkills;
+        var mentions = await catalog.FindInTextsAsync(sentences.Select(s => s.Text).ToList(), cancellationToken);
+        return sentences
+            .Select((sentence, index) => (sentence, unknown: mentions[index].Where(m => !known.Contains(m.Id)).Select(m => m.Name).ToList()))
+            .Where(pair => pair.unknown.Count > 0)
+            .Select(pair => new TailoringWarning(pair.sentence.Field, pair.sentence.Text, pair.unknown))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Required skills count 1, nice-to-have ones 0.5; a skill named twice (two aliases, or required and
+    /// nice to have) counts once, as required.
+    /// </summary>
+    private static MatchResult Match(OfferExtractionResponse extraction, HashSet<Guid> known)
+    {
+        static string Key(ExtractedSkill skill) => skill.SkillId?.ToString() ?? skill.Name.Trim().ToUpperInvariant();
+        static string Name(ExtractedSkill skill) => skill.CatalogName ?? skill.Name;
+        bool Has(ExtractedSkill skill) => skill.SkillId is { } id && known.Contains(id);
+
+        var required = extraction.RequiredSkills.DistinctBy(Key).ToList();
+        var requiredKeys = required.Select(Key).ToHashSet();
+        var optional = extraction.NiceToHaveSkills.DistinctBy(Key).Where(skill => !requiredKeys.Contains(Key(skill))).ToList();
+
         var weight = required.Count + (0.5 * optional.Count);
         int? score = weight == 0
             ? null
@@ -267,9 +279,9 @@ internal sealed partial class CvTailor(
 
         return new MatchResult(
             score,
-            required.Concat(optional).Where(Has).Select(Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
-            required.Where(skill => !Has(skill)).Select(Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
-            optional.Where(skill => !Has(skill)).Select(Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+            required.Concat(optional).Where(Has).Select(Name).ToList(),
+            required.Where(skill => !Has(skill)).Select(Name).ToList(),
+            optional.Where(skill => !Has(skill)).Select(Name).ToList());
     }
 
     /// <summary>The offer for the model: its title and company, then the description.</summary>

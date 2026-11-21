@@ -80,6 +80,9 @@ internal sealed class TailoringLibrary
     public Guid? Resolve(string? shortId) =>
         shortId is not null && _ids.TryGetValue(shortId.Trim(), out var id) ? id : null;
 
+    /// <summary>The short ID the model knows a library fact by (for feedback), or null.</summary>
+    public string? ShortId(Guid id) => _ids.FirstOrDefault(pair => pair.Value == id).Key;
+
     public string? InLanguage(LibraryText text) =>
         Language == "en" ? text.TextEn ?? text.TextPl : text.TextPl ?? text.TextEn;
 

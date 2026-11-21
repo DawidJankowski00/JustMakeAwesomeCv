@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Jmac.Modules.Profile.Domain;
 using Jmac.Modules.Profile.Persistence;
 using Jmac.SharedKernel.Contracts;
@@ -7,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Jmac.Modules.Profile.Features;
 
 /// <summary>Matches names against the catalogue for other modules (read only: nothing is added).</summary>
-internal sealed class SkillCatalog(ProfileDbContext db, ICurrentUser currentUser) : ISkillCatalog
+internal sealed partial class SkillCatalog(ProfileDbContext db, ICurrentUser currentUser) : ISkillCatalog
 {
     public async Task<IReadOnlyDictionary<string, CatalogSkillMatch>> MatchAsync(
         IReadOnlyCollection<string> names, CancellationToken cancellationToken)
@@ -64,15 +65,16 @@ internal sealed class SkillCatalog(ProfileDbContext db, ICurrentUser currentUser
         return result;
     }
 
-    public async Task<IReadOnlyList<CatalogSkillMatch>> FindInTextAsync(string text, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<IReadOnlyList<CatalogSkillMatch>>> FindInTextsAsync(
+        IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(text);
-        var normalized = " " + Skill.ToAliasKey(text) + " ";
-        if (normalized.Trim().Length == 0)
+        ArgumentNullException.ThrowIfNull(texts);
+        if (texts.All(string.IsNullOrWhiteSpace))
         {
-            return [];
+            return texts.Select(_ => (IReadOnlyList<CatalogSkillMatch>)[]).ToList();
         }
 
+        // The catalogue is read once for all texts.
         var userId = currentUser.UserId;
         var visible = db.Skills.AsNoTracking().Where(s => s.IsApproved || s.CreatedByUserId == userId);
         var aliases = await (from alias in db.SkillAliases.AsNoTracking()
@@ -85,13 +87,29 @@ internal sealed class SkillCatalog(ProfileDbContext db, ICurrentUser currentUser
                 .Where(s => !s.IsApproved && s.CreatedByUserId == userId)
                 .Select(s => new { Alias = s.Name, s.Id, s.Name })
                 .ToListAsync(cancellationToken);
-
-        return aliases.Concat(own.Select(o => new { Alias = Skill.ToAliasKey(o.Alias), o.Id, o.Name }))
-            .Where(a => IsSpecific(a.Alias) && ContainsWord(normalized, a.Alias))
-            .GroupBy(a => a.Id)
-            .Select(g => new CatalogSkillMatch(g.Key, g.First().Name))
+        var candidates = aliases.Concat(own.Select(o => new { Alias = Skill.ToAliasKey(o.Alias), o.Id, o.Name }))
+            .Where(a => IsSpecific(a.Alias))
             .ToList();
+
+        return texts.Select(text =>
+        {
+            var normalized = " " + SplitJoinedNames(Skill.ToAliasKey(text ?? string.Empty)) + " ";
+            return (IReadOnlyList<CatalogSkillMatch>)candidates
+                .Where(a => ContainsWord(normalized, a.Alias))
+                .GroupBy(a => a.Id)
+                .Select(g => new CatalogSkillMatch(g.Key, g.First().Name))
+                .ToList();
+        }).ToList();
     }
+
+    /// <summary>
+    /// "c#.net" and "c++.net" are two names written together: a space before the ".net" lets both be found
+    /// ("asp.net" or "node.js" stay one name, as there the dot follows a letter).
+    /// </summary>
+    private static string SplitJoinedNames(string text) => JoinedNames().Replace(text, "$1 .");
+
+    [GeneratedRegex(@"([#+])\.(?=[a-z])")]
+    private static partial Regex JoinedNames();
 
     /// <summary>
     /// Aliases of one or two plain letters ("c", "r", "go") are also ordinary words or letters in a

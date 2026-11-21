@@ -24,8 +24,10 @@ public interface ISkillCatalog
         IReadOnlyCollection<string> names, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The catalogue technologies named in free text (by name or alias, as whole words), e.g. to find a
-    /// technology in a generated summary that the user's profile does not have.
+    /// The catalogue technologies named in each text (by name or alias, as whole words), e.g. to find a
+    /// technology in a generated summary that the user's profile does not have. One result per text, in
+    /// order; the catalogue is read once for all of them.
     /// </summary>
-    Task<IReadOnlyList<CatalogSkillMatch>> FindInTextAsync(string text, CancellationToken cancellationToken);
+    Task<IReadOnlyList<IReadOnlyList<CatalogSkillMatch>>> FindInTextsAsync(
+        IReadOnlyList<string> texts, CancellationToken cancellationToken);
 }

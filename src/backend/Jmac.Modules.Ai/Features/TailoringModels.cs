@@ -97,5 +97,24 @@ public sealed class ValidateTailoringRequestValidator : AbstractValidator<Valida
         RuleFor(r => r.Selection.Projects).NotNull().When(r => r.Selection is not null);
         RuleFor(r => r.Selection.CertificationIds).NotNull().When(r => r.Selection is not null);
         RuleFor(r => r.Selection.Notes).NotNull().When(r => r.Selection is not null);
+
+        // Every item and every nested list must be there: a null inside the proposal is a bad request.
+        RuleForEach(r => r.Selection.SkillGroups).NotNull().ChildRules(group =>
+        {
+            group.RuleFor(g => g.Category).NotEmpty().MaximumLength(100);
+            group.RuleFor(g => g.SkillIds).NotNull().Must(ids => ids is null || ids.Count <= 100);
+        }).When(r => r.Selection?.SkillGroups is not null);
+        RuleForEach(r => r.Selection.Experiences).NotNull().ChildRules(experience =>
+            experience.RuleFor(e => e.BulletIds).NotNull().Must(ids => ids is null || ids.Count <= 100))
+            .When(r => r.Selection?.Experiences is not null);
+        RuleForEach(r => r.Selection.Projects).NotNull().ChildRules(project =>
+            project.RuleFor(p => p.ElementIds).NotNull().Must(ids => ids is null || ids.Count <= 100))
+            .When(r => r.Selection?.Projects is not null);
+        RuleForEach(r => r.Selection.Notes).NotNull().MaximumLength(1000).When(r => r.Selection?.Notes is not null);
+        RuleFor(r => r.Selection.Experiences.Count).LessThanOrEqualTo(100).When(r => r.Selection?.Experiences is not null);
+        RuleFor(r => r.Selection.Projects.Count).LessThanOrEqualTo(100).When(r => r.Selection?.Projects is not null);
+        RuleFor(r => r.Selection.SkillGroups.Count).LessThanOrEqualTo(50).When(r => r.Selection?.SkillGroups is not null);
+        RuleFor(r => r.Selection.CertificationIds.Count).LessThanOrEqualTo(100).When(r => r.Selection?.CertificationIds is not null);
+        RuleFor(r => r.Selection.Notes.Count).LessThanOrEqualTo(20).When(r => r.Selection?.Notes is not null);
     }
 }

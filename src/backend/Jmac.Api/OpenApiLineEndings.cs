@@ -33,6 +33,19 @@ internal static class OpenApiLineEndings
                 }
             }
 
+            if (operation.RequestBody is OpenApiRequestBody body && body.Description is { } bodyText)
+            {
+                body.Description = bodyText.ReplaceLineEndings("\n");
+            }
+
+            foreach (var response in (operation.Responses ?? []).Values)
+            {
+                if (response is OpenApiResponse concreteResponse && concreteResponse.Description is { } responseText)
+                {
+                    concreteResponse.Description = responseText.ReplaceLineEndings("\n");
+                }
+            }
+
             return Task.CompletedTask;
         });
         return options;

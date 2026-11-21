@@ -46,7 +46,8 @@ internal static class AiEndpoints
             .Produces<TailoringResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         ai.MapGet("/usage", UsageAsync)
             .WithName("GetAiUsage")
