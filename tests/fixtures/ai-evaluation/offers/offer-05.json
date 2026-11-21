@@ -1,0 +1,16 @@
+{
+  "id": "05",
+  "portal": "theprotocol.it",
+  "format": "summary",
+  "text": "Firma: Company 05 (rozwiązania data & cloud szyte na miarę dla klientów; remote-first)\nStanowisko: Junior Software AI Engineer (Python) – agentic AI: agenci AI, rozwiązania na LLM, automatyzacje w projektach klientów\nLokalizacja: Warszawa (biura też: Wrocław, Poznań, Katowice, Kielce)\nTryb: zdalny (remote-first, praca z dowolnego miejsca)\nUmowa: B2B lub umowa zlecenie, pełny etat, współpraca długoterminowa\nWidełki: nie podano\nPoziom: Junior (bez doświadczenia komercyjnego OK, studenci mile widziani)\nWażna do: 14.11.2026 (wg justjoin.it)\nJęzyk oferty: angielski (wymagany dobry angielski)\n\nStack: Python, SQL, GitHub, LLM (poziom junior); mile widziane: Java, Azure\n\nWymagania:\n- studia informatyczne (ukończone lub w trakcie)\n- Python (preferowany), Java lub SQL\n- duże zainteresowanie agentami AI, agentic AI i LLM\n- min. jeden projekt związany z AI (własny, akademicki lub open source) opisany w CV\n- podstawy programowania, struktury danych, algorytmy\n- chęć nauki, proaktywność, dobry angielski\nMile widziane: API LLM lub frameworki agentowe (LangChain, LangGraph, Semantic Kernel),\nprompt engineering, tool calling, RAG, asystenci AI do kodowania (np. GitHub Copilot),\nGit i podstawy chmury (Azure/AWS/GCP), publiczny profil GitHub\n\nObowiązki: projektowanie i budowa agentów AI i workflow agentowych, narzędzia/integracje/automatyzacje\ndla rozwiązań LLM (głównie Python), eksperymenty z nowymi technologiami AI, testowanie i ewaluacja\nagentów i ich odpowiedzi, czysty i udokumentowany kod, code review, praktyki Git/CI/CD/chmura, mentoring seniorów.\nOferują: MyBenefit, Multisport, Enel-Med, 2000 PLN/rok na rozwój + e-learning, mentoring i ścieżka rozwoju,\nelastyczne godziny, wyjazdy firmowe.",
+  "expected": {
+    "title": ["Junior Software AI Engineer"],
+    "company": ["Company 05"],
+    "location": ["Warszawa", "Remote"],
+    "workMode": ["Remote"],
+    "seniority": ["Junior"],
+    "salary": [null],
+    "language": ["pl", "en"],
+    "skills": ["Python", "SQL", "LLM", "LangChain", "RAG"]
+  }
+}

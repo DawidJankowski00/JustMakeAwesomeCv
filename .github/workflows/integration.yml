@@ -36,6 +36,20 @@ jobs:
       - name: Build
         run: dotnet build JustMakeAwsomeCv.slnx --configuration Release
 
+      # The PDF renderer tests print with real Chromium and the built render page of the web app.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Build the web app and install Chromium for the PDF renderer
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm turbo run build --filter @jmac/web
+          dotnet src/backend/Jmac.PdfRenderer/bin/Release/net10.0/Jmac.PdfRenderer.dll --install-browser
+
       - name: Run integration tests
         run: |
           for project in tests/*IntegrationTests/*.csproj; do

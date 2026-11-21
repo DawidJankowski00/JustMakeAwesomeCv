@@ -1,0 +1,27 @@
+{
+  "id": "01",
+  "portal": "justjoin.it",
+  "format": "summary",
+  "text": "Firma: Company 01 (norweska platforma telematyki IoT: zarządzanie flotą, 40 tys. klientów, 8 krajów)\nStanowisko: Full-stack Developer\nLokalizacja: Gdańsk\nTryb: hybrydowy\nUmowa: umowa o pracę na czas nieokreślony, pełny etat\nWidełki: nie podano\nPoziom: Senior (wg justjoin.it)\nWażna do: nie podano\nJęzyk oferty: angielski (wymagany komunikatywny polski i angielski)\n\nWymagania:\n- min. 3 lata z C# i nowoczesnym .NET\n- API REST i gRPC\n- bazy relacyjne i dokumentowe: PostgreSQL, MongoDB, SQL Server\n- event streaming na produkcji (Kafka lub podobne)\n- Vue 3 + TypeScript (albo React/Angular z gotowością do zmiany)\n- codzienna praca z asystentami AI do kodowania\nMile widziane: LLM w pracy lub projektach, serwery MCP, ewaluacje, Elasticsearch, GCP,\nobserwowalność (logi, metryki, tracing, np. Datadog)\n\nObowiązki: usługi C#/.NET dla platformy flotowej (telemetria, Kafka, PostgreSQL, MongoDB),\nfunkcje AI dla klientów, frontend w Vue 3/TypeScript, code review, GitLab CI/CD, wdrożenia na Kubernetes.",
+  "expected": {
+    "title": ["Full-stack Developer"],
+    "company": ["Company 01"],
+    "location": ["Gdańsk"],
+    "workMode": ["Hybrid"],
+    "seniority": ["Senior"],
+    "salary": [null],
+    "language": ["pl", "en"],
+    "skills": [
+      "C#",
+      ".NET",
+      "REST",
+      "gRPC",
+      "PostgreSQL",
+      "MongoDB",
+      "SQL Server",
+      "Kafka",
+      "Vue",
+      "TypeScript"
+    ]
+  }
+}

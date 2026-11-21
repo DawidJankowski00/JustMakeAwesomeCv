@@ -39,6 +39,9 @@ param authAudience string
 @description('Origins allowed by CORS, e.g. the Static Web Apps URL.')
 param allowedOrigins array = []
 
+@description('Container image of the PDF renderer, e.g. ghcr.io/owner/jmac-pdf-renderer:sha. Empty: no renderer, server PDFs answer "unavailable".')
+param pdfRendererImage string = ''
+
 @description('Resource ID of the user-assigned managed identity used by the API.')
 param identityId string
 
@@ -46,6 +49,9 @@ param identityId string
 param identityClientId string
 
 var useRegistry = !empty(registryUsername) && !empty(registryPassword)
+var deployRenderer = !empty(pdfRendererImage)
+// Internal ingress: reachable only from apps of the same environment, under this name.
+var rendererName = 'ca-${namePrefix}-pdf'
 
 // The same origins for the app's own CORS policy (Cors:AllowedOrigins).
 var corsEnv = [for (origin, i) in allowedOrigins: { name: 'Cors__AllowedOrigins__${i}', value: origin }]
@@ -186,7 +192,9 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'appinsights-connection-string' }
           ], corsEnv, empty(geminiApiKey) ? [] : [
             { name: 'Ai__Gemini__ApiKey', secretRef: 'gemini-api-key' }
-          ])
+          ], deployRenderer ? [
+            { name: 'PdfRenderer__BaseUrl', value: 'https://${rendererName}.internal.${environment.properties.defaultDomain}' }
+          ] : [])
           probes: probes
         }
       ]
@@ -199,6 +207,100 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             http: {
               metadata: {
                 concurrentRequests: '50'
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+
+// Headless Chromium printing CVs to PDF for the API. No public ingress; it scales to zero between uses.
+resource pdfRenderer 'Microsoft.App/containerApps@2024-03-01' = if (deployRenderer) {
+  name: rendererName
+  location: location
+  tags: tags
+  properties: {
+    environmentId: environment.id
+    workloadProfileName: 'Consumption'
+    configuration: {
+      activeRevisionsMode: 'Single'
+      ingress: {
+        external: false
+        targetPort: 8080
+        transport: 'auto'
+        allowInsecure: false
+      }
+      registries: useRegistry
+        ? [
+            {
+              server: split(pdfRendererImage, '/')[0]
+              username: registryUsername
+              passwordSecretRef: 'registry-password'
+            }
+          ]
+        : []
+      secrets: concat(
+        [
+          {
+            name: 'appinsights-connection-string'
+            value: appInsightsConnectionString
+          }
+        ],
+        useRegistry
+          ? [
+              {
+                name: 'registry-password'
+                value: registryPassword
+              }
+            ]
+          : []
+      )
+    }
+    template: {
+      containers: [
+        {
+          name: 'pdf-renderer'
+          image: pdfRendererImage
+          // Chromium needs more memory than the API.
+          resources: {
+            cpu: json('0.5')
+            memory: '1Gi'
+          }
+          env: [
+            { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+            { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'appinsights-connection-string' }
+          ]
+          probes: [
+            {
+              type: 'Liveness'
+              httpGet: {
+                path: '/health/live'
+                port: 8080
+              }
+              periodSeconds: 30
+            }
+            {
+              type: 'Readiness'
+              httpGet: {
+                path: '/health/ready'
+                port: 8080
+              }
+              periodSeconds: 10
+            }
+          ]
+        }
+      ]
+      scale: {
+        minReplicas: 0
+        maxReplicas: 1
+        rules: [
+          {
+            name: 'http'
+            http: {
+              metadata: {
+                concurrentRequests: '4'
               }
             }
           }

@@ -1,0 +1,23 @@
+{
+  "id": "08",
+  "portal": "justjoin.it",
+  "format": "summary",
+  "text": "Firma: Company 08\nStanowisko: AI & Automation Solutions Developer (AI/ML), zespół Product (Amazon Connect, AWS)\nLokalizacja: Katowice +1 lokalizacja, praca zdalna\nUmowa: pełny etat, umowa o pracę (permanent), poziom Junior\nWidełki: nie podano\nOferta w języku angielskim\n\nPraca (ok. 70% rozwój/testy/wdrożenia, 15% wsparcie operacyjne, 10% projektowanie i nauka, 5% współpraca z klientem):\nrozwiązania na AWS, integracje contact center / usług AI / ITSM, AI Agents, Agent Assist, RAG, tłumaczenia,\nautomatyzacja workflow, prompt engineering, testy unit/integration/e2e, wsparcie wdrożeń i produkcji, dokumentacja, Agile.\n\nWymagania (doświadczenie, kontakt akademicki lub silne zainteresowanie): GenAI, AI Agents, OpenAI API, Amazon Bedrock,\nprompt engineering; Python, JS, TS, Java, Node.js, REST, JSON; React, RTK, TypeScript, micro-frontends, a11y;\nAWS (Connect, Lambda, S3, Redshift, CloudFormation, CDK), Git, CI/CD, IaC; AWS Cloud Practitioner / AI Practitioner /\nDeveloper Associate / Solutions Architect Associate; Agile Fundamentals.\n\nBenefity: prywatna opieka medyczna, ubezpieczenie grupowe, 2 \"happy hours\" miesięcznie, dodatkowy dzień wolny,\nMyBenefit, karty sportowe, e-learning, współfinansowanie szkoleń i certyfikatów.",
+  "expected": {
+    "title": ["AI & Automation Solutions Developer", "AI Automation Solutions Developer"],
+    "company": ["Company 08"],
+    "location": ["Katowice"],
+    "workMode": ["Remote", "Hybrid"],
+    "seniority": ["Junior"],
+    "salary": [null],
+    "language": ["pl", "en"],
+    "skills": [
+      "Python",
+      "AWS",
+      "Amazon Bedrock|Bedrock",
+      "TypeScript",
+      "React",
+      "OpenAI API|OpenAI"
+    ]
+  }
+}

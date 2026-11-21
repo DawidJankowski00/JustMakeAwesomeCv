@@ -13,6 +13,9 @@ param staticWebAppLocation string = 'westeurope'
 @description('Container image of the API. The default public sample image allows the first deployment before CI has pushed a real image.')
 param apiImage string = 'mcr.microsoft.com/k8se/quickstart:latest'
 
+@description('Container image of the PDF renderer. Empty (the default) deploys no renderer until CI pushes one.')
+param pdfRendererImage string = ''
+
 @description('Registry user for a private API image (e.g. the GitHub account for GHCR).')
 param registryUsername string = ''
 
@@ -111,6 +114,7 @@ module api 'modules/api.bicep' = {
     workspaceName: monitoring.outputs.workspaceName
     appInsightsConnectionString: monitoring.outputs.appInsightsConnectionString
     image: apiImage
+    pdfRendererImage: pdfRendererImage
     registryUsername: registryUsername
     registryPassword: registryPassword
     geminiApiKey: geminiApiKey

@@ -12,9 +12,15 @@ var blobs = builder.AddAzureStorage("storage")
     .RunAsEmulator(azurite => azurite.WithDataVolume().WithLifetime(ContainerLifetime.Persistent))
     .AddBlobs("blobs");
 
+// Server-side PDFs: headless Chromium with the built render page of the web app (run
+// `pnpm turbo run build --filter @jmac/web` once, and after changing templates).
+var pdfRenderer = builder.AddDotnetProject("pdf-renderer", "../Jmac.PdfRenderer/Jmac.PdfRenderer.csproj")
+    .WithEnvironment("Renderer__PagesPath", Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "../../../apps/web/dist")));
+
 var api = builder.AddDotnetProject("api", "../Jmac.Api/Jmac.Api.csproj")
     .WithReference(database)
     .WithReference(blobs)
+    .WithReference(pdfRenderer)
     .WaitFor(database)
     .WaitFor(blobs)
     .WithExternalHttpEndpoints();

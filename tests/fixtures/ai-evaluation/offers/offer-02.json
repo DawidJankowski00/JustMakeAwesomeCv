@@ -1,0 +1,30 @@
+{
+  "id": "02",
+  "portal": "justjoin.it",
+  "format": "page text",
+  "text": "Job description\nCompany 02\n\nZałożona w 1988 roku we Francji Grupa Company 02 jest światowym partnerem w obszarze doradztwa inżynieryjnego oraz IT. Dzięki swojej wiedzy specjalistycznej w wielu sektorach przemysłowych i technologicznych, Company 02 wspiera międzynarodowych Klientów w rozwijaniu i wdrażaniu produktów oraz usług, jednocześnie uczestnicząc w ich transformacji cyfrowej.\n\nGrupa Company 02 od momentu powstania opiera swój rozwój na kulturze przedsiębiorczości i innowacyjności oraz na budowaniu umiejętności swoich ponad 10 000 pracowników, którzy codziennie uczestniczą w zróżnicowanych projektach technologicznych i inżynieryjnych.\n\nDołącz do silnie rozwijającej się we Francji i na całym świecie Grupy, której obroty w 2025 r. wyniosły 730 milionów euro.\n\nStanowisko\n\nObecnie dla naszego klienta z branży ubezpieczeniowej poszukujemy kandydata/kandydatki na stanowisko AI Knowledge Engineer [k/m]\n\nDodatkowe informacje\n\nBudujemy lokalny zespół AI Platform, który będzie odpowiadał za rozwój i wdrażanie rozwiązań opartych na sztucznej inteligencji dla całej organizacji. Poszukujemy osoby odpowiedzialnej za przygotowanie, organizację i jakość wiedzy wykorzystywanej przez agentów AI.\n\nBędziesz odpowiadać za budowę i rozwój warstwy danych i wiedzy platformy AI, obejmującej źródła informacji, wyszukiwanie semantyczne, modele RAG, ontologie oraz mapowanie wiedzy lokalnej do standardów grupowych. Twoja praca będzie miała bezpośredni wpływ na jakość odpowiedzi udzielanych przez agentów AI oraz skuteczność wyszukiwania informacji w organizacji.\n\nTo nie jest klasyczny Data Engineer od ETL-i, ale osoba odpowiadająca za „jakość wiedzy dla agentów AI”\n\nDlaczego warto dołączyć?\n\nTo rola na styku Data Engineering, Knowledge Management oraz sztucznej inteligencji, dająca realny wpływ na rozwój nowoczesnych rozwiązań AI dla całej organizacji. Dzięki Twojej pracy agenci AI będą korzystać z aktualnej, spójnej i wiarygodnej wiedzy biznesowej, wspierając tysiące użytkowników w codziennej pracy.\n\nLokalizacja: Warszawa\n\nSystem pracy: hybryda raz w tygodniu dla osob z Warszawy i okolic, spoza Warszawy raz na miesiąc\n\nOferowane wynagrodzenie\n\nWynagrodzenie: od 1040 do 1360 PLN netto/dzień, w zależności od posiadanego doświadczenia i kompetencji.\n\nSprawdzisz się w tej roli, jeżeli:\n\nDoświadczenie w obszarze Data Engineering, Information Management lub Data & AI.\n\nBardzo dobra znajomość Python oraz SQL.\n\nDoświadczenie w budowie pipeline'ów danych oraz procesów przygotowania i jakości danych.\n\nPraktyczna znajomość rozwiązań opartych na Retrieval Augmented Generation (RAG).\n\nDoświadczenie w pracy z: embeddings, bazami wektorowymi, wyszukiwaniem semantycznym, metadanymi, data lineage.\n\nUmiejętność modelowania informacji biznesowej i mapowania pojęć pomiędzy różnymi domenami biznesowymi.\n\nZnajomość zagadnień związanych z kontrolą dostępu do danych oraz przygotowaniem danych dla systemów AI.\n\nUmiejętność współpracy z ekspertami biznesowymi oraz właścicielami danych.\n\nAnalityczne podejście do oceny jakości danych i skuteczności wyszukiwania informacji.\n\nMile widziane:\n\nDoświadczenie z PostgreSQL, pgvector lub innymi bazami wektorowymi.\n\nZnajomość technologii Full-Text Search oraz Search Engines.\n\nPraktyczna znajomość RDF, OWL, SKOS oraz ontologii biznesowych.\n\nDoświadczenie w budowie grafów wiedzy (Knowledge Graphs).\n\nZnajomość platform Azure AI Search, Azure AI Foundry lub podobnych rozwiązań AI.\n\nDoświadczenie z dokumentacją i procesami w sektorze finansowym lub ubezpieczeniowym.\n\nKompetencje Data Science wspierające ocenę jakości wiedzy i odpowiedzi generowanych przez AI.\n\nZadania, które na Ciebie czekają:\n\nWspółpraca z właścicielami danych i ekspertami biznesowymi w celu identyfikacji, przygotowania i udostępniania źródeł wiedzy wykorzystywanych przez agentów AI.\n\nUzgadnianie klasyfikacji danych, uprawnień dostępowych, harmonogramów aktualizacji oraz odpowiedzialności za utrzymanie treści.\n\nProjektowanie i utrzymywanie procesów pozyskiwania, przygotowania i aktualizacji danych, obejmujących: ingestion dokumentów, ekstrakcję treści, chunking, generowanie metadanych, embeddings, indeksowanie i usuwanie nieaktualnych\n\nNasz proces rekrutacji\n\nRozmowa z naszym Rekruterem -> Rozmowa z naszym Business Managerem -> Spotkanie z Klientem\n\nW uzasadnionych przypadkach po rozmowie z Rekruterem wprowadzamy dodatkowy etap weryfikacji technicznej",
+  "expected": {
+    "title": ["AI Knowledge Engineer"],
+    "company": ["Company 02"],
+    "location": ["Warszawa"],
+    "workMode": ["Hybrid"],
+    "seniority": [null],
+    "salary": [
+      {
+        "min": 1040,
+        "max": 1360,
+        "currency": "PLN",
+        "period": "Day"
+      }
+    ],
+    "language": ["pl"],
+    "skills": [
+      "Python",
+      "SQL",
+      "RAG|Retrieval Augmented Generation",
+      "PostgreSQL",
+      "pgvector",
+      "Azure AI Search"
+    ]
+  }
+}

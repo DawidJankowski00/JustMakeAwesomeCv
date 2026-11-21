@@ -1,0 +1,16 @@
+{
+  "id": "11",
+  "portal": "justjoin.it",
+  "format": "page text",
+  "text": "Junior .NET Developer\n\nJob Overview\n\nWe are seeking a Junior .NET Developer to join our growing team. The ideal candidate is enthusiastic about learning, enjoys problem-solving, and has a strong foundation in software development using the .NET framework. You will work closely with senior developers, contribute to various projects, and gain hands-on experience with cutting-edge technologies.\n\nKey Responsibilities\n\nApplication Development: Assist in the design, development, testing, and deployment of applications using C# and the .NET framework.\n\nCode Maintenance: Debug, troubleshoot, and maintain existing applications to improve performance and usability.\n\nCollaboration: Work with cross-functional teams, including designers, testers, and project managers, to deliver high-quality solutions.\n\nLearning & Growth: Stay up-to-date with emerging technologies and best practices to enhance your development skills.\n\nDocumentation: Create and maintain technical documentation for applications and systems.\n\nSupport: Provide support for software-related issues and assist in resolving user-reported problems.\n\nRequirements\n\nTechnical Skills:\n\nBasic understanding of C#, ASP.NET, and the .NET framework.\n\nFamiliarity with HTML, CSS, and JavaScript for front-end development.\n\nKnowledge of SQL and relational database systems like SQL Server.\n\nExposure to version control systems, such as Git.\n\nExperience with Visual Studio or similar IDEs is preferred.\n\nProfessional Skills:\n\nStrong problem-solving skills and attention to detail.\n\nEagerness to learn and adapt to new tools and technologies.\n\nGood communication and collaboration abilities.\n\nAbility to follow instructions and deliver work on time.\n\nPreferred Qualifications:\n\nA degree in Computer Science, Software Engineering, or a related field.\n\nPrior internship or project experience in .NET development is a plus.\n\nWhat We Offer\n\nHands-on experience in real-world projects under the guidance of experienced developers.\n\nOpportunities for professional growth and learning through mentorship and training.\n\nCollaborative and supportive team environment.\n\nCompetitive salary and benefits package.",
+  "expected": {
+    "title": ["Junior .NET Developer"],
+    "company": [null],
+    "location": [null],
+    "workMode": ["Unknown"],
+    "seniority": ["Junior"],
+    "salary": [null],
+    "language": ["en"],
+    "skills": ["C#", "ASP.NET", "HTML", "CSS", "JavaScript", "SQL", "SQL Server", "Git"]
+  }
+}

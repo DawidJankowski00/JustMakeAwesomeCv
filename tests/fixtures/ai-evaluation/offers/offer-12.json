@@ -1,0 +1,16 @@
+{
+  "id": "12",
+  "portal": "justjoin.it",
+  "format": "page text",
+  "text": "Job description\nAt Company 12 we build tech teams for Fortune 500 companies and the hottest startups in the world. We run many different projects for which we are looking for experienced and talented candidates for clients from various industries.\n\nIf you join us, we will make sure that the offer is tailored to your needs. We want you to receive tasks that match your interests, meet your financial expectations and, above all, will allow you to develop in the professional field.\n\nCurrently, we are looking for Python developers to join our teams and work on the most advanced, innovative and diverse projects on the IT market.\n\nThe project you will join is from the finance/stock exchange industry. Our client creates a web portal to manage financial accounts and make financial investments. Our Agile teams strive to use the latest technologies that ensure an appropriate level of security.\n\nTech stack:\n\nPython, bash, Jenkins, Linux\n\nResponsibilities:\n\nWorking on ambitious projects using the best technologies and standards;\n\nGenerating and maintaining your code in accordance with the coding standard and best practices\n\nDesigning technical solutions for new functionalities and maintaining the existing ones;\n\nInvestigating, debugging, and delivering fixes for critical production incidents;\n\nResearching on the latest technologies to meet future business needs\n\nRequirements:\n\nAt least 1 year of professional experience\n\nLinux system experience\n\nPython programing skills\n\nKnowledge of scripting languages like: bash, python\n\nExperience with tools: Jenkins, Spinnaker, Docker and Kubernetes\n\nWillingness to learn new tools and technology\n\nGood written and spoken English skills\n\nNice to have:\n\nCommercial experience with Linux virtualization systems (KVM, QEMU, etc)\n\nExperience in continuous integration and continuous delivery systems\n\nWe offer:\n\nPrivate healthcare\n\nSport card\n\nForeign languages classes\n\nLife insurance\n\nCafeteria system\n\nTech stack\nPython\njunior\nBash\njunior\nJenkins\njunior\nLinux\njunior",
+  "expected": {
+    "title": ["Python Developer"],
+    "company": ["Company 12"],
+    "location": [null],
+    "workMode": ["Unknown"],
+    "seniority": ["Junior", null],
+    "salary": [null],
+    "language": ["en"],
+    "skills": ["Python", "Bash", "Jenkins", "Linux", "Docker", "Kubernetes", "Spinnaker"]
+  }
+}

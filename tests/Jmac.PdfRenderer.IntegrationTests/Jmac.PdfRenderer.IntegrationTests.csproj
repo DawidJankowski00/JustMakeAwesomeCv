@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="WireMock.Net" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\backend\Jmac.PdfRenderer\Jmac.PdfRenderer.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\fixtures\cvmaker\*.json" LinkBase="fixtures\cvmaker" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

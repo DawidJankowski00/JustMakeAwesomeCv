@@ -1,0 +1,23 @@
+{
+  "id": "03",
+  "portal": "justjoin.it",
+  "format": "summary",
+  "text": "Firma: Company 03 (software house od 2012, branża turystyczna i e-commerce)\nStanowisko: .NET Developer\nLokalizacja: Opole (także Wrocław, Warszawa, Gdańsk, Poznań)\nTryb: hybrydowy lub 100% zdalny\nUmowa: B2B lub umowa o pracę na czas nieokreślony, pełny etat\nWidełki: nie podano\nPoziom: Mid\nWażna do: 05.11.2026\nRekrutacja: online, 2 etapy\n\nWymagania:\n- bardzo dobra znajomość .NET\n- ASP.NET Core Web API lub Minimal API\n- MS SQL Server w praktyce\n- Entity Framework Core\n- integracje z zewnętrznymi API (REST, SOAP)\nMile widziane: OpenAPI/Swagger, CQS i MediatR, OAuth i OpenID Connect, Dapper/NHibernate,\nzłożona architektura lub systemy rezerwacyjne\n\nObowiązki: backend na nowym .NET i ASP.NET Core, integracje REST/SOAP, MS SQL + EF Core,\nwspółpraca z zespołem frontendu (React).\nOferują: testy i code review, szkolenia i konferencje, dofinansowane wyjazdy wakacyjne.",
+  "expected": {
+    "title": [".NET Developer"],
+    "company": ["Company 03"],
+    "location": ["Opole"],
+    "workMode": ["Hybrid", "Remote"],
+    "seniority": ["Mid"],
+    "salary": [null],
+    "language": ["pl"],
+    "skills": [
+      ".NET",
+      "ASP.NET Core",
+      "SQL Server|MS SQL",
+      "Entity Framework Core|EF Core|Entity Framework",
+      "REST",
+      "SOAP"
+    ]
+  }
+}

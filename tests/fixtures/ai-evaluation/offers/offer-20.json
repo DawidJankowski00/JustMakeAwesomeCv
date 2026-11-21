@@ -1,0 +1,23 @@
+{
+  "id": "20",
+  "portal": "justjoin.it",
+  "format": "summary",
+  "text": "Firma: Company 20 (Gdańsk; od ok. 20 lat, własny SaaS dla branży transportowej)\nStanowisko: Programista / Programistka Backend (Python) - Mid\nLokalizacja: Gdańsk\nTryb: hybrydowy lub stacjonarny w Gdańsku (zdalnie tylko na okres próbny)\nUmowa: pełny etat, forma umowy do wyboru po okresie próbnym\nWidełki: 9 000 - 16 000 PLN brutto/mies.\nWażna do: wg strony zostało 11 dni (ok. 30.10.2026)\n\nWymagania (Python, Django, SQL, Git - zaawansowany):\n- kilkuletnie doświadczenie w backendzie w Pythonie\n- dobra znajomość Django: ORM, modele, widoki, migracje\n- SQL, pisanie i optymalizacja zapytań w PostgreSQL\n- jakość, czytelność i utrzymanie kodu; umiejętność wyjaśniania rozwiązań\n- Git na co dzień, samodzielność, angielski B1 (dokumentacja), polski C1\nMile widziane: systemy o większej skali, myślenie produktowe i MVP\n\nObowiązki: rozwój backendu Python/Django, współodpowiedzialność za architekturę i jakość,\nmodelowanie i optymalizacja PostgreSQL, code review (dawanie i przyjmowanie), testy automatyczne,\nwspółpraca z działem wdrożeń i wsparcia.",
+  "expected": {
+    "title": ["Backend (Python)", "Backend Python", "Python Backend", "Programista Backend"],
+    "company": ["Company 20"],
+    "location": ["Gdańsk"],
+    "workMode": ["Hybrid", "OnSite"],
+    "seniority": ["Mid"],
+    "salary": [
+      {
+        "min": 9000,
+        "max": 16000,
+        "currency": "PLN",
+        "period": "Month"
+      }
+    ],
+    "language": ["pl"],
+    "skills": ["Python", "Django", "SQL", "PostgreSQL", "Git"]
+  }
+}

@@ -16,7 +16,7 @@ A platform for software developers looking for a job: a CV generator (successor 
 
 ## Status
 
-Early development: API with the core data model; the guest-mode CV editor (41 templates, live A4 preview, PDF via print, JSON import/export, works offline); signed-in CVs in the cloud (version history, main PL/EN CVs, moving guest CVs to the account); job offers (table, Kanban board, duplicate detection, stages and timeline, files stored in Blob Storage) and recruitment statistics; the profile library (skills from the technology catalogue, positions with separate bullets, projects with their elements, certificates, education, languages, import from a CVMaker file); AI that fills in a new offer from its pasted text (Gemini API free tier, with per-model and per-user daily limits and a result cache); CV tailoring to an offer: AI chooses facts from the profile library (checked on the server), the offer page shows the match score, warnings and the changes against the base CV section by section, and the chosen versions are saved as a new CV; the browser extension that saves offers from JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn.
+Early development: API with the core data model; the guest-mode CV editor (41 templates, live A4 preview, PDF via print, JSON import/export, works offline); signed-in CVs in the cloud (version history, main PL/EN CVs, moving guest CVs to the account); job offers (table, Kanban board, duplicate detection, stages and timeline, files stored in Blob Storage) and recruitment statistics; the profile library (skills from the technology catalogue, positions with separate bullets, projects with their elements, certificates, education, languages, import from a CVMaker file); AI that fills in a new offer from its pasted text (Gemini API free tier, with per-model and per-user daily limits and a result cache); CV tailoring to an offer: AI chooses facts from the profile library (checked on the server), the offer page shows the match score, warnings and the changes against the base CV section by section, and the chosen versions are saved as a new CV; an AI evaluation set of real job offers (anonymized) that every prompt or model change is measured against; server-side PDFs of CV versions (headless Chromium with the same templates as the preview); the browser extension that saves offers from JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn.
 
 ## Development
 
@@ -27,12 +27,13 @@ pnpm install
 dotnet run --project src/backend/Jmac.AppHost
 ```
 
-The Aspire AppHost starts SQL Server 2025, Azurite, the API and the web app, and opens the Aspire dashboard. Locally the API runs in the Development environment, where the web app offers a **development sign-in** (any e-mail address, no identity provider needed); deployed builds sign in through Microsoft Entra External ID.
+The Aspire AppHost starts SQL Server 2025, Azurite, the API, the PDF renderer and the web app, and opens the Aspire dashboard. The PDF renderer prints with the built web app: run `pnpm turbo run build --filter @jmac/web` once (and after changing templates) and install its browser with `dotnet src/backend/Jmac.PdfRenderer/bin/Debug/net10.0/Jmac.PdfRenderer.dll --install-browser` after the first build. Locally the API runs in the Development environment, where the web app offers a **development sign-in** (any e-mail address, no identity provider needed); deployed builds sign in through Microsoft Entra External ID.
 
 | Task | Command |
 |---|---|
 | .NET build | `dotnet build JustMakeAwsomeCv.slnx` |
-| .NET tests (integration tests need Docker) | `dotnet test --solution JustMakeAwsomeCv.slnx` |
+| .NET tests (integration tests need Docker; the PDF renderer tests need the built web app and the renderer's browser, see above) | `dotnet test --solution JustMakeAwsomeCv.slnx` |
+| AI evaluation set against the real Gemini API (a free-tier key; about 90 requests) | `JMAC_EVALUATION_GEMINI_API_KEY=<key> dotnet test --project tests/Jmac.Api.IntegrationTests -- --filter-class Jmac.Api.IntegrationTests.AiEvaluationLiveTests` |
 | .NET formatting | `dotnet format JustMakeAwsomeCv.slnx` |
 | Web typecheck, lint, tests, build | `pnpm turbo run typecheck lint test build` |
 | Browser tests: editor E2E, accessibility, visual regression (uses the installed Chrome) | `pnpm --filter @jmac/web test:e2e` |
@@ -53,6 +54,8 @@ dotnet user-secrets --project src/backend/Jmac.Api set "Ai:Extraction:Provider" 
 
 Providers, models and their free-tier limits live only in the `Ai` configuration section (`appsettings.json`); `Ai:Enabled` switches every AI feature off at once.
 
+**Evaluation set.** `tests/fixtures/ai-evaluation` holds real job offers (employer names, addresses, links and contacts removed or replaced) with the expected extraction. A run reads every offer through the API with the configured models, saves it and tailors the sample profile to it, then scores the result: at least 95% correct extraction fields, the key skills found, skills that the offer really names, and no technology outside the profile in a tailored CV. The **AI evaluation** workflow runs it nightly, on changes to prompts, AI code or configuration (the report is posted to the pull request), and on demand; it needs the `GEMINI_EVALUATION_API_KEY` secret, a free-tier key of a separate AI Studio project. A provider or model switch must pass it first.
+
 ## Repository layout
 
 | Path | Contents |
@@ -63,8 +66,8 @@ Providers, models and their free-tier limits live only in the `Ai` configuration
 | `packages/api-client` | Typed API client generated from the API's OpenAPI document |
 | `packages/offer-url` | Job offer URL normalization (portal, posting ID, canonical URL), the same rules as the API |
 | `packages/job-adapters` | Reads the offer open on OLX, JustJoinIT, theprotocol.it, praca.pl and LinkedIn (for the browser extension) |
-| `src/backend` | API (`Jmac.Api`), shared kernel, infrastructure, Aspire service defaults and AppHost |
-| `tests` | Unit, architecture and integration tests (xUnit v3, Testcontainers) |
+| `src/backend` | API (`Jmac.Api`), PDF renderer (`Jmac.PdfRenderer`: headless Chromium printing `render.html` of the web app), shared kernel, infrastructure, Aspire service defaults and AppHost |
+| `tests` | Unit, architecture and integration tests (xUnit v3, Testcontainers); `tests/fixtures` holds the CVMaker sample, URL cases and the AI evaluation set |
 | `infra` | Bicep templates for Azure |
 | `docs/setup` | One-time setup guides |
 

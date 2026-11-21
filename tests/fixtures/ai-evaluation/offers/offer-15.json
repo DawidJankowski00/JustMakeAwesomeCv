@@ -1,0 +1,16 @@
+{
+  "id": "15",
+  "portal": "theprotocol.it",
+  "format": "summary",
+  "text": "Firma: Company 15 (software house, Kraków); projekt dla klienta z branży medycznej (klinika)\nStanowisko: C#/.NET Developer\nLokalizacja: Kraków (praca u klienta / w biurze, opcja pracy zdalnej)\nUmowa: nie podano w przekazanym opisie\nWidełki: nie podano w przekazanym opisie\nPoziom: nie podano w przekazanym opisie\n\nProjekt: oprogramowanie wspierające operacje medyczne i procesy kliniczne: backend API, integracje,\nserwisy przetwarzania danych, aplikacje z AI. Obecnie głównie Python (FastAPI, Pydantic, PyTorch,\nbiblioteki do obrazowania medycznego). Zespół przejmuje dodatkowe aplikacje w C#/.NET:\nutrzymanie, modernizacja, nowe funkcje i integracja z platformą Python + AWS.\n\nObowiązki:\n- przejęcie istniejących aplikacji C#/.NET, nowe serwisy backendowe, API i integracje\n- utrzymanie i modernizacja aplikacji z zachowaniem zgodności z obecnymi procesami\n- integracja serwisów C# z platformą Python, FastAPI, SQL Server i AWS\n- konteneryzowane, event-driven serwisy (Docker, AWS)\n- diagnozowanie problemów produkcyjnych (debugging, monitoring, analiza logów)\n- testy automatyczne, poprawa niezawodności, bezpieczeństwa i wydajności\n- code review, dyskusje architektoniczne\n- współpraca z zespołem i interesariuszami (przekładanie wymagań na kod)\n- GitHub, GitHub Actions, infrastructure-as-code, CI/CD\n\nStack: C#, .NET, Python, FastAPI, Pydantic, PyTorch, Microsoft SQL Server, Git, GitHub,\nGitHub Actions, Docker, Linux, AWS (Lambda, ECS, SageMaker, API Gateway, S3, SQS, EventBridge,\nDynamoDB, CloudWatch), AWS SAM, CloudFormation.\nMile widziane: doświadczenie w healthcare lub innej branży regulowanej, obrazowanie medyczne.\n\nZespół: 4 osoby z Company 15 (2 developerów, 1 SRE, 1 QA) + 2 po stronie klienta (PM + architekt).\nSpotkania: daily, sprint planning co 2 tygodnie, refinement co tydzień, cotygodniowe spotkanie\nz interesariuszami z kliniki. Komunikacja: e-mail i Webex. Scrum.\nGodziny pracy: zwykle 9:30–17:30 CET.\n\nBenefity: sprzęt, elastyczne godziny, praca zdalna, prywatna opieka medyczna, Multisport,\nlekcje angielskiego z native speakerem, budżet szkoleniowy, lunche z krakowskich restauracji\n(lub zwrot budżetu), owoce/przekąski/napoje, brak dress code'u, strefa chillout (PS4, Switch 2),\neventy integracyjne, parking (też rowerowy), program poleceń.",
+  "expected": {
+    "title": ["C#/.NET Developer", "C# .NET Developer"],
+    "company": ["Company 15"],
+    "location": ["Kraków"],
+    "workMode": ["Hybrid", "OnSite"],
+    "seniority": [null],
+    "salary": [null],
+    "language": ["pl"],
+    "skills": ["C#", ".NET", "Python", "FastAPI", "SQL Server", "Docker", "AWS", "GitHub Actions"]
+  }
+}

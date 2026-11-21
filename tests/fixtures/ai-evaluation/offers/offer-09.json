@@ -1,0 +1,23 @@
+{
+  "id": "09",
+  "portal": "justjoin.it",
+  "format": "summary",
+  "text": "Firma: Company 09 (nordycki partner IT i transformacji chmurowej)\nStanowisko: Dynamics 365 Developer (Dynamics 365 & Power Platform Developer)\nLokalizacja: Gdańsk\nTryb: hybrydowy, 1 dzień w biurze, 4 dni zdalnie\nUmowa i widełki: UoP 11 000 - 20 000 PLN brutto/mies.; B2B 78-143 PLN netto/h (13 200 - 24 000 PLN netto/mies.)\nPoziom: Mid\nWażna do: 22.10.2026\nJęzyk oferty: angielski (wymagany B2/C1)\n\nWymagania:\n- 3-4+ lata doświadczenia w tworzeniu oprogramowania\n- Microsoft Dynamics 365 CE/CRM i Dataverse w praktyce\n- C#/.NET i pluginy Dynamics 365\n- bezpieczeństwo Dataverse, Solutions i ALM\n- Power Apps i Power Automate\n- integracje i REST API (mile widziane usługi Azure)\nMile widziane: JavaScript/TypeScript, Azure Functions, Logic Apps, Azure DevOps/GitHub i CI/CD, narzędzia AI\n\nObowiązki: rozwój i dostosowywanie Dynamics 365 CRM (Dataverse, pluginy, API, workflow, bezpieczeństwo),\nrozwiązania Power Platform i Power Automate, integracje z systemami zewnętrznymi,\nwspółpraca z Product Ownerem i działem sprzedaży w krajach nordyckich.\nOferują: Copilot i Claude, elastyczne godziny, budżet szkoleniowy 3000 PLN/rok + Pluralsight,\npakiet sportowy, opieka medyczna, ubezpieczenie na życie, parking.",
+  "expected": {
+    "title": ["Dynamics 365 Developer"],
+    "company": ["Company 09"],
+    "location": ["Gdańsk"],
+    "workMode": ["Hybrid"],
+    "seniority": ["Mid"],
+    "salary": [
+      {
+        "min": 11000,
+        "max": 20000,
+        "currency": "PLN",
+        "period": "Month"
+      }
+    ],
+    "language": ["pl", "en"],
+    "skills": ["Dynamics 365", "Dataverse", "C#", ".NET", "Power Apps", "Power Automate", "REST"]
+  }
+}

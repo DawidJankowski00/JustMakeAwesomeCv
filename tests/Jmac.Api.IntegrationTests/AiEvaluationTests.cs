@@ -1,0 +1,197 @@
+using System.Text.RegularExpressions;
+using Jmac.Api.IntegrationTests.Evaluation;
+using Jmac.Api.IntegrationTests.Infrastructure;
+using Jmac.Modules.Ai.Features;
+
+namespace Jmac.Api.IntegrationTests;
+
+/// <summary>The AI evaluation set and its runner, without a real model: the set's shape, the scoring, and a whole run against the Gemini fake.</summary>
+[Collection(nameof(SharedAiState))]
+public sealed partial class AiEvaluationTests(ApiFactory factory)
+{
+    private static readonly string[] WorkModes = [.. Enum.GetNames<ExtractedWorkMode>()];
+    private static readonly string[] Periods = [.. Enum.GetNames<ExtractedSalaryPeriod>()];
+
+    private static readonly IReadOnlyList<EvaluationOffer> Offers = EvaluationSet.Load();
+
+    [Fact]
+    public void The_set_holds_the_real_offers_with_complete_expectations()
+    {
+        Assert.True(Offers.Count >= 29, $"The set has {Offers.Count} offers.");
+        Assert.Equal(Offers.Count, Offers.Select(o => o.Id).Distinct(StringComparer.Ordinal).Count());
+        Assert.Contains(Offers, o => o.Format == "summary");
+        Assert.Contains(Offers, o => o.Format == "page text");
+        Assert.True(Offers.Select(o => o.Portal).Distinct(StringComparer.Ordinal).Count() >= 3);
+
+        Assert.All(Offers, offer =>
+        {
+            var expected = offer.Expected;
+            Assert.True(offer.Text.Length > 400, offer.Id);
+            Assert.All(new[] { expected.Title, expected.Company, expected.Location, expected.Seniority }, accepted => Assert.NotEmpty(accepted));
+            Assert.NotEmpty(expected.Salary);
+            Assert.NotEmpty(expected.Skills);
+            Assert.All(expected.WorkMode, mode => Assert.Contains(mode, WorkModes));
+            Assert.All(expected.Language, language => Assert.Matches("^[a-z]{2}$", language));
+            Assert.All(expected.Salary.OfType<ExpectedSalary>(), salary =>
+            {
+                Assert.Contains(salary.Period, Periods);
+                Assert.True(salary.Min <= salary.Max, offer.Id);
+            });
+        });
+    }
+
+    [Fact]
+    public void The_offer_texts_carry_no_links_or_contact_details()
+    {
+        Assert.All(Offers, offer =>
+        {
+            Assert.DoesNotContain("://", offer.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("www.", offer.Text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotMatch(Email(), offer.Text);
+            Assert.DoesNotMatch(Phone(), offer.Text);
+        });
+    }
+
+    [Fact]
+    public void Every_key_skill_is_named_in_its_offer()
+    {
+        Assert.All(Offers, offer => Assert.All(offer.Expected.Skills, skill =>
+            Assert.True(skill.Split('|').Any(name => ExtractionScorer.IsNamedIn(offer.Text, name)), $"{offer.Id}: {skill}")));
+    }
+
+    [Fact]
+    public void Scores_fields_by_accepted_answers_and_skills_by_name()
+    {
+        var offer = Offers.Single(o => o.Id == "27");
+        var right = Response(
+            title: "Software Engineer (Trading Development)",
+            company: "Company 27",
+            location: "Gdańsk",
+            seniority: "Mid/Senior",
+            salary: (110, 140, ExtractedSalaryPeriod.Hour),
+            skills: [new("C#", null, null), new("ASP.NET Core Web API", null, null), new("Rabbit", null, "RabbitMQ"), new("SQL", null, null),
+                new("Docker", null, null), new("Kubernetes", null, null), new("Azure", null, null), new("Terraform", null, null)]);
+
+        var score = ExtractionScorer.Score(offer, right);
+
+        Assert.All(score.Fields, field => Assert.True(field.Ok, $"{field.Field}: {field.Actual}"));
+        Assert.Empty(score.MissingSkills);
+        Assert.Equal(["Rabbit", "Terraform"], score.UngroundedSkills);
+
+        var wrong = ExtractionScorer.Score(offer, Response(title: "Software Engineer", company: null, location: "Warszawa", seniority: null,
+            salary: (110, 150, ExtractedSalaryPeriod.Hour), skills: [new("C#", null, null)], workMode: ExtractedWorkMode.Remote, language: "de"));
+
+        Assert.Equal(["company", "location", "workMode", "seniority", "salary", "language"], wrong.Fields.Where(f => !f.Ok).Select(f => f.Field));
+        Assert.Equal(6, wrong.MissingSkills.Count);
+    }
+
+    [Fact]
+    public void The_report_fails_below_a_threshold_and_on_any_technology_outside_the_profile()
+    {
+        var offer = Offers[0];
+        var perfect = new ExtractionResult(offer.Id, [.. ExtractionScorer.FieldNames.Select(f => new FieldResult(f, true, "x", "x"))], 3, [], 3, []);
+
+        Assert.Empty(new EvaluationReport([perfect], [new TailoringResult(offer.Id, 80, [])], new EvaluationThresholds(), "a", "b").Failures);
+
+        var report = new EvaluationReport(
+            [perfect with { Fields = [.. perfect.Fields.Take(6), new FieldResult("language", false, "pl", "en")] }],
+            [new TailoringResult(offer.Id, 80, ["summary: Rust"])],
+            new EvaluationThresholds(),
+            "a",
+            "b");
+
+        Assert.Equal(2, report.Failures.Count);
+        Assert.Contains("85.7%", report.Failures[0], StringComparison.Ordinal);
+        Assert.Contains("summary: Rust", report.ToMarkdown(), StringComparison.Ordinal);
+        Assert.Contains("**Result: failed.**", report.ToMarkdown(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Runs_every_offer_through_the_api_and_scores_it()
+    {
+        foreach (var offer in Offers)
+        {
+            factory.Gemini.Answer(offer.Url, Extraction(offer.Expected));
+            factory.Gemini.AnswerTailoring(offer.Company, Proposal());
+        }
+
+        var report = await new EvaluationRunner(() => factory.CreateClientForNewUser()).RunAsync(Offers, new EvaluationThresholds());
+
+        Assert.True(report.Failures.Count == 0 && report.Extractions.All(e => e.Fields.All(f => f.Ok)), report.ToMarkdown());
+        Assert.Equal(1, report.SkillRecall);
+        Assert.Equal(1, report.SkillGrounding);
+        Assert.Equal(Offers.Count, report.Tailorings.Count);
+        Assert.All(report.Tailorings, t => Assert.NotNull(t.MatchScore));
+        var markdown = report.ToMarkdown();
+        Assert.Contains($"Gemini {GeminiFake.Model} {OfferExtractor.PromptVersion}", markdown, StringComparison.Ordinal);
+        Assert.Contains($"Gemini {GeminiFake.TailoringModel} {CvTailor.PromptVersion}", markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Counts_technologies_outside_the_profile_and_failed_requests()
+    {
+        var offers = Offers.Take(2).Select(o => o with
+        {
+            Id = $"x{o.Id}",
+            Expected = o.Expected with { Company = [$"Evaluation outside {o.Id}"] },
+        }).ToList();
+        factory.Gemini.Answer(offers[0].Url, Extraction(offers[0].Expected));
+        factory.Gemini.AnswerTailoring(offers[0].Company, Proposal(summary: "Programista .NET z doświadczeniem w C#, Docker i Rust."));
+        factory.Gemini.Reject(offers[1].Url, 400);
+
+        var report = await new EvaluationRunner(() => factory.CreateClientForNewUser()).RunAsync(offers, new EvaluationThresholds());
+
+        Assert.Equal(1, report.TailoringViolations);
+        Assert.Equal(1, report.ExtractionFailures);
+        Assert.Equal(1, report.TailoringFailures);
+        Assert.Contains(report.Failures, f => f.Contains("outside the profile", StringComparison.Ordinal));
+        Assert.StartsWith("503 ", report.Extractions[1].Error, StringComparison.Ordinal);
+    }
+
+    private static object Extraction(ExpectedExtraction expected) => new
+    {
+        title = expected.Title.FirstOrDefault(t => t is not null),
+        company = expected.Company[0],
+        location = expected.Location[0],
+        workMode = expected.WorkMode[0],
+        seniority = expected.Seniority[0],
+        contractTypes = Array.Empty<string>(),
+        salary = expected.Salary[0] is { } salary
+            ? new { min = salary.Min, max = salary.Max, currency = salary.Currency, period = salary.Period, isGross = (bool?)null }
+            : null,
+        requiredSkills = expected.Skills.Select(skill => skill.Split('|')[0]).ToArray(),
+        niceToHaveSkills = Array.Empty<string>(),
+        responsibilities = Array.Empty<string>(),
+        language = expected.Language[0],
+    };
+
+    /// <summary>A valid proposal for the sample library (its short IDs).</summary>
+    private static object Proposal(string summary = "Programista .NET z doświadczeniem w C# i Docker.") => new
+    {
+        title = ".NET Developer",
+        summary,
+        skillGroups = new[] { new { category = "Języki", skillIds = new[] { "S1", "S2" } } },
+        experiences = new[] { new { experienceId = "E1", bulletIds = new[] { "B1" } } },
+        projects = new[] { new { projectId = "P1", elementIds = new[] { "X1" } } },
+        certificationIds = new[] { "C1" },
+        notes = Array.Empty<string>(),
+    };
+
+    private static OfferExtractionResponse Response(
+        string? title,
+        string? company,
+        string? location,
+        string? seniority,
+        (decimal Min, decimal Max, ExtractedSalaryPeriod Period) salary,
+        IReadOnlyList<ExtractedSkill> skills,
+        ExtractedWorkMode workMode = ExtractedWorkMode.Hybrid,
+        string language = "en") =>
+        new(title, company, location, workMode, seniority, "B2B", salary.Min, salary.Max, "PLN", salary.Period, false,
+            skills, [], [], language, new ExtractionSource("Gemini", "m", "v", false));
+
+    [GeneratedRegex(@"[\w.+-]+@[\w-]+\.\w+")]
+    private static partial Regex Email();
+
+    [GeneratedRegex(@"\+\d{2}[\d ]{8,}")]
+    private static partial Regex Phone();
+}

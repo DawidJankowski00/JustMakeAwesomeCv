@@ -1,0 +1,16 @@
+{
+  "id": "04",
+  "portal": "company site",
+  "format": "summary",
+  "text": "Firma: nieznana (oferta Działu IT, Bytów, pomorskie)\nStanowisko: Specjalista ds. systemów ERP / systemu IFS\nLokalizacja: Bytów, pomorskie\nUmowa: umowa o pracę, 40 godz./tydzień, start od zaraz\nWidełki: nie podano (\"konkurencyjne wynagrodzenie\")\n\nObowiązki:\n- utrzymanie i rozwój systemu ERP (IFS 9)\n- monitorowanie logów i alarmów\n- raporty oparte o SQL, Crystal Reports\n- dokumentacja i instrukcje\n- integracja ERP z innymi systemami w firmie\n\nWymagania: tworzenie dokumentacji; organizacja pracy, samodzielność; PL/SQL\nMile widziane: kopie zapasowe; podstawy monitoringu sieci i Windows Server; ABS Reports;\npodstawy dziedzin HR, finanse, produkcja, magazyny",
+  "expected": {
+    "title": ["Specjalista ds. systemów ERP"],
+    "company": [null],
+    "location": ["Bytów"],
+    "workMode": ["Unknown", "OnSite"],
+    "seniority": [null],
+    "salary": [null],
+    "language": ["pl"],
+    "skills": ["PL/SQL", "IFS", "SQL", "Crystal Reports"]
+  }
+}

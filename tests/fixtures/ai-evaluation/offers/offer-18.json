@@ -1,0 +1,16 @@
+{
+  "id": "18",
+  "portal": "justjoin.it",
+  "format": "page text",
+  "text": "Description\nWe are looking for a Junior Application Security Engineer.\n\nAbout Company 18\n\nWe’re Company 18. We think big and create cutting-edge digital solutions with a global reach. And with 25 years of experience, 2,700+ professional experts, and half a billion people worldwide impacted by our work, we believe we’ve got the numbers to back up that statement.\n\nOur global teams have played a significant role in many Fortune 500 companies’ projects and systems and have been the driving force of digital transformation for governments, healthcare institutions, and leading enterprises worldwide. We combine best-in-class strategic consulting with software engineering, data, and design practices to bring our visions to life.\n\nResponsibilities\nFixes well-scoped issues such as security headers, cookie flags, configuration and straightforward dependency upgrades\nRetests fixes and records the evidence\nHelps triage new findings\nGets to know the estate quickly with AI assistants\nQualifications\n1-2 years of professional development, or a strong graduate or bootcamp record\nCodes in at least one of Java, C#, TypeScript, Ruby or PHP\nSome evidence of an interest in security\nHelpful, or can be learned:\n\nCTFs, bug bounty, OWASP Juice Shop, home labs or similar\nComfortable with AI coding assistants\nSecurity+, eJPT or a similar entry-level certification\nOpen-source contributions\nIn your resume please allow our company to use your personal data.",
+  "expected": {
+    "title": ["Junior Application Security Engineer"],
+    "company": ["Company 18"],
+    "location": [null],
+    "workMode": ["Unknown"],
+    "seniority": ["Junior"],
+    "salary": [null],
+    "language": ["en"],
+    "skills": ["Java", "C#", "TypeScript"]
+  }
+}

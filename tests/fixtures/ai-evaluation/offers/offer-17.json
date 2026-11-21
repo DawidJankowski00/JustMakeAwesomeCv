@@ -1,0 +1,23 @@
+{
+  "id": "17",
+  "portal": "justjoin.it",
+  "format": "summary",
+  "text": "Firma: Company 17 (agencja rekrutacyjna); klient końcowy: stabilna firma z Niemiec (nazwa nieujawniona), buduje nowy zespół w Polsce\nStanowisko: Junior .NET Engineer\nLokalizacja: Gdańsk (także Lublin, Warszawa, Kraków, Poznań)\nTryb: 100% zdalnie (opcjonalnie biuro w Lublinie)\nUmowa i widełki: UoP 9 000 - 12 500 PLN brutto/mies.; B2B 65-85 PLN/h (10 920 - 14 280 PLN netto/mies.)\nPoziom: Junior\nWażna do: 01.11.2026\nStart: ASAP lub po 1-miesięcznym okresie wypowiedzenia\n\nWymagania:\n- ok. 1-2 lata komercyjnego doświadczenia w tworzeniu oprogramowania\n- praktyczna znajomość C# i .NET\n- swobodna praca w Visual Studio lub VS Code\n- otwartość na Scrum/Agile, dobra komunikacja\n- ciekawość i odpowiedzialne korzystanie z narzędzi AI\nMile widziane: wykształcenie informatyczne\n\nObowiązki: nowe moduły z pomocą mentora, jakość kodu i testy (także z narzędziami AI),\nGit (branching, merge, pull requesty), po wdrożeniu poprawki i drobne błędy, poznawanie branży ubezpieczeniowej.\nProjekt: systemy zarządzania dokumentacją dla sektora ubezpieczeniowego, z asystentami AI (Claude, GitHub Copilot).",
+  "expected": {
+    "title": ["Junior .NET Engineer"],
+    "company": ["Company 17", null],
+    "location": ["Gdańsk", "Lublin", "Remote"],
+    "workMode": ["Remote"],
+    "seniority": ["Junior"],
+    "salary": [
+      {
+        "min": 9000,
+        "max": 12500,
+        "currency": "PLN",
+        "period": "Month"
+      }
+    ],
+    "language": ["pl"],
+    "skills": ["C#", ".NET", "Visual Studio|VS Code", "Git", "Scrum"]
+  }
+}

@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Testcontainers.Azurite;
 using Testcontainers.MsSql;
+using WireMock.Server;
 
 namespace Jmac.Api.IntegrationTests.Infrastructure;
 
@@ -28,9 +29,25 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     private MsSqlContainer _sql = CreateSql();
     private readonly AzuriteContainer _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:latest").Build();
+    private readonly string? _liveGeminiKey;
+
+    /// <summary>The API with the Gemini fake (every test in this project).</summary>
+    public ApiFactory()
+    {
+    }
+
+    /// <summary>
+    /// The API against the real Gemini API with this key, the configured models and their free-tier limits
+    /// (the AI evaluation run). Requests wait for a free per-minute slot instead of answering "busy".
+    /// </summary>
+    /// <remarks>Internal: xUnit needs a fixture to have one public constructor.</remarks>
+    internal ApiFactory(string liveGeminiKey) => _liveGeminiKey = liveGeminiKey;
 
     /// <summary>The Gemini API as the API's real Google client sees it in tests.</summary>
     public GeminiFake Gemini { get; } = new();
+
+    /// <summary>The PDF renderer service (its own tests run it with real Chromium).</summary>
+    public WireMockServer PdfRenderer { get; } = WireMockServer.Start();
 
     /// <summary>Connection as the database owner (migrations, test assertions that bypass RLS).</summary>
     public string AdminConnectionString { get; private set; } = string.Empty;
@@ -59,6 +76,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await _sql.DisposeAsync();
         await _azurite.DisposeAsync();
         Gemini.Dispose();
+        PdfRenderer.Dispose();
     }
 
     private static MsSqlContainer CreateSql() => new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest").Build();
@@ -108,8 +126,36 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Auth:Audience", TestTokens.Audience);
         builder.UseSetting("ConnectionStrings:blobs", _azurite.GetConnectionString());
         builder.UseSetting("Storage:EnsureContainer", "true");
+        builder.UseSetting("PdfRenderer:BaseUrl", PdfRenderer.Url);
+        builder.UseSetting("PdfRenderer:TimeoutSeconds", "10");
 
-        // AI: the real Gemini provider against the local fake, with limits the tests do not reach by chance.
+        if (_liveGeminiKey is not null)
+        {
+            builder.UseSetting("Ai:Gemini:ApiKey", _liveGeminiKey);
+            builder.UseSetting("Ai:Extraction:Provider", "Gemini");
+            builder.UseSetting("Ai:Tailoring:Provider", "Gemini");
+            builder.UseSetting("Ai:Extraction:MaxWaitSeconds", "90");
+            builder.UseSetting("Ai:Tailoring:MaxWaitSeconds", "90");
+        }
+        else
+        {
+            UseGeminiFake(builder);
+        }
+
+        builder.ConfigureServices(services =>
+            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+            {
+                options.Authority = null;
+                options.Configuration = new OpenIdConnectConfiguration { Issuer = TestTokens.Issuer };
+                options.TokenValidationParameters.IssuerSigningKey = TestTokens.SigningKey;
+                options.TokenValidationParameters.ValidIssuer = TestTokens.Issuer;
+                options.TokenValidationParameters.ValidAudience = TestTokens.Audience;
+            }));
+    }
+
+    /// <summary>AI: the real Gemini provider against the local fake, with limits the tests do not reach by chance.</summary>
+    private void UseGeminiFake(IWebHostBuilder builder)
+    {
         builder.UseSetting("Ai:Gemini:ApiKey", GeminiFake.ApiKey);
         builder.UseSetting("Ai:Gemini:BaseUrl", Gemini.Url);
         builder.UseSetting("Ai:Extraction:Provider", "Gemini");
@@ -124,16 +170,6 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Ai:Tailoring:TokensPerMinute", "100000000");
         builder.UseSetting("Ai:Tailoring:RequestsPerDay", "100000");
         builder.UseSetting("Ai:Tailoring:MaxWaitSeconds", "10");
-
-        builder.ConfigureServices(services =>
-            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-            {
-                options.Authority = null;
-                options.Configuration = new OpenIdConnectConfiguration { Issuer = TestTokens.Issuer };
-                options.TokenValidationParameters.IssuerSigningKey = TestTokens.SigningKey;
-                options.TokenValidationParameters.ValidIssuer = TestTokens.Issuer;
-                options.TokenValidationParameters.ValidAudience = TestTokens.Audience;
-            }));
     }
 
     private async Task CreateDatabaseAndAppLoginAsync()

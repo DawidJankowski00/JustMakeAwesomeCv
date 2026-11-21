@@ -71,6 +71,7 @@ gh variable set BUDGET_CONTACT_EMAIL --body <e-mail for cost alerts>
 gh variable set BUDGET_START_DATE --body 2026-12-01
 gh secret set GHCR_PULL_TOKEN
 gh secret set GEMINI_API_KEY   # optional, see step 5
+gh secret set GEMINI_EVALUATION_API_KEY   # optional: the AI evaluation workflow, a free-tier key of a separate AI Studio project
 ```
 
 ## 7. First deployment
@@ -84,3 +85,5 @@ curl https://<api-fqdn>/health/live
 ```
 
 The first request after a quiet period can take a few seconds (scale from zero); the first database query after an auto-pause can take up to a minute.
+
+The workflow also deploys the PDF renderer (`ca-jmac-prod-pdf`): a container app without public ingress that only the API reaches, scaled to zero between uses. Its image (`jmac-pdf-renderer`, built from `src/backend/Jmac.PdfRenderer/Dockerfile`) holds the built web app and headless Chromium. The first PDF after a quiet period waits for it to start (up to about a minute).
