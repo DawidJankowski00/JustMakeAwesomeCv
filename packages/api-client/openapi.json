@@ -3985,7 +3985,7 @@
             }
           }
         },
-        "description": "How well the profile covers the offer's skills (no AI: the offer's extracted skills against the profile).\r\nThe score is 0–100, or null when the offer names no skills."
+        "description": "How well the profile covers the offer's skills (no AI: the offer's extracted skills against the profile).\nThe score is 0–100, or null when the offer names no skills."
       },
       "MeResponse": {
         "required": [
@@ -5095,7 +5095,7 @@
             "description": "CV language (`pl` or `en`); null takes the offer's CV language, then the base CV's."
           }
         },
-        "description": "Tailor a CV to an offer. The base CV gives everything the library does not hold (personal data,\r\ntemplate, education and languages); without one the main CV in the language is used."
+        "description": "Tailor a CV to an offer. The base CV gives everything the library does not hold (personal data,\ntemplate, education and languages); without one the main CV in the language is used."
       },
       "TailoringResponse": {
         "required": [
@@ -5150,7 +5150,7 @@
             "$ref": "#/components/schemas/ExtractionSource"
           }
         },
-        "description": "A tailored CV ready to review: the chosen facts, the content assembled on the base CV in the CVMaker\r\nJSON schema, and what to check. Match is null when the proposal came from another provider."
+        "description": "A tailored CV ready to review: the chosen facts, the content assembled on the base CV in the CVMaker\nJSON schema, and what to check. Match is null when the proposal came from another provider."
       },
       "TailoringSelection": {
         "required": [
