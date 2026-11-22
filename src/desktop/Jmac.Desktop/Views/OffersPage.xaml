@@ -176,7 +176,7 @@
                                         <HorizontalStackLayout Grid.Column="1" Spacing="4">
                                             <CheckBox IsChecked="{Binding LocalOnly, Mode=OneWay}" VerticalOptions="Center"
                                                       CheckedChanged="OnLocalOnlyChanged"
-                                                      SemanticProperties.Description="{l:Text files.localOnly}" />
+                                                      SemanticProperties.Description="{Binding LocalOnlyAccessibleName}" />
                                             <Label Text="{l:Text files.localOnly}" Style="{StaticResource Muted}" FontSize="12" VerticalOptions="Center" />
                                         </HorizontalStackLayout>
                                     </Grid>

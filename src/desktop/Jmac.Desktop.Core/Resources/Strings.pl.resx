@@ -396,6 +396,9 @@
   <data name="error.workingFolder" xml:space="preserve">
     <value>Podaj pełną ścieżkę folderu.</value>
   </data>
+  <data name="files.missing" xml:space="preserve">
+    <value>Już go nie ma; lista pokazuje, co jest teraz w folderze.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Oferty</value>
   </data>

@@ -46,6 +46,9 @@ public sealed record FileRow(string Name, string Path, string State)
 public sealed record FolderRow(Guid Id, string Name, string Path, bool LocalOnly, IReadOnlyList<FileRow> Files)
 {
     public bool IsEmpty => Files.Count == 0;
+
+    /// <summary>What a screen reader says for the folder's "only on this computer" box.</summary>
+    public string LocalOnlyAccessibleName => $"{Name}, {Texts.Get("files.localOnly")}";
 }
 
 /// <summary>A column header: its text (with the sort direction) and what a screen reader says.</summary>
@@ -300,13 +303,28 @@ public sealed partial class OffersViewModel(
     [RelayCommand]
     private Task NewOfferAsync() => navigator.ShowNewOfferAsync();
 
-    /// <summary>Opens a file with its app.</summary>
+    /// <summary>Opens a file with its app (one gone meanwhile: the list is read again).</summary>
     [RelayCommand]
-    private Task OpenFileAsync(FileRow? file) => file is null ? Task.CompletedTask : shell.OpenPathAsync(file.Path);
+    private Task OpenFileAsync(FileRow? file) => file is null ? Task.CompletedTask : OpenPathAsync(file.Path, File.Exists(file.Path));
 
     /// <summary>Opens the offer's folder in Explorer / Finder.</summary>
     [RelayCommand]
-    private Task OpenOfferFolderAsync() => OfferFolderPath is { } path ? shell.OpenPathAsync(path) : Task.CompletedTask;
+    private Task OpenOfferFolderAsync() => OfferFolderPath is { } path ? OpenPathAsync(path, Directory.Exists(path)) : Task.CompletedTask;
+
+    private async Task OpenPathAsync(string path, bool exists)
+    {
+        if (exists)
+        {
+            await shell.OpenPathAsync(path);
+            return;
+        }
+
+        if (Detail is { } shown)
+        {
+            ShowMessage(_detailVersion, "files.missing");
+            await ShowFilesAsync(shown.Offer.Id, _detailVersion);
+        }
+    }
 
     /// <summary>Keeps a folder only on this computer, or syncs it again.</summary>
     [RelayCommand]

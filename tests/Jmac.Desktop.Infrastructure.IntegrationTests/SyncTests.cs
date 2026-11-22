@@ -39,7 +39,8 @@ internal sealed class DesktopApp : IAsyncDisposable
 
     public IOfferClient Client => Services.GetRequiredService<IOfferClient>();
 
-    public static async Task<DesktopApp> StartAsync(ApiFactory factory, string token, string? folder, CancellationToken cancellationToken)
+    public static async Task<DesktopApp> StartAsync(
+        ApiFactory factory, string token, string? folder, CancellationToken cancellationToken, Action<IServiceCollection>? replace = null)
     {
         folder ??= Directory.CreateTempSubdirectory("jmac-desktop-").FullName;
         var services = new ServiceCollection().AddDesktopInfrastructure(new DesktopOptions
@@ -51,6 +52,7 @@ internal sealed class DesktopApp : IAsyncDisposable
         services.AddSingleton<IConfigureOptions<HttpClientFactoryOptions>>(new ApiServerHandlers(factory.Server));
         services.AddSingleton<IAuthService>(new TokenAuth(token));
         services.AddSingleton<INetworkStatus, SwitchableNetwork>();
+        replace?.Invoke(services);
         var provider = services.BuildServiceProvider();
         await provider.MigrateLocalDatabaseAsync(cancellationToken);
         return new DesktopApp(folder, provider);

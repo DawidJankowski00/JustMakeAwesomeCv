@@ -142,7 +142,21 @@ public static class OfferFolderNames
         }
 
         var cleaned = builder.ToString().Trim().TrimEnd('.').TrimEnd();
-        return cleaned.Length == 0 ? "_" : cleaned;
+        if (cleaned.Length == 0)
+        {
+            return "_";
+        }
+
+        return IsReserved(cleaned) ? cleaned + "_" : cleaned;
+    }
+
+    /// <summary>A device name Windows does not allow as a file or folder name (CON, NUL, COM1, LPT1…, with any extension).</summary>
+    public static bool IsReserved(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var stem = name.Split('.')[0].TrimEnd().ToUpperInvariant();
+        return stem is "CON" or "PRN" or "AUX" or "NUL"
+            || (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) && stem[3] is >= '1' and <= '9');
     }
 
     /// <summary>
@@ -152,11 +166,24 @@ public static class OfferFolderNames
     public static string Conflict(string fileName, string computer, DateTimeOffset when)
     {
         ArgumentNullException.ThrowIfNull(fileName);
+        ArgumentNullException.ThrowIfNull(computer);
         var extension = Path.GetExtension(fileName);
         var stem = Path.GetFileNameWithoutExtension(fileName);
         var day = when.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        return Clean($"{stem} (conflict – {computer} {day})") + extension;
+        var suffix = $" (conflict – {Clean(computer)} {day})";
+
+        // Within the server's limit, with room for " 2" when that name is taken too.
+        var room = MaxConflictNameLength - suffix.Length - extension.Length;
+        if (stem.Length > room)
+        {
+            stem = stem[..Math.Max(1, room)].TrimEnd();
+        }
+
+        return Clean(stem + suffix) + extension;
     }
+
+    /// <summary>Longest conflict name (the server takes 255 characters).</summary>
+    public const int MaxConflictNameLength = 240;
 
     /// <summary>Files never synced: temporary and system files, and the app's own.</summary>
     public static bool IsIgnored(string fileName)

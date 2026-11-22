@@ -29,6 +29,9 @@ public sealed class BackgroundSync(OffersViewModel offers, IAuthService auth, Wo
         _timer.Start();
         Connectivity.Current.ConnectivityChanged += OnConnectivityChanged;
         watcher.Changed += OnFilesChanged;
+
+        // The working folder is watched from the start, not from the first timed sync.
+        _ = WatchAsync();
     }
 
     public void Dispose()

@@ -16,6 +16,9 @@ public sealed class WorkingFolderWatcher(SettingsService settings, TimeProvider 
     private FileSystemWatcher? _watcher;
     private ITimer? _timer;
     private string? _watching;
+    private int _suppressed;
+    private DateTimeOffset _quietUntil;
+    private bool _disposed;
 
     public event EventHandler? Changed;
 
@@ -25,7 +28,7 @@ public sealed class WorkingFolderWatcher(SettingsService settings, TimeProvider 
         var folder = Path.Combine(await settings.GetWorkingFolderAsync(cancellationToken), WorkingFolderSync.OffersDirectory);
         lock (_lock)
         {
-            if (_watching == folder)
+            if (_disposed || _watching == folder)
             {
                 return;
             }
@@ -46,10 +49,25 @@ public sealed class WorkingFolderWatcher(SettingsService settings, TimeProvider 
         }
     }
 
+    /// <summary>
+    /// Changes until the returned object is disposed (and a moment after: events arrive late) are the app's own
+    /// writes, not changes to sync again.
+    /// </summary>
+    public IDisposable Suppress()
+    {
+        lock (_lock)
+        {
+            _suppressed++;
+        }
+
+        return new Resume(this);
+    }
+
     public void Dispose()
     {
         lock (_lock)
         {
+            _disposed = true;
             _watcher?.Dispose();
             _timer?.Dispose();
             _watcher = null;
@@ -66,9 +84,41 @@ public sealed class WorkingFolderWatcher(SettingsService settings, TimeProvider 
 
         lock (_lock)
         {
+            if (_disposed || _suppressed > 0 || time.GetUtcNow() < _quietUntil)
+            {
+                return;
+            }
+
             // Every change starts the quiet time again.
             _timer ??= time.CreateTimer(_ => Changed?.Invoke(this, EventArgs.Empty), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             _timer.Change(Quiet, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    /// <summary>Raises the event as a change after the quiet time would (for tests and a manual trigger).</summary>
+    internal void Notify(string path) => OnChange(this, new FileSystemEventArgs(WatcherChangeTypes.Changed, Path.GetDirectoryName(path) ?? path, Path.GetFileName(path)));
+
+    private void EndSuppression()
+    {
+        lock (_lock)
+        {
+            _suppressed--;
+            _quietUntil = time.GetUtcNow() + TimeSpan.FromSeconds(1);
+        }
+    }
+
+    private sealed class Resume(WorkingFolderWatcher watcher) : IDisposable
+    {
+        private int _done;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _done, 1) == 1)
+            {
+                return;
+            }
+
+            watcher.EndSuppression();
         }
     }
 }

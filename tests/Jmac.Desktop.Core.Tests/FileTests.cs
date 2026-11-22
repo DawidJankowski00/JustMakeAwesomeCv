@@ -47,6 +47,34 @@ public sealed class OfferFolderNamesTests
     }
 
     [Theory]
+    [InlineData("CON", true)]
+    [InlineData("nul.txt", true)]
+    [InlineData("Com1.pdf", true)]
+    [InlineData("LPT9", true)]
+    [InlineData("COM0", false)]
+    [InlineData("Console.pdf", false)]
+    [InlineData("CV.pdf", false)]
+    public void Knows_the_device_names_windows_does_not_allow(string name, bool reserved) =>
+        Assert.Equal(reserved, OfferFolderNames.IsReserved(name));
+
+    [Fact]
+    public void Never_names_a_folder_after_a_device()
+    {
+        Assert.Equal("CON_", OfferFolderNames.Clean("CON"));
+        Assert.Equal("Aux_", OfferFolderNames.Clean("Aux."));
+    }
+
+    [Fact]
+    public void Keeps_a_conflict_name_within_the_servers_limit()
+    {
+        var name = OfferFolderNames.Conflict(new string('x', 250) + ".pdf", "A-VERY-LONG-COMPUTER-NAME", DateTimeOffset.UnixEpoch);
+
+        Assert.True(name.Length <= OfferFolderNames.MaxConflictNameLength, $"{name.Length} characters");
+        Assert.EndsWith(".pdf", name, StringComparison.Ordinal);
+        Assert.True(Jmac.SharedKernel.Files.FileRules.IsAllowedFileName(name));
+    }
+
+    [Theory]
     [InlineData("~$CV.docx", true)]
     [InlineData(".DS_Store", true)]
     [InlineData(".jmac.json", true)]
@@ -145,8 +173,41 @@ public sealed class OfferFilesPanelTests : IDisposable
         await model.OpenOfferFolderCommand.ExecuteAsync(null);
         await model.ToggleLocalOnlyCommand.ExecuteAsync(folder);
 
-        Assert.Equal(["path:" + file.Path, "path:C:/work/Offers/2026-11-01 Acme - Developer"], _shell.Calls);
         Assert.Equal((folderId, true), Assert.Single(_files.LocalOnly));
+        Assert.Equal("01 CV, Only on this computer", folder.LocalOnlyAccessibleName);
+    }
+
+    [Fact]
+    public async Task Opens_files_and_the_offer_folder_that_are_there_and_reads_the_list_again_for_one_that_is_gone()
+    {
+        var offer = OfferData.Detail(OfferData.Summary("Developer", "Acme"));
+        _client.Offers[offer.Summary.Id] = offer;
+        var folder = Directory.CreateTempSubdirectory("jmac-panel-").FullName;
+        try
+        {
+            var present = Path.Combine(folder, "CV.pdf");
+            await File.WriteAllTextAsync(present, "%PDF", TestContext.Current.CancellationToken);
+            _files.Views[offer.Summary.Id] = new OfferFilesView(folder,
+            [
+                new FolderEntry(Guid.NewGuid(), "01 CV", folder, false,
+                    [new FileEntry("CV.pdf", present, FileState.Synced), new FileEntry("Gone.pdf", Path.Combine(folder, "Gone.pdf"), FileState.Synced)]),
+            ]);
+            var model = Create();
+            await model.LoadCommand.ExecuteAsync(null);
+            model.Selected = model.Offers.Single();
+            await model.DetailTask;
+
+            await model.OpenFileCommand.ExecuteAsync(model.Folders[0].Files[0]);
+            await model.OpenOfferFolderCommand.ExecuteAsync(null);
+            await model.OpenFileCommand.ExecuteAsync(model.Folders[0].Files[1]);
+
+            Assert.Equal(["path:" + present, "path:" + folder], _shell.Calls);
+            Assert.Equal("It is no longer there; the list shows what is in the folder now.", model.DetailMessage);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]

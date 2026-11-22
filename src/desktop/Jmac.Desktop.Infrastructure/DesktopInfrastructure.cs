@@ -95,7 +95,8 @@ public static class DesktopInfrastructure
             .ConfigureHttpClient(ConfigureBaseAddress)
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
-        services.AddHttpClient(FilesClient.StorageClient, client => client.Timeout = TimeSpan.FromMinutes(5));
+        // Its addresses carry a signature: never logged.
+        services.AddHttpClient(FilesClient.StorageClient, client => client.Timeout = TimeSpan.FromMinutes(5)).RemoveAllLoggers();
         services.AddTransient<FilesClient>();
         services.AddSingleton<IRecycleBin>(new TrashFolderRecycleBin(Path.Combine(options.DataDirectory, "trash")));
         services.AddSingleton<WorkingFolderSync>();

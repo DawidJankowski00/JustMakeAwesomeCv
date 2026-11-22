@@ -27,7 +27,8 @@ public sealed record FolderDto(Guid Id, Guid? ParentId, string Name, FolderKind 
 /// <summary>The data of an <c>offerFolder</c> row of the change feed.</summary>
 public sealed record FolderChangeDto(Guid OfferId, FolderDto Folder);
 
-public sealed record CreateFolderDto(string Name, Guid Id, Guid? ParentId = null, FolderKind Kind = FolderKind.Custom);
+/// <summary>A new folder; the server gives it its ID (so a retry with the same idempotency key sends the same request).</summary>
+public sealed record CreateFolderDto(string Name, Guid? Id = null, Guid? ParentId = null, FolderKind Kind = FolderKind.Custom);
 
 /// <summary>The API's offer files and folders.</summary>
 public interface IFilesApi
@@ -152,13 +153,13 @@ public sealed class FilesClient(IFilesApi api, IHttpClientFactory http)
     }
 
     /// <summary>
-    /// Creates a custom folder. The idempotency key comes from the offer and the name, so a retry after a lost
-    /// answer gets the same folder.
+    /// Creates a custom folder. A retry of the same request (the resilience handler) sends the same body and key, so
+    /// the API answers it again; a folder whose answer was lost arrives with the next pull and takes its directory.
     /// </summary>
     public async Task<OfferFolder> CreateFolderAsync(Guid offerId, string name, CancellationToken cancellationToken)
     {
-        var key = SharedKernel.DeterministicGuid.Create(offerId, $"folder:{name.ToUpperInvariant()}").ToString("D", CultureInfo.InvariantCulture);
-        var folder = await CallAsync(() => api.CreateFolderAsync(offerId, new CreateFolderDto(name, Guid.CreateVersion7()), key, cancellationToken), cancellationToken);
+        var key = Guid.CreateVersion7().ToString("D", CultureInfo.InvariantCulture);
+        var folder = await CallAsync(() => api.CreateFolderAsync(offerId, new CreateFolderDto(name), key, cancellationToken), cancellationToken);
         return folder.ToFolder(offerId);
     }
 
