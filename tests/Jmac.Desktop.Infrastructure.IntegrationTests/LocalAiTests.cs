@@ -43,9 +43,13 @@ public sealed class LocalAiTests(ApiFactory factory) : IAsyncLifetime
     {
         foreach (var held in _runner.Held)
         {
+            // Windows keeps a folder with an open file (the app leaves it); Linux and macOS delete it anyway.
             var folder = Path.GetDirectoryName(held.Name)!;
             await held.DisposeAsync();
-            Directory.Delete(folder, recursive: true);
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
         }
 
         await _app.DisposeAsync();
