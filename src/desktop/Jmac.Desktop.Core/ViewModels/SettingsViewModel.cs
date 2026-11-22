@@ -63,7 +63,7 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
     [RelayCommand(CanExecute = nameof(CanTest))]
     private async Task TestLocalAiAsync(CancellationToken cancellationToken)
     {
-        if (localAi is null || aiSettings is null)
+        if (localAi is null)
         {
             return;
         }
@@ -72,8 +72,8 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
         AiStatus = Texts.Get("ai.testing");
         try
         {
-            await aiSettings.SetClaudePathAsync(ClaudePath, cancellationToken);
-            var status = await localAi.CheckAsync(cancellationToken);
+            // The typed program is checked, not saved: only Save changes the settings.
+            var status = await localAi.CheckAsync(string.IsNullOrWhiteSpace(ClaudePath) ? null : ClaudePath.Trim(), cancellationToken);
             AiStatus = Texts.Format($"ai.status.{status.State}", status.Version ?? string.Empty, status.Path ?? string.Empty);
         }
         finally

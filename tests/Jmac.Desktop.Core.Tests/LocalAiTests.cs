@@ -90,6 +90,49 @@ public sealed class FillFromTextTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reset_form_is_not_filled_by_a_reading_still_running_and_cannot_be_saved_meanwhile()
+    {
+        await new AiSettings(_settings).SetProviderAsync(AiProvider.ClaudeCode, Ct);
+        _model.OfferText = "Offer A";
+        _local.Failure = new LocalAiException(LocalAiException.Failed, "failed");
+        await _model.FillCommand.ExecuteAsync(null);
+        Assert.True(_model.CanTryServer);
+
+        // A slow reading (one that does not stop when asked) is left behind by the reset.
+        _local.Failure = null;
+        _local.Gate = new TaskCompletionSource();
+        var reading = _model.FillCommand.ExecuteAsync(null);
+        Assert.True(_model.IsFilling);
+        Assert.False(_model.SaveCommand.CanExecute(null));
+
+        _model.Reset();
+        _local.Gate.SetResult();
+        await reading;
+
+        Assert.Equal((string.Empty, string.Empty, string.Empty, null, false, false),
+            (_model.Title, _model.Company, _model.OfferText, _model.FillMessage, _model.CanTryServer, _model.IsFilling));
+        Assert.Equal(WorkMode.Unknown, _model.WorkMode?.Value);
+        Assert.True(_model.SaveCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Testing_claude_code_checks_the_typed_program_without_saving_it()
+    {
+        var ai = new AiSettings(_settings);
+        await ai.SetClaudePathAsync("C:/tools/claude.exe", Ct);
+        var model = new SettingsViewModel(new SettingsService(_settings, new Uri("https://api.example.com/"), Path.GetTempPath()), new FakeThemes(), ai, _local);
+        await model.LoadCommand.ExecuteAsync(null);
+
+        model.ClaudePath = " D:/try/claude.exe ";
+        await model.TestLocalAiCommand.ExecuteAsync(null);
+        model.ClaudePath = "  ";
+        await model.TestLocalAiCommand.ExecuteAsync(null);
+
+        Assert.Equal(["D:/try/claude.exe", null], _local.Checked);
+        Assert.Equal("C:/tools/claude.exe", await ai.GetClaudePathAsync(Ct));
+    }
+
+    [Fact]
     public async Task Saves_the_ai_choice_and_tests_claude_code_in_the_settings()
     {
         var ai = new AiSettings(_settings);
@@ -114,12 +157,20 @@ public sealed class FillFromTextTests : IDisposable
 
         public Exception? Failure { get; set; }
 
-        public Task<ExtractedOffer> ExtractAsync(string text, string? url, CancellationToken cancellationToken)
+        /// <summary>When set, the answer waits for it (and ignores cancellation, like a slow program).</summary>
+        public TaskCompletionSource? Gate { get; set; }
+
+        public async Task<ExtractedOffer> ExtractAsync(string text, string? url, CancellationToken cancellationToken)
         {
             Texts.Add(text);
+            if (Gate is { } gate)
+            {
+                await gate.Task;
+            }
+
             return Failure is { } failure
-                ? Task.FromException<ExtractedOffer>(failure)
-                : Task.FromResult(new ExtractedOffer(".NET Developer", "Acme", "Gdańsk", WorkMode.Hybrid, provider, "model"));
+                ? throw failure
+                : new ExtractedOffer(".NET Developer", "Acme", "Gdańsk", WorkMode.Hybrid, provider, "model");
         }
     }
 
@@ -127,6 +178,12 @@ public sealed class FillFromTextTests : IDisposable
     {
         public LocalAiStatus Status { get; set; } = new(LocalAiState.NotInstalled, null, null);
 
-        public Task<LocalAiStatus> CheckAsync(CancellationToken cancellationToken) => Task.FromResult(Status);
+        public List<string?> Checked { get; } = [];
+
+        public Task<LocalAiStatus> CheckAsync(string? program, CancellationToken cancellationToken)
+        {
+            Checked.Add(program);
+            return Task.FromResult(Status);
+        }
     }
 }

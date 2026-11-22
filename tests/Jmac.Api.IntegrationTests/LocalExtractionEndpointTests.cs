@@ -82,6 +82,23 @@ public sealed class LocalExtractionEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Refuses_an_answer_far_larger_than_any_the_cleaning_keeps()
+    {
+        var client = factory.CreateClientForNewUser();
+        var many = Enumerable.Range(0, ExternalOutputValidator.MaxItems + 1).Select(i => $"Skill{i}").ToList();
+        var huge = new string('x', ExternalOutputValidator.MaxValueLength + 1);
+
+        var tooMany = await client.PostJsonAsync(Validate, new ValidateExtractionRequest(Output() with { RequiredSkills = many }, "claude-code", null, OfferExtractor.PromptVersion));
+        var tooLong = await client.PostJsonAsync(Validate, new ValidateExtractionRequest(Output(title: huge), "claude-code", null, OfferExtractor.PromptVersion));
+        var longItem = await client.PostJsonAsync(Validate, new ValidateExtractionRequest(Output() with { Responsibilities = [huge] }, "claude-code", null, OfferExtractor.PromptVersion));
+        var atTheLimit = await client.PostJsonAsync(Validate, new ValidateExtractionRequest(Output() with { RequiredSkills = many[..^1] }, "claude-code", null, OfferExtractor.PromptVersion));
+
+        Assert.Equal(
+            (HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.OK),
+            (tooMany.StatusCode, tooLong.StatusCode, longItem.StatusCode, atTheLimit.StatusCode));
+    }
+
+    [Fact]
     public async Task Cleans_markup_and_overlong_values_like_the_servers_own_answer()
     {
         var client = factory.CreateClientForNewUser();

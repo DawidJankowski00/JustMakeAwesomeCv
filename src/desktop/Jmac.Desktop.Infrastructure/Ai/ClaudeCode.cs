@@ -101,12 +101,20 @@ internal sealed class ProcessCliRunner : ICliRunner
         {
             var output = process.StandardOutput.ReadToEndAsync(limit.Token);
             var error = process.StandardError.ReadToEndAsync(limit.Token);
-            if (input is not null)
+            try
             {
-                await process.StandardInput.WriteAsync(input.AsMemory(), limit.Token);
+                if (input is not null)
+                {
+                    await process.StandardInput.WriteAsync(input.AsMemory(), limit.Token);
+                }
+
+                process.StandardInput.Close();
+            }
+            catch (IOException)
+            {
+                // It ended without reading all of its input (a wrong flag, signed out): what it wrote says why.
             }
 
-            process.StandardInput.Close();
             await process.WaitForExitAsync(limit.Token);
             return new CliResult(process.ExitCode, await output, await error);
         }
@@ -125,6 +133,9 @@ internal sealed class ProcessCliRunner : ICliRunner
             if (!process.HasExited)
             {
                 process.Kill(entireProcessTree: true);
+
+                // Its handles (the working folder among them) are released when it has ended.
+                process.WaitForExit(TimeSpan.FromSeconds(5));
             }
         }
         catch (Exception failure) when (failure is InvalidOperationException or Win32Exception)
@@ -196,12 +207,11 @@ internal sealed partial class ClaudeCode(IExtractionApi api, ICliRunner runner, 
         return checkedAnswer.ToOffer(AiProvider.ClaudeCode);
     }
 
-    public async Task<LocalAiStatus> CheckAsync(CancellationToken cancellationToken)
+    public async Task<LocalAiStatus> CheckAsync(string? program, CancellationToken cancellationToken)
     {
-        string program;
         try
         {
-            program = await ProgramAsync(cancellationToken);
+            program = Find(program);
         }
         catch (LocalAiException)
         {
@@ -236,18 +246,31 @@ internal sealed partial class ClaudeCode(IExtractionApi api, ICliRunner runner, 
 
     /// <summary>
     /// The answer of the envelope (<c>--output-format json</c>): the structured output, or the result text when it is the
-    /// JSON object itself (also inside a code fence); null when it is not one.
+    /// JSON object itself (also inside a code fence); null when it is not one. Without an envelope (a refused flag, a crash)
+    /// what it wrote to stderr says why.
     /// </summary>
-    internal static (JsonElement? Answer, string? Model) ReadEnvelope(string output)
+    internal static (JsonElement? Answer, string? Model) ReadEnvelope(string output, string error = "")
     {
-        JsonDocument envelope;
+        JsonDocument? envelope;
         try
         {
             envelope = JsonDocument.Parse(output);
         }
         catch (JsonException)
         {
-            throw new LocalAiException(LocalAiException.Failed, "Claude Code did not answer with its JSON envelope.");
+            envelope = null;
+        }
+
+        if (envelope is null || envelope.RootElement.ValueKind != JsonValueKind.Object)
+        {
+            envelope?.Dispose();
+            var said = $"{error}\n{output}".Trim();
+            if (SignedOut(said))
+            {
+                throw new LocalAiException(LocalAiException.NotSignedIn, "Claude Code is not signed in.");
+            }
+
+            throw new LocalAiException(LocalAiException.Failed, $"Claude Code did not answer with its JSON envelope: {Shorten(said)}");
         }
 
         using (envelope)
@@ -256,13 +279,12 @@ internal sealed partial class ClaudeCode(IExtractionApi api, ICliRunner runner, 
             var result = root.TryGetProperty("result", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() ?? string.Empty : string.Empty;
             if (root.TryGetProperty("is_error", out var isError) && isError.ValueKind == JsonValueKind.True)
             {
-                if (result.Contains("Not logged in", StringComparison.OrdinalIgnoreCase) || result.Contains("/login", StringComparison.Ordinal))
+                if (SignedOut(result))
                 {
                     throw new LocalAiException(LocalAiException.NotSignedIn, "Claude Code is not signed in.");
                 }
 
-                var shown = result.Length > 300 ? result[..300] : result;
-                throw new LocalAiException(LocalAiException.Failed, $"Claude Code failed: {shown}");
+                throw new LocalAiException(LocalAiException.Failed, $"Claude Code failed: {Shorten(result)}");
             }
 
             var model = root.TryGetProperty("modelUsage", out var usage) && usage.ValueKind == JsonValueKind.Object
@@ -291,11 +313,19 @@ internal sealed partial class ClaudeCode(IExtractionApi api, ICliRunner runner, 
         }
     }
 
-    /// <summary>"2.1.330 (Claude Code)" → 2.1.330.</summary>
+    /// <summary>"2.1.330 (Claude Code)" → 2.1.330; null when there is no version (or a number too large for one).</summary>
     internal static Version? ParseVersion(string output) =>
         VersionPattern().Match(output) is { Success: true } match
-            ? new Version(int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture), int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture))
+            && int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var major)
+            && int.TryParse(match.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var minor)
+            && int.TryParse(match.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var build)
+            ? new Version(major, minor, build)
             : null;
+
+    private static bool SignedOut(string said) =>
+        said.Contains("Not logged in", StringComparison.OrdinalIgnoreCase) || said.Contains("/login", StringComparison.Ordinal);
+
+    private static string Shorten(string said) => said.Length > 300 ? said[..300] : said;
 
     private async Task<(JsonElement? Answer, string? Model)> AskAsync(string program, string system, string input, string schema, CancellationToken cancellationToken)
     {
@@ -318,18 +348,23 @@ internal sealed partial class ClaudeCode(IExtractionApi api, ICliRunner runner, 
                 throw new LocalAiException(LocalAiException.NotInstalled, failure.Message, failure);
             }
 
-            return ReadEnvelope(result.Output);
+            return ReadEnvelope(result.Output, result.Error);
         }
         finally
         {
-            try
-            {
-                Directory.Delete(work, recursive: true);
-            }
-            catch (IOException)
-            {
-                // A child still closing its handles: the system's temporary folder is cleaned later.
-            }
+            DeleteFolder(work);
+        }
+    }
+
+    private static void DeleteFolder(string work)
+    {
+        try
+        {
+            Directory.Delete(work, recursive: true);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            // A child still closing its handles: the system's temporary folder is cleaned later.
         }
     }
 
@@ -347,37 +382,42 @@ internal sealed partial class ClaudeCode(IExtractionApi api, ICliRunner runner, 
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            DeleteFolder(work);
         }
     }
 
-    /// <summary>The program chosen in the settings, or "claude" found on the PATH.</summary>
-    private async Task<string> ProgramAsync(CancellationToken cancellationToken)
+    /// <summary>The program chosen in the settings, or found automatically.</summary>
+    private async Task<string> ProgramAsync(CancellationToken cancellationToken) => Find(await settings.GetClaudePathAsync(cancellationToken));
+
+    /// <summary>
+    /// The chosen program, or "claude" on the PATH, then where its installers put it: <c>~/.local/bin</c> (the native
+    /// installer) and, on macOS, Homebrew's and npm's folders (an app opened from the Dock or Finder does not get the
+    /// terminal's PATH). On Windows only <c>claude.exe</c>: npm's <c>claude.cmd</c> would run through cmd.exe, whose
+    /// parsing of the arguments (the schema's quotes) cannot be trusted.
+    /// </summary>
+    private static string Find(string? chosen)
     {
-        if (await settings.GetClaudePathAsync(cancellationToken) is { } chosen)
+        if (!string.IsNullOrWhiteSpace(chosen))
         {
-            return File.Exists(chosen) ? chosen : throw new LocalAiException(LocalAiException.NotInstalled, $"{chosen} does not exist.");
+            var path = chosen.Trim().Trim('"');
+            return File.Exists(path) ? path : throw new LocalAiException(LocalAiException.NotInstalled, $"{path} does not exist.");
         }
 
-        var names = OperatingSystem.IsWindows() ? new[] { "claude.exe" } : ["claude"];
-        foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            foreach (var name in names)
-            {
-                var candidate = Path.Combine(directory.Trim('"'), name);
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-            }
-        }
-
+        var name = OperatingSystem.IsWindows() ? "claude.exe" : "claude";
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var installed = Path.Combine(home, ".local", "bin", names[0]);
-        return File.Exists(installed) ? installed : throw new LocalAiException(LocalAiException.NotInstalled, "Claude Code was not found.");
+        string[] installed = OperatingSystem.IsMacOS() || OperatingSystem.IsMacCatalyst()
+            ? [Path.Combine(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]
+            : [Path.Combine(home, ".local", "bin")];
+        var folders = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+            .Split(Path.PathSeparator)
+            .Select(folder => folder.Trim().Trim('"'))
+            .Where(folder => folder.Length > 0 && folder.IndexOfAny(Path.GetInvalidPathChars()) < 0)
+            .Concat(installed);
+        return folders.Select(folder => Path.Combine(folder, name)).FirstOrDefault(File.Exists)
+            ?? throw new LocalAiException(LocalAiException.NotInstalled, "Claude Code was not found.");
     }
 
-    [GeneratedRegex(@"```(?:json)?\s*(?<json>\{.*\})\s*```", RegexOptions.Singleline)]
+    [GeneratedRegex(@"```(?:json)?\s*(?<json>\{.*?\})\s*```", RegexOptions.Singleline)]
     private static partial Regex Fence();
 
     [GeneratedRegex(@"(\d+)\.(\d+)\.(\d+)")]

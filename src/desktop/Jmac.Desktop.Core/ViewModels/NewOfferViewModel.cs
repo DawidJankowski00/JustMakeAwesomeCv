@@ -43,6 +43,9 @@ public sealed partial class NewOfferViewModel(
 
     private CancellationTokenSource? _duplicateCheck;
 
+    /// <summary>The AI reading in progress, stopped by <see cref="Reset"/> and <see cref="Dispose"/>.</summary>
+    private CancellationTokenSource? _fill;
+
     /// <summary>
     /// One attempt to save the form: its idempotency key and the offer's ID. Both stay the same when the offer is
     /// queued after the server could not be reached, because the server may have saved it and only the answer
@@ -82,8 +85,9 @@ public sealed partial class NewOfferViewModel(
     [ObservableProperty]
     public partial string OfferText { get; set; } = string.Empty;
 
+    /// <summary>While the AI reads the offer the form cannot be saved (its answer would change the fields after saving).</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(FillCommand), nameof(FillOnServerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FillCommand), nameof(FillOnServerCommand), nameof(SaveCommand))]
     public partial bool IsFilling { get; set; }
 
     /// <summary>Who filled the form in, or what went wrong.</summary>
@@ -122,10 +126,15 @@ public sealed partial class NewOfferViewModel(
         IsFilling = true;
         CanTryServer = false;
         FillMessage = Texts.Get("fill.reading");
+
+        // Reset (a saved or cancelled form) stops the reading, so its answer never fills the next offer's form.
+        using var fill = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _fill = fill;
         try
         {
             var url = Url.Trim();
-            var found = await ai.ExtractAsync(text, IsHttpUrl(url) ? url : null, onServer, cancellationToken);
+            var found = await ai.ExtractAsync(text, IsHttpUrl(url) ? url : null, onServer, fill.Token);
+            fill.Token.ThrowIfCancellationRequested();
 
             // Only empty fields are filled: what the user typed stays.
             Title = Title.Trim().Length == 0 ? Clip(found.Title, TitleMaxLength) : Title;
@@ -157,8 +166,18 @@ public sealed partial class NewOfferViewModel(
             await auth.SignOutAsync(CancellationToken.None);
             await navigator.ShowSignInAsync();
         }
+        catch (OperationCanceledException) when (fill.IsCancellationRequested)
+        {
+            // The form was reset or left; it shows nothing of this reading.
+            FillMessage = null;
+        }
         finally
         {
+            if (ReferenceEquals(_fill, fill))
+            {
+                _fill = null;
+            }
+
             IsFilling = false;
         }
     }
@@ -205,11 +224,16 @@ public sealed partial class NewOfferViewModel(
         Similar.Clear();
         HasSimilar = false;
         _attempt = null;
+        _fill?.Cancel();
+        OfferText = string.Empty;
+        FillMessage = null;
+        CanTryServer = false;
     }
 
-    /// <summary>Stops a pending duplicate check; the form can be used again afterwards.</summary>
+    /// <summary>Stops a pending duplicate check and AI reading; the form can be used again afterwards.</summary>
     public void Dispose()
     {
+        _fill?.Cancel();
         _duplicateCheck?.Cancel();
         _duplicateCheck?.Dispose();
         _duplicateCheck = null;
@@ -304,7 +328,7 @@ public sealed partial class NewOfferViewModel(
         }
     }
 
-    private bool CanSave() => !IsSaving;
+    private bool CanSave() => !IsSaving && !IsFilling;
 
     /// <summary>Saves the offer on this computer, unless the local copy already has the same posting.</summary>
     private async Task SaveHereAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken)

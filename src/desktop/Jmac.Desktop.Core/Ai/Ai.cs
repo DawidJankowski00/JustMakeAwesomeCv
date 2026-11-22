@@ -52,8 +52,13 @@ public sealed record LocalAiStatus(LocalAiState State, string? Version, string? 
 /// <summary>Claude Code on this computer: is it there, which version, is it signed in.</summary>
 public interface ILocalAi : IOfferReader
 {
-    /// <summary>Finds it, reads its version and makes one short call (a few tokens of the user's Claude account).</summary>
-    Task<LocalAiStatus> CheckAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// Finds it, reads its version and makes one short call (a few tokens of the user's Claude account). Nothing is saved: the
+    /// settings page checks the program typed there before the user saves it.
+    /// </summary>
+    /// <param name="program">The program to check; null: found automatically, as when none is chosen.</param>
+    /// <param name="cancellationToken">Stops the check.</param>
+    Task<LocalAiStatus> CheckAsync(string? program, CancellationToken cancellationToken);
 }
 
 /// <summary>The AI settings of this computer.</summary>

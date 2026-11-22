@@ -41,6 +41,13 @@ public sealed class LocalAiTests(ApiFactory factory) : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        foreach (var held in _runner.Held)
+        {
+            var folder = Path.GetDirectoryName(held.Name)!;
+            await held.DisposeAsync();
+            Directory.Delete(folder, recursive: true);
+        }
+
         await _app.DisposeAsync();
         Directory.Delete(_app.Folder, recursive: true);
     }
@@ -155,7 +162,7 @@ public sealed class LocalAiTests(ApiFactory factory) : IAsyncLifetime
         _runner.Versions.Enqueue(version);
         _runner.Answers.Enqueue(Envelope(new { ok = true }));
 
-        var status = await Local.CheckAsync(Ct);
+        var status = await Local.CheckAsync(_program, Ct);
 
         Assert.Equal((state, _program), (status.State, status.Path));
         Assert.Equal(["--version"], _runner.Calls[0].Arguments);
@@ -166,11 +173,55 @@ public sealed class LocalAiTests(ApiFactory factory) : IAsyncLifetime
     {
         _runner.Versions.Enqueue("2.1.330 (Claude Code)");
         _runner.Answers.Enqueue(Envelope(result: "Not logged in · Please run /login", isError: true));
-        Assert.Equal(LocalAiState.NotSignedIn, (await Local.CheckAsync(Ct)).State);
+        Assert.Equal(LocalAiState.NotSignedIn, (await Local.CheckAsync(_program, Ct)).State);
 
-        await _app.Services.GetRequiredService<AiSettings>().SetClaudePathAsync(Path.Combine(_app.Folder, "missing.exe"), Ct);
-        Assert.Equal(LocalAiState.NotInstalled, (await Local.CheckAsync(Ct)).State);
+        Assert.Equal(LocalAiState.NotInstalled, (await Local.CheckAsync(Path.Combine(_app.Folder, "missing.exe"), Ct)).State);
     }
+
+    [Fact]
+    public async Task A_folder_still_held_by_a_stopped_program_does_not_break_the_check()
+    {
+        _runner.HoldOnVersion = true;
+        _runner.Answers.Enqueue(Envelope(new { ok = true }));
+
+        var status = await Local.CheckAsync(_program, Ct);
+
+        Assert.Equal(LocalAiState.Ready, status.State);
+    }
+
+    [Fact]
+    public async Task Says_why_when_there_is_no_envelope_and_takes_the_first_fenced_json()
+    {
+        // Signed out, said only on stderr (stdout empty).
+        _runner.Answers.Enqueue(string.Empty);
+        _runner.Errors.Enqueue("Error: Not logged in. Please run /login");
+        Assert.Equal(LocalAiException.NotSignedIn, (await Assert.ThrowsAsync<LocalAiException>(() => Local.ExtractAsync(Offer, null, Ct))).Code);
+
+        // A refused flag (a changed CLI): its message, not a crash.
+        _runner.Answers.Enqueue(string.Empty);
+        _runner.Errors.Enqueue("error: unknown option '--safe-mode'");
+        var refused = await Assert.ThrowsAsync<LocalAiException>(() => Local.ExtractAsync(Offer, null, Ct));
+        Assert.Equal(LocalAiException.Failed, refused.Code);
+        Assert.Contains("--safe-mode", refused.Message, StringComparison.Ordinal);
+
+        // Valid JSON that is not the envelope.
+        foreach (var notAnObject in new[] { "null", "[]", "true", "\"text\"" })
+        {
+            Assert.Equal(LocalAiException.Failed, Assert.Throws<LocalAiException>(() => ClaudeCode.ReadEnvelope(notAnObject)).Code);
+        }
+
+        // Two fenced blocks: the first is the answer.
+        var twoBlocks = Envelope(result: "```json\n" + JsonSerializer.Serialize(Answer()) + "\n```\nNote:\n```\n{not json}\n```");
+        var (answer, _) = ClaudeCode.ReadEnvelope(twoBlocks);
+        Assert.Equal("Acme", answer?.GetProperty("company").GetString());
+    }
+
+    [Theory]
+    [InlineData("2.1.330 (Claude Code)", "2.1.330")]
+    [InlineData("99999999999.1.0", null)]
+    [InlineData("no version", null)]
+    public void Reads_the_version(string output, string? expected) =>
+        Assert.Equal(expected is null ? null : Version.Parse(expected), ClaudeCode.ParseVersion(output));
 
     [Fact]
     public async Task Reads_offers_on_the_server_or_on_this_computer_as_chosen()
@@ -195,6 +246,13 @@ public sealed class LocalAiTests(ApiFactory factory) : IAsyncLifetime
 
         public Queue<string> Versions { get; } = new();
 
+        public Queue<string> Errors { get; } = new();
+
+        /// <summary>"--version" leaves a file open in its folder (a stopped program not yet released by the system).</summary>
+        public bool HoldOnVersion { get; set; }
+
+        public List<FileStream> Held { get; } = [];
+
         public Exception? Failure { get; set; }
 
         public Task<CliResult> RunAsync(string program, IReadOnlyList<string> arguments, string? input, string workingDirectory, TimeSpan timeout, CancellationToken cancellationToken)
@@ -209,12 +267,21 @@ public sealed class LocalAiTests(ApiFactory factory) : IAsyncLifetime
 
             if (arguments is ["--version"])
             {
+                if (HoldOnVersion)
+                {
+                    Held.Add(new FileStream(Path.Combine(workingDirectory, "held.log"), FileMode.Create, FileAccess.ReadWrite, FileShare.None));
+                }
+
                 return Task.FromResult(new CliResult(0, Versions.Count > 0 ? Versions.Dequeue() : "2.1.330 (Claude Code)", string.Empty));
             }
 
-            return Failure is { } failure
-                ? Task.FromException<CliResult>(failure)
-                : Task.FromResult(new CliResult(0, Answers.Dequeue(), string.Empty));
+            if (Failure is { } failure)
+            {
+                return Task.FromException<CliResult>(failure);
+            }
+
+            var error = Errors.Count > 0 ? Errors.Dequeue() : string.Empty;
+            return Task.FromResult(new CliResult(0, Answers.Dequeue(), error));
         }
     }
 }
@@ -245,7 +312,53 @@ public sealed class ProcessCliRunnerTests
     }
 
     [Fact]
-    public async Task Stops_a_program_that_runs_too_long()
+    public async Task Gives_the_result_of_a_program_that_ends_without_reading_a_large_input()
+    {
+        var runner = new ProcessCliRunner();
+        var folder = Directory.CreateTempSubdirectory("jmac-cli-").FullName;
+        try
+        {
+            var (program, arguments) = OperatingSystem.IsWindows() ? ("cmd.exe", new[] { "/c", "exit 3" }) : ("sh", new[] { "-c", "exit 3" });
+
+            // Far more than a pipe's buffer: writing it fails once the program has ended.
+            var result = await runner.RunAsync(program, arguments, new string('x', 4 * 1024 * 1024), folder, TimeSpan.FromSeconds(30), Ct);
+
+            Assert.Equal(3, result.ExitCode);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Stops_a_program_that_runs_too_long_with_its_children()
+    {
+        var runner = new ProcessCliRunner();
+        var folder = Directory.CreateTempSubdirectory("jmac-cli-").FullName;
+        var marker = Path.Combine(folder, "still-running.txt");
+        try
+        {
+            // The marker is written only by a program that was not stopped.
+            var (program, arguments) = OperatingSystem.IsWindows()
+                ? ("powershell.exe", new[] { "-NoProfile", "-Command", $"Start-Sleep -Seconds 4; Set-Content -Path '{marker}' -Value x" })
+                : ("sh", new[] { "-c", $"sleep 4; echo x > '{marker}'" });
+            var started = DateTime.UtcNow;
+
+            await Assert.ThrowsAsync<TimeoutException>(() => runner.RunAsync(program, arguments, null, folder, TimeSpan.FromSeconds(1), Ct));
+
+            Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(15));
+            await Task.Delay(TimeSpan.FromSeconds(7), Ct);
+            Assert.False(File.Exists(marker));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_cancelled_run_is_a_cancellation_not_a_timeout()
     {
         var runner = new ProcessCliRunner();
         var folder = Directory.CreateTempSubdirectory("jmac-cli-").FullName;
@@ -254,11 +367,10 @@ public sealed class ProcessCliRunnerTests
             var (program, arguments) = OperatingSystem.IsWindows()
                 ? ("powershell.exe", new[] { "-NoProfile", "-Command", "Start-Sleep -Seconds 30" })
                 : ("sleep", new[] { "30" });
-            var started = DateTime.UtcNow;
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            cancel.CancelAfter(TimeSpan.FromSeconds(1));
 
-            await Assert.ThrowsAsync<TimeoutException>(() => runner.RunAsync(program, arguments, null, folder, TimeSpan.FromSeconds(2), Ct));
-
-            Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(20));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunAsync(program, arguments, null, folder, TimeSpan.FromSeconds(60), cancel.Token));
         }
         finally
         {
@@ -286,7 +398,7 @@ public sealed class LiveClaudeCodeTests(ApiFactory factory)
             await app.Services.GetRequiredService<AiSettings>().SetClaudePathAsync(program, ct);
             var local = app.Services.GetRequiredService<ILocalAi>();
 
-            var status = await local.CheckAsync(ct);
+            var status = await local.CheckAsync(program, ct);
             Assert.Equal(LocalAiState.Ready, status.State);
             var offer = await local.ExtractAsync("Senior .NET Developer w Acme Software (Gdańsk, praca hybrydowa). Wymagania: C#, ASP.NET Core, SQL Server.", null, ct);
 

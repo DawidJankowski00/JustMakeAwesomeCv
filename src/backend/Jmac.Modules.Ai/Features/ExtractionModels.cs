@@ -51,11 +51,41 @@ public sealed class ValidateExtractionRequestValidator : AbstractValidator<Valid
 
     public ValidateExtractionRequestValidator()
     {
-        RuleFor(r => r.Output).NotNull();
+        RuleFor(r => r.Output).NotNull().SetValidator(new ExternalOutputValidator());
         RuleFor(r => r.Provider).Must(p => Providers.Contains(p)).WithMessage("Unknown provider.");
         RuleFor(r => r.Model).MaximumLength(100);
         RuleFor(r => r.PromptVersion).NotEmpty().MaximumLength(100);
     }
+}
+
+/// <summary>
+/// Bounds of an answer made elsewhere (the client sends it, unlike the server's own model call): cleaning keeps far less
+/// (50 skills, 10 duties, short values), so anything above these limits is refused before it is cleaned.
+/// </summary>
+public sealed class ExternalOutputValidator : AbstractValidator<ExtractionOutput>
+{
+    public const int MaxItems = 100;
+
+    public const int MaxValueLength = 2_000;
+
+    public ExternalOutputValidator()
+    {
+        RuleFor(o => o.Title).MaximumLength(MaxValueLength);
+        RuleFor(o => o.Company).MaximumLength(MaxValueLength);
+        RuleFor(o => o.Location).MaximumLength(MaxValueLength);
+        RuleFor(o => o.Seniority).MaximumLength(MaxValueLength);
+        RuleFor(o => o.Language).MaximumLength(MaxValueLength);
+        RuleFor(o => o.Salary!.Currency).MaximumLength(MaxValueLength).When(o => o.Salary is not null);
+        RuleFor(o => o.ContractTypes).Must(Bounded).WithMessage(TooMany);
+        RuleFor(o => o.RequiredSkills).Must(Bounded).WithMessage(TooMany);
+        RuleFor(o => o.NiceToHaveSkills).Must(Bounded).WithMessage(TooMany);
+        RuleFor(o => o.Responsibilities).Must(Bounded).WithMessage(TooMany);
+    }
+
+    private static string TooMany => $"At most {MaxItems} values of at most {MaxValueLength} characters.";
+
+    private static bool Bounded(IReadOnlyList<string>? values) =>
+        values is null || (values.Count <= MaxItems && values.All(v => v is null || v.Length <= MaxValueLength));
 }
 
 /// <summary>The offer fields read from the text; anything the offer does not state is null or empty.</summary>
