@@ -23,7 +23,7 @@ public enum OfferSort
 }
 
 /// <summary>One row of the offer list; <see cref="Waiting"/> when a change of it was not sent yet.</summary>
-public sealed record OfferRow(OfferSummary Offer, string StageLabel, string StageColor, string Applied, string? Salary, bool Waiting = false)
+public sealed record OfferRow(OfferSummary Offer, string StageLabel, string StageColor, string Applied, string? Salary, bool Waiting = false, bool FollowUp = false)
 {
     public string Title => Offer.Title;
 
@@ -34,7 +34,8 @@ public sealed record OfferRow(OfferSummary Offer, string StageLabel, string Stag
     /// <summary>What a screen reader says for the row.</summary>
     public string AccessibleName => string.Join(
         ", ",
-        new[] { Title, Company, Location, StageLabel, Applied, Waiting ? Texts.Get("offers.waitingRow") : null }.Where(part => !string.IsNullOrEmpty(part)));
+        new[] { Title, Company, Location, StageLabel, Applied, Waiting ? Texts.Get("offers.waitingRow") : null, FollowUp ? Texts.Get("followUps.row") : null }
+            .Where(part => !string.IsNullOrEmpty(part)));
 }
 
 /// <summary>A file of the selected offer: its name, where it is and whether it is on the server.</summary>
@@ -51,6 +52,20 @@ public sealed record FolderRow(Guid Id, string Name, string Path, bool LocalOnly
     /// <summary>What a screen reader says for the folder's "only on this computer" box.</summary>
     public string LocalOnlyAccessibleName => $"{Name}, {Texts.Get("files.localOnly")}";
 }
+
+/// <summary>An offer moved on the board to another stage.</summary>
+public sealed record BoardMove(OfferRow Card, StageId To);
+
+/// <summary>A column of the board: a stage with its offers.</summary>
+public sealed record BoardColumn(StageId Stage, string Label, string Color, IReadOnlyList<OfferRow> Cards)
+{
+    public string Header => $"{Label} ({Cards.Count})";
+
+    public bool IsEmpty => Cards.Count == 0;
+}
+
+/// <summary>The match of the selected offer, as the details panel shows it.</summary>
+public sealed record MatchView(string Score, string? Matched, string? Missing);
 
 /// <summary>A column header: its text (with the sort direction) and what a screen reader says.</summary>
 public sealed record ColumnHeader(string Text, string Description);
@@ -85,7 +100,10 @@ public sealed partial class OffersViewModel(
     IAuthService auth,
     IDesktopShell shell,
     IOfferFiles files,
-    MainCvs mainCvs) : ObservableObject
+    MainCvs mainCvs,
+    FollowUps? followUps = null,
+    IOfferMatching? matching = null,
+    WebApp? webApp = null) : ObservableObject
 {
     private IReadOnlyList<OfferSummary> _all = [];
     private HashSet<Guid> _waiting = [];
@@ -132,6 +150,31 @@ public sealed partial class OffersViewModel(
 
     [ObservableProperty]
     public partial bool InProgressOnly { get; set; }
+
+    /// <summary>Only the offers that wait for a follow-up.</summary>
+    [ObservableProperty]
+    public partial bool FollowUpOnly { get; set; }
+
+    /// <summary>"3 offers wait for your follow-up", or null.</summary>
+    [ObservableProperty]
+    public partial string? FollowUpText { get; set; }
+
+    /// <summary>The board instead of the list.</summary>
+    [ObservableProperty]
+    public partial bool IsBoard { get; set; }
+
+    /// <summary>The board: one column per stage, with the offers the filters show.</summary>
+    public ObservableCollection<BoardColumn> Columns { get; } = [];
+
+    /// <summary>The match of the selected offer, once checked.</summary>
+    [ObservableProperty]
+    public partial MatchView? Match { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsMatching { get; set; }
+
+    /// <summary>The offers that wait for a follow-up now.</summary>
+    private IReadOnlySet<Guid> _followUps = new HashSet<Guid>();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TitleColumn), nameof(CompanyColumn), nameof(StageColumn), nameof(AppliedColumn))]
@@ -451,6 +494,10 @@ public sealed partial class OffersViewModel(
 
     partial void OnInProgressOnlyChanged(bool value) => ApplyFilter();
 
+    partial void OnFollowUpOnlyChanged(bool value) => ApplyFilter();
+
+    partial void OnIsBoardChanged(bool value) => ApplyFilter();
+
     partial void OnSelectedChanged(OfferRow? value)
     {
         if (_keepDetail && value is not null)
@@ -492,6 +539,8 @@ public sealed partial class OffersViewModel(
 
         _waiting = (await queue.GetAsync(cancellationToken)).Select(c => c.OfferId).ToHashSet();
         _all = await store.GetOffersAsync(cancellationToken);
+        _followUps = followUps is null ? new HashSet<Guid>() : await followUps.DueAsync(_all, cancellationToken);
+        FollowUpText = _followUps.Count > 0 ? Texts.Format("followUps.count", _followUps.Count) : null;
         ApplyFilter();
     }
 
@@ -506,9 +555,11 @@ public sealed partial class OffersViewModel(
             (term.Length == 0 || Contains(o.Title, term) || Contains(o.Company, term) || Contains(o.Location, term) || Contains(o.SourceUrl, term))
             && (StageFilter?.Value is not { } stage || o.Stage == stage)
             && (WorkModeFilter?.Value is not { } mode || o.WorkMode == mode)
-            && (!InProgressOnly || (_stages.TryGetValue(o.Stage, out var s) && s.IsActivePipeline)));
+            && (!InProgressOnly || (_stages.TryGetValue(o.Stage, out var s) && s.IsActivePipeline))
+            && (!FollowUpOnly || _followUps.Contains(o.Id)));
 
         var rows = Order(matches).Select(ToRow).ToList();
+        ShowBoard(rows);
         var selectedId = _pendingSelection ?? Selected?.Offer.Id;
         Offers.Clear();
         foreach (var row in rows)
@@ -538,6 +589,144 @@ public sealed partial class OffersViewModel(
     }
 
     /// <summary>By the chosen column; offers equal in it are newest first, then by ID, so the order is stable.</summary>
+    /// <summary>The board's columns in the order of the stages (sort priority), with the offers the filters show.</summary>
+    private void ShowBoard(IReadOnlyList<OfferRow> rows)
+    {
+        Columns.Clear();
+        if (!IsBoard)
+        {
+            return;
+        }
+
+        foreach (var stage in _stages.Values.OrderBy(s => (int)s.Id))
+        {
+            Columns.Add(new BoardColumn(stage.Id, stage.Label(CultureInfo.CurrentUICulture), stage.Color, [.. rows.Where(r => r.Offer.Stage == stage.Id)]));
+        }
+    }
+
+    /// <summary>Moves an offer to another stage from the board (drag and drop, or the move buttons).</summary>
+    [RelayCommand]
+    private async Task MoveAsync(BoardMove? move)
+    {
+        if (move is null || move.Card.Offer.Stage == move.To)
+        {
+            return;
+        }
+
+        try
+        {
+            await sync.ChangeStageLocallyAsync(move.Card.Offer.Id, move.To, CancellationToken.None);
+            await ShowLocalAsync(CancellationToken.None);
+            var result = await sync.SyncAsync(CancellationToken.None);
+            await ShowLocalAsync(CancellationToken.None);
+            ShowResult(result, userAsked: true);
+        }
+        catch (OfferNotFoundException)
+        {
+            await OfferDeletedAsync(move.Card.Offer.Id);
+        }
+        catch (ApiRejectedException)
+        {
+            ShowProblem(Texts.Get("offers.refused"));
+        }
+        catch (SessionExpiredException)
+        {
+            await EndSessionAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>Selects an offer from the board (its details show next to it).</summary>
+    [RelayCommand]
+    private void Select(OfferRow? card) => Selected = card;
+
+    /// <summary>Moves a card one column left or right (the keyboard's way of dragging).</summary>
+    [RelayCommand]
+    private Task MoveLeftAsync(OfferRow? card) => MoveByAsync(card, -1);
+
+    [RelayCommand]
+    private Task MoveRightAsync(OfferRow? card) => MoveByAsync(card, 1);
+
+    private Task MoveByAsync(OfferRow? card, int step)
+    {
+        if (card is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var stages = Columns.Select(c => c.Stage).ToList();
+        var index = stages.IndexOf(card.Offer.Stage) + step;
+        return index >= 0 && index < stages.Count ? MoveAsync(new BoardMove(card, stages[index])) : Task.CompletedTask;
+    }
+
+    /// <summary>Puts the follow-up reminder of the selected offer off for a week.</summary>
+    [RelayCommand]
+    private async Task SnoozeFollowUpAsync()
+    {
+        if (followUps is null || Detail is not { } shown)
+        {
+            return;
+        }
+
+        await followUps.SnoozeAsync(shown.Offer.Id, CancellationToken.None);
+        await ShowLocalAsync(CancellationToken.None);
+    }
+
+    /// <summary>Checks how well the profile matches the selected offer (the server's AI; never on its own: it counts against the daily quota).</summary>
+    [RelayCommand]
+    private async Task CheckMatchAsync()
+    {
+        if (matching is null || Detail is not { } shown)
+        {
+            return;
+        }
+
+        var version = _detailVersion;
+        if (!network.IsOnline)
+        {
+            ShowMessage(version, "match.offline");
+            return;
+        }
+
+        IsMatching = true;
+        try
+        {
+            var match = await matching.MatchAsync(shown.Offer.Id, CancellationToken.None);
+            if (IsCurrent(version))
+            {
+                Match = new MatchView(
+                    match.Score is { } score ? Texts.Format("match.score", score) : Texts.Get("match.noScore"),
+                    match.Matched.Count > 0 ? Texts.Format("match.matched", string.Join(", ", match.Matched)) : null,
+                    match.Missing.Count > 0 ? Texts.Format("match.missing", string.Join(", ", match.Missing)) : null);
+            }
+        }
+        catch (ApiUnavailableException)
+        {
+            ShowMessage(version, "match.unavailable");
+        }
+        catch (ApiRejectedException)
+        {
+            ShowMessage(version, "match.refused");
+        }
+        catch (SessionExpiredException)
+        {
+            await EndSessionAsync(CancellationToken.None);
+        }
+        finally
+        {
+            IsMatching = false;
+        }
+    }
+
+    /// <summary>Opens the web app's page that tailors a CV to the selected offer.</summary>
+    [RelayCommand]
+    private async Task OpenTailorAsync()
+    {
+        if (webApp is not null && Detail is { } shown)
+        {
+            await shell.OpenAsync(await webApp.TailorPageAsync(shown.Offer.Id, CancellationToken.None));
+        }
+    }
+
     private IEnumerable<OfferSummary> Order(IEnumerable<OfferSummary> offers)
     {
         var text = StringComparer.Create(CultureInfo.CurrentCulture, ignoreCase: true);
@@ -578,7 +767,8 @@ public sealed partial class OffersViewModel(
             stage?.Color ?? "#64748B",
             OfferFormat.Date(offer.AppliedAt ?? offer.CreatedAt),
             OfferFormat.Salary(offer),
-            _waiting.Contains(offer.Id));
+            _waiting.Contains(offer.Id),
+            _followUps.Contains(offer.Id));
     }
 
     private bool IsCurrent(int version) => version == _detailVersion;
@@ -588,6 +778,7 @@ public sealed partial class OffersViewModel(
         DetailMessage = null;
         Folders = [];
         OfferFolderPath = null;
+        Match = null;
         if (await store.GetOfferAsync(id, CancellationToken.None) is { } local && IsCurrent(version))
         {
             ShowDetail(local);

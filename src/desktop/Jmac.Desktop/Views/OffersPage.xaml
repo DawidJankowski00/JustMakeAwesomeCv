@@ -32,6 +32,11 @@
                     <KeyboardAccelerator Key="F5" />
                 </MenuFlyoutItem.KeyboardAccelerators>
             </MenuFlyoutItem>
+            <MenuFlyoutItem Text="{l:Text menu.palette}" Clicked="OnPalette">
+                <MenuFlyoutItem.KeyboardAccelerators>
+                    <KeyboardAccelerator Modifiers="{OnPlatform WinUI=Ctrl, MacCatalyst=Cmd}" Key="K" />
+                </MenuFlyoutItem.KeyboardAccelerators>
+            </MenuFlyoutItem>
         </MenuBarItem>
     </ContentPage.MenuBarItems>
 
@@ -54,18 +59,79 @@
                 <CheckBox IsChecked="{Binding InProgressOnly}" SemanticProperties.Description="{l:Text offers.inProgress}" />
                 <Label Text="{l:Text offers.inProgress}" VerticalOptions="Center" />
             </HorizontalStackLayout>
+            <HorizontalStackLayout Margin="0,0,12,8" Spacing="4">
+                <CheckBox IsChecked="{Binding FollowUpOnly}" SemanticProperties.Description="{l:Text offers.followUpOnly}" />
+                <Label Text="{l:Text offers.followUpOnly}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+            <HorizontalStackLayout Margin="0,0,12,8" Spacing="4">
+                <CheckBox IsChecked="{Binding IsBoard}" SemanticProperties.Description="{l:Text offers.board}" />
+                <Label Text="{l:Text offers.board}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
             <Button Text="{l:Text offers.refresh}" Command="{Binding RefreshCommand}" Style="{StaticResource Secondary}" Margin="0,0,12,8" />
             <Button Text="{l:Text offers.new}" Command="{Binding NewOfferCommand}" Margin="0,0,12,8" />
             <ActivityIndicator IsRunning="{Binding IsRefreshing}" IsVisible="{Binding IsRefreshing}" HeightRequest="20" WidthRequest="20" Margin="0,0,0,8" />
         </FlexLayout>
 
-        <Label Grid.Row="1" Grid.ColumnSpan="2"
-               Text="{Binding Status}"
-               IsVisible="{Binding Status, Converter={StaticResource HasValue}}"
-               Style="{StaticResource Muted}" />
+        <VerticalStackLayout Grid.Row="1" Grid.ColumnSpan="2" Spacing="4">
+            <Label Text="{Binding Status}"
+                   IsVisible="{Binding Status, Converter={StaticResource HasValue}}"
+                   Style="{StaticResource Muted}" />
+            <Label Text="{Binding FollowUpText}"
+                   IsVisible="{Binding FollowUpText, Converter={StaticResource HasValue}}"
+                   SemanticProperties.Description="{Binding FollowUpText}" />
+        </VerticalStackLayout>
+
+        <!-- The board: one column per stage; drag a card to another column, or use its arrows. -->
+        <ScrollView Grid.Row="2" Grid.RowSpan="2" Orientation="Horizontal" IsVisible="{Binding IsBoard}">
+            <HorizontalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Columns}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BoardColumn">
+                        <Border Style="{StaticResource Card}" WidthRequest="250" Padding="8" VerticalOptions="Start">
+                            <Border.GestureRecognizers>
+                                <DropGestureRecognizer AllowDrop="True" Drop="OnCardDropped" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="8">
+                                <HorizontalStackLayout Spacing="6">
+                                    <Ellipse Fill="{Binding Color, Converter={StaticResource HexColor}}" WidthRequest="10" HeightRequest="10" VerticalOptions="Center" />
+                                    <Label Text="{Binding Header}" FontAttributes="Bold" />
+                                </HorizontalStackLayout>
+                                <Label Text="{l:Text board.empty}" Style="{StaticResource Muted}" FontSize="12" IsVisible="{Binding IsEmpty}" />
+                                <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Cards}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:OfferRow">
+                                            <Border Padding="8" StrokeShape="RoundRectangle 6" Stroke="{AppThemeBinding Light={StaticResource Border}, Dark={StaticResource BorderDark}}"
+                                                    SemanticProperties.Description="{Binding AccessibleName}">
+                                                <Border.GestureRecognizers>
+                                                    <DragGestureRecognizer CanDrag="True" DragStarting="OnCardDragStarting" />
+                                                    <TapGestureRecognizer Command="{Binding SelectCommand, Source={RelativeSource AncestorType={x:Type vm:OffersViewModel}}, x:DataType=vm:OffersViewModel}"
+                                                                          CommandParameter="{Binding .}" />
+                                                </Border.GestureRecognizers>
+                                                <VerticalStackLayout Spacing="2">
+                                                    <Label Text="{Binding Title}" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                                                    <Label Text="{Binding Company}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="TailTruncation" />
+                                                    <Label Text="{l:Text followUps.row}" FontSize="12" FontAttributes="Italic" IsVisible="{Binding FollowUp}" />
+                                                    <HorizontalStackLayout Spacing="4" Margin="0,4,0,0">
+                                                        <Button Text="◀" Padding="8,2" Style="{StaticResource Secondary}"
+                                                                Command="{Binding MoveLeftCommand, Source={RelativeSource AncestorType={x:Type vm:OffersViewModel}}, x:DataType=vm:OffersViewModel}"
+                                                                CommandParameter="{Binding .}" SemanticProperties.Description="{l:Text board.left}" />
+                                                        <Button Text="▶" Padding="8,2" Style="{StaticResource Secondary}"
+                                                                Command="{Binding MoveRightCommand, Source={RelativeSource AncestorType={x:Type vm:OffersViewModel}}, x:DataType=vm:OffersViewModel}"
+                                                                CommandParameter="{Binding .}" SemanticProperties.Description="{l:Text board.right}" />
+                                                    </HorizontalStackLayout>
+                                                </VerticalStackLayout>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </HorizontalStackLayout>
+        </ScrollView>
 
         <!-- Column headers: sort by a column, again to reverse. -->
-        <Grid Grid.Row="2" ColumnDefinitions="3*,2*,2*,*" ColumnSpacing="8">
+        <Grid Grid.Row="2" ColumnDefinitions="3*,2*,2*,*" ColumnSpacing="8" IsVisible="{Binding IsBoard, Converter={StaticResource Not}}">
             <Button Text="{Binding TitleColumn.Text}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Title}"
                     SemanticProperties.Description="{Binding TitleColumn.Description}"
                     Style="{StaticResource Header}" SemanticProperties.Hint="{l:Text offers.sortHint}" />
@@ -80,7 +146,7 @@
                     Style="{StaticResource Header}" SemanticProperties.Hint="{l:Text offers.sortHint}" />
         </Grid>
 
-        <Grid Grid.Row="3" RowDefinitions="*,Auto">
+        <Grid Grid.Row="3" RowDefinitions="*,Auto" IsVisible="{Binding IsBoard, Converter={StaticResource Not}}">
             <CollectionView x:Name="OfferList"
                             ItemsSource="{Binding Offers}"
                             SelectionMode="Single"
@@ -151,6 +217,26 @@
                     <Label Text="{Binding DetailMessage}"
                            IsVisible="{Binding DetailMessage, Converter={StaticResource HasValue}}"
                            Style="{StaticResource Muted}" />
+
+                    <!-- A reminder to follow up -->
+                    <VerticalStackLayout Spacing="4" IsVisible="{Binding Selected.FollowUp, FallbackValue=False}">
+                        <Label Text="{l:Text followUps.hint}" />
+                        <Button Text="{l:Text followUps.snooze}" Command="{Binding SnoozeFollowUpCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start" />
+                    </VerticalStackLayout>
+
+                    <!-- How well the profile matches the offer (the server's AI, on request) -->
+                    <Label Text="{l:Text match.title}" Style="{StaticResource Subheading}" FontSize="15" />
+                    <Label Text="{l:Text match.hint}" Style="{StaticResource Muted}" FontSize="12" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="{l:Text match.check}" Command="{Binding CheckMatchCommand}" Style="{StaticResource Secondary}" />
+                        <Button Text="{l:Text match.tailor}" Command="{Binding OpenTailorCommand}" Style="{StaticResource Secondary}" />
+                        <ActivityIndicator IsRunning="{Binding IsMatching}" IsVisible="{Binding IsMatching}" HeightRequest="18" WidthRequest="18" />
+                    </HorizontalStackLayout>
+                    <VerticalStackLayout Spacing="2" IsVisible="{Binding Match, Converter={StaticResource HasValue}}">
+                        <Label Text="{Binding Match.Score}" FontAttributes="Bold" />
+                        <Label Text="{Binding Match.Matched}" LineBreakMode="WordWrap" IsVisible="{Binding Match.Matched, Converter={StaticResource HasValue}}" />
+                        <Label Text="{Binding Match.Missing}" LineBreakMode="WordWrap" IsVisible="{Binding Match.Missing, Converter={StaticResource HasValue}}" />
+                    </VerticalStackLayout>
 
                     <Label Text="{l:Text offers.description}" Style="{StaticResource Subheading}" FontSize="15"
                            IsVisible="{Binding Detail.Detail.DescriptionText, Converter={StaticResource HasValue}}" />

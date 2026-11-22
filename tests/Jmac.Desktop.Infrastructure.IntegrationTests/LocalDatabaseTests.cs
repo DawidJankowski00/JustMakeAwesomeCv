@@ -54,7 +54,7 @@ public sealed class LocalDatabaseTests : IAsyncLifetime
     public async Task Keeps_settings_across_restarts_of_the_app()
     {
         var settings = _services.GetRequiredService<SettingsService>();
-        await settings.SaveAsync(new AppSettings(AppTheme.Dark, AppLanguage.Polish, new Uri("http://localhost:5180/"), Path.Combine(_folder, "elsewhere")), Ct);
+        await settings.SaveAsync(new AppSettings(AppTheme.Dark, AppLanguage.Polish, new Uri("http://localhost:5180/"), Path.Combine(_folder, "elsewhere"), new Uri("https://app.example.com/")), Ct);
 
         // A new container on the same folder: the app started again.
         await using var restarted = new ServiceCollection()
@@ -63,7 +63,7 @@ public sealed class LocalDatabaseTests : IAsyncLifetime
         await restarted.MigrateLocalDatabaseAsync(Ct);
 
         Assert.Equal(
-            new AppSettings(AppTheme.Dark, AppLanguage.Polish, new Uri("http://localhost:5180/"), Path.Combine(_folder, "elsewhere")),
+            new AppSettings(AppTheme.Dark, AppLanguage.Polish, new Uri("http://localhost:5180/"), Path.Combine(_folder, "elsewhere"), new Uri("https://app.example.com/")),
             await restarted.GetRequiredService<SettingsService>().LoadAsync(Ct));
     }
 

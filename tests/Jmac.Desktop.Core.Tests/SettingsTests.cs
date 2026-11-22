@@ -29,7 +29,7 @@ public sealed class SettingsTests
 
         var settings = await Service().LoadAsync(Ct);
 
-        Assert.Equal(new AppSettings(AppTheme.System, AppLanguage.System, DefaultApi, DefaultFolder), settings);
+        Assert.Equal(new AppSettings(AppTheme.System, AppLanguage.System, DefaultApi, DefaultFolder, DefaultApi), settings);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class SettingsTests
 
         Assert.Equal([AppTheme.Dark], _themes.Applied);
         Assert.Equal("Saved.", model.Message);
-        Assert.Equal(new AppSettings(AppTheme.Dark, AppLanguage.System, DefaultApi, DefaultFolder), await Service().LoadAsync(Ct));
+        Assert.Equal(new AppSettings(AppTheme.Dark, AppLanguage.System, DefaultApi, DefaultFolder, DefaultApi), await Service().LoadAsync(Ct));
         // The default server is not stored, so a new build's default reaches the user.
         Assert.False(_store.Values.ContainsKey("api.baseUrl"));
     }
@@ -91,7 +91,7 @@ public sealed class SettingsTests
     [InlineData(AppLanguage.English, "pl-PL", "en-US")]
     public void Picks_the_interface_culture(AppLanguage language, string system, string expected)
     {
-        var settings = new AppSettings(AppTheme.System, language, DefaultApi, DefaultFolder);
+        var settings = new AppSettings(AppTheme.System, language, DefaultApi, DefaultFolder, DefaultApi);
 
         Assert.Equal(expected, settings.Culture(CultureInfo.GetCultureInfo(system)).Name);
     }

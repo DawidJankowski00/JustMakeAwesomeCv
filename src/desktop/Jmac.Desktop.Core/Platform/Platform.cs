@@ -13,6 +13,19 @@ public interface INavigator
 
     /// <summary>Back to the offer list, with the offer selected (when given).</summary>
     Task ShowOffersAsync(Guid? selected = null);
+
+    /// <summary>Opens one of the app's pages (the command palette).</summary>
+    Task ShowAsync(AppPage page);
+}
+
+/// <summary>Pages of the side menu.</summary>
+public enum AppPage
+{
+    Offers,
+    MainCvs,
+    Import,
+    Start,
+    Settings,
 }
 
 /// <summary>Whether this computer has a network connection.</summary>

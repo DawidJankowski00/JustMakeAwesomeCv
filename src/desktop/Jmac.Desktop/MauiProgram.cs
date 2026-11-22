@@ -14,7 +14,7 @@ using Serilog;
 namespace Jmac.Desktop;
 
 /// <summary>The build's settings (embedded appsettings.json).</summary>
-internal sealed record BuildSettings(Uri ApiBaseUrl, MicrosoftSignInOptions? MicrosoftSignIn);
+internal sealed record BuildSettings(Uri ApiBaseUrl, MicrosoftSignInOptions? MicrosoftSignIn, Uri? WebBaseUrl = null);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(BuildSettings))]
@@ -30,6 +30,7 @@ public static class MauiProgram
         {
             DataDirectory = dataDirectory,
             ApiBaseUrl = build.ApiBaseUrl,
+            WebBaseUrl = build.WebBaseUrl,
             MicrosoftSignIn = build.MicrosoftSignIn ?? new MicrosoftSignInOptions(),
 #if DEBUG
             // Debug builds talk to the local API, which has the development sign-in.
@@ -72,6 +73,8 @@ public static class MauiProgram
         builder.Services.AddTransient<MainCvsPage>();
         builder.Services.AddTransient<ImportViewModel>();
         builder.Services.AddTransient<ImportPage>();
+        builder.Services.AddTransient<CommandPaletteViewModel>();
+        builder.Services.AddTransient<CommandPalettePage>();
         builder.Services.AddSingleton<AppShell>();
 
         var app = builder.Build();

@@ -84,6 +84,12 @@ internal sealed class FakeNavigator : INavigator
         Visits.Add(selected is { } id ? $"offers:{id}" : "offers");
         return Task.CompletedTask;
     }
+
+    public Task ShowAsync(AppPage page)
+    {
+        Visits.Add($"page:{page}");
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeShell : IDesktopShell
