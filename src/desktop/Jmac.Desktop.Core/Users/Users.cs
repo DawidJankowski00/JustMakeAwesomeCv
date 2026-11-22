@@ -6,6 +6,15 @@ public sealed record CurrentUser(Guid Id, string? Email, string? DisplayName, st
 /// <summary>The API could not be reached (offline, or the server is starting).</summary>
 public sealed class ApiUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
 
+/// <summary>
+/// The API refused the request (validation, a conflict the app does not handle on its own): showing the
+/// request again unchanged will not help. <see cref="Code"/> is the API's problem code, when it sent one.
+/// </summary>
+public sealed class ApiRejectedException(string? code, string message, Exception? inner = null) : Exception(message, inner)
+{
+    public string? Code { get; } = code;
+}
+
 /// <summary>The API no longer accepts the session: the user has to sign in again.</summary>
 public sealed class SessionExpiredException(string message, Exception? inner = null) : Exception(message, inner);
 

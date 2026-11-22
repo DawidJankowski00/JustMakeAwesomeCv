@@ -8,7 +8,7 @@ using Jmac.Desktop.Core.Resources;
 namespace Jmac.Desktop.Core.ViewModels;
 
 /// <summary>The sign-in page: Microsoft (deployed API) or the local API's development sign-in.</summary>
-public sealed partial class SignInViewModel(IAuthService auth, INavigator navigator) : ObservableObject
+public sealed partial class SignInViewModel(IAuthService auth, INavigator navigator, LocalAccountData accountData) : ObservableObject
 {
     [ObservableProperty]
     public partial string Email { get; set; } = string.Empty;
@@ -51,7 +51,8 @@ public sealed partial class SignInViewModel(IAuthService auth, INavigator naviga
         IsBusy = true;
         try
         {
-            await signIn();
+            var account = await signIn();
+            await accountData.UseAsync(account, CancellationToken.None);
             await navigator.ShowMainAsync();
         }
         catch (SignInException failed) when (failed.Failure == SignInFailure.Cancelled)

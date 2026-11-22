@@ -1,0 +1,275 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Platform;
+using Jmac.Desktop.Core.Resources;
+using Jmac.Desktop.Core.Users;
+
+namespace Jmac.Desktop.Core.ViewModels;
+
+/// <summary>A saved offer that looks like the one being added, as the warning lists it.</summary>
+public sealed record DuplicateRow(Guid Id, string Text);
+
+/// <summary>
+/// The new offer form. While the user types the link, company or title, the API is asked for offers that
+/// are already saved (the same posting, or a similar title at the same company), after a short pause.
+/// Saving uses one idempotency key per attempt, so a retry after a network error cannot add it twice.
+/// </summary>
+public sealed partial class NewOfferViewModel(
+    IOfferClient client,
+    IOfferStore store,
+    INavigator navigator,
+    IAuthService auth,
+    TimeProvider time) : ObservableObject, IDisposable
+{
+    // The API's limits (OfferFieldsValidator).
+    public const int TitleMaxLength = 300;
+    public const int CompanyMaxLength = 200;
+    public const int LocationMaxLength = 200;
+    public const int UrlMaxLength = 2048;
+    public const int DescriptionMaxLength = 60_000;
+
+    /// <summary>The pause after the last keystroke before duplicates are looked up.</summary>
+    public static readonly TimeSpan DuplicateCheckDelay = TimeSpan.FromMilliseconds(400);
+
+    private CancellationTokenSource? _duplicateCheck;
+    private Guid? _idempotencyKey;
+
+    public IReadOnlyList<Choice<WorkMode>> WorkModes { get; } =
+        [.. Enum.GetValues<WorkMode>().Select(m => new Choice<WorkMode>(m, OfferFormat.WorkMode(m)))];
+
+    /// <summary>A new offer is either only saved for later or already applied to.</summary>
+    public IReadOnlyList<Choice<StageId>> Stages { get; } =
+    [
+        new(StageId.Applied, Texts.Get("newOffer.stageApplied")),
+        new(StageId.Saved, Texts.Get("newOffer.stageSaved")),
+    ];
+
+    [ObservableProperty]
+    public partial string Url { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Title { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Company { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Location { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial Choice<WorkMode>? WorkMode { get; set; }
+
+    [ObservableProperty]
+    public partial string Description { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial Choice<StageId>? Stage { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial bool IsSaving { get; set; }
+
+    [ObservableProperty]
+    public partial string? Error { get; set; }
+
+    /// <summary>The saved offer the same posting belongs to (from the check or a refused save).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasExact))]
+    public partial DuplicateRow? Exact { get; set; }
+
+    public bool HasExact => Exact is not null;
+
+    /// <summary>The duplicate check running in the background (tests wait for it).</summary>
+    internal Task DuplicateTask { get; private set; } = Task.CompletedTask;
+
+    public ObservableCollection<DuplicateRow> Similar { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasSimilar { get; set; }
+
+    /// <summary>Starts with an empty form (the page is reused).</summary>
+    public void Reset()
+    {
+        Url = Title = Company = Location = Description = string.Empty;
+        WorkMode = WorkModes[0];
+        Stage = Stages[0];
+        Error = null;
+        Exact = null;
+        Similar.Clear();
+        HasSimilar = false;
+        _idempotencyKey = null;
+    }
+
+    /// <summary>Stops a pending duplicate check; the form can be used again afterwards.</summary>
+    public void Dispose()
+    {
+        _duplicateCheck?.Cancel();
+        _duplicateCheck?.Dispose();
+        _duplicateCheck = null;
+    }
+
+    partial void OnUrlChanged(string value) => FieldChanged(checkDuplicates: true);
+
+    partial void OnTitleChanged(string value) => FieldChanged(checkDuplicates: true);
+
+    partial void OnCompanyChanged(string value) => FieldChanged(checkDuplicates: true);
+
+    partial void OnLocationChanged(string value) => FieldChanged(checkDuplicates: false);
+
+    partial void OnDescriptionChanged(string value) => FieldChanged(checkDuplicates: false);
+
+    partial void OnWorkModeChanged(Choice<WorkMode>? value) => FieldChanged(checkDuplicates: false);
+
+    partial void OnStageChanged(Choice<StageId>? value) => FieldChanged(checkDuplicates: false);
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private async Task SaveAsync(CancellationToken cancellationToken)
+    {
+        var url = Url.Trim();
+        var title = Title.Trim();
+        var company = Company.Trim();
+        if (title.Length == 0 || company.Length == 0)
+        {
+            Error = Texts.Get("newOffer.required");
+            return;
+        }
+
+        if (title.Length > TitleMaxLength || company.Length > CompanyMaxLength || url.Length > UrlMaxLength
+            || Location.Trim().Length > LocationMaxLength || Description.Trim().Length > DescriptionMaxLength)
+        {
+            Error = Texts.Get("newOffer.tooLong");
+            return;
+        }
+
+        if (url.Length > 0 && !IsHttpUrl(url))
+        {
+            Error = Texts.Get("newOffer.url");
+            return;
+        }
+
+        Error = null;
+        IsSaving = true;
+        _idempotencyKey ??= Guid.CreateVersion7();
+        try
+        {
+            var offer = new NewOffer(
+                url.Length > 0 ? url : null,
+                title,
+                company,
+                NullIfEmpty(Location),
+                WorkMode?.Value ?? Offers.WorkMode.Unknown,
+                NullIfEmpty(Description),
+                Stage?.Value ?? StageId.Applied);
+            var saved = await client.CreateAsync(offer, _idempotencyKey.Value, cancellationToken);
+            await store.SaveAsync(saved, cancellationToken);
+            Reset();
+            await navigator.ShowOffersAsync(saved.Summary.Id);
+        }
+        catch (DuplicateOfferException duplicate)
+        {
+            Error = Texts.Get("newOffer.duplicate");
+            Exact = new DuplicateRow(duplicate.ExistingOfferId, Texts.Get("newOffer.openSaved"));
+        }
+        catch (ApiUnavailableException)
+        {
+            Error = Texts.Get("newOffer.unavailable");
+        }
+        catch (ApiRejectedException)
+        {
+            Error = Texts.Get("newOffer.refused");
+        }
+        catch (SessionExpiredException)
+        {
+            await auth.SignOutAsync(cancellationToken);
+            await navigator.ShowSignInAsync();
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private bool CanSave() => !IsSaving;
+
+    [RelayCommand]
+    private Task CancelAsync()
+    {
+        Reset();
+        return navigator.ShowOffersAsync();
+    }
+
+    [RelayCommand]
+    private Task OpenAsync(DuplicateRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return navigator.ShowOffersAsync(row.Id);
+    }
+
+    /// <summary>Waits for the pause after typing, then asks the API (a newer keystroke cancels the older check).</summary>
+    public async Task CheckDuplicatesAsync(CancellationToken cancellationToken)
+    {
+        var url = Url.Trim();
+        var company = Company.Trim();
+        var title = Title.Trim();
+        var hasUrl = url.Length > 0 && IsHttpUrl(url);
+        if (!hasUrl && (company.Length == 0 || title.Length == 0))
+        {
+            ShowDuplicates(DuplicateCheck.None);
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(DuplicateCheckDelay, time, cancellationToken);
+            var found = await client.FindDuplicatesAsync(hasUrl ? url : null, NullIfEmpty(company), NullIfEmpty(title), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            ShowDuplicates(found);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer check replaced this one.
+        }
+        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException or SessionExpiredException)
+        {
+            // Duplicates are a hint; the API checks the posting again when the offer is saved, and saving
+            // also handles an ended session. Nothing may escape this background check.
+        }
+    }
+
+    private void FieldChanged(bool checkDuplicates)
+    {
+        // A changed form is a new attempt with its own key; the server's duplicate check still applies.
+        _idempotencyKey = null;
+        if (!checkDuplicates)
+        {
+            return;
+        }
+
+        _duplicateCheck?.Cancel();
+        _duplicateCheck?.Dispose();
+        _duplicateCheck = new CancellationTokenSource();
+        DuplicateTask = CheckDuplicatesAsync(_duplicateCheck.Token);
+    }
+
+    private void ShowDuplicates(DuplicateCheck found)
+    {
+        Exact = found.Exact is { } exact
+            ? new DuplicateRow(exact.Id, Texts.Format("newOffer.exact", exact.Title, exact.Company, OfferFormat.Date(exact.AppliedAt ?? exact.CreatedAt)))
+            : null;
+        Similar.Clear();
+        foreach (var offer in found.Similar.Select(similar => similar.Offer))
+        {
+            Similar.Add(new DuplicateRow(offer.Id, Texts.Format("newOffer.similarItem", offer.Title, offer.Company, OfferFormat.Date(offer.AppliedAt ?? offer.CreatedAt))));
+        }
+
+        HasSimilar = Similar.Count > 0;
+    }
+
+    private static string? NullIfEmpty(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static bool IsHttpUrl(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp);
+}

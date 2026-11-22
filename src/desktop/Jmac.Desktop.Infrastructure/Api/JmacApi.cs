@@ -70,18 +70,42 @@ internal sealed class UserClient(IJmacApi api) : IUserClient
 internal static class ApiFailures
 {
     /// <summary>
-    /// Unauthorized → session expired; no network (Refit wraps transport errors in ApiRequestException),
-    /// timeouts, an open circuit or a server that is starting (502/503/504) → unavailable. Anything else (a bug) is left to the global error handling.
+    /// Unauthorized → session expired; a server error (5xx), no network (Refit wraps transport errors in
+    /// ApiRequestException), timeouts or an open circuit → unavailable; any other refusal (4xx) → rejected,
+    /// with the API's problem code. Every answer of the API becomes one of the app's cases.
     /// </summary>
     public static Exception? Classify(Exception failure, CancellationToken cancellationToken) => failure switch
     {
         ApiException { StatusCode: HttpStatusCode.Unauthorized } api => new SessionExpiredException("The API refused the access token.", api),
-        ApiException { StatusCode: HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout } api =>
+        ApiException { StatusCode: >= HttpStatusCode.InternalServerError } api =>
             new ApiUnavailableException($"The API answered {(int)api.StatusCode}.", api),
+        ApiException api => new ApiRejectedException(ProblemCode(api.Content), $"The API refused the request ({(int)api.StatusCode}).", api),
         ApiRequestException or HttpRequestException or TimeoutRejectedException or BrokenCircuitException =>
             new ApiUnavailableException("The API could not be reached.", failure),
         TaskCanceledException when !cancellationToken.IsCancellationRequested =>
             new ApiUnavailableException("The API did not answer in time.", failure),
         _ => null,
     };
+
+    /// <summary>The <c>code</c> of a Problem Details answer, or null.</summary>
+    public static string? ProblemCode(string? problem)
+    {
+        if (string.IsNullOrEmpty(problem))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(problem);
+            return json.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                && json.RootElement.TryGetProperty("code", out var code) && code.ValueKind == System.Text.Json.JsonValueKind.String
+                ? code.GetString()
+                : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 }

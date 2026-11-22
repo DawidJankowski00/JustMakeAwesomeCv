@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Infrastructure.Api;
@@ -18,6 +19,12 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(MeDto))]
 [JsonSerializable(typeof(DevTokenRequestDto))]
 [JsonSerializable(typeof(DevTokenDto))]
+[JsonSerializable(typeof(List<StageDto>))]
+[JsonSerializable(typeof(PageDto<OfferSummary>))]
+[JsonSerializable(typeof(OfferDetailsDto))]
+[JsonSerializable(typeof(CreateOfferDto))]
+[JsonSerializable(typeof(ChangeStageDto))]
+[JsonSerializable(typeof(DuplicateCheck))]
 internal sealed partial class JmacApiJsonContext : JsonSerializerContext;
 
 internal static class JmacApiSettings
@@ -58,6 +65,15 @@ public static class DesktopInfrastructure
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
         services.AddTransient<IUserClient, UserClient>();
+
+        services.AddRefitGeneratedClient<IOffersApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddTransient<IOfferClient, OfferClient>();
+        services.AddSingleton<IOfferStore, OfferStore>();
+        services.AddTransient<OfferRefresher>();
+        services.AddSingleton<LocalAccountData>();
 
         return services;
 

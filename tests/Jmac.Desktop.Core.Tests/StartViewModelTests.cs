@@ -11,7 +11,10 @@ public sealed class StartViewModelTests
     private readonly FakeUsers _users = new();
     private readonly FakeNetwork _network = new();
 
-    private StartViewModel Create() => new(_users, _auth, _navigator, _network);
+    private readonly MemoryOfferStore _offers = new();
+    private readonly MemorySettingsStore _settings = new();
+
+    private StartViewModel Create() => new(_users, _auth, _navigator, _network, new LocalAccountData(_offers, _settings));
 
     [Fact]
     public async Task Shows_the_user_from_the_server_when_online()

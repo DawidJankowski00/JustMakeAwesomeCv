@@ -51,8 +51,14 @@ public static class MauiProgram
         builder.Services.AddSingleton<INavigator, ShellNavigator>();
         builder.Services.AddSingleton<INetworkStatus, MauiNetworkStatus>();
         builder.Services.AddSingleton<IThemeApplier, MauiThemeApplier>();
+        builder.Services.AddSingleton<IDesktopShell, MauiDesktopShell>();
 
         builder.Services.AddTransient<SignInViewModel>();
+        // One offer list for the whole app: adding an offer selects it there.
+        builder.Services.AddSingleton<OffersViewModel>();
+        builder.Services.AddTransient<NewOfferViewModel>();
+        builder.Services.AddTransient<OffersPage>();
+        builder.Services.AddTransient<NewOfferPage>();
         builder.Services.AddTransient<StartViewModel>();
         builder.Services.AddTransient<SettingsViewModel>();
         builder.Services.AddTransient<SignInPage>();

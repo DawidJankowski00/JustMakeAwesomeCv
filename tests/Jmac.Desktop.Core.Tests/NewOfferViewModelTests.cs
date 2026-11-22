@@ -1,0 +1,228 @@
+using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Users;
+using Jmac.Desktop.Core.ViewModels;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Jmac.Desktop.Core.Tests;
+
+public sealed class NewOfferViewModelTests : IDisposable
+{
+    private readonly UiCulture _culture = new("en-US");
+    private readonly FakeOfferClient _client = new();
+    private readonly MemoryOfferStore _store = new();
+    private readonly FakeNavigator _navigator = new();
+    private readonly FakeAuth _auth = new() { Current = new Account("ada@example.com", null, SignInMethod.Development) };
+    private readonly FakeTimeProvider _time = new();
+    private readonly NewOfferViewModel _model;
+
+    public NewOfferViewModelTests()
+    {
+        _model = new NewOfferViewModel(_client, _store, _navigator, _auth, _time);
+        _model.Reset();
+    }
+
+    public void Dispose()
+    {
+        _model.Dispose();
+        _culture.Dispose();
+    }
+
+    private string[] CreateCalls => [.. _client.Calls.Where(c => c.StartsWith("create:", StringComparison.Ordinal))];
+
+    [Theory]
+    [InlineData("", "Acme", "", "Enter the position and the company.")]
+    [InlineData("Developer", " ", "", "Enter the position and the company.")]
+    [InlineData("Developer", "Acme", "justjoin.it/offer", "Enter the offer link as an http or https address, or leave it empty.")]
+    [InlineData("Developer", "Acme", "ftp://example.com/offer", "Enter the offer link as an http or https address, or leave it empty.")]
+    public async Task Checks_the_form_before_saving(string title, string company, string url, string error)
+    {
+        _model.Title = title;
+        _model.Company = company;
+        _model.Url = url;
+
+        await _model.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(error, _model.Error);
+        Assert.Empty(CreateCalls);
+    }
+
+    [Fact]
+    public async Task Refuses_names_longer_than_the_api_accepts()
+    {
+        _model.Title = new string('a', NewOfferViewModel.TitleMaxLength + 1);
+        _model.Company = "Acme";
+
+        await _model.SaveCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("A field is too long", _model.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Saves_the_offer_keeps_it_on_this_computer_and_shows_it_in_the_list()
+    {
+        _model.Url = " https://justjoin.it/job-offer/acme-net ";
+        _model.Title = " .NET Developer ";
+        _model.Company = "Acme";
+        _model.WorkMode = _model.WorkModes.Single(m => m.Value == WorkMode.Remote);
+        _model.Stage = _model.Stages.Single(s => s.Value == StageId.Saved);
+
+        await _model.SaveCommand.ExecuteAsync(null);
+
+        var saved = Assert.Single(_client.Offers.Values).Summary;
+        Assert.Equal(".NET Developer", saved.Title);
+        Assert.Equal("https://justjoin.it/job-offer/acme-net", saved.SourceUrl);
+        Assert.Equal(StageId.Saved, saved.Stage);
+        Assert.True(_store.Offers.ContainsKey(saved.Id));
+        Assert.Equal([$"offers:{saved.Id}"], _navigator.Visits);
+        Assert.Equal(string.Empty, _model.Title);
+    }
+
+    [Fact]
+    public async Task Retries_with_the_same_key_and_uses_a_new_one_after_a_change()
+    {
+        _model.Title = "Developer";
+        _model.Company = "Acme";
+        _client.CreateFailure = new ApiUnavailableException("down");
+
+        await _model.SaveCommand.ExecuteAsync(null);
+        await _model.SaveCommand.ExecuteAsync(null);
+        _model.Location = "Gdańsk";
+        await _model.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal("The offer could not be saved: the server cannot be reached. Try again.", _model.Error);
+        Assert.Equal(3, CreateCalls.Length);
+        Assert.Equal(CreateCalls[0], CreateCalls[1]);
+        Assert.NotEqual(CreateCalls[1], CreateCalls[2]);
+    }
+
+    [Fact]
+    public async Task Points_to_the_saved_offer_when_the_posting_is_already_saved()
+    {
+        var existing = Guid.CreateVersion7();
+        _model.Title = "Developer";
+        _model.Company = "Acme";
+        _client.CreateFailure = new DuplicateOfferException(existing);
+
+        await _model.SaveCommand.ExecuteAsync(null);
+        await _model.OpenCommand.ExecuteAsync(_model.Exact!);
+
+        Assert.Equal("This offer is already saved.", _model.Error);
+        Assert.Equal([$"offers:{existing}"], _navigator.Visits);
+    }
+
+    [Fact]
+    public async Task Looks_for_saved_offers_after_a_pause_in_typing()
+    {
+        var exact = OfferData.Summary(".NET Developer", "Acme");
+        var similar = OfferData.Summary(".NET Engineer", "Acme");
+        _client.Duplicates = new DuplicateCheck(exact, [new SimilarOffer(similar, 0.8)]);
+
+        _model.Url = "https://justjoin.it/job-offer/acme-net";
+        var first = _model.DuplicateTask;
+        _model.Company = "Acme";
+        _model.Title = ".NET Developer";
+        Assert.Empty(_client.Calls);
+
+        _time.Advance(NewOfferViewModel.DuplicateCheckDelay);
+        await first;
+        await _model.DuplicateTask;
+
+        // Only the last keystroke's check reached the API.
+        Assert.Equal(["duplicates:https://justjoin.it/job-offer/acme-net|Acme|.NET Developer"], _client.Calls);
+        Assert.StartsWith("Already saved: .NET Developer — Acme", _model.Exact?.Text, StringComparison.Ordinal);
+        Assert.True(_model.HasSimilar);
+        Assert.StartsWith(".NET Engineer — Acme", Assert.Single(_model.Similar).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Does_not_look_for_duplicates_without_a_link_or_both_names()
+    {
+        _model.Url = "not a link";
+        _model.Company = "Acme";
+        _time.Advance(NewOfferViewModel.DuplicateCheckDelay);
+        await _model.DuplicateTask;
+
+        Assert.Empty(_client.Calls);
+        Assert.False(_model.HasExact);
+    }
+
+    [Theory]
+    [InlineData("location")]
+    [InlineData("description")]
+    [InlineData("url")]
+    public async Task Refuses_every_field_longer_than_the_api_accepts(string field)
+    {
+        _model.Title = "Developer";
+        _model.Company = "Acme";
+        switch (field)
+        {
+            case "location":
+                _model.Location = new string('a', NewOfferViewModel.LocationMaxLength + 1);
+                break;
+            case "description":
+                _model.Description = new string('a', NewOfferViewModel.DescriptionMaxLength + 1);
+                break;
+            default:
+                _model.Url = "https://example.com/" + new string('a', NewOfferViewModel.UrlMaxLength);
+                break;
+        }
+
+        await _model.SaveCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("A field is too long", _model.Error, StringComparison.Ordinal);
+        Assert.Empty(CreateCalls);
+    }
+
+    [Fact]
+    public async Task Says_when_the_server_refuses_the_offer()
+    {
+        _model.Title = "Developer";
+        _model.Company = "Acme";
+        _client.CreateFailure = new ApiRejectedException("validation_failed", "400");
+
+        await _model.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal("The server refused the offer. Check the fields and try again.", _model.Error);
+        Assert.Empty(_navigator.Visits);
+    }
+
+    [Fact]
+    public async Task Keeps_working_after_the_page_disposed_it()
+    {
+        _model.Title = "A";
+        _model.Dispose();
+
+        _model.Title = "AB";
+        _model.Company = "Acme";
+        _time.Advance(NewOfferViewModel.DuplicateCheckDelay);
+        await _model.DuplicateTask;
+
+        Assert.Contains("duplicates:|Acme|AB", _client.Calls);
+    }
+
+    [Fact]
+    public async Task A_failing_duplicate_check_never_escapes_the_background_task()
+    {
+        _client.DuplicateFailure = new SessionExpiredException("401");
+        _model.Title = "Developer";
+        _model.Company = "Acme";
+
+        _time.Advance(NewOfferViewModel.DuplicateCheckDelay);
+        await _model.DuplicateTask;
+
+        Assert.True(_model.DuplicateTask.IsCompletedSuccessfully);
+        Assert.False(_model.HasExact);
+    }
+
+    [Fact]
+    public async Task Cancelling_clears_the_form_and_returns_to_the_list()
+    {
+        _model.Title = "Developer";
+
+        await _model.CancelCommand.ExecuteAsync(null);
+
+        Assert.Equal(string.Empty, _model.Title);
+        Assert.Equal(["offers"], _navigator.Visits);
+    }
+}

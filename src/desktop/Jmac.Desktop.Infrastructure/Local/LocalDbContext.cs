@@ -20,8 +20,36 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
 {
     public DbSet<LocalSetting> Settings => Set<LocalSetting>();
 
+    public DbSet<LocalStage> Stages => Set<LocalStage>();
+
+    public DbSet<LocalOffer> Offers => Set<LocalOffer>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<LocalStage>(stage =>
+        {
+            stage.ToTable("Stages");
+            stage.HasKey(s => s.Id);
+            stage.Property(s => s.Id).HasConversion<string>().HasMaxLength(40);
+            stage.Property(s => s.LabelPl).HasMaxLength(100);
+            stage.Property(s => s.LabelEn).HasMaxLength(100);
+            stage.Property(s => s.Color).HasMaxLength(20);
+        });
+
+        modelBuilder.Entity<LocalOffer>(offer =>
+        {
+            // Enums as their names, like the API's JSON (readable). A value added to the API needs a new app
+            // version: an unknown name fails here as it fails when the API's JSON is read.
+            offer.ToTable("Offers");
+            offer.HasKey(o => o.Id);
+            offer.Property(o => o.Title).HasMaxLength(300);
+            offer.Property(o => o.Company).HasMaxLength(200);
+            offer.Property(o => o.WorkMode).HasConversion<string>().HasMaxLength(20);
+            offer.Property(o => o.Source).HasConversion<string>().HasMaxLength(20);
+            offer.Property(o => o.Stage).HasConversion<string>().HasMaxLength(40);
+            offer.Property(o => o.SalaryPeriod).HasConversion<string>().HasMaxLength(10);
+        });
+
         modelBuilder.Entity<LocalSetting>(setting =>
         {
             setting.ToTable("Settings");

@@ -15,8 +15,11 @@
   <data name="app.title" xml:space="preserve">
     <value>JustMakeAwsomeCv</value>
   </data>
+  <data name="nav.offers" xml:space="preserve">
+    <value>Offers</value>
+  </data>
   <data name="nav.start" xml:space="preserve">
-    <value>Start</value>
+    <value>Account</value>
   </data>
   <data name="nav.settings" xml:space="preserve">
     <value>Settings</value>
@@ -52,7 +55,7 @@
     <value>This build has no sign-in configured.</value>
   </data>
   <data name="start.title" xml:space="preserve">
-    <value>Start</value>
+    <value>Account</value>
   </data>
   <data name="start.loading" xml:space="preserve">
     <value>Connecting to the server…</value>
@@ -116,6 +119,222 @@
   </data>
   <data name="language.Polish" xml:space="preserve">
     <value>Polski</value>
+  </data>
+  <data name="offers.title" xml:space="preserve">
+    <value>Offers</value>
+  </data>
+  <data name="offers.search" xml:space="preserve">
+    <value>Search offers</value>
+  </data>
+  <data name="offers.searchHint" xml:space="preserve">
+    <value>Position, company, location or link</value>
+  </data>
+  <data name="offers.inProgress" xml:space="preserve">
+    <value>In progress only</value>
+  </data>
+  <data name="offers.allStages" xml:space="preserve">
+    <value>All stages</value>
+  </data>
+  <data name="offers.allWorkModes" xml:space="preserve">
+    <value>Every work mode</value>
+  </data>
+  <data name="offers.refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="offers.new" xml:space="preserve">
+    <value>New offer</value>
+  </data>
+  <data name="offers.count" xml:space="preserve">
+    <value>{0} of {1} offers</value>
+  </data>
+  <data name="offers.empty" xml:space="preserve">
+    <value>No offers match.</value>
+  </data>
+  <data name="offers.selectHint" xml:space="preserve">
+    <value>Select an offer to see its details.</value>
+  </data>
+  <data name="offers.column.title" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="offers.column.company" xml:space="preserve">
+    <value>Company</value>
+  </data>
+  <data name="offers.column.stage" xml:space="preserve">
+    <value>Stage</value>
+  </data>
+  <data name="offers.column.applied" xml:space="preserve">
+    <value>Applied</value>
+  </data>
+  <data name="offers.sortHint" xml:space="preserve">
+    <value>Sort by this column; again to reverse</value>
+  </data>
+  <data name="offers.offline" xml:space="preserve">
+    <value>Offline: showing the offers saved on this computer.</value>
+  </data>
+  <data name="offers.unavailable" xml:space="preserve">
+    <value>The server cannot be reached: showing the offers saved on this computer.</value>
+  </data>
+  <data name="offers.detailOffline" xml:space="preserve">
+    <value>Showing the version saved on this computer.</value>
+  </data>
+  <data name="offers.deleted" xml:space="preserve">
+    <value>This offer was deleted on another device.</value>
+  </data>
+  <data name="offers.stage" xml:space="preserve">
+    <value>Stage</value>
+  </data>
+  <data name="offers.refused" xml:space="preserve">
+    <value>The server refused the request: showing the offers saved on this computer.</value>
+  </data>
+  <data name="offers.stageRefused" xml:space="preserve">
+    <value>The server refused this stage change.</value>
+  </data>
+  <data name="offers.sortedAscending" xml:space="preserve">
+    <value>{0}, sorted ascending</value>
+  </data>
+  <data name="offers.sortedDescending" xml:space="preserve">
+    <value>{0}, sorted descending</value>
+  </data>
+  <data name="offers.stageChanged" xml:space="preserve">
+    <value>Stage changed.</value>
+  </data>
+  <data name="offers.stageNeedsServer" xml:space="preserve">
+    <value>The stage can be changed only with a connection to the server (offline changes come in a later version).</value>
+  </data>
+  <data name="offers.changedElsewhere" xml:space="preserve">
+    <value>The offer was changed on another device; the latest version is shown. Choose the stage again.</value>
+  </data>
+  <data name="offers.openLink" xml:space="preserve">
+    <value>Open the offer</value>
+  </data>
+  <data name="offers.copyLink" xml:space="preserve">
+    <value>Copy the link</value>
+  </data>
+  <data name="offers.linkCopied" xml:space="preserve">
+    <value>Link copied.</value>
+  </data>
+  <data name="offers.location" xml:space="preserve">
+    <value>Location</value>
+  </data>
+  <data name="offers.workMode" xml:space="preserve">
+    <value>Work mode</value>
+  </data>
+  <data name="offers.salary" xml:space="preserve">
+    <value>Salary</value>
+  </data>
+  <data name="offers.applied" xml:space="preserve">
+    <value>Applied</value>
+  </data>
+  <data name="offers.expires" xml:space="preserve">
+    <value>Valid until</value>
+  </data>
+  <data name="offers.description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="offers.notes" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="workMode.Unknown" xml:space="preserve">
+    <value>Not stated</value>
+  </data>
+  <data name="workMode.Remote" xml:space="preserve">
+    <value>Remote</value>
+  </data>
+  <data name="workMode.Hybrid" xml:space="preserve">
+    <value>Hybrid</value>
+  </data>
+  <data name="workMode.OnSite" xml:space="preserve">
+    <value>On site</value>
+  </data>
+  <data name="salary.from" xml:space="preserve">
+    <value>from {0}</value>
+  </data>
+  <data name="salary.upTo" xml:space="preserve">
+    <value>up to {0}</value>
+  </data>
+  <data name="salaryPeriod.Month" xml:space="preserve">
+    <value>month</value>
+  </data>
+  <data name="salaryPeriod.Hour" xml:space="preserve">
+    <value>hour</value>
+  </data>
+  <data name="salaryPeriod.Day" xml:space="preserve">
+    <value>day</value>
+  </data>
+  <data name="salaryPeriod.Year" xml:space="preserve">
+    <value>year</value>
+  </data>
+  <data name="newOffer.title" xml:space="preserve">
+    <value>New offer</value>
+  </data>
+  <data name="newOffer.url" xml:space="preserve">
+    <value>Enter the offer link as an http or https address, or leave it empty.</value>
+  </data>
+  <data name="newOffer.urlLabel" xml:space="preserve">
+    <value>Offer link</value>
+  </data>
+  <data name="newOffer.position" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="newOffer.company" xml:space="preserve">
+    <value>Company</value>
+  </data>
+  <data name="newOffer.location" xml:space="preserve">
+    <value>Location</value>
+  </data>
+  <data name="newOffer.workMode" xml:space="preserve">
+    <value>Work mode</value>
+  </data>
+  <data name="newOffer.description" xml:space="preserve">
+    <value>Offer text</value>
+  </data>
+  <data name="newOffer.stage" xml:space="preserve">
+    <value>Stage</value>
+  </data>
+  <data name="newOffer.stageApplied" xml:space="preserve">
+    <value>Applied</value>
+  </data>
+  <data name="newOffer.stageSaved" xml:space="preserve">
+    <value>Saved for later</value>
+  </data>
+  <data name="newOffer.save" xml:space="preserve">
+    <value>Save offer</value>
+  </data>
+  <data name="newOffer.cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="newOffer.required" xml:space="preserve">
+    <value>Enter the position and the company.</value>
+  </data>
+  <data name="newOffer.tooLong" xml:space="preserve">
+    <value>A field is too long: position up to 300 characters, company and location up to 200, link up to 2048, offer text up to 60 000.</value>
+  </data>
+  <data name="newOffer.refused" xml:space="preserve">
+    <value>The server refused the offer. Check the fields and try again.</value>
+  </data>
+  <data name="newOffer.duplicate" xml:space="preserve">
+    <value>This offer is already saved.</value>
+  </data>
+  <data name="newOffer.openSaved" xml:space="preserve">
+    <value>Open the saved offer</value>
+  </data>
+  <data name="newOffer.unavailable" xml:space="preserve">
+    <value>The offer could not be saved: the server cannot be reached. Try again.</value>
+  </data>
+  <data name="newOffer.exact" xml:space="preserve">
+    <value>Already saved: {0} — {1} ({2})</value>
+  </data>
+  <data name="newOffer.similarTitle" xml:space="preserve">
+    <value>Similar saved offers</value>
+  </data>
+  <data name="newOffer.similarItem" xml:space="preserve">
+    <value>{0} — {1} ({2})</value>
+  </data>
+  <data name="menu.offers" xml:space="preserve">
+    <value>Offers</value>
+  </data>
+  <data name="menu.find" xml:space="preserve">
+    <value>Find</value>
   </data>
   <data name="error.email" xml:space="preserve">
     <value>Enter a valid e-mail address.</value>

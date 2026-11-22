@@ -21,6 +21,8 @@
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">16.0</SupportedOSPlatformVersion>
 
     <MauiStrictXamlCompilation>true</MauiStrictXamlCompilation>
+    <!-- Compiles bindings with a Source too (e.g. RelativeSource to the page's view model in a list template). -->
+    <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 

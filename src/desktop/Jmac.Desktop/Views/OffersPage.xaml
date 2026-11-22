@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:l="clr-namespace:Jmac.Desktop.Platform"
+             xmlns:views="clr-namespace:Jmac.Desktop.Views"
+             xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             x:Class="Jmac.Desktop.Views.OffersPage"
+             x:DataType="vm:OffersViewModel"
+             Title="{l:Text offers.title}"
+             Padding="24">
+    <ContentPage.Resources>
+        <views:HasValueConverter x:Key="HasValue" />
+        <views:InvertedBoolConverter x:Key="Not" />
+        <views:HexColorConverter x:Key="HexColor" />
+    </ContentPage.Resources>
+
+    <!-- Menu bar with the shortcuts of Offers_administrator (Cmd on macOS). -->
+    <ContentPage.MenuBarItems>
+        <MenuBarItem Text="{l:Text menu.offers}">
+            <MenuFlyoutItem Text="{l:Text offers.new}" Command="{Binding NewOfferCommand}">
+                <MenuFlyoutItem.KeyboardAccelerators>
+                    <KeyboardAccelerator Modifiers="{OnPlatform WinUI=Ctrl, MacCatalyst=Cmd}" Key="N" />
+                </MenuFlyoutItem.KeyboardAccelerators>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem Text="{l:Text menu.find}" Clicked="OnFind">
+                <MenuFlyoutItem.KeyboardAccelerators>
+                    <KeyboardAccelerator Modifiers="{OnPlatform WinUI=Ctrl, MacCatalyst=Cmd}" Key="F" />
+                </MenuFlyoutItem.KeyboardAccelerators>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem Text="{l:Text offers.refresh}" Command="{Binding RefreshCommand}">
+                <MenuFlyoutItem.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="F5" />
+                </MenuFlyoutItem.KeyboardAccelerators>
+            </MenuFlyoutItem>
+        </MenuBarItem>
+    </ContentPage.MenuBarItems>
+
+    <Grid ColumnDefinitions="3*,2*" RowDefinitions="Auto,Auto,Auto,*" ColumnSpacing="20" RowSpacing="12">
+
+        <!-- Toolbar -->
+        <FlexLayout Grid.ColumnSpan="2" Wrap="Wrap" AlignItems="Center" JustifyContent="Start">
+            <Entry x:Name="SearchEntry"
+                   Text="{Binding Search}"
+                   Placeholder="{l:Text offers.searchHint}"
+                   WidthRequest="300" Margin="0,0,12,8"
+                   SemanticProperties.Description="{l:Text offers.search}" />
+            <Picker ItemsSource="{Binding StageFilters}" SelectedItem="{Binding StageFilter}"
+                    WidthRequest="200" Margin="0,0,12,8"
+                    SemanticProperties.Description="{l:Text offers.column.stage}" />
+            <Picker ItemsSource="{Binding WorkModeFilters}" SelectedItem="{Binding WorkModeFilter}"
+                    WidthRequest="180" Margin="0,0,12,8"
+                    SemanticProperties.Description="{l:Text offers.workMode}" />
+            <HorizontalStackLayout Margin="0,0,12,8" Spacing="4">
+                <CheckBox IsChecked="{Binding InProgressOnly}" SemanticProperties.Description="{l:Text offers.inProgress}" />
+                <Label Text="{l:Text offers.inProgress}" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+            <Button Text="{l:Text offers.refresh}" Command="{Binding RefreshCommand}" Style="{StaticResource Secondary}" Margin="0,0,12,8" />
+            <Button Text="{l:Text offers.new}" Command="{Binding NewOfferCommand}" Margin="0,0,12,8" />
+            <ActivityIndicator IsRunning="{Binding IsRefreshing}" IsVisible="{Binding IsRefreshing}" HeightRequest="20" WidthRequest="20" Margin="0,0,0,8" />
+        </FlexLayout>
+
+        <Label Grid.Row="1" Grid.ColumnSpan="2"
+               Text="{Binding Status}"
+               IsVisible="{Binding Status, Converter={StaticResource HasValue}}"
+               Style="{StaticResource Muted}" />
+
+        <!-- Column headers: sort by a column, again to reverse. -->
+        <Grid Grid.Row="2" ColumnDefinitions="3*,2*,2*,*" ColumnSpacing="8">
+            <Button Text="{Binding TitleColumn.Text}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Title}"
+                    SemanticProperties.Description="{Binding TitleColumn.Description}"
+                    Style="{StaticResource Header}" SemanticProperties.Hint="{l:Text offers.sortHint}" />
+            <Button Grid.Column="1" Text="{Binding CompanyColumn.Text}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Company}"
+                    SemanticProperties.Description="{Binding CompanyColumn.Description}"
+                    Style="{StaticResource Header}" SemanticProperties.Hint="{l:Text offers.sortHint}" />
+            <Button Grid.Column="2" Text="{Binding StageColumn.Text}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Stage}"
+                    SemanticProperties.Description="{Binding StageColumn.Description}"
+                    Style="{StaticResource Header}" SemanticProperties.Hint="{l:Text offers.sortHint}" />
+            <Button Grid.Column="3" Text="{Binding AppliedColumn.Text}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Applied}"
+                    SemanticProperties.Description="{Binding AppliedColumn.Description}"
+                    Style="{StaticResource Header}" SemanticProperties.Hint="{l:Text offers.sortHint}" />
+        </Grid>
+
+        <Grid Grid.Row="3" RowDefinitions="*,Auto">
+            <CollectionView x:Name="OfferList"
+                            ItemsSource="{Binding Offers}"
+                            SelectionMode="Single"
+                            SelectedItem="{Binding Selected}">
+                <CollectionView.EmptyView>
+                    <Label Text="{l:Text offers.empty}" Style="{StaticResource Muted}" Margin="8,16" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:OfferRow">
+                        <Grid ColumnDefinitions="3*,2*,2*,*" ColumnSpacing="8" Padding="8,10">
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Title}" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Location}" Style="{StaticResource Muted}" FontSize="12"
+                                       IsVisible="{Binding Location, Converter={StaticResource HasValue}}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding Company}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                            <HorizontalStackLayout Grid.Column="2" Spacing="6" VerticalOptions="Center">
+                                <Ellipse Fill="{Binding StageColor, Converter={StaticResource HexColor}}" WidthRequest="10" HeightRequest="10" VerticalOptions="Center" />
+                                <Label Text="{Binding StageLabel}" />
+                            </HorizontalStackLayout>
+                            <Label Grid.Column="3" Text="{Binding Applied}" VerticalOptions="Center" Style="{StaticResource Muted}" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+            <Label Grid.Row="1" Text="{Binding CountText}" Style="{StaticResource Muted}" Margin="8,8,0,0" />
+        </Grid>
+
+        <!-- Details of the selected offer -->
+        <Label Grid.Row="2" Grid.RowSpan="2" Grid.Column="1"
+               Text="{l:Text offers.selectHint}"
+               IsVisible="{Binding HasDetail, Converter={StaticResource Not}}"
+               Style="{StaticResource Muted}" />
+        <ScrollView Grid.Row="2" Grid.RowSpan="2" Grid.Column="1" IsVisible="{Binding HasDetail}">
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="{Binding Detail.Offer.Title}" Style="{StaticResource Subheading}" />
+                    <Label Text="{Binding Detail.Offer.Company}" Style="{StaticResource Muted}" />
+
+                    <HorizontalStackLayout Spacing="8" IsVisible="{Binding Detail.HasLink}">
+                        <Button Text="{l:Text offers.openLink}" Command="{Binding OpenLinkCommand}" Style="{StaticResource Secondary}" />
+                        <Button Text="{l:Text offers.copyLink}" Command="{Binding CopyLinkCommand}" Style="{StaticResource Secondary}" />
+                    </HorizontalStackLayout>
+
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="6">
+                        <Label Text="{l:Text offers.location}" Style="{StaticResource Muted}" />
+                        <Label Grid.Column="1" Text="{Binding Detail.Offer.Location}" />
+                        <Label Grid.Row="1" Text="{l:Text offers.workMode}" Style="{StaticResource Muted}" />
+                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding Detail.WorkMode}" />
+                        <Label Grid.Row="2" Text="{l:Text offers.salary}" Style="{StaticResource Muted}" />
+                        <Label Grid.Row="2" Grid.Column="1" Text="{Binding Detail.Salary}" />
+                        <Label Grid.Row="3" Text="{l:Text offers.applied}" Style="{StaticResource Muted}" />
+                        <Label Grid.Row="3" Grid.Column="1" Text="{Binding Detail.Applied}" />
+                        <Label Grid.Row="4" Text="{l:Text offers.expires}" Style="{StaticResource Muted}" />
+                        <Label Grid.Row="4" Grid.Column="1" Text="{Binding Detail.Expires}" />
+                    </Grid>
+
+                    <Label Text="{l:Text offers.stage}" />
+                    <!-- The picker takes the card's width, also in the narrowest window. -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Picker ItemsSource="{Binding Stages}" SelectedItem="{Binding DetailStage}"
+                                IsEnabled="{Binding IsDetailBusy, Converter={StaticResource Not}}"
+                                SemanticProperties.Description="{l:Text offers.stage}" />
+                        <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsDetailBusy}" IsVisible="{Binding IsDetailBusy}" HeightRequest="18" WidthRequest="18" />
+                    </Grid>
+                    <Label Text="{Binding DetailMessage}"
+                           IsVisible="{Binding DetailMessage, Converter={StaticResource HasValue}}"
+                           Style="{StaticResource Muted}" />
+
+                    <Label Text="{l:Text offers.description}" Style="{StaticResource Subheading}" FontSize="15"
+                           IsVisible="{Binding Detail.Detail.DescriptionText, Converter={StaticResource HasValue}}" />
+                    <Label Text="{Binding Detail.Detail.DescriptionText}" LineBreakMode="WordWrap" />
+                    <Label Text="{l:Text offers.notes}" Style="{StaticResource Subheading}" FontSize="15"
+                           IsVisible="{Binding Detail.Detail.Notes, Converter={StaticResource HasValue}}" />
+                    <Label Text="{Binding Detail.Detail.Notes}" LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
+            </Border>
+        </ScrollView>
+    </Grid>
+</ContentPage>
