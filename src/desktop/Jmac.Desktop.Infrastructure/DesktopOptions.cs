@@ -21,6 +21,12 @@ public sealed class DesktopOptions
     public string DefaultWorkingFolder { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "JustMakeAwsomeCv");
 
+    /// <summary>
+    /// Where the installed app looks for new versions (a public GitHub repository, an https folder or a local folder);
+    /// null: no updates in this build.
+    /// </summary>
+    public string? UpdateUrl { get; set; }
+
     /// <summary>Names the copy from this computer when a file was changed here and elsewhere.</summary>
     public string ComputerName { get; set; } = Environment.MachineName;
 }

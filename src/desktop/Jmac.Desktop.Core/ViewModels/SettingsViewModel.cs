@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Resources;
 using Jmac.Desktop.Core.Settings;
+using Jmac.Desktop.Core.Updates;
 
 namespace Jmac.Desktop.Core.ViewModels;
 
@@ -16,7 +17,13 @@ public sealed record Choice<T>(T Value, string Label)
 /// Settings of this computer: theme (applied at once), working folder (used by the next sync), language and
 /// server address (used after a restart, because the texts and the API client are set up at start-up).
 /// </summary>
-public sealed partial class SettingsViewModel(SettingsService settings, IThemeApplier themes, Ai.AiSettings? aiSettings = null, Ai.ILocalAi? localAi = null)
+public sealed partial class SettingsViewModel(
+    SettingsService settings,
+    IThemeApplier themes,
+    Ai.AiSettings? aiSettings = null,
+    Ai.ILocalAi? localAi = null,
+    UpdateSettings? updateSettings = null,
+    AppUpdater? updater = null)
     : ObservableObject
 {
     private AppSettings? _saved;
@@ -84,6 +91,13 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
 
     private bool CanTest() => !IsTesting && localAi is not null;
 
+    /// <summary>The app's updates (version, check, restart); null where the app has none (tests).</summary>
+    public AppUpdater? Updates => updater;
+
+    /// <summary>Check for updates when the app starts.</summary>
+    [ObservableProperty]
+    public partial bool AutomaticUpdates { get; set; } = true;
+
     [ObservableProperty]
     public partial string? Error { get; set; }
 
@@ -104,6 +118,11 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
             var provider = await aiSettings.GetProviderAsync(cancellationToken);
             AiProvider = AiProviders.First(choice => choice.Value == provider);
             ClaudePath = await aiSettings.GetClaudePathAsync(cancellationToken) ?? string.Empty;
+        }
+
+        if (updateSettings is not null)
+        {
+            AutomaticUpdates = await updateSettings.GetAutomaticAsync(cancellationToken);
         }
 
         AiStatus = null;
@@ -141,6 +160,11 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
         {
             await aiSettings.SetProviderAsync(AiProvider?.Value ?? Ai.AiProvider.Server, cancellationToken);
             await aiSettings.SetClaudePathAsync(ClaudePath, cancellationToken);
+        }
+
+        if (updateSettings is not null)
+        {
+            await updateSettings.SetAutomaticAsync(AutomaticUpdates, cancellationToken);
         }
 
         var restart = _saved is not null && (_saved.Language != updated.Language || _saved.ApiBaseUrl != updated.ApiBaseUrl);

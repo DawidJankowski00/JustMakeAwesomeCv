@@ -1,4 +1,5 @@
 using Jmac.Desktop.Core.Resources;
+using Jmac.Desktop.Core.Updates;
 using Jmac.Desktop.Platform;
 using Microsoft.Extensions.Logging;
 using AppTheme = Jmac.Desktop.Core.Settings.AppTheme;
@@ -9,11 +10,14 @@ public partial class App : Application
 {
     private readonly AppShell _shell;
 
-    public App(AppShell shell, BackgroundSync sync, ILogger<App> logger)
+    public App(AppShell shell, BackgroundSync sync, AppUpdater updater, ILogger<App> logger)
     {
         InitializeComponent();
         _shell = shell;
         sync.Start(Dispatcher);
+
+        // The installed app checks for a new version and downloads it in the background (it never throws).
+        Dispatcher.Dispatch(async () => await updater.StartAsync(CancellationToken.None));
         UserAppTheme = MauiThemeApplier.ToMaui(InitialTheme);
 
         // Unexpected errors are logged (the log folder is in the app data directory).

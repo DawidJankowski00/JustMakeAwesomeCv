@@ -2,16 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Sandboxed: network access to the API, files the user picks, the sign-in cache in the keychain. -->
-	<key>com.apple.security.app-sandbox</key>
-	<true/>
-	<key>com.apple.security.network.client</key>
-	<true/>
-	<key>com.apple.security.files.user-selected.read-write</key>
-	<true/>
-	<key>keychain-access-groups</key>
-	<array>
-		<string>$(AppIdentifierPrefix)com.justmakeawsomecv.desktop</string>
-	</array>
+	<!--
+		No entitlements. Not sandboxed: the app is installed and updated by Velopack outside the Mac App Store, and Velopack's
+		updater does not support the App Sandbox (it replaces the app bundle); the working folder and Claude Code are outside
+		any sandbox container too. No keychain access group: it needs a provisioning profile, which an app without an Apple
+		Developer ID does not have (macOS would refuse to start it); the sign-in cache uses the user's login keychain, which
+		needs none.
+	-->
 </dict>
 </plist>

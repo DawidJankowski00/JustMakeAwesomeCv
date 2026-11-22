@@ -1,3 +1,4 @@
+using Jmac.Desktop.Core.Updates;
 using Jmac.Desktop.Core.ViewModels;
 
 namespace Jmac.Desktop.Views;
@@ -8,11 +9,12 @@ public partial class OffersPage : ContentPage
 
     private readonly IServiceProvider _services;
 
-    public OffersPage(OffersViewModel model, IServiceProvider services)
+    public OffersPage(OffersViewModel model, AppUpdater updater, IServiceProvider services)
     {
         InitializeComponent();
         _services = services;
         BindingContext = _model = model;
+        UpdateBanner.BindingContext = updater;
 #if WINDOWS
         OfferList.HandlerChanged += (_, _) => NameRowsForScreenReaders();
         OfferList.HandlerChanging += (_, e) =>

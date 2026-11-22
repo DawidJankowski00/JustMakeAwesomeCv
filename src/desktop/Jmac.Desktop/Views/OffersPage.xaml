@@ -4,6 +4,7 @@
              xmlns:l="clr-namespace:Jmac.Desktop.Platform"
              xmlns:views="clr-namespace:Jmac.Desktop.Views"
              xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             xmlns:updates="clr-namespace:Jmac.Desktop.Core.Updates;assembly=Jmac.Desktop.Core"
              x:Class="Jmac.Desktop.Views.OffersPage"
              x:DataType="vm:OffersViewModel"
              Title="{l:Text offers.title}"
@@ -79,6 +80,14 @@
             <Label Text="{Binding FollowUpText}"
                    IsVisible="{Binding FollowUpText, Converter={StaticResource HasValue}}"
                    SemanticProperties.Description="{Binding FollowUpText}" />
+
+            <!-- A downloaded update (its binding context is the app's updater, set by the page). -->
+            <Border x:Name="UpdateBanner" x:DataType="updates:AppUpdater" Style="{StaticResource Card}" IsVisible="{Binding IsReady}">
+                <FlexLayout Wrap="Wrap" AlignItems="Center">
+                    <Label Text="{Binding Status}" VerticalOptions="Center" Margin="0,0,12,0" SemanticProperties.Description="{Binding Status}" />
+                    <Button Text="{l:Text updates.restart}" Command="{Binding RestartCommand}" Style="{StaticResource Secondary}" />
+                </FlexLayout>
+            </Border>
         </VerticalStackLayout>
 
         <!-- The board: one column per stage; drag a card to another column, or use its arrows. -->
