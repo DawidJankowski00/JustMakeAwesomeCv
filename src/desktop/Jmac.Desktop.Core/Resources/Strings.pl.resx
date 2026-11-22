@@ -841,6 +841,6 @@
     <value>Wersja {0} jest gotowa: zostanie zainstalowana przy następnym uruchomieniu aplikacji.</value>
   </data>
   <data name="updates.status.Failed" xml:space="preserve">
-    <value>Nie udało się sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie.</value>
+    <value>Aktualizacja się nie udała. Sprawdź połączenie i spróbuj ponownie przyciskiem Sprawdź teraz.</value>
   </data>
 </root>

@@ -10,6 +10,10 @@ on:
       version:
         description: Version to build (e.g. 0.2.0); nothing is published without a tag.
         required: true
+      macos:
+        description: Build the macOS installer too (macOS minutes cost ten times more in a private repository).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -46,6 +50,18 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           # Windows and macOS take numbers only as the app's displayed version.
           echo "display=${version%%-*}" >> "$GITHUB_OUTPUT"
+
+      # Before the long builds: a separate releases repository needs its token.
+      - name: Check the release settings
+        if: github.ref_type == 'tag'
+        env:
+          RELEASES_REPO: ${{ vars.DESKTOP_RELEASES_REPO }}
+          HAS_TOKEN: ${{ secrets.DESKTOP_RELEASES_TOKEN != '' }}
+        run: |
+          if [[ -n "$RELEASES_REPO" && "$HAS_TOKEN" != "true" ]]; then
+            echo "::error::DESKTOP_RELEASES_REPO is set, but the DESKTOP_RELEASES_TOKEN secret is missing."
+            exit 1
+          fi
 
   windows:
     name: Windows installer
@@ -112,7 +128,8 @@ jobs:
   macos:
     name: macOS installer
     needs: version
-    # macOS minutes cost ten times more in a private repository: only for releases.
+    # macOS minutes cost ten times more in a private repository: for releases, and by hand only when asked.
+    if: github.ref_type == 'tag' || inputs.macos
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -148,13 +165,26 @@ jobs:
           -p:ApplicationDisplayVersion=${{ needs.version.outputs.display }}
           -p:ApplicationVersion=${{ github.run_number }}
 
+      # The universal bundle is next to the per-architecture builds' folders (maccatalyst-arm64/, maccatalyst-x64/), never
+      # inside them; it must hold both architectures.
       - name: Find the app bundle
         id: bundle
         run: |
-          app=$(find src/desktop/Jmac.Desktop/bin/Release -maxdepth 4 -name "*.app" -type d | head -n 1)
-          test -n "$app" || { echo "::error::No .app bundle was built."; exit 1; }
+          apps=(src/desktop/Jmac.Desktop/bin/Release/net10.0-maccatalyst/*.app)
+          if [[ ${#apps[@]} -ne 1 || ! -d "${apps[0]}" ]]; then
+            echo "::error::Expected one universal .app bundle, found: ${apps[*]}"
+            exit 1
+          fi
+          app="${apps[0]}"
+          exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          archs=$(lipo -archs "$app/Contents/MacOS/$exe")
+          echo "Architectures: $archs"
+          if [[ "$archs" != *arm64* || "$archs" != *x86_64* ]]; then
+            echo "::error::The app bundle is not universal (arm64 and x86_64): $archs"
+            exit 1
+          fi
           echo "app=$app" >> "$GITHUB_OUTPUT"
-          echo "exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")" >> "$GITHUB_OUTPUT"
+          echo "exe=$exe" >> "$GITHUB_OUTPUT"
 
       - name: Download the previous release
         if: github.ref_type == 'tag'
@@ -164,9 +194,12 @@ jobs:
 
       # Not signed with an Apple Developer ID (not needed for personal use): macOS asks once to open the app.
       - name: Package
+        env:
+          APP: ${{ steps.bundle.outputs.app }}
+          EXE: ${{ steps.bundle.outputs.exe }}
         run: >
           dotnet vpk pack --packId "$PACK_ID" --packVersion ${{ needs.version.outputs.version }}
-          --packDir "${{ steps.bundle.outputs.app }}" --mainExe "${{ steps.bundle.outputs.exe }}"
+          --packDir "$APP" --mainExe "$EXE"
           --packTitle "$PACK_ID" --packAuthors "$PACK_ID" --channel osx
           --outputDir artifacts/releases
 

@@ -99,6 +99,28 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task A_cancelled_download_keeps_nothing()
+    {
+        Publish(("1.1.0", Package("1.1.0")));
+        var updates = Installed("1.0.0", new SimpleFileSource(new DirectoryInfo(_feed)));
+        var update = await updates.CheckAsync(Ct);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => updates.DownloadAsync(update!, null, new CancellationToken(canceled: true)));
+
+        Assert.Null(updates.Downloaded);
+        Assert.False(File.Exists(Path.Combine(_packages, $"{AppId}-1.1.0-full.nupkg")));
+    }
+
+    [Fact]
+    public void A_restart_applies_only_the_downloaded_version()
+    {
+        // Nothing downloaded (or removed since): never handed to Velopack, which would restart into whatever it finds.
+        var updates = Installed("1.0.0", new SimpleFileSource(new DirectoryInfo(_feed)));
+
+        Assert.Throws<InvalidOperationException>(() => updates.ApplyAndRestart(new AvailableUpdate("1.1.0")));
+    }
+
+    [Fact]
     public async Task Only_a_checked_version_is_downloaded()
     {
         Publish(("1.1.0", Package("1.1.0")));
@@ -142,6 +164,8 @@ public sealed class UpdateTests : IDisposable
     [InlineData("https://updates.example.com/desktop/?token=secret", null)]
     [InlineData("https://user:secret@updates.example.com/", null)]
     [InlineData("ftp://updates.example.com/", null)]
+    [InlineData(@"\\server\share\releases", null)]
+    [InlineData("file://server/share/releases", null)]
     [InlineData("releases", null)]
     [InlineData(" ", null)]
     [InlineData(null, null)]

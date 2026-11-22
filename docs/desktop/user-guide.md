@@ -106,5 +106,5 @@ Uninstalling leaves your working folder and your local data in place. Delete the
 
 - **"Server unavailable".** The server may be waking up after a quiet period, which takes up to a minute. The app retries on its own, and you can keep working offline meanwhile.
 - **"Your session has ended".** Sign in again. Changes you made are kept and sent after you sign in.
-- **Could not check for updates.** Check the connection and choose **Check now** in Settings, or download the new version from the releases page.
+- **The update did not work.** Check the connection and choose **Check now** in Settings, or download the new version from the releases page.
 - **Claude Code is not found or not signed in.** Run `claude` in a terminal once and sign in, or enter the program's full path in Settings.

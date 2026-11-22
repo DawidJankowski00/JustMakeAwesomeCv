@@ -60,6 +60,64 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task Check_now_while_the_start_reads_its_setting_does_not_start_a_second_check()
+    {
+        var store = new GatedSettingsStore();
+        _updates.Found = new AvailableUpdate("1.2.0");
+        var updater = new AppUpdater(_updates, new UpdateSettings(store));
+
+        // The start waits for the setting (State is still Idle) while the user presses "Check now".
+        var start = updater.StartAsync(Ct);
+        await updater.CheckCommand.ExecuteAsync(null);
+        store.Gate.SetResult();
+        await start;
+
+        Assert.Equal(UpdateState.Ready, updater.State);
+        Assert.Equal(1, _updates.Checks);
+        Assert.Equal(["1.2.0"], _updates.DownloadedVersions);
+    }
+
+    [Fact]
+    public async Task A_start_that_cannot_read_its_setting_or_the_downloaded_update_is_shown_not_thrown()
+    {
+        var updater = new AppUpdater(_updates, new UpdateSettings(new FailingSettingsStore()));
+
+        await updater.StartAsync(Ct);
+
+        Assert.Equal(UpdateState.Failed, updater.State);
+        Assert.Equal(0, _updates.Checks);
+
+        _updates.DownloadedError = new IOException("Packages folder unreadable.");
+        var second = Updater();
+
+        await second.StartAsync(Ct);
+
+        Assert.Equal(UpdateState.Failed, second.State);
+        Assert.True(second.CheckCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task A_restart_that_fails_is_shown_and_the_update_can_be_downloaded_again()
+    {
+        _updates.Found = new AvailableUpdate("1.2.0");
+        _updates.ApplyError = new InvalidOperationException("The downloaded update is gone.");
+        var updater = Updater();
+        await updater.StartAsync(Ct);
+
+        updater.RestartCommand.Execute(null);
+
+        Assert.Equal(UpdateState.Failed, updater.State);
+        Assert.False(updater.RestartCommand.CanExecute(null));
+        Assert.True(updater.CheckCommand.CanExecute(null));
+
+        _updates.ApplyError = null;
+        await updater.CheckCommand.ExecuteAsync(null);
+        updater.RestartCommand.Execute(null);
+
+        Assert.Equal("1.2.0", _updates.Applied);
+    }
+
+    [Fact]
     public async Task Says_when_this_is_the_latest_version_and_can_check_again()
     {
         var updater = Updater();
@@ -81,7 +139,7 @@ public sealed class UpdateTests : IDisposable
         _updates.CheckError = new HttpRequestException("No network.");
         await updater.CheckCommand.ExecuteAsync(null);
         Assert.Equal(UpdateState.Failed, updater.State);
-        Assert.Equal("Could not check for updates. Check the connection and try again.", updater.Status);
+        Assert.Equal("The update did not work. Check the connection and try again with Check now.", updater.Status);
 
         // A timeout is a cancellation the user did not ask for: a failure too.
         _updates.CheckError = new TaskCanceledException("Timed out.");
@@ -213,6 +271,29 @@ public sealed class UpdateTests : IDisposable
         Assert.True(condition());
     }
 
+    /// <summary>Holds every read until the gate is set (a slow database at start-up).</summary>
+    private sealed class GatedSettingsStore : ISettingsStore
+    {
+        private readonly MemorySettingsStore _inner = new();
+
+        public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<string?> GetAsync(string key, CancellationToken cancellationToken)
+        {
+            await Gate.Task.WaitAsync(cancellationToken);
+            return await _inner.GetAsync(key, cancellationToken);
+        }
+
+        public Task SetAsync(string key, string? value, CancellationToken cancellationToken) => _inner.SetAsync(key, value, cancellationToken);
+    }
+
+    private sealed class FailingSettingsStore : ISettingsStore
+    {
+        public Task<string?> GetAsync(string key, CancellationToken cancellationToken) => throw new IOException("The local database is locked.");
+
+        public Task SetAsync(string key, string? value, CancellationToken cancellationToken) => throw new IOException("The local database is locked.");
+    }
+
     private sealed class FakeUpdates : IAppUpdates
     {
         public bool IsInstalled { get; set; } = true;
@@ -221,7 +302,15 @@ public sealed class UpdateTests : IDisposable
 
         public string? CurrentVersion { get; set; } = "1.0.0";
 
-        public AvailableUpdate? Downloaded { get; set; }
+        public AvailableUpdate? Downloaded
+        {
+            get => DownloadedError is null ? field : throw DownloadedError;
+            set;
+        }
+
+        public Exception? DownloadedError { get; set; }
+
+        public Exception? ApplyError { get; set; }
 
         public AvailableUpdate? Found { get; set; }
 
@@ -260,6 +349,6 @@ public sealed class UpdateTests : IDisposable
             DownloadedVersions.Add(update.Version);
         }
 
-        public void ApplyAndRestart(AvailableUpdate update) => Applied = update.Version;
+        public void ApplyAndRestart(AvailableUpdate update) => Applied = ApplyError is null ? update.Version : throw ApplyError;
     }
 }

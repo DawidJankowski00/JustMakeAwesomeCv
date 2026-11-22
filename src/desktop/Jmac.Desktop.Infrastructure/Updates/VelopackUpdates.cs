@@ -74,6 +74,8 @@ public sealed partial class VelopackUpdates : IAppUpdates
         var found = _found is not null && _found.TargetFullRelease.Version.ToString() == update.Version
             ? _found
             : throw new InvalidOperationException("Check for updates before downloading one.");
+        // Velopack copies from a folder without looking at the token: a cancelled download keeps nothing.
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             await manager.DownloadUpdatesAsync(found, percent => progress?.Report(percent), cancellationToken);
@@ -89,9 +91,15 @@ public sealed partial class VelopackUpdates : IAppUpdates
     {
         ArgumentNullException.ThrowIfNull(update);
         var manager = Manager();
-        // The downloaded release of that version (null: the newest downloaded one).
+        // Only the downloaded release of that version: never whatever Velopack finds (or nothing).
         var pending = manager.UpdatePendingRestart;
-        manager.ApplyUpdatesAndRestart(pending is not null && pending.Version.ToString() == update.Version ? pending : null);
+        if (pending is null || pending.Version.ToString() != update.Version)
+        {
+            Log.NotDownloaded(_logger, update.Version);
+            throw new InvalidOperationException("The downloaded update is gone: check for updates again.");
+        }
+
+        manager.ApplyUpdatesAndRestart(pending);
     }
 
     private UpdateManager Manager() =>
@@ -135,6 +143,9 @@ public sealed partial class VelopackUpdates : IAppUpdates
         [LoggerMessage(Level = LogLevel.Warning, Message = "Checking for updates failed.")]
         public static partial void CheckFailed(ILogger logger, Exception exception);
 
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Version {Version} is no longer downloaded; it was not applied.")]
+        public static partial void NotDownloaded(ILogger logger, string version);
+
         [LoggerMessage(Level = LogLevel.Warning, Message = "Downloading version {Version} failed.")]
         public static partial void DownloadFailed(ILogger logger, string version, Exception exception);
     }
@@ -145,8 +156,8 @@ internal static class UpdateSources
 {
     /// <summary>
     /// <c>https://github.com/owner/repo</c>: that (public) repository's releases; another https address: a web folder with
-    /// Velopack's release files; an absolute folder path: that folder (testing an update). Anything else (plain http, a
-    /// relative path, which is no absolute address): none, so updates never come over an unprotected connection.
+    /// Velopack's release files; an absolute folder path on this computer: that folder (testing an update). Anything else (plain http, a
+    /// network share, a relative path): none, so updates never come over an unprotected connection.
     /// </summary>
     public static IUpdateSource? Create(string? address)
     {
@@ -157,7 +168,8 @@ internal static class UpdateSources
 
         if (uri.IsFile)
         {
-            return new SimpleFileSource(new DirectoryInfo(uri.LocalPath));
+            // A folder on this computer only: a network share (file://server/share) would be read over SMB, unprotected.
+            return uri.IsUnc ? null : new SimpleFileSource(new DirectoryInfo(uri.LocalPath));
         }
 
         if (uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.UserInfo))

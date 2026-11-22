@@ -14,8 +14,9 @@ function httpsUrl(name) {
     return undefined;
   }
   const url = new URL(value);
-  if (url.protocol !== 'https:') {
-    throw new Error(`${name} must be an https address.`);
+  // The app refuses the rest too: a query, a fragment or credentials have no place in a base address.
+  if (url.protocol !== 'https:' || url.search || url.hash || url.username || url.password) {
+    throw new Error(`${name} must be an https address without a query, fragment or credentials.`);
   }
   return url.href;
 }
@@ -52,7 +53,9 @@ if (env('AUTH_DESKTOP_CLIENT_ID')) {
 // Updates come from a public repository's releases (the app has no token); without one, the build has no updates.
 const releasesRepository = env('DESKTOP_RELEASES_REPO');
 if (releasesRepository) {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(releasesRepository)) {
+  const [owner, name, ...rest] = releasesRepository.split('/');
+  const valid = (part) => /^[\w.-]+$/.test(part ?? '') && part !== '.' && part !== '..';
+  if (rest.length > 0 || !valid(owner) || !valid(name)) {
     throw new Error('DESKTOP_RELEASES_REPO must be owner/name.');
   }
   settings.updateUrl = `https://github.com/${releasesRepository}`;

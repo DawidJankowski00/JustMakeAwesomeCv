@@ -841,6 +841,6 @@
     <value>Version {0} is ready: it is installed the next time the app starts.</value>
   </data>
   <data name="updates.status.Failed" xml:space="preserve">
-    <value>Could not check for updates. Check the connection and try again.</value>
+    <value>The update did not work. Check the connection and try again with Check now.</value>
   </data>
 </root>

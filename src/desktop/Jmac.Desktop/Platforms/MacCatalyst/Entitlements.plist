@@ -3,13 +3,11 @@
 <plist version="1.0">
 <dict>
 	<!--
-		Not sandboxed: the app is installed and updated by Velopack outside the Mac App Store, and Velopack's updater does
-		not support the App Sandbox (it replaces the app bundle). The working folder and Claude Code are outside any sandbox
-		container too. The sign-in cache stays in the keychain.
+		No entitlements. Not sandboxed: the app is installed and updated by Velopack outside the Mac App Store, and Velopack's
+		updater does not support the App Sandbox (it replaces the app bundle); the working folder and Claude Code are outside
+		any sandbox container too. No keychain access group: it needs a provisioning profile, which an app without an Apple
+		Developer ID does not have (macOS would refuse to start it); the sign-in cache uses the user's login keychain, which
+		needs none.
 	-->
-	<key>keychain-access-groups</key>
-	<array>
-		<string>$(AppIdentifierPrefix)com.justmakeawsomecv.desktop</string>
-	</array>
 </dict>
 </plist>

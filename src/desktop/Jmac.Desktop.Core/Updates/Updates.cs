@@ -102,23 +102,39 @@ public sealed partial class AppUpdater(IAppUpdates updates, UpdateSettings setti
 
     public bool IsBusy => State is UpdateState.Checking or UpdateState.Downloading;
 
-    /// <summary>At start-up: an update downloaded earlier is shown; otherwise a check and download, unless turned off.</summary>
+    /// <summary>
+    /// At start-up: an update downloaded earlier is shown; otherwise a check and download, unless turned off. It never throws
+    /// (it runs on its own at start): a failure is shown like a failed check.
+    /// </summary>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        if (!CanCheck())
+        try
         {
-            return;
-        }
+            if (!CanCheck())
+            {
+                return;
+            }
 
-        if (updates.Downloaded is { } downloaded)
-        {
-            Ready(downloaded);
-            return;
-        }
+            if (updates.Downloaded is { } downloaded)
+            {
+                Ready(downloaded);
+                return;
+            }
 
-        if (await settings.GetAutomaticAsync(cancellationToken))
+            var automatic = await settings.GetAutomaticAsync(cancellationToken);
+            // "Check now" may have started while the setting was read: one check at a time.
+            if (automatic && CanCheck())
+            {
+                await CheckAsync(cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await CheckAsync(cancellationToken);
+            // The app is closing.
+        }
+        catch (Exception)
+        {
+            State = UpdateState.Failed;
         }
     }
 
@@ -162,9 +178,21 @@ public sealed partial class AppUpdater(IAppUpdates updates, UpdateSettings setti
     [RelayCommand(CanExecute = nameof(IsReady))]
     private void Restart()
     {
-        if (_ready is not null)
+        if (_ready is null)
+        {
+            return;
+        }
+
+        try
         {
             updates.ApplyAndRestart(_ready);
+        }
+        catch (Exception)
+        {
+            // The downloaded package is gone (an antivirus, a cleanup) or the updater did not start: "Check now" downloads
+            // it again.
+            _ready = null;
+            State = UpdateState.Failed;
         }
     }
 

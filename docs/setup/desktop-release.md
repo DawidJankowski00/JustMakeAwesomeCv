@@ -71,6 +71,7 @@ To check the update path before a release:
 
 ```powershell
 $feed = "$env:TEMP\jmac-feed"
+Remove-Item $feed -Recurse -Force -ErrorAction SilentlyContinue   # a fresh feed: vpk reads what is already there
 # 1. An update address for this test build: the local folder (put it back afterwards).
 #    In src/desktop/Jmac.Desktop/appsettings.json add: "updateUrl": "<the $feed path, with forward slashes>"
 dotnet tool restore
