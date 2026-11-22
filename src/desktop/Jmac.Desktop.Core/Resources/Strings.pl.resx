@@ -801,4 +801,46 @@
   <data name="error.apiAddress" xml:space="preserve">
     <value>Podaj pełny adres http lub https bez parametrów.</value>
   </data>
+  <data name="updates.title" xml:space="preserve">
+    <value>Aktualizacje</value>
+  </data>
+  <data name="updates.version" xml:space="preserve">
+    <value>Wersja {0}</value>
+  </data>
+  <data name="updates.development" xml:space="preserve">
+    <value>Wersja deweloperska</value>
+  </data>
+  <data name="updates.automatic" xml:space="preserve">
+    <value>Sprawdzaj aktualizacje przy uruchomieniu aplikacji</value>
+  </data>
+  <data name="updates.check" xml:space="preserve">
+    <value>Sprawdź teraz</value>
+  </data>
+  <data name="updates.restart" xml:space="preserve">
+    <value>Uruchom ponownie teraz</value>
+  </data>
+  <data name="updates.status.NotInstalled" xml:space="preserve">
+    <value>Aktualizacje działają w zainstalowanej aplikacji; ta wersja nie została zainstalowana.</value>
+  </data>
+  <data name="updates.status.NoSource" xml:space="preserve">
+    <value>Ta wersja nie ma adresu aktualizacji: nowe wersje pobierz ze strony wydań.</value>
+  </data>
+  <data name="updates.status.Idle" xml:space="preserve">
+    <value>Jeszcze nie sprawdzono.</value>
+  </data>
+  <data name="updates.status.Checking" xml:space="preserve">
+    <value>Sprawdzanie aktualizacji…</value>
+  </data>
+  <data name="updates.status.UpToDate" xml:space="preserve">
+    <value>Masz najnowszą wersję.</value>
+  </data>
+  <data name="updates.status.Downloading" xml:space="preserve">
+    <value>Pobieranie wersji {0}… {1}%</value>
+  </data>
+  <data name="updates.status.Ready" xml:space="preserve">
+    <value>Wersja {0} jest gotowa: zostanie zainstalowana przy następnym uruchomieniu aplikacji.</value>
+  </data>
+  <data name="updates.status.Failed" xml:space="preserve">
+    <value>Nie udało się sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie.</value>
+  </data>
 </root>

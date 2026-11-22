@@ -14,7 +14,8 @@ using Serilog;
 namespace Jmac.Desktop;
 
 /// <summary>The build's settings (embedded appsettings.json).</summary>
-internal sealed record BuildSettings(Uri ApiBaseUrl, MicrosoftSignInOptions? MicrosoftSignIn, Uri? WebBaseUrl = null);
+/// <param name="UpdateUrl">Where the installed app looks for new versions (set by the release build); null: no updates.</param>
+internal sealed record BuildSettings(Uri ApiBaseUrl, MicrosoftSignInOptions? MicrosoftSignIn, Uri? WebBaseUrl = null, string? UpdateUrl = null);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(BuildSettings))]
@@ -31,6 +32,7 @@ public static class MauiProgram
             DataDirectory = dataDirectory,
             ApiBaseUrl = build.ApiBaseUrl,
             WebBaseUrl = build.WebBaseUrl,
+            UpdateUrl = build.UpdateUrl,
             MicrosoftSignIn = build.MicrosoftSignIn ?? new MicrosoftSignInOptions(),
 #if DEBUG
             // Debug builds talk to the local API, which has the development sign-in.

@@ -801,4 +801,46 @@
   <data name="error.apiAddress" xml:space="preserve">
     <value>Enter an absolute http or https address without a query.</value>
   </data>
+  <data name="updates.title" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="updates.version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="updates.development" xml:space="preserve">
+    <value>Development build</value>
+  </data>
+  <data name="updates.automatic" xml:space="preserve">
+    <value>Check for updates when the app starts</value>
+  </data>
+  <data name="updates.check" xml:space="preserve">
+    <value>Check now</value>
+  </data>
+  <data name="updates.restart" xml:space="preserve">
+    <value>Restart now</value>
+  </data>
+  <data name="updates.status.NotInstalled" xml:space="preserve">
+    <value>Updates come with the installed app; this build was not installed.</value>
+  </data>
+  <data name="updates.status.NoSource" xml:space="preserve">
+    <value>This build has no update address: download new versions from the releases page.</value>
+  </data>
+  <data name="updates.status.Idle" xml:space="preserve">
+    <value>Not checked yet.</value>
+  </data>
+  <data name="updates.status.Checking" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="updates.status.UpToDate" xml:space="preserve">
+    <value>You have the latest version.</value>
+  </data>
+  <data name="updates.status.Downloading" xml:space="preserve">
+    <value>Downloading version {0}… {1}%</value>
+  </data>
+  <data name="updates.status.Ready" xml:space="preserve">
+    <value>Version {0} is ready: it is installed the next time the app starts.</value>
+  </data>
+  <data name="updates.status.Failed" xml:space="preserve">
+    <value>Could not check for updates. Check the connection and try again.</value>
+  </data>
 </root>

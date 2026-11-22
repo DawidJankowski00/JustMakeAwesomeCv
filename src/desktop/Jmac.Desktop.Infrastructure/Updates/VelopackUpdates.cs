@@ -1,0 +1,178 @@
+using Jmac.Desktop.Core.Updates;
+using Microsoft.Extensions.Logging;
+using Velopack;
+using Velopack.Locators;
+using Velopack.Logging;
+using Velopack.Sources;
+
+namespace Jmac.Desktop.Infrastructure.Updates;
+
+/// <summary>
+/// The app's updates through Velopack: the installer's update source (a public GitHub repository's releases, a web
+/// folder or a local folder, from the build's settings), checked and downloaded by the app; a downloaded update is applied
+/// by Velopack when the app starts next (or at once with a restart).
+/// </summary>
+public sealed partial class VelopackUpdates : IAppUpdates
+{
+    private readonly IUpdateSource? _source;
+    private readonly IVelopackLocator? _locator;
+    private readonly ILogger _logger;
+    private readonly Lazy<UpdateManager?> _manager;
+    private UpdateInfo? _found;
+
+    public VelopackUpdates(DesktopOptions options, ILogger<VelopackUpdates> logger)
+        : this(UpdateSources.Create(options?.UpdateUrl), locator: null, logger)
+    {
+        if (_source is null && !string.IsNullOrWhiteSpace(options?.UpdateUrl))
+        {
+            Log.UnusableSource(logger);
+        }
+    }
+
+    /// <param name="source">Where releases are read from; null: none in this build.</param>
+    /// <param name="locator">Where the installed app is (tests); null: Velopack finds it.</param>
+    /// <param name="logger">Failures are logged; the page only says that the check failed.</param>
+    internal VelopackUpdates(IUpdateSource? source, IVelopackLocator? locator, ILogger logger)
+    {
+        _source = source;
+        _locator = locator;
+        _logger = logger;
+        _manager = new Lazy<UpdateManager?>(Create);
+    }
+
+    public bool IsInstalled => _manager.Value?.IsInstalled ?? false;
+
+    public bool HasSource => _source is not null;
+
+    public string? CurrentVersion => IsInstalled ? _manager.Value?.CurrentVersion?.ToString() : null;
+
+    public AvailableUpdate? Downloaded =>
+        IsInstalled && _manager.Value?.UpdatePendingRestart is { } pending ? new AvailableUpdate(pending.Version.ToString()) : null;
+
+    public async Task<AvailableUpdate?> CheckAsync(CancellationToken cancellationToken)
+    {
+        var manager = Manager();
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            _found = await manager.CheckForUpdatesAsync();
+        }
+        catch (Exception exception)
+        {
+            Log.CheckFailed(_logger, exception);
+            throw;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return _found is null ? null : new AvailableUpdate(_found.TargetFullRelease.Version.ToString());
+    }
+
+    public async Task DownloadAsync(AvailableUpdate update, IProgress<int>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        var manager = Manager();
+        var found = _found is not null && _found.TargetFullRelease.Version.ToString() == update.Version
+            ? _found
+            : throw new InvalidOperationException("Check for updates before downloading one.");
+        try
+        {
+            await manager.DownloadUpdatesAsync(found, percent => progress?.Report(percent), cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            Log.DownloadFailed(_logger, update.Version, exception);
+            throw;
+        }
+    }
+
+    public void ApplyAndRestart(AvailableUpdate update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        var manager = Manager();
+        // The downloaded release of that version (null: the newest downloaded one).
+        var pending = manager.UpdatePendingRestart;
+        manager.ApplyUpdatesAndRestart(pending is not null && pending.Version.ToString() == update.Version ? pending : null);
+    }
+
+    private UpdateManager Manager() =>
+        IsInstalled && _manager.Value is { } manager && _source is not null
+            ? manager
+            : throw new InvalidOperationException("Updates need the installed app and an update source.");
+
+    private UpdateManager? Create()
+    {
+        try
+        {
+            // Without a source the manager still says whether the app is installed (and which version).
+            return new UpdateManager(_source ?? new NoSource(), new UpdateOptions(), _locator);
+        }
+        catch (Exception exception)
+        {
+            // Not run by Velopack (a development build): no updates.
+            Log.NotInstalled(_logger, exception);
+            return null;
+        }
+    }
+
+    /// <summary>Stands in when the build has no update source; never asked (<see cref="HasSource"/> is false).</summary>
+    private sealed class NoSource : IUpdateSource
+    {
+        public Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel, Guid? stagingId = null, VelopackAsset? latestLocalRelease = null) =>
+            throw new InvalidOperationException("This build has no update source.");
+
+        public Task DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset releaseEntry, string localFile, Action<int> progress, CancellationToken cancelToken = default) =>
+            throw new InvalidOperationException("This build has no update source.");
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "The update address of this build cannot be used; updates are off.")]
+        public static partial void UnusableSource(ILogger logger);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "The app was not installed by its installer; updates are off.")]
+        public static partial void NotInstalled(ILogger logger, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Checking for updates failed.")]
+        public static partial void CheckFailed(ILogger logger, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Downloading version {Version} failed.")]
+        public static partial void DownloadFailed(ILogger logger, string version, Exception exception);
+    }
+}
+
+/// <summary>The update source from the build's update address.</summary>
+internal static class UpdateSources
+{
+    /// <summary>
+    /// <c>https://github.com/owner/repo</c>: that (public) repository's releases; another https address: a web folder with
+    /// Velopack's release files; an absolute folder path: that folder (testing an update). Anything else (plain http, a
+    /// relative path, which is no absolute address): none, so updates never come over an unprotected connection.
+    /// </summary>
+    public static IUpdateSource? Create(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address) || !Uri.TryCreate(address.Trim(), UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
+
+        if (uri.IsFile)
+        {
+            return new SimpleFileSource(new DirectoryInfo(uri.LocalPath));
+        }
+
+        if (uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.UserInfo))
+        {
+            return null;
+        }
+
+        if (!uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return new SimpleWebSource(uri);
+        }
+
+        // A repository's public releases: no token in the app.
+        return uri.AbsolutePath.Trim('/').Split('/') is [{ Length: > 0 } owner, { Length: > 0 } repository]
+            ? new GithubSource($"https://github.com/{owner}/{repository}", accessToken: null, prerelease: false)
+            : null;
+    }
+}

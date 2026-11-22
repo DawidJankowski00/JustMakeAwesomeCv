@@ -1,0 +1,25 @@
+using Microsoft.UI.Dispatching;
+using Velopack;
+
+namespace Jmac.Desktop.WinUI;
+
+/// <summary>
+/// The app's own Main (the XAML-generated one is turned off): Velopack runs first, because the installer and the updater
+/// start the app with their own arguments and expect it to end before any window opens.
+/// </summary>
+public static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        // Here, not in a library: the packaging tool checks that the app's own Main makes this call.
+        VelopackApp.Build().Run();
+
+        WinRT.ComWrappersSupport.InitializeComWrappers();
+        Microsoft.UI.Xaml.Application.Start(callback =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+            _ = new App();
+        });
+    }
+}

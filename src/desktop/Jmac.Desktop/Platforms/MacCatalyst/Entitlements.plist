@@ -2,13 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Sandboxed: network access to the API, files the user picks, the sign-in cache in the keychain. -->
-	<key>com.apple.security.app-sandbox</key>
-	<true/>
-	<key>com.apple.security.network.client</key>
-	<true/>
-	<key>com.apple.security.files.user-selected.read-write</key>
-	<true/>
+	<!--
+		Not sandboxed: the app is installed and updated by Velopack outside the Mac App Store, and Velopack's updater does
+		not support the App Sandbox (it replaces the app bundle). The working folder and Claude Code are outside any sandbox
+		container too. The sign-in cache stays in the keychain.
+	-->
 	<key>keychain-access-groups</key>
 	<array>
 		<string>$(AppIdentifierPrefix)com.justmakeawsomecv.desktop</string>

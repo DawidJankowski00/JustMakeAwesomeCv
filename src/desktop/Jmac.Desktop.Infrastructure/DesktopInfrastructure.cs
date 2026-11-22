@@ -155,6 +155,10 @@ public static class DesktopInfrastructure
             provider.GetRequiredService<Jmac.Desktop.Core.Ai.AiSettings>(),
             provider.GetRequiredService<Jmac.Desktop.Infrastructure.Ai.ServerOfferReader>(),
             provider.GetRequiredService<Jmac.Desktop.Core.Ai.ILocalAi>()));
+        // Updates of the installed app (one checker for the settings page and the banner).
+        services.AddSingleton<Jmac.Desktop.Core.Updates.IAppUpdates, Jmac.Desktop.Infrastructure.Updates.VelopackUpdates>();
+        services.AddSingleton<Jmac.Desktop.Core.Updates.UpdateSettings>();
+        services.AddSingleton<Jmac.Desktop.Core.Updates.AppUpdater>();
         // One sync engine for the app: it lets one sync run at a time.
         services.AddSingleton<OfferSync>();
         services.AddSingleton<LocalAccountData>();

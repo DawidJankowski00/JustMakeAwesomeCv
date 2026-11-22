@@ -23,6 +23,7 @@ If a service is not available in the region, use `westeurope`.
 2. In that tenant register the **API** app: expose an API with the Application ID URI `api://jmac` and scopes `cv.readwrite`, `offers.readwrite`, `files.readwrite`, `ai.use`.
 3. Register the **web** app as a single-page application with redirect URIs `http://localhost:5173/signin` and `<Static Web Apps URL>/signin` (known after the first deployment); grant it the API scopes.
    Add the **browser extension** as a single-page application redirect URI `https://<extension-id>.chromiumapp.org/`: `https://jcjjajnknigjogdgigefgijfmhfccgha.chromiumapp.org/` for development builds (the ID is fixed by the key in `apps/extension/wxt.config.ts`) and the Chrome Web Store ID after publishing.
+   Register the **desktop** app as a public client (redirect URI `http://localhost`, mobile and desktop platform); see [Desktop app releases](desktop-release.md).
 4. Add the Google and Microsoft identity providers and the e-mail one-time passcode sign-in method to a user flow.
 5. Note the authority: `https://<tenant-subdomain>.ciamlogin.com/<tenant-id>/v2.0`.
 
@@ -67,6 +68,7 @@ gh variable set AUTH_AUTHORITY --body "https://<tenant-subdomain>.ciamlogin.com/
 gh variable set AUTH_AUDIENCE --body api://jmac
 gh variable set AUTH_WEB_CLIENT_ID --body <client ID of the web app registration>
 gh variable set AUTH_WEB_SCOPES --body "api://jmac/cv.readwrite api://jmac/offers.readwrite api://jmac/files.readwrite"
+gh variable set AUTH_DESKTOP_CLIENT_ID --body <client ID of the desktop app registration>   # desktop releases, see desktop-release.md
 gh variable set BUDGET_CONTACT_EMAIL --body <e-mail for cost alerts>
 gh variable set BUDGET_START_DATE --body 2026-12-01
 gh secret set GHCR_PULL_TOKEN
