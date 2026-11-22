@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The MCP tools and resources over the desktop app's data (its Core interfaces): shared by the local server (Jmac.Mcp) and,
+    later, the API's remote variant with another data source.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Jmac.Mcp.Tools</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="PdfPig" />
+    <PackageReference Include="DocumentFormat.OpenXml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\desktop\Jmac.Desktop.Core\Jmac.Desktop.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Jmac.Mcp.IntegrationTests" />
+  </ItemGroup>
+</Project>

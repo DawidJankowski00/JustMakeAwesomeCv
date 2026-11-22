@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Jmac.Modules.Offers.Domain;
+namespace Jmac.SharedKernel.Offers;
 
 /// <summary>
 /// Fuzzy matching for "soft" duplicate warnings: the same company with a similar title, e.g. one job

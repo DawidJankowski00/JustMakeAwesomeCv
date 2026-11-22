@@ -1,4 +1,5 @@
 using Jmac.SharedKernel.Domain;
+using Jmac.SharedKernel.Offers;
 using Jmac.SharedKernel.Urls;
 
 namespace Jmac.Modules.Offers.Domain;
