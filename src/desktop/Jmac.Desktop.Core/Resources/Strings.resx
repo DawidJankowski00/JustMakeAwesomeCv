@@ -354,6 +354,51 @@
   <data name="start.signOutWaiting" xml:space="preserve">
     <value>Changes made on this computer and not sent yet: {0}. Signing out drops them; click "Sign out" again to sign out anyway.</value>
   </data>
+  <data name="files.title" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="files.openFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="files.localOnly" xml:space="preserve">
+    <value>Only on this computer</value>
+  </data>
+  <data name="files.empty" xml:space="preserve">
+    <value>No files</value>
+  </data>
+  <data name="files.noFolder" xml:space="preserve">
+    <value>The offer's folder appears in the working folder after the offer is synced.</value>
+  </data>
+  <data name="files.state.Synced" xml:space="preserve">
+    <value>synced</value>
+  </data>
+  <data name="files.state.Waiting" xml:space="preserve">
+    <value>not sent yet</value>
+  </data>
+  <data name="files.state.LocalOnly" xml:space="preserve">
+    <value>only on this computer</value>
+  </data>
+  <data name="files.state.NotSupported" xml:space="preserve">
+    <value>type or size the server does not take</value>
+  </data>
+  <data name="files.state.Refused" xml:space="preserve">
+    <value>refused by the server</value>
+  </data>
+  <data name="sync.fileConflict" xml:space="preserve">
+    <value>"{0}" was changed here and elsewhere: both versions were kept.</value>
+  </data>
+  <data name="sync.fileRefused" xml:space="preserve">
+    <value>The server refused the file "{0}"; it stays on this computer.</value>
+  </data>
+  <data name="settings.workingFolder" xml:space="preserve">
+    <value>Working folder (offer files)</value>
+  </data>
+  <data name="error.workingFolder" xml:space="preserve">
+    <value>Enter the full path of a folder.</value>
+  </data>
+  <data name="files.missing" xml:space="preserve">
+    <value>It is no longer there; the list shows what is in the folder now.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Offers</value>
   </data>

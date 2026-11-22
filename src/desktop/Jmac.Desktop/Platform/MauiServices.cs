@@ -40,7 +40,81 @@ internal sealed class MauiDesktopShell : IDesktopShell
 {
     public Task OpenAsync(Uri url) => Launcher.Default.OpenAsync(url);
 
+    /// <summary>A file with its app, a folder in Explorer / Finder (paths with "#" or spaces included).</summary>
+    public Task OpenPathAsync(string path)
+    {
+#if WINDOWS
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        return Task.CompletedTask;
+#else
+        return Directory.Exists(path)
+            ? Launcher.Default.OpenAsync(new Uri(Foundation.NSUrl.CreateFileUrl(path, true, null).AbsoluteString!))
+            : Launcher.Default.OpenAsync(new OpenFileRequest(Path.GetFileName(path), new ReadOnlyFile(path)));
+#endif
+    }
+
     public Task CopyAsync(string text) => Clipboard.Default.SetTextAsync(text);
+}
+
+/// <summary>
+/// Deleted offer files go to the recycle bin (Windows) or the Trash (macOS), never deleted for good. It runs during
+/// the sync in the background: no dialog is ever shown; a failure (a file in use) is an IOException and the sync
+/// tries again next time.
+/// </summary>
+internal sealed partial class SystemRecycleBin : Jmac.Desktop.Core.Files.IRecycleBin
+{
+    public void RecycleFile(string path) => Recycle(path, isDirectory: false);
+
+    public void RecycleDirectory(string path) => Recycle(path, isDirectory: true);
+
+#if WINDOWS
+    private const uint DeleteOperation = 0x0003;
+    private const ushort AllowUndo = 0x0040, NoConfirmation = 0x0010, NoErrorUi = 0x0400, Silent = 0x0004;
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private struct FileOperation
+    {
+        public nint Window;
+        public uint Function;
+        public string From;
+        public string? To;
+        public ushort Flags;
+        public int AnyAborted;
+        public nint NameMappings;
+        public string? ProgressTitle;
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+#pragma warning disable SYSLIB1054 // The struct holds strings: the runtime marshalling of DllImport is what it needs.
+    private static extern int SHFileOperationW(ref FileOperation operation);
+#pragma warning restore SYSLIB1054
+
+#pragma warning disable IDE0060, S1172 // The shell removes files and folders the same way; macOS needs to know.
+    private static void Recycle(string path, bool isDirectory)
+#pragma warning restore IDE0060, S1172
+    {
+        // The shell removes files and folders alike; the list of paths ends with an empty one (two NULs, one added by marshalling).
+        var operation = new FileOperation
+        {
+            Function = DeleteOperation,
+            From = Path.GetFullPath(path) + "\0",
+            Flags = (ushort)(AllowUndo | NoConfirmation | NoErrorUi | Silent),
+        };
+        var result = SHFileOperationW(ref operation);
+        if (result != 0 || operation.AnyAborted != 0)
+        {
+            throw new IOException($"{path} could not be moved to the recycle bin (error {result}).");
+        }
+    }
+#else
+    private static void Recycle(string path, bool isDirectory)
+    {
+        if (!Foundation.NSFileManager.DefaultManager.TrashItem(Foundation.NSUrl.CreateFileUrl(path, isDirectory, null), out _, out var error))
+        {
+            throw new IOException($"{path} could not be moved to the Trash: {error?.LocalizedDescription}");
+        }
+    }
+#endif
 }
 
 internal sealed class MauiThemeApplier : IThemeApplier

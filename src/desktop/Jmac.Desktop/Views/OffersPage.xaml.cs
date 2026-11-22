@@ -34,6 +34,16 @@ public partial class OffersPage : ContentPage
 
     private void OnFind(object? sender, EventArgs e) => SearchEntry.Focus();
 
+    /// <summary>A folder kept only on this computer, or synced again (the row shows the saved state after the change).</summary>
+    private void OnLocalOnlyChanged(object? sender, CheckedChangedEventArgs e)
+    {
+        if (sender is CheckBox { BindingContext: FolderRow folder } && e.Value != folder.LocalOnly
+            && _model.ToggleLocalOnlyCommand.CanExecute(folder))
+        {
+            _model.ToggleLocalOnlyCommand.Execute(folder);
+        }
+    }
+
 #if WINDOWS
     /// <summary>
     /// On Windows a list row is announced by the name of MAUI's internal item wrapper; each row gets the

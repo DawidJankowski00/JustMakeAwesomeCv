@@ -17,6 +17,48 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalFolder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DirectoryName")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("LocalOnly")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfferId");
+
+                    b.ToTable("Folders", (string)null);
+                });
+
             modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalOffer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -112,6 +154,22 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
                     b.ToTable("Offers", (string)null);
                 });
 
+            modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalOfferDirectory", b =>
+                {
+                    b.Property<Guid>("OfferId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("OfferId");
+
+                    b.ToTable("OfferDirectories", (string)null);
+                });
+
             modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalPendingChange", b =>
                 {
                     b.Property<long>("Sequence")
@@ -150,6 +208,57 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
                     b.HasIndex("OfferId");
 
                     b.ToTable("PendingChanges", (string)null);
+                });
+
+            modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalRefusedFile", b =>
+                {
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RelativePath")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("OfferId", "RelativePath");
+
+                    b.ToTable("RefusedFiles", (string)null);
+                });
+
+            modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalRemoteFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FolderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfferId");
+
+                    b.ToTable("RemoteFiles", (string)null);
                 });
 
             modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalSetting", b =>
@@ -201,6 +310,38 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Stages", (string)null);
+                });
+
+            modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalSyncedFile", b =>
+                {
+                    b.Property<Guid>("RemoteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ModifiedTicks")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RelativePath")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("RemoteId");
+
+                    b.HasIndex("OfferId");
+
+                    b.ToTable("SyncedFiles", (string)null);
                 });
 #pragma warning restore 612, 618
         }

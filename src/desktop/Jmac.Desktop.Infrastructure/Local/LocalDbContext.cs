@@ -26,6 +26,16 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
 
     public DbSet<LocalPendingChange> PendingChanges => Set<LocalPendingChange>();
 
+    public DbSet<LocalFolder> Folders => Set<LocalFolder>();
+
+    public DbSet<LocalRemoteFile> RemoteFiles => Set<LocalRemoteFile>();
+
+    public DbSet<LocalSyncedFile> SyncedFiles => Set<LocalSyncedFile>();
+
+    public DbSet<LocalOfferDirectory> OfferDirectories => Set<LocalOfferDirectory>();
+
+    public DbSet<LocalRefusedFile> RefusedFiles => Set<LocalRefusedFile>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<LocalStage>(stage =>
@@ -62,6 +72,49 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
             change.HasIndex(c => c.OfferId);
             change.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
             change.Property(c => c.Stage).HasConversion<string>().HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<LocalFolder>(folder =>
+        {
+            folder.ToTable("Folders");
+            folder.HasKey(f => f.Id);
+            folder.HasIndex(f => f.OfferId);
+            folder.Property(f => f.Name).HasMaxLength(120);
+            folder.Property(f => f.Kind).HasConversion<string>().HasMaxLength(30);
+            folder.Property(f => f.DirectoryName).HasMaxLength(120);
+        });
+
+        modelBuilder.Entity<LocalRemoteFile>(file =>
+        {
+            file.ToTable("RemoteFiles");
+            file.HasKey(f => f.Id);
+            file.HasIndex(f => f.OfferId);
+            file.Property(f => f.FileName).HasMaxLength(255);
+            file.Property(f => f.Sha256).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<LocalSyncedFile>(file =>
+        {
+            file.ToTable("SyncedFiles");
+            file.HasKey(f => f.RemoteId);
+            file.HasIndex(f => f.OfferId);
+            file.Property(f => f.RelativePath).HasMaxLength(400);
+            file.Property(f => f.Sha256).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<LocalOfferDirectory>(directory =>
+        {
+            directory.ToTable("OfferDirectories");
+            directory.HasKey(d => d.OfferId);
+            directory.Property(d => d.Name).HasMaxLength(120);
+        });
+
+        modelBuilder.Entity<LocalRefusedFile>(file =>
+        {
+            file.ToTable("RefusedFiles");
+            file.HasKey(f => new { f.OfferId, f.RelativePath });
+            file.Property(f => f.RelativePath).HasMaxLength(400);
+            file.Property(f => f.Sha256).HasMaxLength(64);
         });
 
         modelBuilder.Entity<LocalSetting>(setting =>

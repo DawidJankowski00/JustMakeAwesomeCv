@@ -1,10 +1,10 @@
-using System.Buffers;
 using FluentValidation;
 using Jmac.Endpoints;
 using Jmac.Infrastructure.Files;
 using Jmac.Modules.Offers.Domain;
 using Jmac.Modules.Offers.Persistence;
 using Jmac.SharedKernel;
+using Jmac.SharedKernel.Files;
 using Jmac.SharedKernel.Results;
 using Jmac.SharedKernel.Users;
 using Microsoft.AspNetCore.Builder;
@@ -38,12 +38,11 @@ public sealed class RenameFolderRequestValidator : AbstractValidator<RenameFolde
 /// <summary>Folder names become directory names in the desktop app's working folder.</summary>
 public sealed class FolderNameValidator : AbstractValidator<string>
 {
-    private static readonly SearchValues<char> Invalid = SearchValues.Create("<>:\"/\\|?*");
 
     public FolderNameValidator()
     {
         RuleFor(name => name).NotEmpty().MaximumLength(120)
-            .Must(name => name.AsSpan().IndexOfAny(Invalid) < 0 && !name.Any(char.IsControl))
+            .Must(name => FileRules.HasValidCharacters(name))
             .WithMessage("Folder names cannot contain < > : \" / \\ | ? * or control characters.")
             .Must(name => name.Trim() is not ("." or ".."))
             .WithMessage("Folder names cannot be '.' or '..'.");

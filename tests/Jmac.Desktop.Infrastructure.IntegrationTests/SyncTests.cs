@@ -6,6 +6,7 @@ using Jmac.Desktop.Core.Sync;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 
 namespace Jmac.Desktop.Infrastructure.IntegrationTests;
 
@@ -38,18 +39,20 @@ internal sealed class DesktopApp : IAsyncDisposable
 
     public IOfferClient Client => Services.GetRequiredService<IOfferClient>();
 
-    public static async Task<DesktopApp> StartAsync(ApiFactory factory, string token, string? folder, CancellationToken cancellationToken)
+    public static async Task<DesktopApp> StartAsync(
+        ApiFactory factory, string token, string? folder, CancellationToken cancellationToken, Action<IServiceCollection>? replace = null)
     {
         folder ??= Directory.CreateTempSubdirectory("jmac-desktop-").FullName;
         var services = new ServiceCollection().AddDesktopInfrastructure(new DesktopOptions
         {
             DataDirectory = folder,
+            DefaultWorkingFolder = Path.Combine(folder, "work"),
             ApiBaseUrl = factory.Server.BaseAddress,
         });
-        services.ConfigureAll<HttpClientFactoryOptions>(client =>
-            client.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = factory.Server.CreateHandler()));
+        services.AddSingleton<IConfigureOptions<HttpClientFactoryOptions>>(new ApiServerHandlers(factory.Server));
         services.AddSingleton<IAuthService>(new TokenAuth(token));
         services.AddSingleton<INetworkStatus, SwitchableNetwork>();
+        replace?.Invoke(services);
         var provider = services.BuildServiceProvider();
         await provider.MigrateLocalDatabaseAsync(cancellationToken);
         return new DesktopApp(folder, provider);

@@ -13,6 +13,13 @@ public sealed class DesktopOptions
 
     /// <summary>Offer the local API's development sign-in (debug builds against a local API).</summary>
     public bool DevelopmentSignIn { get; set; }
+
+    /// <summary>The working folder until the user picks another one in the settings.</summary>
+    public string DefaultWorkingFolder { get; set; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "JustMakeAwsomeCv");
+
+    /// <summary>Names the copy from this computer when a file was changed here and elsewhere.</summary>
+    public string ComputerName { get; set; } = Environment.MachineName;
 }
 
 /// <summary>The public client registration in Microsoft Entra External ID; without a client ID the option is hidden.</summary>

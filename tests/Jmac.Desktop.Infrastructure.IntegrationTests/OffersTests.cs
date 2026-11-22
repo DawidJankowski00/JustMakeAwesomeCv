@@ -4,6 +4,7 @@ using Jmac.Desktop.Core.Offers;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 
 namespace Jmac.Desktop.Infrastructure.IntegrationTests;
 
@@ -29,10 +30,10 @@ public sealed class OffersTests(ApiFactory factory) : IAsyncLifetime
         var services = new ServiceCollection().AddDesktopInfrastructure(new DesktopOptions
         {
             DataDirectory = _folder,
+            DefaultWorkingFolder = Path.Combine(_folder, "work"),
             ApiBaseUrl = factory.Server.BaseAddress,
         });
-        services.ConfigureAll<HttpClientFactoryOptions>(client =>
-            client.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = factory.Server.CreateHandler()));
+        services.AddSingleton<IConfigureOptions<HttpClientFactoryOptions>>(new ApiServerHandlers(factory.Server));
         services.AddSingleton<IAuthService>(new TokenAuth(token));
         _desktop = services.BuildServiceProvider();
         await _desktop.MigrateLocalDatabaseAsync(Ct);

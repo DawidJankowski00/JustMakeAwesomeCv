@@ -1,3 +1,4 @@
+using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Settings;
@@ -20,6 +21,7 @@ namespace Jmac.Desktop.Core.Sync;
 /// after a refusal the local copy is read again from the server, so it never keeps a state the server
 /// does not have.</item>
 /// <item>Offers with changes still waiting keep their local state when the server's version arrives.</item>
+/// <item>The offer files follow the offers (<see cref="IFileSync"/>), in the same sync.</item>
 /// </list>
 /// One sync runs at a time. The local writes (a change made here, an answer of the server, a pulled page)
 /// take turns, so none of them overwrites another, and clearing the local copy first stops a running sync.
@@ -31,7 +33,8 @@ public sealed class OfferSync(
     ISyncFeed feed,
     ISettingsStore settings,
     INetworkStatus network,
-    TimeProvider time) : IDisposable
+    TimeProvider time,
+    IFileSync? files = null) : IDisposable
 {
     /// <summary>Where the change feed continues (cleared with the local copy).</summary>
     public const string TokenKey = "sync.offers.token";
@@ -41,6 +44,14 @@ public sealed class OfferSync(
 
     /// <summary>Pages of the change feed in one sync at most (a feed that never ends is a broken one).</summary>
     public const int MaxPages = 1000;
+
+    /// <summary>
+    /// What the stored token was read for: an app that read only offers reads the feed again from the start once,
+    /// so it gets the folders and files it skipped.
+    /// </summary>
+    public const string FeedVersionKey = "sync.feedVersion";
+
+    public const string FeedVersion = "2";
 
     private readonly SemaphoreSlim _running = new(1, 1);
     private readonly SemaphoreSlim _writing = new(1, 1);
@@ -139,6 +150,10 @@ public sealed class OfferSync(
                     await store.ClearAsync(cancellationToken);
                     await queue.ClearAsync(cancellationToken);
                     await settings.SetAsync(TokenKey, null, cancellationToken);
+                    if (files is not null)
+                    {
+                        await files.ClearAsync(cancellationToken);
+                    }
                 },
                 cancellationToken);
         }
@@ -165,6 +180,14 @@ public sealed class OfferSync(
         {
             await PushAsync(problems, stop.Token);
             await PullAsync(stop.Token);
+            if (files is not null)
+            {
+                problems.AddRange((await files.SyncAsync(stop.Token)).Select(problem => new SyncProblem(
+                    problem.Kind == FileProblemKind.Conflict ? SyncProblemKind.FileConflict : SyncProblemKind.FileRefused,
+                    problem.OfferId,
+                    problem.FileName)));
+            }
+
             return await ResultAsync(SyncOutcome.Synced, problems, cancellationToken);
         }
         catch (ApiUnavailableException)
@@ -321,7 +344,9 @@ public sealed class OfferSync(
             await WriteAsync(() => store.SaveStagesAsync(stages, cancellationToken), cancellationToken);
         }
 
-        var token = await settings.GetAsync(TokenKey, cancellationToken);
+        var token = await settings.GetAsync(FeedVersionKey, cancellationToken) == FeedVersion
+            ? await settings.GetAsync(TokenKey, cancellationToken)
+            : null;
         ChangesPage page;
         var pages = 0;
         do
@@ -356,7 +381,13 @@ public sealed class OfferSync(
                         }
                     }
 
+                    if (files is not null)
+                    {
+                        await files.ApplyAsync(page.Folders, page.Files, cancellationToken);
+                    }
+
                     await settings.SetAsync(TokenKey, page.Token, cancellationToken);
+                    await settings.SetAsync(FeedVersionKey, FeedVersion, cancellationToken);
                 },
                 cancellationToken);
 

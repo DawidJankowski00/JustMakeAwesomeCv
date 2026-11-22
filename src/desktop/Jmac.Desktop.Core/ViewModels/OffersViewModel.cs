@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Resources;
@@ -35,6 +36,21 @@ public sealed record OfferRow(OfferSummary Offer, string StageLabel, string Stag
         new[] { Title, Company, Location, StageLabel, Applied, Waiting ? Texts.Get("offers.waitingRow") : null }.Where(part => !string.IsNullOrEmpty(part)));
 }
 
+/// <summary>A file of the selected offer: its name, where it is and whether it is on the server.</summary>
+public sealed record FileRow(string Name, string Path, string State)
+{
+    public string AccessibleName => $"{Name}, {State}";
+}
+
+/// <summary>A folder of the selected offer with its files.</summary>
+public sealed record FolderRow(Guid Id, string Name, string Path, bool LocalOnly, IReadOnlyList<FileRow> Files)
+{
+    public bool IsEmpty => Files.Count == 0;
+
+    /// <summary>What a screen reader says for the folder's "only on this computer" box.</summary>
+    public string LocalOnlyAccessibleName => $"{Name}, {Texts.Get("files.localOnly")}";
+}
+
 /// <summary>A column header: its text (with the sort direction) and what a screen reader says.</summary>
 public sealed record ColumnHeader(string Text, string Description);
 
@@ -55,7 +71,8 @@ public sealed record OfferDetailView(
 /// The offer list: the local copy (works offline), kept in sync with the API (changes made here are sent,
 /// the server's changes pulled); search, filters and sorting run in memory (instant for thousands of
 /// offers, and case-insensitive with Polish letters). Stage changes are made here at once and sent by the
-/// sync; the details panel reads the latest version from the API unless a change of the offer waits.
+/// sync; the details panel reads the latest version from the API unless a change of the offer waits, and
+/// shows the offer's folders and files in the working folder.
 /// </summary>
 public sealed partial class OffersViewModel(
     IOfferStore store,
@@ -65,7 +82,8 @@ public sealed partial class OffersViewModel(
     INetworkStatus network,
     INavigator navigator,
     IAuthService auth,
-    IDesktopShell shell) : ObservableObject
+    IDesktopShell shell,
+    IOfferFiles files) : ObservableObject
 {
     private IReadOnlyList<OfferSummary> _all = [];
     private HashSet<Guid> _waiting = [];
@@ -157,6 +175,17 @@ public sealed partial class OffersViewModel(
 
     public bool HasDetail => Detail is not null;
 
+    /// <summary>The selected offer's folders and files (empty until the offer has its folder on disk).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFolders))]
+    public partial IReadOnlyList<FolderRow> Folders { get; set; } = [];
+
+    /// <summary>The selected offer's folder in the working folder.</summary>
+    [ObservableProperty]
+    public partial string? OfferFolderPath { get; set; }
+
+    public bool HasFolders => Folders.Count > 0;
+
     /// <summary>The details load or stage change running in the background (tests wait for it).</summary>
     internal Task DetailTask { get; private set; } = Task.CompletedTask;
 
@@ -195,6 +224,10 @@ public sealed partial class OffersViewModel(
             var result = await sync.SyncAsync(cancellationToken);
             await ShowLocalAsync(cancellationToken);
             ShowResult(result, userAsked);
+            if (Detail is { } shown)
+            {
+                await ShowFilesAsync(shown.Offer.Id, _detailVersion);
+            }
         }
         catch (ApiRejectedException)
         {
@@ -220,6 +253,8 @@ public sealed partial class OffersViewModel(
         {
             SyncProblemKind.Duplicate => Texts.Format("sync.duplicate", problem.Title),
             SyncProblemKind.Deleted => Texts.Format("sync.deleted", problem.Title),
+            SyncProblemKind.FileConflict => Texts.Format("sync.fileConflict", problem.Title),
+            SyncProblemKind.FileRefused => Texts.Format("sync.fileRefused", problem.Title),
             _ => Texts.Format("sync.refused", problem.Title),
         }).ToList();
         if (problems.Count > 0)
@@ -267,6 +302,60 @@ public sealed partial class OffersViewModel(
 
     [RelayCommand]
     private Task NewOfferAsync() => navigator.ShowNewOfferAsync();
+
+    /// <summary>Opens a file with its app (one gone meanwhile: the list is read again).</summary>
+    [RelayCommand]
+    private Task OpenFileAsync(FileRow? file) => file is null ? Task.CompletedTask : OpenPathAsync(file.Path, File.Exists(file.Path));
+
+    /// <summary>Opens the offer's folder in Explorer / Finder.</summary>
+    [RelayCommand]
+    private Task OpenOfferFolderAsync() => OfferFolderPath is { } path ? OpenPathAsync(path, Directory.Exists(path)) : Task.CompletedTask;
+
+    private async Task OpenPathAsync(string path, bool exists)
+    {
+        if (exists)
+        {
+            await shell.OpenPathAsync(path);
+            return;
+        }
+
+        if (Detail is { } shown)
+        {
+            ShowMessage(_detailVersion, "files.missing");
+            await ShowFilesAsync(shown.Offer.Id, _detailVersion);
+        }
+    }
+
+    /// <summary>Keeps a folder only on this computer, or syncs it again.</summary>
+    [RelayCommand]
+    private async Task ToggleLocalOnlyAsync(FolderRow? folder)
+    {
+        if (folder is null || Detail is not { } shown)
+        {
+            return;
+        }
+
+        await files.SetLocalOnlyAsync(folder.Id, !folder.LocalOnly, CancellationToken.None);
+        await ShowFilesAsync(shown.Offer.Id, _detailVersion);
+    }
+
+    /// <summary>The offer's folders and files on disk, for the offer selected now.</summary>
+    private async Task ShowFilesAsync(Guid id, int version)
+    {
+        var view = await files.GetAsync(id, CancellationToken.None);
+        if (!IsCurrent(version))
+        {
+            return;
+        }
+
+        OfferFolderPath = view.Path;
+        Folders = [.. view.Folders.Select(folder => new FolderRow(
+            folder.Id,
+            folder.Name,
+            folder.Path,
+            folder.LocalOnly,
+            [.. folder.Files.Select(file => new FileRow(file.Name, file.Path, Texts.Get($"files.state.{file.State}")))]))];
+    }
 
     [RelayCommand]
     private async Task OpenLinkAsync()
@@ -442,10 +531,14 @@ public sealed partial class OffersViewModel(
     private async Task LoadDetailAsync(Guid id, int version)
     {
         DetailMessage = null;
+        Folders = [];
+        OfferFolderPath = null;
         if (await store.GetOfferAsync(id, CancellationToken.None) is { } local && IsCurrent(version))
         {
             ShowDetail(local);
         }
+
+        await ShowFilesAsync(id, version);
 
         if (!network.IsOnline || !IsCurrent(version) || _waiting.Contains(id))
         {
@@ -585,6 +678,8 @@ public sealed partial class OffersViewModel(
         Selected = null;
         Search = string.Empty;
         CountText = string.Empty;
+        Folders = [];
+        OfferFolderPath = null;
         _problems = null;
         Status = null;
     }

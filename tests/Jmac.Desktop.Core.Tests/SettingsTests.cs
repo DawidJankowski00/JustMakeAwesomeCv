@@ -11,12 +11,14 @@ public sealed class SettingsTests
 {
     private static readonly Uri DefaultApi = new("https://api.example.com/");
 
+    private static readonly string DefaultFolder = Path.Combine(Path.GetTempPath(), "jmac-work");
+
     private readonly MemorySettingsStore _store = new();
     private readonly FakeThemes _themes = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private SettingsService Service() => new(_store, DefaultApi);
+    private SettingsService Service() => new(_store, DefaultApi, DefaultFolder);
 
     [Fact]
     public async Task Falls_back_to_the_defaults_for_missing_or_unknown_values()
@@ -27,7 +29,7 @@ public sealed class SettingsTests
 
         var settings = await Service().LoadAsync(Ct);
 
-        Assert.Equal(new AppSettings(AppTheme.System, AppLanguage.System, DefaultApi), settings);
+        Assert.Equal(new AppSettings(AppTheme.System, AppLanguage.System, DefaultApi, DefaultFolder), settings);
     }
 
     [Fact]
@@ -42,7 +44,7 @@ public sealed class SettingsTests
 
         Assert.Equal([AppTheme.Dark], _themes.Applied);
         Assert.Equal("Saved.", model.Message);
-        Assert.Equal(new AppSettings(AppTheme.Dark, AppLanguage.System, DefaultApi), await Service().LoadAsync(Ct));
+        Assert.Equal(new AppSettings(AppTheme.Dark, AppLanguage.System, DefaultApi, DefaultFolder), await Service().LoadAsync(Ct));
         // The default server is not stored, so a new build's default reaches the user.
         Assert.False(_store.Values.ContainsKey("api.baseUrl"));
     }
@@ -89,7 +91,7 @@ public sealed class SettingsTests
     [InlineData(AppLanguage.English, "pl-PL", "en-US")]
     public void Picks_the_interface_culture(AppLanguage language, string system, string expected)
     {
-        var settings = new AppSettings(AppTheme.System, language, DefaultApi);
+        var settings = new AppSettings(AppTheme.System, language, DefaultApi, DefaultFolder);
 
         Assert.Equal(expected, settings.Culture(CultureInfo.GetCultureInfo(system)).Name);
     }

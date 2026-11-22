@@ -13,8 +13,8 @@ public sealed record Choice<T>(T Value, string Label)
 }
 
 /// <summary>
-/// Settings of this computer: theme (applied at once), language and server address (used after a
-/// restart, because the texts and the API client are set up at start-up).
+/// Settings of this computer: theme (applied at once), working folder (used by the next sync), language and
+/// server address (used after a restart, because the texts and the API client are set up at start-up).
 /// </summary>
 public sealed partial class SettingsViewModel(SettingsService settings, IThemeApplier themes) : ObservableObject
 {
@@ -36,6 +36,9 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
     public partial string ApiAddress { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial string WorkingFolder { get; set; } = string.Empty;
+
+    [ObservableProperty]
     public partial string? Error { get; set; }
 
     [ObservableProperty]
@@ -48,6 +51,7 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
         Theme = Themes.First(choice => choice.Value == _saved.Theme);
         Language = Languages.First(choice => choice.Value == _saved.Language);
         ApiAddress = _saved.ApiBaseUrl.AbsoluteUri;
+        WorkingFolder = _saved.WorkingFolder;
         Error = null;
         Message = null;
     }
@@ -62,8 +66,14 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
             return;
         }
 
+        if (!SettingsService.IsWorkingFolder(WorkingFolder, out var folder))
+        {
+            Error = Texts.Get("error.workingFolder");
+            return;
+        }
+
         Error = null;
-        var updated = new AppSettings(Theme?.Value ?? AppTheme.System, Language?.Value ?? AppLanguage.System, api);
+        var updated = new AppSettings(Theme?.Value ?? AppTheme.System, Language?.Value ?? AppLanguage.System, api, folder);
         await settings.SaveAsync(updated, cancellationToken);
         themes.Apply(updated.Theme);
 

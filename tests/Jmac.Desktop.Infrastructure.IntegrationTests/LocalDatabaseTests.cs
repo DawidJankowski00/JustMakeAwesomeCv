@@ -17,7 +17,7 @@ public sealed class LocalDatabaseTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _services = new ServiceCollection()
-            .AddDesktopInfrastructure(new DesktopOptions { DataDirectory = _folder, ApiBaseUrl = new Uri("https://api.example.com/") })
+            .AddDesktopInfrastructure(new DesktopOptions { DataDirectory = _folder, ApiBaseUrl = new Uri("https://api.example.com/"), DefaultWorkingFolder = Path.Combine(_folder, "work") })
             .BuildServiceProvider();
         await _services.MigrateLocalDatabaseAsync(Ct);
     }
@@ -54,16 +54,16 @@ public sealed class LocalDatabaseTests : IAsyncLifetime
     public async Task Keeps_settings_across_restarts_of_the_app()
     {
         var settings = _services.GetRequiredService<SettingsService>();
-        await settings.SaveAsync(new AppSettings(AppTheme.Dark, AppLanguage.Polish, new Uri("http://localhost:5180/")), Ct);
+        await settings.SaveAsync(new AppSettings(AppTheme.Dark, AppLanguage.Polish, new Uri("http://localhost:5180/"), Path.Combine(_folder, "elsewhere")), Ct);
 
         // A new container on the same folder: the app started again.
         await using var restarted = new ServiceCollection()
-            .AddDesktopInfrastructure(new DesktopOptions { DataDirectory = _folder, ApiBaseUrl = new Uri("https://api.example.com/") })
+            .AddDesktopInfrastructure(new DesktopOptions { DataDirectory = _folder, ApiBaseUrl = new Uri("https://api.example.com/"), DefaultWorkingFolder = Path.Combine(_folder, "work") })
             .BuildServiceProvider();
         await restarted.MigrateLocalDatabaseAsync(Ct);
 
         Assert.Equal(
-            new AppSettings(AppTheme.Dark, AppLanguage.Polish, new Uri("http://localhost:5180/")),
+            new AppSettings(AppTheme.Dark, AppLanguage.Polish, new Uri("http://localhost:5180/"), Path.Combine(_folder, "elsewhere")),
             await restarted.GetRequiredService<SettingsService>().LoadAsync(Ct));
     }
 

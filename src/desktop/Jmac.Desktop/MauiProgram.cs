@@ -43,6 +43,8 @@ public static class MauiProgram
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Information()
             .MinimumLevel.Override("Microsoft.EntityFrameworkCore", Serilog.Events.LogEventLevel.Warning)
+            // Request addresses (with storage signatures) are never written to the log.
+            .MinimumLevel.Override("System.Net.Http.HttpClient", Serilog.Events.LogEventLevel.Warning)
             .WriteTo.File(Path.Combine(dataDirectory, "logs", "desktop-.log"), rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7, formatProvider: CultureInfo.InvariantCulture)
             .CreateLogger();
         builder.Logging.AddSerilog(Log.Logger, dispose: true);
@@ -52,6 +54,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<INetworkStatus, MauiNetworkStatus>();
         builder.Services.AddSingleton<IThemeApplier, MauiThemeApplier>();
         builder.Services.AddSingleton<IDesktopShell, MauiDesktopShell>();
+        builder.Services.AddSingleton<Jmac.Desktop.Core.Files.IRecycleBin, SystemRecycleBin>();
 
         builder.Services.AddTransient<SignInViewModel>();
         // One offer list for the whole app: adding an offer selects it there.

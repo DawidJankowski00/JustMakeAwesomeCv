@@ -13,13 +13,14 @@ public sealed class OffersViewModelRaceTests : IDisposable
     private readonly FakeOfferClient _client = new();
     private readonly FakeNetwork _network = new();
     private readonly MemoryPendingChanges _queue = new();
+    private readonly FakeOfferFiles _files = new();
     private readonly FakeNavigator _navigator = new();
     private readonly FakeAuth _auth = new() { Current = new Account("ada@example.com", "Ada", SignInMethod.Development) };
 
     public void Dispose() => _culture.Dispose();
 
     private OffersViewModel Create() =>
-        new(_store, TestSync.Create(_store, _queue, _client, _network), _queue, _client, _network, _navigator, _auth, new FakeShell());
+        new(_store, TestSync.Create(_store, _queue, _client, _network), _queue, _client, _network, _navigator, _auth, new FakeShell(), _files);
 
     private OfferDetail ServerOffer(string title, string company = "Acme", DateTimeOffset? applied = null)
     {

@@ -101,6 +101,29 @@ internal sealed class FakeShell : IDesktopShell
         Calls.Add($"copy:{text}");
         return Task.CompletedTask;
     }
+
+    public Task OpenPathAsync(string path)
+    {
+        Calls.Add($"path:{path}");
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>The offer folders on disk as the details panel sees them.</summary>
+internal sealed class FakeOfferFiles : Jmac.Desktop.Core.Files.IOfferFiles
+{
+    public Dictionary<Guid, Jmac.Desktop.Core.Files.OfferFilesView> Views { get; } = [];
+
+    public List<(Guid FolderId, bool LocalOnly)> LocalOnly { get; } = [];
+
+    public Task<Jmac.Desktop.Core.Files.OfferFilesView> GetAsync(Guid offerId, CancellationToken cancellationToken) =>
+        Task.FromResult(Views.GetValueOrDefault(offerId) ?? Jmac.Desktop.Core.Files.OfferFilesView.None);
+
+    public Task SetLocalOnlyAsync(Guid folderId, bool localOnly, CancellationToken cancellationToken)
+    {
+        LocalOnly.Add((folderId, localOnly));
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class MemoryOfferStore : IOfferStore

@@ -12,6 +12,7 @@ public sealed class OffersViewModelTests : IDisposable
     private readonly FakeOfferClient _client = new();
     private readonly FakeNetwork _network = new();
     private readonly MemoryPendingChanges _queue = new();
+    private readonly FakeOfferFiles _files = new();
     private readonly FakeNavigator _navigator = new();
     private readonly FakeAuth _auth = new() { Current = new Account("ada@example.com", "Ada", SignInMethod.Development) };
     private readonly FakeShell _shell = new();
@@ -19,7 +20,7 @@ public sealed class OffersViewModelTests : IDisposable
     public void Dispose() => _culture.Dispose();
 
     private OffersViewModel Create() =>
-        new(_store, TestSync.Create(_store, _queue, _client, _network), _queue, _client, _network, _navigator, _auth, _shell);
+        new(_store, TestSync.Create(_store, _queue, _client, _network), _queue, _client, _network, _navigator, _auth, _shell, _files);
 
     private OfferDetail ServerOffer(string title, string company, StageId stage = StageId.Applied, DateTimeOffset? applied = null, string? location = null)
     {
