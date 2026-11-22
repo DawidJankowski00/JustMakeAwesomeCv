@@ -158,6 +158,47 @@
                     <Label Text="{l:Text offers.notes}" Style="{StaticResource Subheading}" FontSize="15"
                            IsVisible="{Binding Detail.Detail.Notes, Converter={StaticResource HasValue}}" />
                     <Label Text="{Binding Detail.Detail.Notes}" LineBreakMode="WordWrap" />
+
+                    <!-- The offer's folders and files in the working folder -->
+                    <HorizontalStackLayout Spacing="12" Margin="0,8,0,0">
+                        <Label Text="{l:Text files.title}" Style="{StaticResource Subheading}" FontSize="15" VerticalOptions="Center" />
+                        <Button Text="{l:Text files.openFolder}" Command="{Binding OpenOfferFolderCommand}" Style="{StaticResource Secondary}"
+                                IsVisible="{Binding OfferFolderPath, Converter={StaticResource HasValue}}" />
+                    </HorizontalStackLayout>
+                    <Label Text="{l:Text files.noFolder}" Style="{StaticResource Muted}"
+                           IsVisible="{Binding HasFolders, Converter={StaticResource Not}}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Folders}" Spacing="10">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FolderRow">
+                                <VerticalStackLayout Spacing="2">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Label Text="{Binding Name}" FontAttributes="Bold" VerticalOptions="Center" />
+                                        <HorizontalStackLayout Grid.Column="1" Spacing="4">
+                                            <CheckBox IsChecked="{Binding LocalOnly, Mode=OneWay}" VerticalOptions="Center"
+                                                      CheckedChanged="OnLocalOnlyChanged"
+                                                      SemanticProperties.Description="{l:Text files.localOnly}" />
+                                            <Label Text="{l:Text files.localOnly}" Style="{StaticResource Muted}" FontSize="12" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                    <Label Text="{l:Text files.empty}" Style="{StaticResource Muted}" FontSize="12" IsVisible="{Binding IsEmpty}" />
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Files}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FileRow">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <Button Text="{Binding Name}" HorizontalOptions="Start" Padding="4,2" BackgroundColor="Transparent"
+                                                            TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}"
+                                                            Command="{Binding OpenFileCommand, Source={RelativeSource AncestorType={x:Type vm:OffersViewModel}}, x:DataType=vm:OffersViewModel}"
+                                                            CommandParameter="{Binding .}"
+                                                            SemanticProperties.Description="{Binding AccessibleName}" />
+                                                    <Label Grid.Column="1" Text="{Binding State}" Style="{StaticResource Muted}" FontSize="12" VerticalOptions="Center" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
         </ScrollView>

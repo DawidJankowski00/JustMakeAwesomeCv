@@ -46,9 +46,14 @@ public sealed record RemoteOffer(Guid Id, OfferDetail? Offer)
 }
 
 /// <summary>A page of the API's change feed. <see cref="Token"/> is where the next sync continues.</summary>
-public sealed record ChangesPage(IReadOnlyList<RemoteOffer> Offers, string Token, bool HasMore);
+public sealed record ChangesPage(IReadOnlyList<RemoteOffer> Offers, string Token, bool HasMore)
+{
+    public IReadOnlyList<Files.RemoteFolder> Folders { get; init; } = [];
 
-/// <summary>The API's change feed (<c>GET /sync/changes</c>), offers only for now.</summary>
+    public IReadOnlyList<Files.RemoteFile> Files { get; init; } = [];
+}
+
+/// <summary>The API's change feed (<c>GET /sync/changes</c>): offers, their folders and files.</summary>
 /// <remarks>May throw the same exceptions as <see cref="IOfferClient"/>.</remarks>
 public interface ISyncFeed
 {
@@ -83,6 +88,12 @@ public enum SyncProblemKind
     /// again from the server (or removed, if it was never saved there).
     /// </summary>
     Refused,
+
+    /// <summary>A file was changed here and elsewhere: both versions are kept (<see cref="SyncProblem.Title"/> is the file).</summary>
+    FileConflict,
+
+    /// <summary>The server refused a file; it stays on this computer (<see cref="SyncProblem.Title"/> is the file).</summary>
+    FileRefused,
 }
 
 /// <summary>Something the user should know about a change made on this computer.</summary>

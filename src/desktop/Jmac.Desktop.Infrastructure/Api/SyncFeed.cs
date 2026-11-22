@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
@@ -22,11 +23,13 @@ public interface ISyncApi
 /// <summary>
 /// Offers from the API's change feed. An offer's version (its ETag) is its row version, the same as the
 /// API's <c>ETag</c> header, so a change made later on this computer is based on exactly this version.
-/// Stage history, folders and files are left for the milestones that use them.
+/// Folders and files go to the file sync; the stage history is left for the milestone that shows it.
 /// </summary>
 internal sealed class SyncFeed(ISyncApi api) : ISyncFeed
 {
     public const string OfferEntity = "offer";
+    public const string FolderEntity = "offerFolder";
+    public const string FileEntity = "offerFile";
 
     /// <summary>Rows per page (the API allows up to 2000).</summary>
     private const int PageSize = 500;
@@ -47,7 +50,36 @@ internal sealed class SyncFeed(ISyncApi api) : ISyncFeed
             .Where(change => change.Entity == OfferEntity)
             .Select(change => new RemoteOffer(change.Id, change.Deleted ? null : Offer(change)))
             .ToList();
-        return new ChangesPage(offers, page.Token, page.HasMore);
+        var folders = page.Changes
+            .Where(change => change.Entity == FolderEntity)
+            .Select(change => new RemoteFolder(change.Id, change.Deleted ? null : Folder(change)))
+            .ToList();
+        var files = page.Changes
+            .Where(change => change.Entity == FileEntity)
+            .Select(change => new RemoteFile(change.Id, change.Deleted ? null : Read(change, JmacApiJsonContext.Default.FileDto)?.ToFile()))
+            .ToList();
+        return new ChangesPage(offers, page.Token, page.HasMore) { Folders = folders, Files = files };
+    }
+
+    private static OfferFolder Folder(ChangeDto change)
+    {
+        var data = Read(change, JmacApiJsonContext.Default.FolderChangeDto);
+        return data.Folder.ToFolder(data.OfferId);
+    }
+
+    /// <summary>The data of a changed row; like an offer, a row without data stops the sync instead of being taken as deleted.</summary>
+    private static T Read<T>(ChangeDto change, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
+        where T : class
+    {
+        try
+        {
+            return (change.Data is { ValueKind: not JsonValueKind.Null } data ? data.Deserialize(type) : null)
+                ?? throw new ApiUnavailableException($"The change feed sent {change.Entity} {change.Id} without its data.");
+        }
+        catch (JsonException invalid)
+        {
+            throw new ApiUnavailableException($"The change feed sent {change.Entity} {change.Id} with data that cannot be read.", invalid);
+        }
     }
 
     /// <summary>

@@ -52,6 +52,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<INetworkStatus, MauiNetworkStatus>();
         builder.Services.AddSingleton<IThemeApplier, MauiThemeApplier>();
         builder.Services.AddSingleton<IDesktopShell, MauiDesktopShell>();
+        builder.Services.AddSingleton<Jmac.Desktop.Core.Files.IRecycleBin, SystemRecycleBin>();
 
         builder.Services.AddTransient<SignInViewModel>();
         // One offer list for the whole app: adding an offer selects it there.

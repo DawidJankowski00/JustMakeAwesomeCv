@@ -354,6 +354,48 @@
   <data name="start.signOutWaiting" xml:space="preserve">
     <value>Zmiany zrobione na tym komputerze i jeszcze niewysłane: {0}. Wylogowanie je usunie; kliknij „Wyloguj się” ponownie, aby mimo to się wylogować.</value>
   </data>
+  <data name="files.title" xml:space="preserve">
+    <value>Pliki</value>
+  </data>
+  <data name="files.openFolder" xml:space="preserve">
+    <value>Otwórz folder</value>
+  </data>
+  <data name="files.localOnly" xml:space="preserve">
+    <value>Tylko na tym komputerze</value>
+  </data>
+  <data name="files.empty" xml:space="preserve">
+    <value>Brak plików</value>
+  </data>
+  <data name="files.noFolder" xml:space="preserve">
+    <value>Folder oferty pojawi się w folderze roboczym po synchronizacji oferty.</value>
+  </data>
+  <data name="files.state.Synced" xml:space="preserve">
+    <value>zsynchronizowany</value>
+  </data>
+  <data name="files.state.Waiting" xml:space="preserve">
+    <value>jeszcze niewysłany</value>
+  </data>
+  <data name="files.state.LocalOnly" xml:space="preserve">
+    <value>tylko na tym komputerze</value>
+  </data>
+  <data name="files.state.NotSupported" xml:space="preserve">
+    <value>typ lub rozmiar nieprzyjmowany przez serwer</value>
+  </data>
+  <data name="files.state.Refused" xml:space="preserve">
+    <value>odrzucony przez serwer</value>
+  </data>
+  <data name="sync.fileConflict" xml:space="preserve">
+    <value>„{0}” zmieniono tutaj i gdzie indziej: zachowano obie wersje.</value>
+  </data>
+  <data name="sync.fileRefused" xml:space="preserve">
+    <value>Serwer odrzucił plik „{0}”; zostaje na tym komputerze.</value>
+  </data>
+  <data name="settings.workingFolder" xml:space="preserve">
+    <value>Folder roboczy (pliki ofert)</value>
+  </data>
+  <data name="error.workingFolder" xml:space="preserve">
+    <value>Podaj pełną ścieżkę folderu.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Oferty</value>
   </data>

@@ -1,12 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Infrastructure.Api;
 using Jmac.Desktop.Infrastructure.Auth;
+using Jmac.Desktop.Infrastructure.Files;
 using Jmac.Desktop.Infrastructure.Local;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +29,13 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(ChangeStageDto))]
 [JsonSerializable(typeof(DuplicateCheck))]
 [JsonSerializable(typeof(ChangesDto))]
+[JsonSerializable(typeof(RequestUploadDto))]
+[JsonSerializable(typeof(UploadUrlDto))]
+[JsonSerializable(typeof(DownloadUrlDto))]
+[JsonSerializable(typeof(FileDto))]
+[JsonSerializable(typeof(FolderDto))]
+[JsonSerializable(typeof(FolderChangeDto))]
+[JsonSerializable(typeof(CreateFolderDto))]
 internal sealed partial class JmacApiJsonContext : JsonSerializerContext;
 
 internal static class JmacApiSettings
@@ -54,7 +63,7 @@ public static class DesktopInfrastructure
         services.AddDbContextFactory<LocalDbContext>(db =>
             db.UseSqlite($"Data Source={Path.Combine(options.DataDirectory, DatabaseFileName)}"));
         services.AddSingleton<ISettingsStore, SqliteSettingsStore>();
-        services.AddSingleton(provider => new SettingsService(provider.GetRequiredService<ISettingsStore>(), options.ApiBaseUrl));
+        services.AddSingleton(provider => new SettingsService(provider.GetRequiredService<ISettingsStore>(), options.ApiBaseUrl, options.DefaultWorkingFolder));
 
         services.AddSingleton(new ApiEndpoint(options.ApiBaseUrl));
         services.AddSingleton<AuthService>();
@@ -80,6 +89,19 @@ public static class DesktopInfrastructure
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
         services.AddTransient<ISyncFeed, SyncFeed>();
+
+        // Offer files: the API for metadata, storage links for the content (a client without the access token).
+        services.AddRefitGeneratedClient<IFilesApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddHttpClient(FilesClient.StorageClient, client => client.Timeout = TimeSpan.FromMinutes(5));
+        services.AddTransient<FilesClient>();
+        services.AddSingleton<IRecycleBin>(new TrashFolderRecycleBin(Path.Combine(options.DataDirectory, "trash")));
+        services.AddSingleton<WorkingFolderSync>();
+        services.AddSingleton<IFileSync>(provider => provider.GetRequiredService<WorkingFolderSync>());
+        services.AddSingleton<IOfferFiles>(provider => provider.GetRequiredService<WorkingFolderSync>());
+        services.AddSingleton<WorkingFolderWatcher>();
         // One sync engine for the app: it lets one sync run at a time.
         services.AddSingleton<OfferSync>();
         services.AddSingleton<LocalAccountData>();

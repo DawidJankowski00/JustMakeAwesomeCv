@@ -26,6 +26,9 @@ public interface IDesktopShell
 {
     Task OpenAsync(Uri url);
 
+    /// <summary>Opens a file with its app, or a folder in Explorer / Finder.</summary>
+    Task OpenPathAsync(string path);
+
     Task CopyAsync(string text);
 }
 

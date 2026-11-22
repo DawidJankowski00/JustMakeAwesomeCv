@@ -33,6 +33,11 @@
                            IsSpellCheckEnabled="False"
                            SemanticProperties.Description="{l:Text settings.api}" />
 
+                    <Label Text="{l:Text settings.workingFolder}" Margin="0,8,0,0" />
+                    <Entry Text="{Binding WorkingFolder}"
+                           IsSpellCheckEnabled="False"
+                           SemanticProperties.Description="{l:Text settings.workingFolder}" />
+
                     <Button Text="{l:Text settings.save}" Command="{Binding SaveCommand}" HorizontalOptions="Start" Margin="0,8,0,0" />
                     <Label Text="{Binding Error}"
                            IsVisible="{Binding Error, Converter={StaticResource HasValue}}"

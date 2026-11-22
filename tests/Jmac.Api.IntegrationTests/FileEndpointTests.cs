@@ -5,6 +5,7 @@ using System.Text;
 using Jmac.Api.IntegrationTests.Infrastructure;
 using Jmac.Modules.Offers.Domain;
 using Jmac.Modules.Offers.Features;
+using Jmac.SharedKernel.Files;
 
 namespace Jmac.Api.IntegrationTests;
 

@@ -6,6 +6,7 @@ using Jmac.Desktop.Core.Sync;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 
 namespace Jmac.Desktop.Infrastructure.IntegrationTests;
 
@@ -44,10 +45,10 @@ internal sealed class DesktopApp : IAsyncDisposable
         var services = new ServiceCollection().AddDesktopInfrastructure(new DesktopOptions
         {
             DataDirectory = folder,
+            DefaultWorkingFolder = Path.Combine(folder, "work"),
             ApiBaseUrl = factory.Server.BaseAddress,
         });
-        services.ConfigureAll<HttpClientFactoryOptions>(client =>
-            client.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = factory.Server.CreateHandler()));
+        services.AddSingleton<IConfigureOptions<HttpClientFactoryOptions>>(new ApiServerHandlers(factory.Server));
         services.AddSingleton<IAuthService>(new TokenAuth(token));
         services.AddSingleton<INetworkStatus, SwitchableNetwork>();
         var provider = services.BuildServiceProvider();

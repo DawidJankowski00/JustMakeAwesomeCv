@@ -1,10 +1,10 @@
-using System.Buffers;
 using FluentValidation;
 using Jmac.Endpoints;
 using Jmac.Infrastructure.Files;
 using Jmac.Modules.Offers.Domain;
 using Jmac.Modules.Offers.Persistence;
 using Jmac.SharedKernel;
+using Jmac.SharedKernel.Files;
 using Jmac.SharedKernel.Results;
 using Jmac.SharedKernel.Users;
 using Microsoft.AspNetCore.Builder;
@@ -32,12 +32,11 @@ public sealed record FileResponse(
 /// </summary>
 public sealed class FileNameValidator : AbstractValidator<string>
 {
-    private static readonly SearchValues<char> Invalid = SearchValues.Create("<>:\"/\\|?*");
 
     public FileNameValidator()
     {
         RuleFor(name => name).NotEmpty().MaximumLength(255)
-            .Must(name => name.AsSpan().IndexOfAny(Invalid) < 0 && !name.Any(char.IsControl))
+            .Must(name => FileRules.HasValidCharacters(name))
             .WithMessage("The file name cannot contain < > : \" / \\ | ? * or control characters.")
             .Must(name => name.Trim().Trim('.').Length > 0 && !name.EndsWith(' ') && !name.EndsWith('.'))
             .WithMessage("The file name cannot be made of dots or end with a dot or space.")

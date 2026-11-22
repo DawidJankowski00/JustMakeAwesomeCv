@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Jmac.Desktop.Infrastructure.IntegrationTests;
@@ -29,14 +30,14 @@ public sealed class ApiClientTests(ApiFactory factory) : IDisposable
         var services = new ServiceCollection().AddDesktopInfrastructure(new DesktopOptions
         {
             DataDirectory = _folder,
+            DefaultWorkingFolder = Path.Combine(_folder, "work"),
             ApiBaseUrl = address ?? api!.Server.BaseAddress,
             DevelopmentSignIn = true,
         });
         if (api is not null)
         {
             // Every HTTP client of the app talks to the in-process API (applied after the clients' own setup).
-            services.ConfigureAll<HttpClientFactoryOptions>(client =>
-                client.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = api.Server.CreateHandler()));
+            services.AddSingleton<IConfigureOptions<HttpClientFactoryOptions>>(new ApiServerHandlers(api.Server));
         }
 
         replace?.Invoke(services);
