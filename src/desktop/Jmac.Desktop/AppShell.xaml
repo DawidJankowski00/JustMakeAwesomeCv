@@ -18,6 +18,14 @@
         <ShellContent ContentTemplate="{DataTemplate views:OffersPage}" />
     </FlyoutItem>
 
+    <FlyoutItem Route="maincvs" Title="{l:Text nav.mainCvs}">
+        <ShellContent ContentTemplate="{DataTemplate views:MainCvsPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem Route="import" Title="{l:Text nav.import}">
+        <ShellContent ContentTemplate="{DataTemplate views:ImportPage}" />
+    </FlyoutItem>
+
     <FlyoutItem Route="start" Title="{l:Text nav.start}">
         <ShellContent ContentTemplate="{DataTemplate views:StartPage}" />
     </FlyoutItem>

@@ -165,6 +165,10 @@
                         <Button Text="{l:Text files.openFolder}" Command="{Binding OpenOfferFolderCommand}" Style="{StaticResource Secondary}"
                                 IsVisible="{Binding OfferFolderPath, Converter={StaticResource HasValue}}" />
                     </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="8" IsVisible="{Binding HasCvFolder}">
+                        <Button Text="{l:Text files.addMainCvPl}" Command="{Binding AddMainCvCommand}" CommandParameter="pl" Style="{StaticResource Secondary}" />
+                        <Button Text="{l:Text files.addMainCvEn}" Command="{Binding AddMainCvCommand}" CommandParameter="en" Style="{StaticResource Secondary}" />
+                    </HorizontalStackLayout>
                     <Label Text="{l:Text files.noFolder}" Style="{StaticResource Muted}"
                            IsVisible="{Binding HasFolders, Converter={StaticResource Not}}" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Folders}" Spacing="10">

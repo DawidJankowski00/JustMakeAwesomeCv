@@ -20,7 +20,7 @@ public sealed class OffersViewModelRaceTests : IDisposable
     public void Dispose() => _culture.Dispose();
 
     private OffersViewModel Create() =>
-        new(_store, TestSync.Create(_store, _queue, _client, _network), _queue, _client, _network, _navigator, _auth, new FakeShell(), _files);
+        new(_store, TestSync.Create(_store, _queue, _client, _network), _queue, _client, _network, _navigator, _auth, new FakeShell(), _files, TestSync.MainCvs());
 
     private OfferDetail ServerOffer(string title, string company = "Acme", DateTimeOffset? applied = null)
     {

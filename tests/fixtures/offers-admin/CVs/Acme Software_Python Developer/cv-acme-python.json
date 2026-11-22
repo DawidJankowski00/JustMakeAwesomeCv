@@ -1,0 +1,68 @@
+{
+  "settings": {
+    "template": "awesome",
+    "accent": "#2f6fed",
+    "font": "inter",
+    "lang": "pl",
+    "showExample": false
+  },
+  "personal": {
+    "fullName": "Jan Testowy",
+    "title": ".NET Developer",
+    "email": "jan.testowy@example.test",
+    "phone": "+48 000 000 000",
+    "location": "Gdańsk",
+    "website": "",
+    "linkedin": "",
+    "github": "github.com/example",
+    "photo": ""
+  },
+  "summary": "Programista .NET z doświadczeniem w budowie aplikacji webowych.",
+  "experience": [
+    {
+      "role": "Programista (freelance)",
+      "company": "Firma Przykładowa",
+      "start": "2023",
+      "end": "obecnie",
+      "location": "Zdalnie",
+      "description": "System zamówień dla lokalnej firmy.\n- Zaprojektowałem modularny monolit (8 modułów)\n- Testy integracyjne z Testcontainers\n- CI w GitHub Actions",
+      "tech": ".NET 10, ASP.NET Core, EF Core, PostgreSQL, Docker"
+    },
+    {
+      "role": "Stażysta",
+      "company": "Software House",
+      "start": "2022",
+      "end": "2022",
+      "location": "",
+      "description": "- Poprawki błędów w aplikacji React",
+      "tech": ""
+    }
+  ],
+  "education": [
+    {
+      "degree": "Informatyka, studia magisterskie",
+      "school": "Uniwersytet",
+      "start": "",
+      "end": "",
+      "location": "Gdańsk",
+      "description": ""
+    }
+  ],
+  "projects": [
+    {
+      "name": "GlucoTracker",
+      "link": "github.com/example/gluco",
+      "description": "Aplikacja do śledzenia glukozy.\n- ~1200 testów, pokrycie 96%\n- Wdrożenie na Render",
+      "tech": "Python, FastAPI, React"
+    }
+  ],
+  "certifications": [{ "name": "AZ-204", "issuer": "Microsoft", "date": "2024" }],
+  "languages": [
+    { "name": "Polski", "level": "Native" },
+    { "name": "Angielski", "level": "Advanced" }
+  ],
+  "skills": "Języki: C#, Python, JS\nBazy danych: Postgres, MS SQL Server\nNarzędzia: Docker, k8s, MyInternalTool",
+  "interests": "szachy",
+  "extra": { "disability": false, "other": "" },
+  "consent": ""
+}

@@ -93,7 +93,8 @@ public sealed record NewOffer(
     WorkMode WorkMode,
     string? DescriptionText,
     StageId Stage,
-    Guid? Id = null);
+    Guid? Id = null,
+    DateTimeOffset? AppliedAt = null);
 
 /// <summary>Offers already saved that look like the one being added.</summary>
 public sealed record DuplicateCheck(OfferSummary? Exact, IReadOnlyList<SimilarOffer> Similar)

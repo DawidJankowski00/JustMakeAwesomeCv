@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Cvs;
 using Jmac.Desktop.Core.Files;
+using Jmac.Desktop.Core.Import;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Core.Sync;
@@ -9,6 +11,7 @@ using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Infrastructure.Api;
 using Jmac.Desktop.Infrastructure.Auth;
 using Jmac.Desktop.Infrastructure.Files;
+using Jmac.Desktop.Infrastructure.Import;
 using Jmac.Desktop.Infrastructure.Local;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,6 +39,14 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(FolderDto))]
 [JsonSerializable(typeof(FolderChangeDto))]
 [JsonSerializable(typeof(CreateFolderDto))]
+[JsonSerializable(typeof(OfferFoldersDto))]
+[JsonSerializable(typeof(List<FileDto>))]
+[JsonSerializable(typeof(List<CvSummaryDto>))]
+[JsonSerializable(typeof(List<CvVersionDto>))]
+[JsonSerializable(typeof(SetMasterDto))]
+[JsonSerializable(typeof(CvPdfDto))]
+[JsonSerializable(typeof(CreateCvDto))]
+[JsonSerializable(typeof(CreatedCvDto))]
 internal sealed partial class JmacApiJsonContext : JsonSerializerContext;
 
 internal static class JmacApiSettings
@@ -103,6 +114,17 @@ public static class DesktopInfrastructure
         services.AddSingleton<IFileSync>(provider => provider.GetRequiredService<WorkingFolderSync>());
         services.AddSingleton<IOfferFiles>(provider => provider.GetRequiredService<WorkingFolderSync>());
         services.AddSingleton<WorkingFolderWatcher>();
+
+        // CVs: the main ones, their PDFs (kept here once printed) and the import of the old app.
+        services.AddRefitGeneratedClient<ICvApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddTransient<ICvClient, CvClient>();
+        // One store for the app: it lets one download of a version run at a time.
+        services.AddSingleton<ICvPdfs, CvPdfCache>();
+        services.AddTransient<MainCvs>();
+        services.AddTransient<IOldOffersImporter, OffersAdminImporter>();
         // One sync engine for the app: it lets one sync run at a time.
         services.AddSingleton<OfferSync>();
         services.AddSingleton<LocalAccountData>();

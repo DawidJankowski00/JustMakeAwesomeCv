@@ -399,6 +399,210 @@
   <data name="files.missing" xml:space="preserve">
     <value>Już go nie ma; lista pokazuje, co jest teraz w folderze.</value>
   </data>
+  <data name="nav.mainCvs" xml:space="preserve">
+    <value>Główne CV</value>
+  </data>
+  <data name="nav.import" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="cvs.title" xml:space="preserve">
+    <value>Główne CV</value>
+  </data>
+  <data name="cvs.hint" xml:space="preserve">
+    <value>CV edytujesz w aplikacji webowej. Tutaj wybierasz główne CV dla każdego języka i otwierasz PDF dowolnej wersji.</value>
+  </data>
+  <data name="cvs.mainPl" xml:space="preserve">
+    <value>Główne CV (PL)</value>
+  </data>
+  <data name="cvs.mainEn" xml:space="preserve">
+    <value>Główne CV (EN)</value>
+  </data>
+  <data name="cvs.main" xml:space="preserve">
+    <value>główne</value>
+  </data>
+  <data name="cvs.noMain" xml:space="preserve">
+    <value>nie wybrano</value>
+  </data>
+  <data name="cvs.all" xml:space="preserve">
+    <value>Twoje CV</value>
+  </data>
+  <data name="cvs.versions" xml:space="preserve">
+    <value>Wersje</value>
+  </data>
+  <data name="cvs.makeMain" xml:space="preserve">
+    <value>Ustaw jako główne</value>
+  </data>
+  <data name="cvs.openPdf" xml:space="preserve">
+    <value>Otwórz PDF</value>
+  </data>
+  <data name="cvs.refresh" xml:space="preserve">
+    <value>Odśwież</value>
+  </data>
+  <data name="cvs.empty" xml:space="preserve">
+    <value>Nie masz jeszcze CV: utwórz je w aplikacji webowej.</value>
+  </data>
+  <data name="cvs.offline" xml:space="preserve">
+    <value>Offline: CV są widoczne, gdy serwer jest dostępny.</value>
+  </data>
+  <data name="cvs.unavailable" xml:space="preserve">
+    <value>Nie można połączyć się z serwerem. Spróbuj później.</value>
+  </data>
+  <data name="cvs.refused" xml:space="preserve">
+    <value>Serwer odrzucił żądanie.</value>
+  </data>
+  <data name="cvs.printing" xml:space="preserve">
+    <value>Drukowanie PDF na serwerze…</value>
+  </data>
+  <data name="cvs.version" xml:space="preserve">
+    <value>Wersja {0} · {1} {2}</value>
+  </data>
+  <data name="cvs.details" xml:space="preserve">
+    <value>wersja {0} · {1}</value>
+  </data>
+  <data name="cvs.language.pl" xml:space="preserve">
+    <value>polski</value>
+  </data>
+  <data name="cvs.language.en" xml:space="preserve">
+    <value>angielski</value>
+  </data>
+  <data name="files.addMainCvPl" xml:space="preserve">
+    <value>Dodaj główne CV (PL)</value>
+  </data>
+  <data name="files.addMainCvEn" xml:space="preserve">
+    <value>Dodaj główne CV (EN)</value>
+  </data>
+  <data name="files.mainCvAdded" xml:space="preserve">
+    <value>Główne CV dodano do folderu CV; następna synchronizacja je wyśle.</value>
+  </data>
+  <data name="files.noMainCv" xml:space="preserve">
+    <value>Brak głównego CV w tym języku: wybierz je w „Główne CV”.</value>
+  </data>
+  <data name="files.mainCvFailed" xml:space="preserve">
+    <value>Nie udało się dodać głównego CV. Spróbuj później.</value>
+  </data>
+  <data name="import.title" xml:space="preserve">
+    <value>Import z Offers_administrator</value>
+  </data>
+  <data name="import.hint" xml:space="preserve">
+    <value>Odczytuje stare foldery ofert (każdy z info.txt) i stare główne CV. Niczego w nich nie zmienia; ponowny import dodaje tylko to, czego brakuje.</value>
+  </data>
+  <data name="import.offersFolder" xml:space="preserve">
+    <value>Foldery ofert (np. C:\dev\cv\CVs)</value>
+  </data>
+  <data name="import.mainCvsFolder" xml:space="preserve">
+    <value>Folder głównych CV „masters” (opcjonalnie)</value>
+  </data>
+  <data name="import.scan" xml:space="preserve">
+    <value>Pokaż, co zostanie zaimportowane</value>
+  </data>
+  <data name="import.run" xml:space="preserve">
+    <value>Importuj</value>
+  </data>
+  <data name="import.noFolder" xml:space="preserve">
+    <value>Podaj pełną ścieżkę istniejącego folderu.</value>
+  </data>
+  <data name="import.noMainCvsFolder" xml:space="preserve">
+    <value>Folder głównych CV nie istnieje.</value>
+  </data>
+  <data name="import.preview" xml:space="preserve">
+    <value>Oferty do importu: {0}. Pliki głównych CV: {1}.</value>
+  </data>
+  <data name="import.unreadable" xml:space="preserve">
+    <value>Foldery, których nie udało się odczytać: {0}.</value>
+  </data>
+  <data name="import.files" xml:space="preserve">
+    <value>pliki: {0}</value>
+  </data>
+  <data name="import.skipped" xml:space="preserve">
+    <value>pominięte: {0}</value>
+  </data>
+  <data name="import.offline" xml:space="preserve">
+    <value>Offline: import wymaga połączenia z serwerem.</value>
+  </data>
+  <data name="import.unavailable" xml:space="preserve">
+    <value>Nie można połączyć się z serwerem: import przerwano. Uruchom go później; będzie kontynuowany.</value>
+  </data>
+  <data name="import.progress" xml:space="preserve">
+    <value>Importowanie {0} z {1}…</value>
+  </data>
+  <data name="import.done" xml:space="preserve">
+    <value>Zaimportowano: {0}. Zaimportowane wcześniej: {1}. Niezaimportowane: {2}. Skopiowane pliki głównych CV: {3}.</value>
+  </data>
+  <data name="import.result.imported" xml:space="preserve">
+    <value>Zaimportowano (pliki: {0}, CV: {1}).</value>
+  </data>
+  <data name="import.result.already" xml:space="preserve">
+    <value>Zaimportowano wcześniej (dodane pliki: {0}, CV: {1}).</value>
+  </data>
+  <data name="import.result.duplicate" xml:space="preserve">
+    <value>Pominięto: ta oferta jest już zapisana.</value>
+  </data>
+  <data name="import.result.refused" xml:space="preserve">
+    <value>Pominięto: serwer odrzucił ofertę.</value>
+  </data>
+  <data name="import.result.problems" xml:space="preserve">
+    <value>Niezaimportowane: {0}.</value>
+  </data>
+  <data name="import.problem.noFolders" xml:space="preserve">
+    <value>oferta nie ma folderów</value>
+  </data>
+  <data name="import.warning.noInfo" xml:space="preserve">
+    <value>Brak info.txt: użyto nazwy folderu.</value>
+  </data>
+  <data name="import.warning.noTitle" xml:space="preserve">
+    <value>Brak firmy lub stanowiska: użyto nazwy folderu.</value>
+  </data>
+  <data name="import.warning.unknownStatus" xml:space="preserve">
+    <value>Nieznany status: zaimportowano jako złożoną.</value>
+  </data>
+  <data name="import.warning.longText" xml:space="preserve">
+    <value>Tekst skrócono do 60 000 znaków.</value>
+  </data>
+  <data name="import.stage.Saved" xml:space="preserve">
+    <value>Zapisana</value>
+  </data>
+  <data name="import.stage.Applied" xml:space="preserve">
+    <value>Złożona</value>
+  </data>
+  <data name="import.stage.HrContact" xml:space="preserve">
+    <value>Kontakt HR</value>
+  </data>
+  <data name="import.stage.RecruitmentTask" xml:space="preserve">
+    <value>Zadanie rekrutacyjne</value>
+  </data>
+  <data name="import.stage.TechnicalInterview" xml:space="preserve">
+    <value>Rozmowa techniczna</value>
+  </data>
+  <data name="import.stage.FinalStage" xml:space="preserve">
+    <value>Etap końcowy</value>
+  </data>
+  <data name="import.stage.JobOffer" xml:space="preserve">
+    <value>Oferta pracy</value>
+  </data>
+  <data name="import.stage.Rejected" xml:space="preserve">
+    <value>Odrzucona</value>
+  </data>
+  <data name="import.stage.Withdrawn" xml:space="preserve">
+    <value>Rezygnacja</value>
+  </data>
+  <data name="import.result.deleted" xml:space="preserve">
+    <value>Pominięto: usunąłeś tę ofertę w aplikacji; zostaje usunięta.</value>
+  </data>
+  <data name="import.cancelled" xml:space="preserve">
+    <value>Import zatrzymano. Uruchom go ponownie, aby kontynuować; nic nie zostanie dodane dwa razy.</value>
+  </data>
+  <data name="import.cancel" xml:space="preserve">
+    <value>Zatrzymaj</value>
+  </data>
+  <data name="cvs.fileFailed" xml:space="preserve">
+    <value>Nie udało się zapisać PDF na tym komputerze. Spróbuj ponownie.</value>
+  </data>
+  <data name="files.noCvFolder" xml:space="preserve">
+    <value>Ta oferta nie ma folderu CV.</value>
+  </data>
+  <data name="files.mainCvOffline" xml:space="preserve">
+    <value>Offline: główne CV można dodać, gdy serwer jest dostępny.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Oferty</value>
   </data>

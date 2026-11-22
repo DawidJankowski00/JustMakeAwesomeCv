@@ -9,7 +9,7 @@ namespace Jmac.Desktop.Core.Accounts;
 /// to the wrong account; signing in again with the same account after the session ended keeps it all.
 /// Signing out on purpose clears it.
 /// </summary>
-public sealed class LocalAccountData(OfferSync sync, IPendingChanges queue, ISettingsStore settings)
+public sealed class LocalAccountData(OfferSync sync, IPendingChanges queue, ISettingsStore settings, Cvs.ICvPdfs? pdfs = null)
 {
     private const string OwnerKey = "account.owner";
 
@@ -43,5 +43,12 @@ public sealed class LocalAccountData(OfferSync sync, IPendingChanges queue, ISet
         (await queue.GetAsync(cancellationToken)).Count;
 
     /// <summary>Stops a running sync first, so it cannot write the account's data back afterwards.</summary>
-    private Task ClearAsync(CancellationToken cancellationToken) => sync.ClearLocalCopyAsync(cancellationToken);
+    private async Task ClearAsync(CancellationToken cancellationToken)
+    {
+        await sync.ClearLocalCopyAsync(cancellationToken);
+        if (pdfs is not null)
+        {
+            await pdfs.ClearAsync(cancellationToken);
+        }
+    }
 }

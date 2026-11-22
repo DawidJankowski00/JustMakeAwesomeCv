@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:l="clr-namespace:Jmac.Desktop.Platform"
+             xmlns:views="clr-namespace:Jmac.Desktop.Views"
+             xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             x:Class="Jmac.Desktop.Views.MainCvsPage"
+             x:DataType="vm:MainCvsViewModel"
+             Title="{l:Text cvs.title}"
+             Padding="24">
+    <ContentPage.Resources>
+        <views:HasValueConverter x:Key="HasValue" />
+        <views:InvertedBoolConverter x:Key="Not" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*" ColumnDefinitions="*,*" ColumnSpacing="24" RowSpacing="12">
+        <VerticalStackLayout Grid.ColumnSpan="2" Spacing="6">
+            <Label Text="{l:Text cvs.title}" Style="{StaticResource Heading}" />
+            <Label Text="{l:Text cvs.hint}" Style="{StaticResource Muted}" />
+        </VerticalStackLayout>
+
+        <!-- The main CV of each language -->
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+            <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="16">
+                <VerticalStackLayout>
+                    <Label Text="{l:Text cvs.mainPl}" Style="{StaticResource Muted}" />
+                    <Label Text="{Binding MainPl}" FontAttributes="Bold" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1">
+                    <Label Text="{l:Text cvs.mainEn}" Style="{StaticResource Muted}" />
+                    <Label Text="{Binding MainEn}" FontAttributes="Bold" />
+                </VerticalStackLayout>
+                <Button Grid.Column="2" Text="{l:Text cvs.refresh}" Command="{Binding LoadCommand}" Style="{StaticResource Secondary}" VerticalOptions="Center" />
+            </Grid>
+        </Border>
+
+        <HorizontalStackLayout Grid.Row="2" Grid.ColumnSpan="2" Spacing="8">
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="18" WidthRequest="18" />
+            <Label Text="{Binding Status}" VerticalOptions="Center"
+                   IsVisible="{Binding Status, Converter={StaticResource HasValue}}"
+                   Style="{StaticResource Muted}" SemanticProperties.Description="{Binding Status}" />
+        </HorizontalStackLayout>
+
+        <!-- All CVs -->
+        <Grid Grid.Row="3" RowDefinitions="Auto,*" RowSpacing="6">
+            <Label Text="{l:Text cvs.all}" Style="{StaticResource Subheading}" FontSize="15" />
+            <CollectionView Grid.Row="1" ItemsSource="{Binding Cvs}" SelectionMode="Single" SelectedItem="{Binding Selected}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CvRow">
+                        <Grid ColumnDefinitions="*,Auto" Padding="8,8" ColumnSpacing="8" SemanticProperties.Description="{Binding AccessibleName}">
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Name}" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Details}" Style="{StaticResource Muted}" FontSize="12" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding Language}" Style="{StaticResource Muted}" VerticalOptions="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+
+        <!-- The selected CV's versions -->
+        <Grid Grid.Row="3" Grid.Column="1" RowDefinitions="Auto,Auto,*" RowSpacing="6"
+              IsVisible="{Binding Selected, Converter={StaticResource HasValue}}">
+            <Label Text="{Binding Selected.Name}" Style="{StaticResource Subheading}" FontSize="15" />
+            <Button Grid.Row="1" Text="{l:Text cvs.makeMain}" Command="{Binding MakeMainCommand}" HorizontalOptions="Start"
+                    IsVisible="{Binding Selected.IsMain, Converter={StaticResource Not}}" />
+            <VerticalStackLayout Grid.Row="2" Spacing="4">
+                <Label Text="{l:Text cvs.versions}" Style="{StaticResource Muted}" />
+                <CollectionView ItemsSource="{Binding Versions}">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CvVersionRow">
+                            <Grid ColumnDefinitions="*,Auto" Padding="0,4" ColumnSpacing="8">
+                                <Label Text="{Binding Label}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                <Button Grid.Column="1" Text="{l:Text cvs.openPdf}" Style="{StaticResource Secondary}"
+                                        Command="{Binding OpenPdfCommand, Source={RelativeSource AncestorType={x:Type vm:MainCvsViewModel}}, x:DataType=vm:MainCvsViewModel}"
+                                        CommandParameter="{Binding .}"
+                                        SemanticProperties.Description="{Binding OpenPdfName}" />
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
+</ContentPage>

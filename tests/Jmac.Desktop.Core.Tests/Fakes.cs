@@ -340,9 +340,87 @@ internal static class TestSync
         TimeProvider? time = null) =>
         new(store, queue, client, client, settings ?? new MemorySettingsStore(), network, time ?? TimeProvider.System);
 
+    /// <summary>The main CVs on the fakes.</summary>
+    public static Jmac.Desktop.Core.Cvs.MainCvs MainCvs(FakeCvClient? client = null, FakeCvPdfs? pdfs = null) =>
+        new(client ?? new FakeCvClient(), pdfs ?? new FakeCvPdfs());
+
     /// <summary>The account's local data on the fakes (clearing it goes through the sync engine).</summary>
     public static LocalAccountData Accounts(IOfferStore store, IPendingChanges queue, ISettingsStore settings) =>
         new(new OfferSync(store, queue, new FakeOfferClient(), new FakeOfferClient(), settings, new FakeNetwork(), TimeProvider.System), queue, settings);
+}
+
+/// <summary>The user's CVs on the server.</summary>
+internal sealed class FakeCvClient : Jmac.Desktop.Core.Cvs.ICvClient
+{
+    public List<Jmac.Desktop.Core.Cvs.CvSummary> Cvs { get; } = [];
+
+    public Dictionary<Guid, List<Jmac.Desktop.Core.Cvs.CvVersion>> Versions { get; } = [];
+
+    public Exception? Failure { get; set; }
+
+    public List<string> Calls { get; } = [];
+
+    public Task<IReadOnlyList<Jmac.Desktop.Core.Cvs.CvSummary>> GetCvsAsync(CancellationToken cancellationToken) =>
+        Run<IReadOnlyList<Jmac.Desktop.Core.Cvs.CvSummary>>("cvs", () => [.. Cvs]);
+
+    public Task<IReadOnlyList<Jmac.Desktop.Core.Cvs.CvVersion>> GetVersionsAsync(Guid cvId, CancellationToken cancellationToken) =>
+        Run<IReadOnlyList<Jmac.Desktop.Core.Cvs.CvVersion>>($"versions:{cvId}", () => [.. Versions.GetValueOrDefault(cvId) ?? []]);
+
+    public Task SetMainAsync(string language, Guid cvId, CancellationToken cancellationToken) =>
+        Run($"main:{language}:{cvId}", () =>
+        {
+            for (var i = 0; i < Cvs.Count; i++)
+            {
+                if (Cvs[i].Language == language)
+                {
+                    Cvs[i] = Cvs[i] with { IsMain = Cvs[i].Id == cvId };
+                }
+            }
+
+            return true;
+        });
+
+    public Task DownloadPdfAsync(Guid cvId, int versionNo, string target, CancellationToken cancellationToken) =>
+        Run($"pdf:{cvId}:{versionNo}", () =>
+        {
+            File.WriteAllText(target, $"%PDF {cvId} {versionNo}");
+            return true;
+        });
+
+    private Task<T> Run<T>(string call, Func<T> answer)
+    {
+        Calls.Add(call);
+        return Failure is { } failure ? Task.FromException<T>(failure) : Task.FromResult(answer());
+    }
+}
+
+/// <summary>PDFs of CV versions in a temporary folder.</summary>
+internal sealed class FakeCvPdfs : Jmac.Desktop.Core.Cvs.ICvPdfs
+{
+    public string Folder { get; } = Path.Combine(Path.GetTempPath(), $"jmac-cv-pdf-{Guid.NewGuid():N}");
+
+    public Exception? Failure { get; set; }
+
+    public int Cleared { get; private set; }
+
+    public Task ClearAsync(CancellationToken cancellationToken)
+    {
+        Cleared++;
+        return Task.CompletedTask;
+    }
+
+    public Task<string> GetAsync(Guid cvId, Jmac.Desktop.Core.Cvs.CvVersion version, CancellationToken cancellationToken)
+    {
+        if (Failure is { } failure)
+        {
+            return Task.FromException<string>(failure);
+        }
+
+        Directory.CreateDirectory(Folder);
+        var path = Path.Combine(Folder, $"{version.Id:N}.pdf");
+        File.WriteAllText(path, $"%PDF {cvId} {version.VersionNo}");
+        return Task.FromResult(path);
+    }
 }
 
 /// <summary>Stages and offers as the API sends them.</summary>

@@ -68,6 +68,10 @@ public static class MauiProgram
         builder.Services.AddTransient<SignInPage>();
         builder.Services.AddTransient<StartPage>();
         builder.Services.AddTransient<SettingsPage>();
+        builder.Services.AddTransient<MainCvsViewModel>();
+        builder.Services.AddTransient<MainCvsPage>();
+        builder.Services.AddTransient<ImportViewModel>();
+        builder.Services.AddTransient<ImportPage>();
         builder.Services.AddSingleton<AppShell>();
 
         var app = builder.Build();

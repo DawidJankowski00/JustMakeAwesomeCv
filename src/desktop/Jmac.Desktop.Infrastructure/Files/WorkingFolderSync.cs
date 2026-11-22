@@ -232,7 +232,7 @@ internal sealed class WorkingFolderSync(
                     .OrderBy(f => f.Name, Names)
                     .Select(f => new FileEntry(f.Name, f.FullName, State(folder, f, Relative(folder.DirectoryName!, f.Name), synced, refused)))
                     .ToList();
-            entries.Add(new FolderEntry(folder.Id, folder.Name, folderPath, folder.LocalOnly, files));
+            entries.Add(new FolderEntry(folder.Id, folder.Name, folderPath, folder.LocalOnly, files, folder.Kind));
         }
 
         return new OfferFilesView(offerPath, entries);

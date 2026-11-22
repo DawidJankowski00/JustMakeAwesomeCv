@@ -24,6 +24,9 @@ public sealed record FolderDto(Guid Id, Guid? ParentId, string Name, FolderKind 
     public OfferFolder ToFolder(Guid offerId) => new(Id, offerId, ParentId, Name, Kind, SortOrder);
 }
 
+/// <summary>The folders of an offer (from its details).</summary>
+public sealed record OfferFoldersDto(IReadOnlyList<FolderDto> Folders);
+
 /// <summary>The data of an <c>offerFolder</c> row of the change feed.</summary>
 public sealed record FolderChangeDto(Guid OfferId, FolderDto Folder);
 
@@ -44,6 +47,13 @@ public interface IFilesApi
 
     [Delete("/api/v1/files/{id}")]
     Task DeleteAsync(Guid id, [Header("Idempotency-Key")] string idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>The offer's folders (the offer's details include them).</summary>
+    [Get("/api/v1/offers/{offerId}")]
+    Task<OfferFoldersDto> GetOfferFoldersAsync(Guid offerId, CancellationToken cancellationToken);
+
+    [Get("/api/v1/offers/{offerId}/files")]
+    Task<List<FileDto>> ListFilesAsync(Guid offerId, CancellationToken cancellationToken);
 
     [Post("/api/v1/offers/{offerId}/folders")]
     Task<FolderDto> CreateFolderAsync(Guid offerId, [Body] CreateFolderDto request, [Header("Idempotency-Key")] string idempotencyKey, CancellationToken cancellationToken);
@@ -99,10 +109,19 @@ public sealed class FilesClient(IFilesApi api, IHttpClientFactory http)
             throw new Core.Offers.OfferNotFoundException();
         }
 
+        await DownloadLinkAsync(link.Url, target, file.Sha256, cancellationToken);
+    }
+
+    /// <summary>
+    /// Downloads a storage link to <paramref name="target"/> through a temporary file next to it; with
+    /// <paramref name="expectedSha256"/>, content that does not match is never kept.
+    /// </summary>
+    public async Task DownloadLinkAsync(Uri url, string target, string? expectedSha256, CancellationToken cancellationToken)
+    {
         var temporary = Path.Combine(Path.GetDirectoryName(target)!, $".jmac-{Guid.NewGuid():N}.part");
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, link.Url);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
             using var response = await SendToStorageAsync(request, cancellationToken, HttpCompletionOption.ResponseHeadersRead);
             string hash;
             await using (var output = File.Create(temporary))
@@ -120,9 +139,9 @@ public sealed class FilesClient(IFilesApi api, IHttpClientFactory http)
                 hash = Convert.ToHexStringLower(sha.GetHashAndReset());
             }
 
-            if (!string.Equals(hash, file.Sha256, StringComparison.OrdinalIgnoreCase))
+            if (expectedSha256 is not null && !string.Equals(hash, expectedSha256, StringComparison.OrdinalIgnoreCase))
             {
-                throw new ApiUnavailableException($"The content of file {file.Id} does not match its SHA-256.");
+                throw new ApiUnavailableException($"The content of {Path.GetFileName(target)} does not match its SHA-256.");
             }
 
             File.Move(temporary, target);
@@ -190,7 +209,8 @@ public sealed class FilesClient(IFilesApi api, IHttpClientFactory http)
         return response;
     }
 
-    private static async Task<T> CallAsync<T>(Func<Task<T>> call, CancellationToken cancellationToken)
+    /// <summary>An API call whose failures become the app's cases.</summary>
+    internal static async Task<T> CallAsync<T>(Func<Task<T>> call, CancellationToken cancellationToken)
     {
         try
         {
