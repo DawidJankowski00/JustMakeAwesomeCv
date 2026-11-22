@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 using FluentValidation;
 
 namespace Jmac.Modules.Ai.Features;
@@ -29,6 +30,33 @@ public sealed record ExtractedSkill(string Name, Guid? SkillId, string? CatalogN
 
 /// <summary>Where the result came from.</summary>
 public sealed record ExtractionSource(string Provider, string Model, string PromptVersion, bool Cached);
+
+/// <summary>
+/// The extraction prompt for an offer, for a model run elsewhere (the desktop app's local provider): the same instructions,
+/// offer block and answer schema as the server's own call, and the version its answer is checked against.
+/// </summary>
+public sealed record ExtractionPrompt(string PromptVersion, string System, string User, JsonElement Schema);
+
+/// <summary>An answer to <see cref="ExtractionPrompt"/> made elsewhere, checked and cleaned with the server's rules.</summary>
+/// <param name="Output">The model's answer in the extraction schema.</param>
+/// <param name="Provider">Who made it: "claude-code" (the user's Claude Code on their computer).</param>
+/// <param name="Model">The model, when the provider says.</param>
+/// <param name="PromptVersion">The prompt version it answered; another version is refused (the schema may differ).</param>
+public sealed record ValidateExtractionRequest(ExtractionOutput Output, string Provider, string? Model, string PromptVersion);
+
+public sealed class ValidateExtractionRequestValidator : AbstractValidator<ValidateExtractionRequest>
+{
+    /// <summary>The providers whose answers are taken (others are added with their tests).</summary>
+    public static readonly IReadOnlyList<string> Providers = ["claude-code"];
+
+    public ValidateExtractionRequestValidator()
+    {
+        RuleFor(r => r.Output).NotNull();
+        RuleFor(r => r.Provider).Must(p => Providers.Contains(p)).WithMessage("Unknown provider.");
+        RuleFor(r => r.Model).MaximumLength(100);
+        RuleFor(r => r.PromptVersion).NotEmpty().MaximumLength(100);
+    }
+}
 
 /// <summary>The offer fields read from the text; anything the offer does not state is null or empty.</summary>
 public sealed record OfferExtractionResponse(

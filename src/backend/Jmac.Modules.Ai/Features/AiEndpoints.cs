@@ -27,6 +27,22 @@ internal static class AiEndpoints
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
+        ai.MapPost("/extract-offer/prompt", ExtractionPromptAsync)
+            .WithName("GetExtractionPrompt")
+            .WithSummary("The extraction prompt and answer schema for an offer, for a model run elsewhere (a local AI provider); no model call.")
+            .Validate<ExtractOfferRequest>()
+            .RequireRateLimiting(RateLimitPolicy)
+            .Produces<ExtractionPrompt>();
+
+        ai.MapPost("/extract-offer/validate", ValidateExtractionAsync)
+            .WithName("ValidateExtraction")
+            .WithSummary("Checks and cleans an extraction made elsewhere (a local AI provider), with the same rules and no model call.")
+            .Validate<ValidateExtractionRequest>()
+            .RequireRateLimiting(RateLimitPolicy)
+            .Produces<OfferExtractionResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
         ai.MapPost("/offers/{offerId:guid}/tailor-cv", TailorAsync)
             .WithName("TailorCv")
             .WithSummary("Proposes a CV tailored to the offer: facts chosen from the profile library, assembled on the base CV, with a match score.")
@@ -59,6 +75,13 @@ internal static class AiEndpoints
     private static async Task<IResult> ExtractAsync(
         ExtractOfferRequest request, OfferExtractor extractor, CancellationToken cancellationToken) =>
         (await extractor.ExtractAsync(request, cancellationToken)).Match(TypedResults.Ok);
+
+    private static Ok<ExtractionPrompt> ExtractionPromptAsync(ExtractOfferRequest request) =>
+        TypedResults.Ok(OfferExtractor.Prompt(request));
+
+    private static async Task<IResult> ValidateExtractionAsync(
+        ValidateExtractionRequest request, OfferExtractor extractor, CancellationToken cancellationToken) =>
+        (await extractor.ValidateAsync(request, cancellationToken)).Match(TypedResults.Ok);
 
     private static async Task<IResult> TailorAsync(
         Guid offerId, TailorCvRequest request, CvTailor tailor, CancellationToken cancellationToken) =>

@@ -49,6 +49,10 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(CreatedCvDto))]
 [JsonSerializable(typeof(TailorRequestDto))]
 [JsonSerializable(typeof(TailoringMatchDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ExtractRequestDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ExtractionDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ExtractionPromptDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ValidateExtractionDto))]
 internal sealed partial class JmacApiJsonContext : JsonSerializerContext;
 
 internal static class JmacApiSettings
@@ -136,6 +140,21 @@ public static class DesktopInfrastructure
         services.AddTransient<IOfferMatching, MatchClient>();
         services.AddSingleton<FollowUps>();
         services.AddSingleton<WebApp>();
+
+        // Reading offers with the AI: the server's (default) or Claude Code on this computer (the API gives the prompt
+        // and checks the answer either way).
+        services.AddRefitGeneratedClient<Jmac.Desktop.Infrastructure.Ai.IExtractionApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddSingleton<Jmac.Desktop.Core.Ai.AiSettings>();
+        services.AddSingleton<Jmac.Desktop.Infrastructure.Ai.ICliRunner, Jmac.Desktop.Infrastructure.Ai.ProcessCliRunner>();
+        services.AddTransient<Jmac.Desktop.Infrastructure.Ai.ServerOfferReader>();
+        services.AddTransient<Jmac.Desktop.Core.Ai.ILocalAi, Jmac.Desktop.Infrastructure.Ai.ClaudeCode>();
+        services.AddTransient(provider => new Jmac.Desktop.Core.Ai.OfferAi(
+            provider.GetRequiredService<Jmac.Desktop.Core.Ai.AiSettings>(),
+            provider.GetRequiredService<Jmac.Desktop.Infrastructure.Ai.ServerOfferReader>(),
+            provider.GetRequiredService<Jmac.Desktop.Core.Ai.ILocalAi>()));
         // One sync engine for the app: it lets one sync run at a time.
         services.AddSingleton<OfferSync>();
         services.AddSingleton<LocalAccountData>();

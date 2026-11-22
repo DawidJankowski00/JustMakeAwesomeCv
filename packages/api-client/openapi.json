@@ -2519,6 +2519,98 @@
         }
       }
     },
+    "/api/v1/ai/extract-offer/prompt": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "The extraction prompt and answer schema for an offer, for a model run elsewhere (a local AI provider); no model call.",
+        "operationId": "GetExtractionPrompt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractOfferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractionPrompt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/extract-offer/validate": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Checks and cleans an extraction made elsewhere (a local AI provider), with the same rules and no model call.",
+        "operationId": "ValidateExtraction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateExtractionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferExtractionResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ai/offers/{offerId}/tailor-cv": {
       "post": {
         "tags": [
@@ -3631,6 +3723,59 @@
           }
         }
       },
+      "ExtractedSalary": {
+        "required": [
+          "min",
+          "max",
+          "currency",
+          "period",
+          "isGross"
+        ],
+        "type": "object",
+        "properties": {
+          "min": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Lowest amount, a number.",
+            "format": "double"
+          },
+          "max": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Highest amount, a number.",
+            "format": "double"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "ISO 4217 currency code."
+          },
+          "period": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Pay period.",
+                "$ref": "#/components/schemas/ExtractedSalaryPeriod"
+              }
+            ]
+          },
+          "isGross": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True for gross, false for net, null when not stated."
+          }
+        }
+      },
       "ExtractedSalaryPeriod": {
         "enum": [
           "Month",
@@ -3674,6 +3819,146 @@
           "Hybrid",
           "OnSite"
         ]
+      },
+      "ExtractionOutput": {
+        "required": [
+          "title",
+          "company",
+          "location",
+          "workMode",
+          "seniority",
+          "contractTypes",
+          "salary",
+          "requiredSkills",
+          "niceToHaveSkills",
+          "responsibilities",
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Position title as written, or null."
+          },
+          "company": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Employer name, or null."
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Location as written, or null."
+          },
+          "workMode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Work mode stated by the offer.",
+                "$ref": "#/components/schemas/ExtractedWorkMode"
+              }
+            ]
+          },
+          "seniority": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Seniority level as written, or null."
+          },
+          "contractTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Contract forms offered."
+          },
+          "salary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Salary range, or null when the offer gives none.",
+                "$ref": "#/components/schemas/ExtractedSalary"
+              }
+            ]
+          },
+          "requiredSkills": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Required technologies, tools and methods, one short name each."
+          },
+          "niceToHaveSkills": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional technologies (nice to have)."
+          },
+          "responsibilities": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Main duties, one short sentence each, at most 10."
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "ISO 639-1 code of the offer's language."
+          }
+        },
+        "description": "The JSON object the model is asked for (its schema is sent with the request)."
+      },
+      "ExtractionPrompt": {
+        "required": [
+          "promptVersion",
+          "system",
+          "user",
+          "schema"
+        ],
+        "type": "object",
+        "properties": {
+          "promptVersion": {
+            "type": "string"
+          },
+          "system": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        },
+        "description": "The extraction prompt for an offer, for a model run elsewhere (the desktop app's local provider): the same instructions,\noffer block and answer schema as the server's own call, and the version its answer is checked against."
       },
       "ExtractionSource": {
         "required": [
@@ -5784,6 +6069,37 @@
             ]
           }
         }
+      },
+      "ValidateExtractionRequest": {
+        "required": [
+          "output",
+          "provider",
+          "model",
+          "promptVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "output": {
+            "description": "The model's answer in the extraction schema.",
+            "$ref": "#/components/schemas/ExtractionOutput"
+          },
+          "provider": {
+            "type": "string",
+            "description": "Who made it: \"claude-code\" (the user's Claude Code on their computer)."
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The model, when the provider says."
+          },
+          "promptVersion": {
+            "type": "string",
+            "description": "The prompt version it answered; another version is refused (the schema may differ)."
+          }
+        },
+        "description": "An answer to ExtractionPrompt made elsewhere, checked and cleaned with the server's rules."
       },
       "ValidateTailoringRequest": {
         "required": [

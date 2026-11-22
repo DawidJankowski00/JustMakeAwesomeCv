@@ -28,7 +28,8 @@ public sealed partial class NewOfferViewModel(
     INetworkStatus network,
     INavigator navigator,
     IAuthService auth,
-    TimeProvider time) : ObservableObject, IDisposable
+    TimeProvider time,
+    Ai.OfferAi? ai = null) : ObservableObject, IDisposable
 {
     // The API's limits (OfferFieldsValidator).
     public const int TitleMaxLength = 300;
@@ -76,6 +77,97 @@ public sealed partial class NewOfferViewModel(
 
     [ObservableProperty]
     public partial string Description { get; set; } = string.Empty;
+
+    /// <summary>An offer's text pasted to fill the form in with the AI.</summary>
+    [ObservableProperty]
+    public partial string OfferText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(FillCommand), nameof(FillOnServerCommand))]
+    public partial bool IsFilling { get; set; }
+
+    /// <summary>Who filled the form in, or what went wrong.</summary>
+    [ObservableProperty]
+    public partial string? FillMessage { get; set; }
+
+    /// <summary>The local provider failed: one click tries the server.</summary>
+    [ObservableProperty]
+    public partial bool CanTryServer { get; set; }
+
+    /// <summary>Fills the form in from the pasted text with the provider chosen in the settings.</summary>
+    [RelayCommand(CanExecute = nameof(CanFill))]
+    private Task FillAsync(CancellationToken cancellationToken) => FillWithAsync(onServer: false, cancellationToken);
+
+    /// <summary>After a local failure: the same on the server.</summary>
+    [RelayCommand(CanExecute = nameof(CanFill))]
+    private Task FillOnServerAsync(CancellationToken cancellationToken) => FillWithAsync(onServer: true, cancellationToken);
+
+    private bool CanFill() => !IsFilling && ai is not null;
+
+    private async Task FillWithAsync(bool onServer, CancellationToken cancellationToken)
+    {
+        var text = OfferText.Trim();
+        if (ai is null || text.Length == 0)
+        {
+            FillMessage = Texts.Get("fill.noText");
+            return;
+        }
+
+        if (text.Length > DescriptionMaxLength)
+        {
+            FillMessage = Texts.Get("newOffer.tooLong");
+            return;
+        }
+
+        IsFilling = true;
+        CanTryServer = false;
+        FillMessage = Texts.Get("fill.reading");
+        try
+        {
+            var url = Url.Trim();
+            var found = await ai.ExtractAsync(text, IsHttpUrl(url) ? url : null, onServer, cancellationToken);
+
+            // Only empty fields are filled: what the user typed stays.
+            Title = Title.Trim().Length == 0 ? Clip(found.Title, TitleMaxLength) : Title;
+            Company = Company.Trim().Length == 0 ? Clip(found.Company, CompanyMaxLength) : Company;
+            Location = Location.Trim().Length == 0 ? Clip(found.Location, LocationMaxLength) : Location;
+            if ((WorkMode?.Value ?? Offers.WorkMode.Unknown) == Offers.WorkMode.Unknown)
+            {
+                WorkMode = WorkModes.FirstOrDefault(m => m.Value == found.WorkMode) ?? WorkMode;
+            }
+
+            Description = Description.Trim().Length == 0 ? text : Description;
+            FillMessage = Texts.Format("fill.done", found.Provider == Ai.AiProvider.ClaudeCode ? Texts.Get("fill.provider.claudeCode") : Texts.Get("fill.provider.server"));
+        }
+        catch (Ai.LocalAiException failure)
+        {
+            FillMessage = Texts.Get($"fill.local.{failure.Code}");
+            CanTryServer = true;
+        }
+        catch (ApiUnavailableException)
+        {
+            FillMessage = Texts.Get("fill.unavailable");
+        }
+        catch (ApiRejectedException)
+        {
+            FillMessage = Texts.Get("fill.refused");
+        }
+        catch (SessionExpiredException)
+        {
+            await auth.SignOutAsync(CancellationToken.None);
+            await navigator.ShowSignInAsync();
+        }
+        finally
+        {
+            IsFilling = false;
+        }
+    }
+
+    private static string Clip(string? value, int length)
+    {
+        var trimmed = value?.Trim() ?? string.Empty;
+        return trimmed.Length <= length ? trimmed : trimmed[..length];
+    }
 
     [ObservableProperty]
     public partial Choice<StageId>? Stage { get; set; }

@@ -693,6 +693,93 @@
   <data name="error.webAddress" xml:space="preserve">
     <value>Enter the full http or https address of the web app.</value>
   </data>
+  <data name="fill.title" xml:space="preserve">
+    <value>Fill in from the offer's text</value>
+  </data>
+  <data name="fill.hint" xml:space="preserve">
+    <value>Paste the offer's text; the AI fills in the empty fields (what you typed stays).</value>
+  </data>
+  <data name="fill.run" xml:space="preserve">
+    <value>Fill in</value>
+  </data>
+  <data name="fill.tryServer" xml:space="preserve">
+    <value>Try on the server</value>
+  </data>
+  <data name="fill.noText" xml:space="preserve">
+    <value>Paste the offer's text first.</value>
+  </data>
+  <data name="fill.reading" xml:space="preserve">
+    <value>Reading the offer…</value>
+  </data>
+  <data name="fill.done" xml:space="preserve">
+    <value>Filled in by {0}. Check the fields before saving.</value>
+  </data>
+  <data name="fill.provider.claudeCode" xml:space="preserve">
+    <value>Claude Code on this computer</value>
+  </data>
+  <data name="fill.provider.server" xml:space="preserve">
+    <value>the server's AI</value>
+  </data>
+  <data name="fill.local.notInstalled" xml:space="preserve">
+    <value>Claude Code was not found on this computer (see Settings → AI).</value>
+  </data>
+  <data name="fill.local.notSignedIn" xml:space="preserve">
+    <value>Claude Code is not signed in: run "claude" once and sign in.</value>
+  </data>
+  <data name="fill.local.timedOut" xml:space="preserve">
+    <value>Claude Code did not answer within 90 seconds.</value>
+  </data>
+  <data name="fill.local.invalidAnswer" xml:space="preserve">
+    <value>Claude Code did not answer in the required form.</value>
+  </data>
+  <data name="fill.local.failed" xml:space="preserve">
+    <value>Claude Code could not read the offer.</value>
+  </data>
+  <data name="fill.unavailable" xml:space="preserve">
+    <value>The AI is busy or the daily limit is reached. Try later.</value>
+  </data>
+  <data name="fill.refused" xml:space="preserve">
+    <value>The server refused the text.</value>
+  </data>
+  <data name="ai.title" xml:space="preserve">
+    <value>AI</value>
+  </data>
+  <data name="ai.provider" xml:space="preserve">
+    <value>Where the AI runs</value>
+  </data>
+  <data name="ai.provider.Server" xml:space="preserve">
+    <value>On the server (counts against the daily limit)</value>
+  </data>
+  <data name="ai.provider.ClaudeCode" xml:space="preserve">
+    <value>Claude Code on this computer</value>
+  </data>
+  <data name="ai.claudePath" xml:space="preserve">
+    <value>Claude Code program (empty: found automatically)</value>
+  </data>
+  <data name="ai.test" xml:space="preserve">
+    <value>Test Claude Code</value>
+  </data>
+  <data name="ai.testing" xml:space="preserve">
+    <value>Checking Claude Code…</value>
+  </data>
+  <data name="ai.status.NotInstalled" xml:space="preserve">
+    <value>Claude Code was not found. Install it, or give its program above.</value>
+  </data>
+  <data name="ai.status.NotSignedIn" xml:space="preserve">
+    <value>Claude Code {0} is installed but not signed in: run "claude" once and sign in.</value>
+  </data>
+  <data name="ai.status.Untested" xml:space="preserve">
+    <value>Claude Code {0} works, but this version was not tested with the app; its answers may differ.</value>
+  </data>
+  <data name="ai.status.Ready" xml:space="preserve">
+    <value>Claude Code {0} is ready ({1}).</value>
+  </data>
+  <data name="ai.status.Failed" xml:space="preserve">
+    <value>Claude Code {0} did not answer as expected.</value>
+  </data>
+  <data name="ai.privacy" xml:space="preserve">
+    <value>With Claude Code, the offer's text is processed by Anthropic under the terms of your own Claude account. It runs without tools, in an empty folder; no contact data or photo is sent.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Offers</value>
   </data>

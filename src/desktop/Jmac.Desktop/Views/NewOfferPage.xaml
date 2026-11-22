@@ -15,6 +15,24 @@
         <VerticalStackLayout MaximumWidthRequest="760" HorizontalOptions="Start" Spacing="10">
             <Label Text="{l:Text newOffer.title}" Style="{StaticResource Heading}" />
 
+            <!-- Fill the form in from the offer's text with the AI (the server's, or Claude Code on this computer). -->
+            <Border Style="{StaticResource Card}" Padding="16">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="{l:Text fill.title}" FontAttributes="Bold" />
+                    <Label Text="{l:Text fill.hint}" Style="{StaticResource Muted}" FontSize="12" />
+                    <Editor Text="{Binding OfferText}" HeightRequest="120" AutoSize="Disabled" MaxLength="60000"
+                            SemanticProperties.Description="{l:Text fill.title}" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="{l:Text fill.run}" Command="{Binding FillCommand}" Style="{StaticResource Secondary}" />
+                        <Button Text="{l:Text fill.tryServer}" Command="{Binding FillOnServerCommand}" Style="{StaticResource Secondary}"
+                                IsVisible="{Binding CanTryServer}" />
+                        <ActivityIndicator IsRunning="{Binding IsFilling}" IsVisible="{Binding IsFilling}" HeightRequest="18" WidthRequest="18" />
+                    </HorizontalStackLayout>
+                    <Label Text="{Binding FillMessage}" IsVisible="{Binding FillMessage, Converter={StaticResource HasValue}}"
+                           SemanticProperties.Description="{Binding FillMessage}" />
+                </VerticalStackLayout>
+            </Border>
+
             <Label Text="{l:Text newOffer.urlLabel}" />
             <Entry x:Name="UrlEntry" Text="{Binding Url}" Keyboard="Url" IsSpellCheckEnabled="False" MaxLength="2048"
                    SemanticProperties.Description="{l:Text newOffer.urlLabel}" />
