@@ -34,6 +34,9 @@ public sealed partial class StartViewModel(IUserClient users, IAuthService auth,
     [ObservableProperty]
     public partial string? SignOutWarning { get; set; }
 
+    /// <summary>How many waiting changes the warning named (0: no warning).</summary>
+    private int _warnedFor;
+
     /// <summary>The account name: from the API, or from the sign-in while the API cannot be reached.</summary>
     public string? SignedInAs =>
         (User?.DisplayName ?? User?.Email ?? auth.Current?.Name ?? auth.Current?.Email) is { } name
@@ -53,6 +56,9 @@ public sealed partial class StartViewModel(IUserClient users, IAuthService auth,
     [RelayCommand]
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
+        // The warning was about the changes waiting then; it is checked again on the next click.
+        SignOutWarning = null;
+        _warnedFor = 0;
         if (!network.IsOnline)
         {
             Connection = ConnectionState.Offline;
@@ -85,15 +91,18 @@ public sealed partial class StartViewModel(IUserClient users, IAuthService auth,
     [RelayCommand]
     private async Task SignOutAsync(CancellationToken cancellationToken)
     {
-        // Changes not sent yet would be lost: the first click says so, the second signs out anyway.
+        // Changes not sent yet would be lost: the first click says so, the second signs out anyway. If the number
+        // changed since the warning (sent in the background, or new ones), the user is told again.
         var waiting = await accountData.WaitingChangesAsync(cancellationToken);
-        if (waiting > 0 && SignOutWarning is null)
+        if (waiting > 0 && waiting != _warnedFor)
         {
             SignOutWarning = Texts.Format("start.signOutWaiting", waiting);
+            _warnedFor = waiting;
             return;
         }
 
         SignOutWarning = null;
+        _warnedFor = 0;
 
         // Signing out on purpose leaves nothing of the account on this computer.
         await accountData.ForgetAsync(cancellationToken);

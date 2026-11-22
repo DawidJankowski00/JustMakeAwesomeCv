@@ -90,6 +90,26 @@ public sealed class OfferClientAnswerTests
     }
 
     [Fact]
+    public async Task Reports_a_retry_of_a_request_still_being_processed_as_an_unavailable_server()
+    {
+        var (client, _) = Client((_, _) => Json(HttpStatusCode.Conflict, """{"code":"idempotency_request_in_progress"}"""));
+
+        await Assert.ThrowsAsync<ApiUnavailableException>(() => client.CreateAsync(NewOffer(), Guid.CreateVersion7(), Ct));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"not an offer\"")]
+    public async Task Never_takes_a_changed_offer_without_its_data_as_deleted(string data)
+    {
+        var page = $$$"""{"changes":[{"entity":"offer","id":"{{{Guid.CreateVersion7()}}}","rowVersion":5,"deleted":false,"data":{{{data}}}}],"token":"t","hasMore":false}""";
+        var handler = new StubHandler((_, _) => Json(HttpStatusCode.OK, page));
+        var feed = new SyncFeed(RestService.ForGenerated<ISyncApi>(new HttpClient(handler) { BaseAddress = new Uri("https://api.test/") }, JmacApiSettings.Refit));
+
+        await Assert.ThrowsAsync<ApiUnavailableException>(() => feed.GetChangesAsync(null, Ct));
+    }
+
+    [Fact]
     public async Task Reads_offers_from_the_change_feed_with_the_apis_etag()
     {
         var id = Guid.CreateVersion7();

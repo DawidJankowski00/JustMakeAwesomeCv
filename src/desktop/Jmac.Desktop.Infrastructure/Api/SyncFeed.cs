@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
+using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Sync;
+using Jmac.Desktop.Core.Users;
 using Refit;
 
 namespace Jmac.Desktop.Infrastructure.Api;
@@ -43,13 +45,28 @@ internal sealed class SyncFeed(ISyncApi api) : ISyncFeed
 
         var offers = page.Changes
             .Where(change => change.Entity == OfferEntity)
-            .Select(change => new RemoteOffer(
-                change.Id,
-                change.Deleted || change.Data is not { } data
-                    ? null
-                    : data.Deserialize(JmacApiJsonContext.Default.OfferDetailsDto)?.ToDetail(ETag(change.RowVersion))))
+            .Select(change => new RemoteOffer(change.Id, change.Deleted ? null : Offer(change)))
             .ToList();
         return new ChangesPage(offers, page.Token, page.HasMore);
+    }
+
+    /// <summary>
+    /// A changed offer. Its data must be there: an offer without it is never taken as deleted (that would drop
+    /// the user's offer); the sync stops and tries again later.
+    /// </summary>
+    private static OfferDetail Offer(ChangeDto change)
+    {
+        try
+        {
+            return (change.Data is { ValueKind: not JsonValueKind.Null } data
+                    ? data.Deserialize(JmacApiJsonContext.Default.OfferDetailsDto)?.ToDetail(ETag(change.RowVersion))
+                    : null)
+                ?? throw new ApiUnavailableException($"The change feed sent offer {change.Id} without its data.");
+        }
+        catch (JsonException invalid)
+        {
+            throw new ApiUnavailableException($"The change feed sent offer {change.Id} with data that cannot be read.", invalid);
+        }
     }
 
     /// <summary>The API's ETag for a row version (<c>ETags.From</c>).</summary>

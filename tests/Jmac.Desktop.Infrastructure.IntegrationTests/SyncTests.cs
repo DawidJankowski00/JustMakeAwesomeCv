@@ -194,6 +194,26 @@ public sealed class SyncTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_offer_with_a_link_saved_before_its_key_expired_keeps_its_later_changes()
+    {
+        // Saved by an attempt whose answer was lost; the queued copy has another key (the first one expired).
+        var id = Guid.CreateVersion7();
+        const string url = "https://justjoin.it/job-offer/acme-sync-expired";
+        await _laptop.Client.CreateAsync(Offer("Developer", url, id), Guid.CreateVersion7(), Ct);
+        _laptop.Network.IsOnline = false;
+        await _laptop.Sync.CreateLocallyAsync(Offer("Developer", url, id), Guid.CreateVersion7(), Ct);
+        await _laptop.Sync.ChangeStageLocallyAsync(id, StageId.Rejected, Ct);
+        _laptop.Network.IsOnline = true;
+
+        var result = await _laptop.Sync.SyncAsync(Ct);
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(StageId.Rejected, (await _laptop.Client.GetOfferAsync(id, Ct)).Summary.Stage);
+        Assert.Equal(id, Assert.Single(await _laptop.Store.GetOffersAsync(Ct)).Id);
+        Assert.Empty(await _laptop.Queue.GetAsync(Ct));
+    }
+
+    [Fact]
     public async Task Drops_an_offer_added_offline_that_another_computer_saved_first()
     {
         var saved = await _desktop.Client.CreateAsync(Offer("Saved first", "https://justjoin.it/job-offer/acme-sync-dup"), Guid.CreateVersion7(), Ct);

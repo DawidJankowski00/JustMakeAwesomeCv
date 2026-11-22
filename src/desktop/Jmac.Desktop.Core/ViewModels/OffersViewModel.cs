@@ -81,6 +81,12 @@ public sealed partial class OffersViewModel(
     // The account the list was last shown for (the view model lives as long as the app).
     private string? _shownFor;
 
+    /// <summary>
+    /// What went wrong with changes made here (dropped duplicates, refusals, deletions). It stays in the status
+    /// until the user refreshes or changes something, so a sync in the background never hides it.
+    /// </summary>
+    private string? _problems;
+
     public ObservableCollection<OfferRow> Offers { get; } = [];
 
     [ObservableProperty]
@@ -167,12 +173,15 @@ public sealed partial class OffersViewModel(
         }
 
         await ShowLocalAsync(cancellationToken);
-        await RefreshAsync(cancellationToken);
+        await SyncAndShowAsync(userAsked: false, cancellationToken);
     }
 
     /// <summary>Sends the changes made here and pulls the server's; offline it says what waits.</summary>
     [RelayCommand]
-    private async Task RefreshAsync(CancellationToken cancellationToken)
+    private Task RefreshAsync(CancellationToken cancellationToken) => SyncAndShowAsync(userAsked: true, cancellationToken);
+
+    /// <summary>A sync the user asked for (Refresh, F5) or one in the background (showing the page, the timer).</summary>
+    private async Task SyncAndShowAsync(bool userAsked, CancellationToken cancellationToken)
     {
         // One refresh at a time (the page loads on appearing, F5, the button and the timer refresh too).
         if (IsRefreshing)
@@ -185,11 +194,11 @@ public sealed partial class OffersViewModel(
         {
             var result = await sync.SyncAsync(cancellationToken);
             await ShowLocalAsync(cancellationToken);
-            Status = Describe(result);
+            ShowResult(result, userAsked);
         }
         catch (ApiRejectedException)
         {
-            Status = Texts.Get("offers.refused");
+            ShowProblem(Texts.Get("offers.refused"));
         }
         catch (SessionExpiredException)
         {
@@ -201,26 +210,42 @@ public sealed partial class OffersViewModel(
         }
     }
 
-    /// <summary>What the user should know after a sync: problems first, then what still waits.</summary>
-    private static string? Describe(SyncResult result)
+    /// <summary>
+    /// What the user should know after a sync: problems first, then what still waits. New problems replace the
+    /// ones shown; a sync without problems clears them only when the user asked for it.
+    /// </summary>
+    private void ShowResult(SyncResult result, bool userAsked)
     {
-        var parts = result.Problems.Select(problem => problem.Kind switch
+        var problems = result.Problems.Select(problem => problem.Kind switch
         {
             SyncProblemKind.Duplicate => Texts.Format("sync.duplicate", problem.Title),
             SyncProblemKind.Deleted => Texts.Format("sync.deleted", problem.Title),
             _ => Texts.Format("sync.refused", problem.Title),
         }).ToList();
-
-        if (result.Outcome == SyncOutcome.Offline)
+        if (problems.Count > 0)
         {
-            parts.Add(result.Waiting > 0 ? Texts.Format("sync.offlineWaiting", result.Waiting) : Texts.Get("offers.offline"));
+            _problems = string.Join(" ", problems);
         }
-        else if (result.Outcome == SyncOutcome.Unavailable)
+        else if (userAsked)
         {
-            parts.Add(result.Waiting > 0 ? Texts.Format("sync.unavailableWaiting", result.Waiting) : Texts.Get("offers.unavailable"));
+            _problems = null;
         }
 
-        return parts.Count == 0 ? null : string.Join(" ", parts);
+        var connection = result.Outcome switch
+        {
+            SyncOutcome.Offline => result.Waiting > 0 ? Texts.Format("sync.offlineWaiting", result.Waiting) : Texts.Get("offers.offline"),
+            SyncOutcome.Unavailable => result.Waiting > 0 ? Texts.Format("sync.unavailableWaiting", result.Waiting) : Texts.Get("offers.unavailable"),
+            _ => null,
+        };
+        string?[] parts = [_problems, connection];
+        Status = parts.Any(p => p is not null) ? string.Join(" ", parts.Where(p => p is not null)) : null;
+    }
+
+    /// <summary>Shows a problem that stays until the user refreshes or changes something.</summary>
+    private void ShowProblem(string problem)
+    {
+        _problems = problem;
+        Status = problem;
     }
 
     /// <summary>Sorts by the column; the same column again reverses the order.</summary>
@@ -478,7 +503,7 @@ public sealed partial class OffersViewModel(
             await ShowLocalAsync(CancellationToken.None);
             var result = await sync.SyncAsync(CancellationToken.None);
             await ShowLocalAsync(CancellationToken.None);
-            Status = Describe(result);
+            ShowResult(result, userAsked: true);
             if (await store.GetOfferAsync(id, CancellationToken.None) is not { } current)
             {
                 return;
@@ -496,6 +521,11 @@ public sealed partial class OffersViewModel(
         catch (OfferNotFoundException)
         {
             await OfferDeletedAsync(id);
+        }
+        catch (ApiRejectedException)
+        {
+            // The change is saved here; the server refused the sync that followed it.
+            ShowProblem(Texts.Get("offers.refused"));
         }
         catch (SessionExpiredException)
         {
@@ -515,7 +545,7 @@ public sealed partial class OffersViewModel(
     {
         await store.RemoveAsync(id, CancellationToken.None);
         await ShowLocalAsync(CancellationToken.None);
-        Status = Texts.Get("offers.deleted");
+        ShowProblem(Texts.Get("offers.deleted"));
     }
 
     /// <summary>A message for the details panel, only while it still shows the offer it is about.</summary>
@@ -555,6 +585,7 @@ public sealed partial class OffersViewModel(
         Selected = null;
         Search = string.Empty;
         CountText = string.Empty;
+        _problems = null;
         Status = null;
     }
 

@@ -65,6 +65,9 @@ public enum SyncOutcome
 
     /// <summary>The server could not be reached during the sync; what was sent so far stays sent.</summary>
     Unavailable,
+
+    /// <summary>Stopped because the local copy is being cleared (signing out, another account).</summary>
+    Stopped,
 }
 
 public enum SyncProblemKind
@@ -75,7 +78,10 @@ public enum SyncProblemKind
     /// <summary>The offer was deleted on another device; its change was dropped.</summary>
     Deleted,
 
-    /// <summary>The API refused the change; it stays in the queue, marked as failed.</summary>
+    /// <summary>
+    /// The API refused the change: it was dropped with the offer's other waiting changes, and the offer is read
+    /// again from the server (or removed, if it was never saved there).
+    /// </summary>
     Refused,
 }
 

@@ -211,6 +211,9 @@ internal sealed class FakeOfferClient : IOfferClient, ISyncFeed
     /// <summary>Thrown by the duplicate check when set.</summary>
     public Exception? DuplicateFailure { get; set; }
 
+    /// <summary>Thrown by the change feed when set.</summary>
+    public Exception? FeedFailure { get; set; }
+
     public List<string> Calls { get; } = [];
 
     public Task<IReadOnlyList<Stage>> GetStagesAsync(CancellationToken cancellationToken) =>
@@ -230,7 +233,7 @@ internal sealed class FakeOfferClient : IOfferClient, ISyncFeed
             await gate.Task;
         }
 
-        if (Failure is { } failure)
+        if ((Failure ?? FeedFailure) is { } failure)
         {
             throw failure;
         }
@@ -313,6 +316,10 @@ internal static class TestSync
         ISettingsStore? settings = null,
         TimeProvider? time = null) =>
         new(store, queue, client, client, settings ?? new MemorySettingsStore(), network, time ?? TimeProvider.System);
+
+    /// <summary>The account's local data on the fakes (clearing it goes through the sync engine).</summary>
+    public static LocalAccountData Accounts(IOfferStore store, IPendingChanges queue, ISettingsStore settings) =>
+        new(new OfferSync(store, queue, new FakeOfferClient(), new FakeOfferClient(), settings, new FakeNetwork(), TimeProvider.System), queue, settings);
 }
 
 /// <summary>Stages and offers as the API sends them.</summary>

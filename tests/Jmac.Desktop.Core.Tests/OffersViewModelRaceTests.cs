@@ -189,6 +189,47 @@ public sealed class OffersViewModelRaceTests : IDisposable
     }
 
     [Fact]
+    public async Task Says_when_the_server_refuses_the_sync_after_a_stage_change()
+    {
+        ServerOffer("A");
+        var model = Create();
+        await model.LoadCommand.ExecuteAsync(null);
+        model.Selected = model.Offers.Single();
+        await model.DetailTask;
+        _client.FeedFailure = new ApiRejectedException(null, "403");
+
+        model.DetailStage = model.Stages.Single(s => s.Value == StageId.Rejected);
+        await model.DetailTask;
+
+        Assert.StartsWith("The server refused the request", model.Status, StringComparison.Ordinal);
+        Assert.False(model.IsDetailBusy);
+        Assert.Equal("Rejected", model.Offers.Single().StageLabel);
+    }
+
+    [Fact]
+    public async Task A_sync_in_the_background_keeps_a_problem_until_the_user_refreshes()
+    {
+        var existing = ServerOffer("Saved on the web");
+        var offline = new Jmac.Desktop.Core.Sync.PendingChange(
+            Guid.NewGuid(), Jmac.Desktop.Core.Sync.PendingKind.CreateOffer, Guid.NewGuid(),
+            new NewOffer("https://justjoin.it/job-offer/a", "Added offline", "Acme", null, WorkMode.Remote, null, StageId.Applied),
+            null, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
+        _queue.Changes.Add(offline with { Offer = offline.Offer! with { Id = offline.OfferId } });
+        _client.CreateFailure = new DuplicateOfferException(existing.Summary.Id);
+        var model = Create();
+
+        await model.LoadCommand.ExecuteAsync(null);
+        Assert.StartsWith("\"Added offline\" was already saved", model.Status, StringComparison.Ordinal);
+
+        // The timer and showing the page again sync in the background: the problem stays.
+        await model.LoadCommand.ExecuteAsync(null);
+        Assert.StartsWith("\"Added offline\" was already saved", model.Status, StringComparison.Ordinal);
+
+        await model.RefreshCommand.ExecuteAsync(null);
+        Assert.Null(model.Status);
+    }
+
+    [Fact]
     public async Task Says_when_the_server_refuses_a_refresh_or_a_stage_change()
     {
         ServerOffer("A");
@@ -230,7 +271,7 @@ public sealed class LocalAccountDataTests
     [Fact]
     public async Task Keeps_the_local_copy_for_the_same_account()
     {
-        var data = new LocalAccountData(_offers, new MemoryPendingChanges(), _settings);
+        var data = TestSync.Accounts(_offers, new MemoryPendingChanges(), _settings);
         await data.UseAsync(new Account("ada@example.com", null, SignInMethod.Development), Ct);
         Seed();
 
@@ -242,7 +283,7 @@ public sealed class LocalAccountDataTests
     [Fact]
     public async Task Clears_the_local_copy_for_another_account()
     {
-        var data = new LocalAccountData(_offers, new MemoryPendingChanges(), _settings);
+        var data = TestSync.Accounts(_offers, new MemoryPendingChanges(), _settings);
         await data.UseAsync(new Account("ada@example.com", null, SignInMethod.Development), Ct);
         Seed();
 
@@ -256,7 +297,7 @@ public sealed class LocalAccountDataTests
     public async Task Clears_a_copy_of_unknown_origin_and_forgets_everything_on_sign_out()
     {
         Seed();
-        var data = new LocalAccountData(_offers, new MemoryPendingChanges(), _settings);
+        var data = TestSync.Accounts(_offers, new MemoryPendingChanges(), _settings);
 
         await data.UseAsync(new Account("ada@example.com", null, SignInMethod.Microsoft), Ct);
         Assert.Empty(_offers.Offers);
@@ -270,7 +311,7 @@ public sealed class LocalAccountDataTests
     [Fact]
     public async Task A_sign_in_with_another_account_clears_the_copy_before_the_app_opens()
     {
-        var data = new LocalAccountData(_offers, new MemoryPendingChanges(), _settings);
+        var data = TestSync.Accounts(_offers, new MemoryPendingChanges(), _settings);
         await data.UseAsync(new Account("ada@example.com", null, SignInMethod.Development), Ct);
         Seed();
         var navigator = new FakeNavigator();
@@ -285,7 +326,7 @@ public sealed class LocalAccountDataTests
     [Fact]
     public async Task Signing_out_on_purpose_leaves_nothing_on_this_computer()
     {
-        var data = new LocalAccountData(_offers, new MemoryPendingChanges(), _settings);
+        var data = TestSync.Accounts(_offers, new MemoryPendingChanges(), _settings);
         await data.UseAsync(new Account("ada@example.com", null, SignInMethod.Development), Ct);
         Seed();
         var auth = new FakeAuth { Current = new Account("ada@example.com", null, SignInMethod.Development) };

@@ -21,7 +21,8 @@ namespace Jmac.Desktop.Core.Sync;
 /// does not have.</item>
 /// <item>Offers with changes still waiting keep their local state when the server's version arrives.</item>
 /// </list>
-/// One sync runs at a time.
+/// One sync runs at a time. The local writes (a change made here, an answer of the server, a pulled page)
+/// take turns, so none of them overwrites another, and clearing the local copy first stops a running sync.
 /// </summary>
 public sealed class OfferSync(
     IOfferStore store,
@@ -38,9 +39,18 @@ public sealed class OfferSync(
     /// <summary>The API's problem code for an offer ID that is already used.</summary>
     public const string OfferIdTaken = "offer_id_taken";
 
-    private readonly SemaphoreSlim _running = new(1, 1);
+    /// <summary>Pages of the change feed in one sync at most (a feed that never ends is a broken one).</summary>
+    public const int MaxPages = 1000;
 
-    public void Dispose() => _running.Dispose();
+    private readonly SemaphoreSlim _running = new(1, 1);
+    private readonly SemaphoreSlim _writing = new(1, 1);
+    private CancellationTokenSource? _stop;
+
+    public void Dispose()
+    {
+        _running.Dispose();
+        _writing.Dispose();
+    }
 
     /// <summary>
     /// Saves a new offer on this computer and queues it. The idempotency key (and the offer's ID, when it has one)
@@ -59,9 +69,15 @@ public sealed class OfferSync(
             offer.Stage == StageId.Saved ? null : now, null, null, null, null, null, null, now, now);
         var detail = new OfferDetail(summary, null, null, offer.DescriptionText, null, null, null, ETag: null);
 
-        await store.SaveAsync(detail, cancellationToken);
-        await queue.AddAsync(
-            new PendingChange(Guid.CreateVersion7(now), PendingKind.CreateOffer, id, offer with { Id = id }, null, idempotencyKey, now),
+        // Queued first: if the app stops in between, the offer is still sent (and saved here by the sync).
+        await WriteAsync(
+            async () =>
+            {
+                await queue.AddAsync(
+                    new PendingChange(Guid.CreateVersion7(now), PendingKind.CreateOffer, id, offer with { Id = id }, null, idempotencyKey, now),
+                    cancellationToken);
+                await store.SaveAsync(detail, cancellationToken);
+            },
             cancellationToken);
         return detail;
     }
@@ -70,22 +86,66 @@ public sealed class OfferSync(
     /// <exception cref="OfferNotFoundException">The offer is not in the local copy.</exception>
     public async Task<OfferDetail> ChangeStageLocallyAsync(Guid offerId, StageId stage, CancellationToken cancellationToken)
     {
-        var local = await store.GetOfferAsync(offerId, cancellationToken) ?? throw new OfferNotFoundException();
-        var now = time.GetUtcNow();
-        var updated = local with
-        {
-            Summary = local.Summary with
+        OfferDetail? updated = null;
+        await WriteAsync(
+            async () =>
             {
-                Stage = stage,
-                AppliedAt = local.Summary.AppliedAt ?? (stage == StageId.Saved ? null : now),
-                UpdatedAt = now,
+                var local = await store.GetOfferAsync(offerId, cancellationToken) ?? throw new OfferNotFoundException();
+                var now = time.GetUtcNow();
+                updated = local with
+                {
+                    Summary = local.Summary with
+                    {
+                        Stage = stage,
+                        AppliedAt = local.Summary.AppliedAt ?? (stage == StageId.Saved ? null : now),
+                        UpdatedAt = now,
+                    },
+                };
+
+                // Queued first, like a new offer.
+                await queue.AddAsync(
+                    new PendingChange(Guid.CreateVersion7(now), PendingKind.ChangeStage, offerId, null, stage, Guid.CreateVersion7(now), now),
+                    cancellationToken);
+                await store.SaveAsync(updated, cancellationToken);
             },
-        };
-        await store.SaveAsync(updated, cancellationToken);
-        await queue.AddAsync(
-            new PendingChange(Guid.CreateVersion7(now), PendingKind.ChangeStage, offerId, null, stage, Guid.CreateVersion7(now), now),
             cancellationToken);
-        return updated;
+        return updated!;
+    }
+
+    /// <summary>
+    /// Stops a running sync, then clears the local copy: the offers, the waiting changes and the sync position
+    /// (another account, or signing out). A sync that was running writes nothing afterwards.
+    /// </summary>
+    public async Task ClearLocalCopyAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (Volatile.Read(ref _stop) is { } running)
+            {
+                await running.CancelAsync();
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The sync has just finished.
+        }
+
+        await _running.WaitAsync(cancellationToken);
+        try
+        {
+            await WriteAsync(
+                async () =>
+                {
+                    await store.ClearAsync(cancellationToken);
+                    await queue.ClearAsync(cancellationToken);
+                    await settings.SetAsync(TokenKey, null, cancellationToken);
+                },
+                cancellationToken);
+        }
+        finally
+        {
+            _running.Release();
+        }
     }
 
     /// <summary>Sends the waiting changes, then pulls the server's changes.</summary>
@@ -98,19 +158,27 @@ public sealed class OfferSync(
         }
 
         await _running.WaitAsync(cancellationToken);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Volatile.Write(ref _stop, stop);
         var problems = new List<SyncProblem>();
         try
         {
-            await PushAsync(problems, cancellationToken);
-            await PullAsync(cancellationToken);
+            await PushAsync(problems, stop.Token);
+            await PullAsync(stop.Token);
             return await ResultAsync(SyncOutcome.Synced, problems, cancellationToken);
         }
         catch (ApiUnavailableException)
         {
             return await ResultAsync(SyncOutcome.Unavailable, problems, cancellationToken);
         }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            // The local copy is being cleared.
+            return new SyncResult(SyncOutcome.Stopped, 0, []);
+        }
         finally
         {
+            Volatile.Write(ref _stop, null);
             _running.Release();
         }
     }
@@ -132,22 +200,25 @@ public sealed class OfferSync(
                 var saved = change.Kind == PendingKind.CreateOffer
                     ? await CreateOnServerAsync(change, cancellationToken)
                     : await ChangeStageOnServerAsync(change, cancellationToken);
-                await queue.CompleteAsync(change.Id, cancellationToken);
-                await store.SaveAsync(saved, cancellationToken);
+                await WriteAsync(
+                    async () =>
+                    {
+                        await queue.CompleteAsync(change.Id, cancellationToken);
+                        await SaveAnswerAsync(saved, cancellationToken);
+                    },
+                    cancellationToken);
             }
             catch (DuplicateOfferException duplicate)
             {
                 problems.Add(new SyncProblem(SyncProblemKind.Duplicate, change.OfferId, change.Offer?.Title ?? string.Empty, duplicate.ExistingOfferId));
-                await queue.DiscardForOfferAsync(change.OfferId, cancellationToken);
-                await store.RemoveAsync(change.OfferId, cancellationToken);
+                await DropAsync(change.OfferId, readAgain: false, cancellationToken);
                 dropped.Add(change.OfferId);
             }
             catch (OfferNotFoundException)
             {
                 var title = (await store.GetOfferAsync(change.OfferId, cancellationToken))?.Summary.Title ?? string.Empty;
                 problems.Add(new SyncProblem(SyncProblemKind.Deleted, change.OfferId, title));
-                await queue.DiscardForOfferAsync(change.OfferId, cancellationToken);
-                await store.RemoveAsync(change.OfferId, cancellationToken);
+                await DropAsync(change.OfferId, readAgain: false, cancellationToken);
                 dropped.Add(change.OfferId);
             }
             catch (OfferChangedException)
@@ -159,21 +230,51 @@ public sealed class OfferSync(
             {
                 var title = change.Offer?.Title ?? (await store.GetOfferAsync(change.OfferId, cancellationToken))?.Summary.Title ?? string.Empty;
                 problems.Add(new SyncProblem(SyncProblemKind.Refused, change.OfferId, title));
-                await queue.DiscardForOfferAsync(change.OfferId, cancellationToken);
-                await store.RemoveAsync(change.OfferId, cancellationToken);
-                dropped.Add(change.OfferId);
 
                 // The local copy had the refused change: the pull reads everything again (the offer comes back
                 // as the server has it, unless it was never saved there).
-                await settings.SetAsync(TokenKey, null, cancellationToken);
+                await DropAsync(change.OfferId, readAgain: true, cancellationToken);
+                dropped.Add(change.OfferId);
             }
         }
     }
 
     /// <summary>
+    /// Saves the server's answer, unless a newer change of the offer was made here meanwhile: then the local
+    /// state stays (it is what the user sees) and only the version is taken, so that change is based on it.
+    /// </summary>
+    private async Task SaveAnswerAsync(OfferDetail saved, CancellationToken cancellationToken)
+    {
+        var id = saved.Summary.Id;
+        if ((await queue.GetAsync(cancellationToken)).Any(c => c.OfferId == id)
+            && await store.GetOfferAsync(id, cancellationToken) is { } local)
+        {
+            await store.SaveAsync(local with { ETag = saved.ETag }, cancellationToken);
+            return;
+        }
+
+        await store.SaveAsync(saved, cancellationToken);
+    }
+
+    /// <summary>Drops the offer's waiting changes and its local copy (read again from the server if asked).</summary>
+    private Task DropAsync(Guid offerId, bool readAgain, CancellationToken cancellationToken) =>
+        WriteAsync(
+            async () =>
+            {
+                await queue.DiscardForOfferAsync(offerId, cancellationToken);
+                await store.RemoveAsync(offerId, cancellationToken);
+                if (readAgain)
+                {
+                    await settings.SetAsync(TokenKey, null, cancellationToken);
+                }
+            },
+            cancellationToken);
+
+    /// <summary>
     /// Creates the offer with its own ID. The answer to an earlier attempt may have been lost: when the server
-    /// already has an offer with this ID (the idempotency key may have expired), it was saved before and the
-    /// server's copy is used. The API checks the ID before the link, so this offer is never its own duplicate.
+    /// already has an offer with this ID (the idempotency key may have expired), or names this very offer as
+    /// the saved duplicate (the API checks the link before the ID), it was saved before and the server's copy
+    /// is used.
     /// </summary>
     private async Task<OfferDetail> CreateOnServerAsync(PendingChange change, CancellationToken cancellationToken)
     {
@@ -182,6 +283,10 @@ public sealed class OfferSync(
             return await client.CreateAsync(change.Offer!, change.IdempotencyKey, cancellationToken);
         }
         catch (ApiRejectedException refused) when (refused.Code == OfferIdTaken)
+        {
+            return await client.GetOfferAsync(change.OfferId, cancellationToken);
+        }
+        catch (DuplicateOfferException duplicate) when (duplicate.ExistingOfferId == change.OfferId)
         {
             return await client.GetOfferAsync(change.OfferId, cancellationToken);
         }
@@ -212,41 +317,72 @@ public sealed class OfferSync(
     {
         if ((await store.GetStagesAsync(cancellationToken)).Count == 0)
         {
-            await store.SaveStagesAsync(await client.GetStagesAsync(cancellationToken), cancellationToken);
+            var stages = await client.GetStagesAsync(cancellationToken);
+            await WriteAsync(() => store.SaveStagesAsync(stages, cancellationToken), cancellationToken);
         }
 
         var token = await settings.GetAsync(TokenKey, cancellationToken);
         ChangesPage page;
+        var pages = 0;
         do
         {
+            var since = token;
             try
             {
-                page = await feed.GetChangesAsync(token, cancellationToken);
+                page = await feed.GetChangesAsync(since, cancellationToken);
             }
-            catch (ApiRejectedException) when (token is not null)
+            catch (ApiRejectedException) when (since is not null)
             {
                 // The token is no longer valid (e.g. the server's data was restored): read everything again.
-                token = null;
-                page = await feed.GetChangesAsync(token, cancellationToken);
+                since = null;
+                page = await feed.GetChangesAsync(since, cancellationToken);
             }
 
-            var waiting = (await queue.GetAsync(cancellationToken)).Select(c => c.OfferId).ToHashSet();
-            foreach (var remote in page.Offers.Where(o => !waiting.Contains(o.Id)))
+            // Offers with changes waiting keep the state the user gave them; checked and saved in one turn, so a
+            // change made here meanwhile is never overwritten.
+            await WriteAsync(
+                async () =>
+                {
+                    var waiting = (await queue.GetAsync(cancellationToken)).Select(c => c.OfferId).ToHashSet();
+                    foreach (var remote in page.Offers.Where(o => !waiting.Contains(o.Id)))
+                    {
+                        if (remote.Offer is { } offer)
+                        {
+                            await store.SaveAsync(offer, cancellationToken);
+                        }
+                        else
+                        {
+                            await store.RemoveAsync(remote.Id, cancellationToken);
+                        }
+                    }
+
+                    await settings.SetAsync(TokenKey, page.Token, cancellationToken);
+                },
+                cancellationToken);
+
+            if (page.HasMore && (page.Token == since || ++pages >= MaxPages))
             {
-                if (remote.Offer is { } offer)
-                {
-                    await store.SaveAsync(offer, cancellationToken);
-                }
-                else
-                {
-                    await store.RemoveAsync(remote.Id, cancellationToken);
-                }
+                // More pages that start where this one did, or pages without end: the feed is broken; what was
+                // read so far is kept and the next sync tries again.
+                throw new ApiUnavailableException("The change feed does not move on.");
             }
 
             token = page.Token;
-            await settings.SetAsync(TokenKey, token, cancellationToken);
         }
         while (page.HasMore);
+    }
+
+    private async Task WriteAsync(Func<Task> write, CancellationToken cancellationToken)
+    {
+        await _writing.WaitAsync(cancellationToken);
+        try
+        {
+            await write();
+        }
+        finally
+        {
+            _writing.Release();
+        }
     }
 
     private async Task<SyncResult> ResultAsync(SyncOutcome outcome, IReadOnlyList<SyncProblem> problems, CancellationToken cancellationToken)

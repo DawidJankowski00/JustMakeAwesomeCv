@@ -32,16 +32,17 @@ internal sealed class FakeServer
             return replay.Answer;
         }
 
-        var id = offer.Id ?? Guid.CreateVersion7();
-        if (Rows.ContainsKey(id))
-        {
-            throw new ApiRejectedException("offer_id_taken", "409");
-        }
-
+        // The same order as the API: the link first, then the ID.
         if (OfferUrl.TryParse(offer.Url, out var url)
             && Live.FirstOrDefault(o => OfferUrl.TryParse(o.Summary.SourceUrl, out var other) && other!.Normalized == url!.Normalized) is { } existing)
         {
             throw new DuplicateOfferException(existing.Summary.Id);
+        }
+
+        var id = offer.Id ?? Guid.CreateVersion7();
+        if (Rows.ContainsKey(id))
+        {
+            throw new ApiRejectedException("offer_id_taken", "409");
         }
 
         var summary = OfferData.Summary(offer.Title, offer.Company, offer.Stage) with { Id = id, SourceUrl = offer.Url };
@@ -115,32 +116,48 @@ internal sealed class ServerLink(FakeServer server) : IOfferClient, ISyncFeed
 {
     public Func<string, Fault> Faults { get; set; } = _ => Fault.None;
 
+    /// <summary>Requests starting with the prefix wait for the gate (a slow request; cancelling it ends the wait).</summary>
+    public (string Prefix, TaskCompletionSource Gate)? Hold { get; set; }
+
     public List<string> Calls { get; } = [];
 
     public Task<IReadOnlyList<Stage>> GetStagesAsync(CancellationToken cancellationToken) =>
-        Call<IReadOnlyList<Stage>>("stages", () => OfferData.Stages);
+        Call<IReadOnlyList<Stage>>("stages", () => OfferData.Stages, cancellationToken);
 
     public Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken) =>
-        Call<IReadOnlyList<OfferSummary>>("list", () => [.. server.Live.Select(o => o.Summary)]);
+        Call<IReadOnlyList<OfferSummary>>("list", () => [.. server.Live.Select(o => o.Summary)], cancellationToken);
 
     public Task<OfferDetail> GetOfferAsync(Guid id, CancellationToken cancellationToken) =>
-        Call($"get:{id}", () => server.Get(id));
+        Call($"get:{id}", () => server.Get(id), cancellationToken);
 
     public Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string eTag, CancellationToken cancellationToken) =>
-        Call($"stage:{id}:{stage}:{eTag}", () => server.ChangeStage(id, stage, eTag));
+        Call($"stage:{id}:{stage}:{eTag}", () => server.ChangeStage(id, stage, eTag), cancellationToken);
 
     public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken) =>
-        Call($"create:{offer.Id}:{idempotencyKey}", () => server.Create(offer, idempotencyKey));
+        Call($"create:{offer.Id}:{idempotencyKey}", () => server.Create(offer, idempotencyKey), cancellationToken);
 
     public Task<DuplicateCheck> FindDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken) =>
-        Call("duplicates", () => DuplicateCheck.None);
+        Call("duplicates", () => DuplicateCheck.None, cancellationToken);
 
     public Task<ChangesPage> GetChangesAsync(string? since, CancellationToken cancellationToken) =>
-        Call($"changes:{since}", () => server.Changes(since));
+        Call($"changes:{since}", () => server.Changes(since), cancellationToken);
 
-    private Task<T> Call<T>(string call, Func<T> answer)
+    private Task<T> Call<T>(string call, Func<T> answer, CancellationToken cancellationToken)
     {
         Calls.Add(call);
+        return Hold is { } hold && call.StartsWith(hold.Prefix, StringComparison.Ordinal)
+            ? HeldAsync(hold.Gate, call, answer, cancellationToken)
+            : Answer(call, answer);
+    }
+
+    private async Task<T> HeldAsync<T>(TaskCompletionSource gate, string call, Func<T> answer, CancellationToken cancellationToken)
+    {
+        await gate.Task.WaitAsync(cancellationToken);
+        return await Answer(call, answer);
+    }
+
+    private Task<T> Answer<T>(string call, Func<T> answer)
+    {
         var fault = Faults(call);
         if (fault == Fault.LostRequest)
         {

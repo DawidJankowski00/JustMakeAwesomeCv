@@ -16,7 +16,7 @@ public sealed class StartViewModelTests
     private readonly MemorySettingsStore _settings = new();
     private readonly MemoryPendingChanges _queue = new();
 
-    private StartViewModel Create() => new(_users, _auth, _navigator, _network, new LocalAccountData(_offers, _queue, _settings));
+    private StartViewModel Create() => new(_users, _auth, _navigator, _network, TestSync.Accounts(_offers, _queue, _settings));
 
     [Fact]
     public async Task Shows_the_user_from_the_server_when_online()
@@ -108,5 +108,26 @@ public sealed class StartViewModelTests
         Assert.Null(_auth.Current);
         Assert.Empty(_queue.Changes);
         Assert.Equal(["sign-in"], _navigator.Visits);
+    }
+
+    [Fact]
+    public async Task Warns_again_when_the_number_of_waiting_changes_changed_and_forgets_an_old_warning()
+    {
+        using var culture = new UiCulture("en-US");
+        var change = new PendingChange(Guid.NewGuid(), PendingKind.ChangeStage, Guid.NewGuid(), null, Offers.StageId.Rejected, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
+        _queue.Changes.Add(change);
+        var model = Create();
+        await model.SignOutCommand.ExecuteAsync(null);
+
+        // One more change made meanwhile: the second click warns about two.
+        _queue.Changes.Add(change with { Id = Guid.NewGuid() });
+        await model.SignOutCommand.ExecuteAsync(null);
+        Assert.StartsWith("Changes made on this computer and not sent yet: 2.", model.SignOutWarning, StringComparison.Ordinal);
+        Assert.NotNull(_auth.Current);
+
+        // Sent in the background: showing the page again drops the old warning.
+        _queue.Changes.Clear();
+        await model.LoadCommand.ExecuteAsync(null);
+        Assert.Null(model.SignOutWarning);
     }
 }

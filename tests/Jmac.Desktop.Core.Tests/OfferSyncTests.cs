@@ -86,13 +86,130 @@ public sealed class OfferSyncTests : IDisposable
         var created = await CreateHereAsync("Developer", "https://justjoin.it/job-offer/acme-net");
         _device.Link.Faults = call => call.StartsWith("create:", StringComparison.Ordinal) ? Fault.LostAnswer : Fault.None;
         await _device.Sync.SyncAsync(Ct);
+        await _device.Sync.ChangeStageLocallyAsync(created.Summary.Id, StageId.Rejected, Ct);
         _server.ForgetIdempotencyKeys();
         _device.Link.Faults = _ => Fault.None;
 
+        // The API checks the link first: it names this very offer as the saved one.
         var result = await _device.Sync.SyncAsync(Ct);
 
         Assert.Empty(result.Problems);
-        Assert.True(_device.Store.Offers.ContainsKey(created.Summary.Id));
+        Assert.Equal(StageId.Rejected, _server.Get(created.Summary.Id).Summary.Stage);
+        Assert.Equal(StageId.Rejected, _device.Store.Offers[created.Summary.Id].Summary.Stage);
+        Assert.Empty(_device.Queue.Changes);
+    }
+
+    [Fact]
+    public async Task Clearing_the_local_copy_stops_a_running_sync_so_it_writes_nothing_back()
+    {
+        _server.Create(Offer("Developer"), Guid.NewGuid());
+        var data = new Jmac.Desktop.Core.Accounts.LocalAccountData(_device.Sync, _device.Queue, _device.Settings);
+        var slowFeed = new TaskCompletionSource();
+        _device.Link.Hold = ("changes:", slowFeed);
+
+        var syncing = _device.Sync.SyncAsync(Ct);
+        await data.ForgetAsync(Ct);
+        slowFeed.SetResult();
+        var result = await syncing;
+
+        Assert.Equal(SyncOutcome.Stopped, result.Outcome);
+        Assert.Empty(_device.Store.Offers);
+        Assert.Empty(_device.Store.Stages);
+        Assert.False(_device.Settings.Values.ContainsKey(OfferSync.TokenKey));
+    }
+
+    [Fact]
+    public async Task An_answer_never_overwrites_a_newer_change_made_here_meanwhile()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        await _device.Sync.SyncAsync(Ct);
+        await _device.Sync.ChangeStageLocallyAsync(offer.Summary.Id, StageId.HrContact, Ct);
+        var slowStage = new TaskCompletionSource();
+        _device.Link.Hold = ("stage:", slowStage);
+
+        var syncing = _device.Sync.SyncAsync(Ct);
+        await _device.Sync.ChangeStageLocallyAsync(offer.Summary.Id, StageId.Rejected, Ct);
+        slowStage.SetResult();
+        await syncing;
+
+        // The newer stage stays on screen, based on the version the answer brought.
+        var local = _device.Store.Offers[offer.Summary.Id];
+        Assert.Equal(StageId.Rejected, local.Summary.Stage);
+        Assert.Equal(_server.Get(offer.Summary.Id).ETag, local.ETag);
+        Assert.Equal(StageId.Rejected, Assert.Single(_device.Queue.Changes).Stage);
+
+        _device.Link.Hold = null;
+        var next = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Empty(next.Problems);
+        Assert.Equal(StageId.Rejected, _server.Get(offer.Summary.Id).Summary.Stage);
+    }
+
+    [Fact]
+    public async Task An_offer_is_still_sent_when_the_app_stops_while_saving_it_here()
+    {
+        var store = new StoppingStore(_device.Store) { StopAtNextSave = true };
+        using var sync = new OfferSync(store, _device.Queue, _device.Link, _device.Link, _device.Settings, _device.Network, TimeProvider.System);
+
+        await Assert.ThrowsAsync<IOException>(() => sync.CreateLocallyAsync(Offer("Developer"), Guid.CreateVersion7(), Ct));
+        await sync.SyncAsync(Ct);
+
+        var saved = Assert.Single(_server.Live);
+        Assert.Equal("Developer", saved.Summary.Title);
+        Assert.Equal(saved.ETag, _device.Store.Offers[saved.Summary.Id].ETag);
+    }
+
+    [Fact]
+    public async Task A_change_feed_that_does_not_move_on_stops_the_sync_instead_of_running_forever()
+    {
+        var feed = new StuckFeed();
+        using var sync = new OfferSync(_device.Store, _device.Queue, _device.Link, feed, _device.Settings, _device.Network, TimeProvider.System);
+
+        var result = await sync.SyncAsync(Ct);
+
+        Assert.Equal(SyncOutcome.Unavailable, result.Outcome);
+        Assert.Equal(2, feed.Calls);
+        Assert.Equal("same", _device.Settings.Values[OfferSync.TokenKey]);
+    }
+
+    /// <summary>Always says there is more, from the same place (gives up after a few calls, so a test cannot hang).</summary>
+    private sealed class StuckFeed : ISyncFeed
+    {
+        public int Calls { get; private set; }
+
+        public Task<ChangesPage> GetChangesAsync(string? since, CancellationToken cancellationToken) =>
+            ++Calls > 10
+                ? throw new InvalidOperationException("The sync keeps reading a feed that does not move on.")
+                : Task.FromResult(new ChangesPage([], "same", HasMore: true));
+    }
+
+    /// <summary>The app stops (an I/O error) at the next save of an offer; afterwards it works.</summary>
+    private sealed class StoppingStore(MemoryOfferStore inner) : IOfferStore
+    {
+        public bool StopAtNextSave { get; set; }
+
+        public Task<IReadOnlyList<Stage>> GetStagesAsync(CancellationToken cancellationToken) => inner.GetStagesAsync(cancellationToken);
+
+        public Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken) => inner.GetOffersAsync(cancellationToken);
+
+        public Task<OfferDetail?> GetOfferAsync(Guid id, CancellationToken cancellationToken) => inner.GetOfferAsync(id, cancellationToken);
+
+        public Task SaveStagesAsync(IReadOnlyList<Stage> stages, CancellationToken cancellationToken) => inner.SaveStagesAsync(stages, cancellationToken);
+
+        public Task SaveAsync(OfferDetail offer, CancellationToken cancellationToken)
+        {
+            if (StopAtNextSave)
+            {
+                StopAtNextSave = false;
+                return Task.FromException(new IOException("The app stopped."));
+            }
+
+            return inner.SaveAsync(offer, cancellationToken);
+        }
+
+        public Task RemoveAsync(Guid id, CancellationToken cancellationToken) => inner.RemoveAsync(id, cancellationToken);
+
+        public Task ClearAsync(CancellationToken cancellationToken) => inner.ClearAsync(cancellationToken);
     }
 
     [Fact]

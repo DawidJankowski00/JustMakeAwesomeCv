@@ -1,4 +1,3 @@
-using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Core.Sync;
 
@@ -10,7 +9,7 @@ namespace Jmac.Desktop.Core.Accounts;
 /// to the wrong account; signing in again with the same account after the session ended keeps it all.
 /// Signing out on purpose clears it.
 /// </summary>
-public sealed class LocalAccountData(IOfferStore offers, IPendingChanges queue, ISettingsStore settings)
+public sealed class LocalAccountData(OfferSync sync, IPendingChanges queue, ISettingsStore settings)
 {
     private const string OwnerKey = "account.owner";
 
@@ -43,10 +42,6 @@ public sealed class LocalAccountData(IOfferStore offers, IPendingChanges queue, 
     public async Task<int> WaitingChangesAsync(CancellationToken cancellationToken) =>
         (await queue.GetAsync(cancellationToken)).Count;
 
-    private async Task ClearAsync(CancellationToken cancellationToken)
-    {
-        await offers.ClearAsync(cancellationToken);
-        await queue.ClearAsync(cancellationToken);
-        await settings.SetAsync(OfferSync.TokenKey, null, cancellationToken);
-    }
+    /// <summary>Stops a running sync first, so it cannot write the account's data back afterwards.</summary>
+    private Task ClearAsync(CancellationToken cancellationToken) => sync.ClearLocalCopyAsync(cancellationToken);
 }
