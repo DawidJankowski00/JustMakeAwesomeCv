@@ -1,0 +1,74 @@
+using System.Globalization;
+using System.Text.Json;
+using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Sync;
+using Jmac.Desktop.Core.Users;
+using Refit;
+
+namespace Jmac.Desktop.Infrastructure.Api;
+
+/// <summary>One row of the API's change feed; <see cref="Data"/> is null for a deleted row.</summary>
+public sealed record ChangeDto(string Entity, Guid Id, ulong RowVersion, bool Deleted, JsonElement? Data);
+
+public sealed record ChangesDto(IReadOnlyList<ChangeDto> Changes, string Token, bool HasMore);
+
+/// <summary>The API's change feed.</summary>
+public interface ISyncApi
+{
+    [Get("/api/v1/sync/changes")]
+    Task<ChangesDto> GetChangesAsync(string? since, int limit, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Offers from the API's change feed. An offer's version (its ETag) is its row version, the same as the
+/// API's <c>ETag</c> header, so a change made later on this computer is based on exactly this version.
+/// Stage history, folders and files are left for the milestones that use them.
+/// </summary>
+internal sealed class SyncFeed(ISyncApi api) : ISyncFeed
+{
+    public const string OfferEntity = "offer";
+
+    /// <summary>Rows per page (the API allows up to 2000).</summary>
+    private const int PageSize = 500;
+
+    public async Task<ChangesPage> GetChangesAsync(string? since, CancellationToken cancellationToken)
+    {
+        ChangesDto page;
+        try
+        {
+            page = await api.GetChangesAsync(since, PageSize, cancellationToken);
+        }
+        catch (Exception failure) when (ApiFailures.Classify(failure, cancellationToken) is { } classified)
+        {
+            throw classified;
+        }
+
+        var offers = page.Changes
+            .Where(change => change.Entity == OfferEntity)
+            .Select(change => new RemoteOffer(change.Id, change.Deleted ? null : Offer(change)))
+            .ToList();
+        return new ChangesPage(offers, page.Token, page.HasMore);
+    }
+
+    /// <summary>
+    /// A changed offer. Its data must be there: an offer without it is never taken as deleted (that would drop
+    /// the user's offer); the sync stops and tries again later.
+    /// </summary>
+    private static OfferDetail Offer(ChangeDto change)
+    {
+        try
+        {
+            return (change.Data is { ValueKind: not JsonValueKind.Null } data
+                    ? data.Deserialize(JmacApiJsonContext.Default.OfferDetailsDto)?.ToDetail(ETag(change.RowVersion))
+                    : null)
+                ?? throw new ApiUnavailableException($"The change feed sent offer {change.Id} without its data.");
+        }
+        catch (JsonException invalid)
+        {
+            throw new ApiUnavailableException($"The change feed sent offer {change.Id} with data that cannot be read.", invalid);
+        }
+    }
+
+    /// <summary>The API's ETag for a row version (<c>ETags.From</c>).</summary>
+    public static string ETag(ulong rowVersion) => $"\"{rowVersion.ToString("x16", CultureInfo.InvariantCulture)}\"";
+}

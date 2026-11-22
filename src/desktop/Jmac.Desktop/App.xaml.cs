@@ -9,10 +9,11 @@ public partial class App : Application
 {
     private readonly AppShell _shell;
 
-    public App(AppShell shell, ILogger<App> logger)
+    public App(AppShell shell, BackgroundSync sync, ILogger<App> logger)
     {
         InitializeComponent();
         _shell = shell;
+        sync.Start(Dispatcher);
         UserAppTheme = MauiThemeApplier.ToMaui(InitialTheme);
 
         // Unexpected errors are logged (the log folder is in the app data directory).

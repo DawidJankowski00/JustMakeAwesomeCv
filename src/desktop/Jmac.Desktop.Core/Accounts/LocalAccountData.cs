@@ -1,14 +1,15 @@
-using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Settings;
+using Jmac.Desktop.Core.Sync;
 
 namespace Jmac.Desktop.Core.Accounts;
 
 /// <summary>
 /// The local copy belongs to one account. Signing in with another account on this computer clears it
-/// first, so nobody sees the previous account's offers (also offline); signing in again with the same
-/// account after the session ended keeps it. Signing out on purpose clears it.
+/// first, so nobody sees the previous account's offers (also offline) and no change waiting to be sent goes
+/// to the wrong account; signing in again with the same account after the session ended keeps it all.
+/// Signing out on purpose clears it.
 /// </summary>
-public sealed class LocalAccountData(IOfferStore offers, ISettingsStore settings)
+public sealed class LocalAccountData(OfferSync sync, IPendingChanges queue, ISettingsStore settings)
 {
     private const string OwnerKey = "account.owner";
 
@@ -25,7 +26,7 @@ public sealed class LocalAccountData(IOfferStore offers, ISettingsStore settings
         var key = Key(account);
         if (await settings.GetAsync(OwnerKey, cancellationToken) != key)
         {
-            await offers.ClearAsync(cancellationToken);
+            await ClearAsync(cancellationToken);
             await settings.SetAsync(OwnerKey, key, cancellationToken);
         }
     }
@@ -33,7 +34,14 @@ public sealed class LocalAccountData(IOfferStore offers, ISettingsStore settings
     /// <summary>Called when the user signs out: nothing of the account stays on this computer.</summary>
     public async Task ForgetAsync(CancellationToken cancellationToken)
     {
-        await offers.ClearAsync(cancellationToken);
+        await ClearAsync(cancellationToken);
         await settings.SetAsync(OwnerKey, null, cancellationToken);
     }
+
+    /// <summary>Changes waiting to be sent (signing out drops them).</summary>
+    public async Task<int> WaitingChangesAsync(CancellationToken cancellationToken) =>
+        (await queue.GetAsync(cancellationToken)).Count;
+
+    /// <summary>Stops a running sync first, so it cannot write the account's data back afterwards.</summary>
+    private Task ClearAsync(CancellationToken cancellationToken) => sync.ClearLocalCopyAsync(cancellationToken);
 }

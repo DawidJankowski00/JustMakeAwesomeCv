@@ -93,6 +93,8 @@
                         <Grid ColumnDefinitions="3*,2*,2*,*" ColumnSpacing="8" Padding="8,10">
                             <VerticalStackLayout>
                                 <Label Text="{Binding Title}" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                                <Label Text="{l:Text offers.waitingRow}" Style="{StaticResource Muted}" FontSize="12" FontAttributes="Italic"
+                                       IsVisible="{Binding Waiting}" />
                                 <Label Text="{Binding Location}" Style="{StaticResource Muted}" FontSize="12"
                                        IsVisible="{Binding Location, Converter={StaticResource HasValue}}" />
                             </VerticalStackLayout>

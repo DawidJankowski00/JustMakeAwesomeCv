@@ -330,6 +330,30 @@
   <data name="newOffer.similarItem" xml:space="preserve">
     <value>{0} — {1} ({2})</value>
   </data>
+  <data name="offers.waitingRow" xml:space="preserve">
+    <value>jeszcze niewysłana</value>
+  </data>
+  <data name="offers.stageWaiting" xml:space="preserve">
+    <value>Zapisano na tym komputerze; zostanie wysłane, gdy serwer będzie dostępny.</value>
+  </data>
+  <data name="sync.duplicate" xml:space="preserve">
+    <value>„{0}” była już zapisana: kopia dodana na tym komputerze została usunięta.</value>
+  </data>
+  <data name="sync.deleted" xml:space="preserve">
+    <value>„{0}” została usunięta na innym urządzeniu: zmiana zrobiona tutaj została pominięta.</value>
+  </data>
+  <data name="sync.refused" xml:space="preserve">
+    <value>Serwer odrzucił zmianę oferty „{0}”: została pominięta, a oferta pokazuje stan z serwera.</value>
+  </data>
+  <data name="sync.offlineWaiting" xml:space="preserve">
+    <value>Offline: zmiany czekające na wysłanie: {0}.</value>
+  </data>
+  <data name="sync.unavailableWaiting" xml:space="preserve">
+    <value>Nie można połączyć się z serwerem: zmiany czekające na wysłanie: {0}.</value>
+  </data>
+  <data name="start.signOutWaiting" xml:space="preserve">
+    <value>Zmiany zrobione na tym komputerze i jeszcze niewysłane: {0}. Wylogowanie je usunie; kliknij „Wyloguj się” ponownie, aby mimo to się wylogować.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Oferty</value>
   </data>

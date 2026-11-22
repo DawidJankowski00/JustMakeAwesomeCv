@@ -49,6 +49,10 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
                     b.Property<DateTimeOffset?>("DetailsReadAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ETag")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset?>("ExpiresAt")
                         .HasColumnType("TEXT");
 
@@ -106,6 +110,46 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Offers", (string)null);
+                });
+
+            modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalPendingChange", b =>
+                {
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Offer")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Stage")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Sequence");
+
+                    b.HasIndex("Id")
+                        .IsUnique();
+
+                    b.HasIndex("OfferId");
+
+                    b.ToTable("PendingChanges", (string)null);
                 });
 
             modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalSetting", b =>

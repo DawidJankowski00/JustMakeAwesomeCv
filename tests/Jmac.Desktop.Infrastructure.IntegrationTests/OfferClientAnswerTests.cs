@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Infrastructure.Api;
 using Refit;
@@ -63,7 +64,9 @@ public sealed class OfferClientAnswerTests
     [InlineData(HttpStatusCode.InternalServerError)]
     [InlineData(HttpStatusCode.NotImplemented)]
     [InlineData(HttpStatusCode.ServiceUnavailable)]
-    public async Task Reports_a_server_error_as_an_unavailable_server(HttpStatusCode status)
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task Reports_a_server_error_or_a_request_to_try_later_as_an_unavailable_server(HttpStatusCode status)
     {
         var (client, _) = Client((_, _) => Json(status, """{"code":"unexpected"}"""));
 
@@ -84,6 +87,59 @@ public sealed class OfferClientAnswerTests
 
         Assert.Equal(code, create.Code);
         Assert.Equal(code, list.Code);
+    }
+
+    [Fact]
+    public async Task Reports_a_retry_of_a_request_still_being_processed_as_an_unavailable_server()
+    {
+        var (client, _) = Client((_, _) => Json(HttpStatusCode.Conflict, """{"code":"idempotency_request_in_progress"}"""));
+
+        await Assert.ThrowsAsync<ApiUnavailableException>(() => client.CreateAsync(NewOffer(), Guid.CreateVersion7(), Ct));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"not an offer\"")]
+    public async Task Never_takes_a_changed_offer_without_its_data_as_deleted(string data)
+    {
+        var page = $$$"""{"changes":[{"entity":"offer","id":"{{{Guid.CreateVersion7()}}}","rowVersion":5,"deleted":false,"data":{{{data}}}}],"token":"t","hasMore":false}""";
+        var handler = new StubHandler((_, _) => Json(HttpStatusCode.OK, page));
+        var feed = new SyncFeed(RestService.ForGenerated<ISyncApi>(new HttpClient(handler) { BaseAddress = new Uri("https://api.test/") }, JmacApiSettings.Refit));
+
+        await Assert.ThrowsAsync<ApiUnavailableException>(() => feed.GetChangesAsync(null, Ct));
+    }
+
+    [Fact]
+    public async Task Reads_offers_from_the_change_feed_with_the_apis_etag()
+    {
+        var id = Guid.CreateVersion7();
+        var deleted = Guid.CreateVersion7();
+        var offer = $$$"""{"id":"{{{id}}}","title":"T","company":"C","location":null,"workMode":"Remote","source":"Manual","sourceUrl":null,"stage":"HrContact","appliedAt":null,"salaryMin":null,"salaryMax":null,"salaryCurrency":null,"salaryPeriod":null,"rating":null,"cvLanguage":null,"createdAt":"2026-11-01T10:00:00Z","updatedAt":"2026-11-01T10:00:00Z","contractTypes":null,"seniority":null,"descriptionText":"Opis","applyUrl":null,"expiresAt":null,"notes":null}""";
+        var page = $$$"""{"changes":[{"entity":"offer","id":"{{{id}}}","rowVersion":2010,"deleted":false,"data":{{{offer}}}},{"entity":"folder","id":"{{{Guid.CreateVersion7()}}}","rowVersion":2011,"deleted":false,"data":{}},{"entity":"offer","id":"{{{deleted}}}","rowVersion":2012,"deleted":true,"data":null}],"token":"AAAH3A","hasMore":true}""";
+        var handler = new StubHandler((_, _) => Json(HttpStatusCode.OK, page));
+        var feed = new SyncFeed(RestService.ForGenerated<ISyncApi>(new HttpClient(handler) { BaseAddress = new Uri("https://api.test/") }, JmacApiSettings.Refit));
+
+        var changes = await feed.GetChangesAsync("AAAH2A", Ct);
+
+        Assert.Equal("/api/v1/sync/changes?since=AAAH2A&limit=500", handler.Requests.Single().PathAndQuery);
+        Assert.Equal("AAAH3A", changes.Token);
+        Assert.True(changes.HasMore);
+        Assert.Equal([id, deleted], changes.Offers.Select(o => o.Id));
+        Assert.Equal(StageId.HrContact, changes.Offers[0].Offer?.Summary.Stage);
+        Assert.Equal("Opis", changes.Offers[0].Offer?.DescriptionText);
+        Assert.Equal("\"00000000000007da\"", changes.Offers[0].Offer?.ETag);
+        Assert.True(changes.Offers[1].Deleted);
+    }
+
+    [Fact]
+    public async Task Reports_a_refused_sync_token()
+    {
+        var handler = new StubHandler((_, _) => Json(HttpStatusCode.BadRequest, """{"code":"sync_token_invalid"}"""));
+        var feed = new SyncFeed(RestService.ForGenerated<ISyncApi>(new HttpClient(handler) { BaseAddress = new Uri("https://api.test/") }, JmacApiSettings.Refit));
+
+        var refused = await Assert.ThrowsAsync<ApiRejectedException>(() => feed.GetChangesAsync("broken", Ct));
+
+        Assert.Equal("sync_token_invalid", refused.Code);
     }
 
     [Fact]
@@ -114,8 +170,11 @@ public sealed class OfferClientAnswerTests
     {
         public int Calls { get; private set; }
 
+        public List<Uri> Requests { get; } = [];
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            Requests.Add(request.RequestUri!);
             var response = answer(request, ++Calls);
             response.RequestMessage = request;
             return Task.FromResult(response);

@@ -1,0 +1,86 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Sync;
+using Microsoft.EntityFrameworkCore;
+
+namespace Jmac.Desktop.Infrastructure.Local;
+
+/// <summary>A change made on this computer and not yet sent (the <c>PendingChanges</c> table).</summary>
+public sealed class LocalPendingChange
+{
+    /// <summary>The order the changes were made in (sent in this order).</summary>
+    public long Sequence { get; set; }
+
+    public Guid Id { get; set; }
+
+    public PendingKind Kind { get; set; }
+
+    public Guid OfferId { get; set; }
+
+    /// <summary>The new offer as JSON (creating an offer only).</summary>
+    public string? Offer { get; set; }
+
+    public StageId? Stage { get; set; }
+
+    public Guid IdempotencyKey { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(NewOffer))]
+internal sealed partial class LocalJsonContext : JsonSerializerContext;
+
+/// <summary>The changes waiting to be sent, in the local database next to the offers they change.</summary>
+internal sealed class PendingChangeStore(IDbContextFactory<LocalDbContext> contexts) : IPendingChanges
+{
+    public async Task AddAsync(PendingChange change, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        db.PendingChanges.Add(new LocalPendingChange
+        {
+            Id = change.Id,
+            Kind = change.Kind,
+            OfferId = change.OfferId,
+            Offer = change.Offer is null ? null : JsonSerializer.Serialize(change.Offer, LocalJsonContext.Default.NewOffer),
+            Stage = change.Stage,
+            IdempotencyKey = change.IdempotencyKey,
+            CreatedAt = change.CreatedAt,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PendingChange>> GetAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        var rows = await db.PendingChanges.AsNoTracking().OrderBy(c => c.Sequence).ToListAsync(cancellationToken);
+        return [.. rows.Select(c => new PendingChange(
+            c.Id,
+            c.Kind,
+            c.OfferId,
+            c.Offer is null ? null : JsonSerializer.Deserialize(c.Offer, LocalJsonContext.Default.NewOffer),
+            c.Stage,
+            c.IdempotencyKey,
+            c.CreatedAt))];
+    }
+
+    public async Task CompleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        await db.PendingChanges.Where(c => c.Id == id).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    public async Task DiscardForOfferAsync(Guid offerId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        await db.PendingChanges.Where(c => c.OfferId == offerId).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    public async Task ClearAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        await db.PendingChanges.ExecuteDeleteAsync(cancellationToken);
+    }
+}

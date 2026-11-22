@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Settings;
+using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Infrastructure.Api;
 using Jmac.Desktop.Infrastructure.Auth;
@@ -25,6 +26,7 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(CreateOfferDto))]
 [JsonSerializable(typeof(ChangeStageDto))]
 [JsonSerializable(typeof(DuplicateCheck))]
+[JsonSerializable(typeof(ChangesDto))]
 internal sealed partial class JmacApiJsonContext : JsonSerializerContext;
 
 internal static class JmacApiSettings
@@ -72,7 +74,14 @@ public static class DesktopInfrastructure
             .AddResilience();
         services.AddTransient<IOfferClient, OfferClient>();
         services.AddSingleton<IOfferStore, OfferStore>();
-        services.AddTransient<OfferRefresher>();
+        services.AddSingleton<IPendingChanges, PendingChangeStore>();
+        services.AddRefitGeneratedClient<ISyncApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddTransient<ISyncFeed, SyncFeed>();
+        // One sync engine for the app: it lets one sync run at a time.
+        services.AddSingleton<OfferSync>();
         services.AddSingleton<LocalAccountData>();
 
         return services;
