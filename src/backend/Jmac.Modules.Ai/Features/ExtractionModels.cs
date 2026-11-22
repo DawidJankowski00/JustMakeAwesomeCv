@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 using FluentValidation;
 
 namespace Jmac.Modules.Ai.Features;
@@ -29,6 +30,63 @@ public sealed record ExtractedSkill(string Name, Guid? SkillId, string? CatalogN
 
 /// <summary>Where the result came from.</summary>
 public sealed record ExtractionSource(string Provider, string Model, string PromptVersion, bool Cached);
+
+/// <summary>
+/// The extraction prompt for an offer, for a model run elsewhere (the desktop app's local provider): the same instructions,
+/// offer block and answer schema as the server's own call, and the version its answer is checked against.
+/// </summary>
+public sealed record ExtractionPrompt(string PromptVersion, string System, string User, JsonElement Schema);
+
+/// <summary>An answer to <see cref="ExtractionPrompt"/> made elsewhere, checked and cleaned with the server's rules.</summary>
+/// <param name="Output">The model's answer in the extraction schema.</param>
+/// <param name="Provider">Who made it: "claude-code" (the user's Claude Code on their computer).</param>
+/// <param name="Model">The model, when the provider says.</param>
+/// <param name="PromptVersion">The prompt version it answered; another version is refused (the schema may differ).</param>
+public sealed record ValidateExtractionRequest(ExtractionOutput Output, string Provider, string? Model, string PromptVersion);
+
+public sealed class ValidateExtractionRequestValidator : AbstractValidator<ValidateExtractionRequest>
+{
+    /// <summary>The providers whose answers are taken (others are added with their tests).</summary>
+    public static readonly IReadOnlyList<string> Providers = ["claude-code"];
+
+    public ValidateExtractionRequestValidator()
+    {
+        RuleFor(r => r.Output).NotNull().SetValidator(new ExternalOutputValidator());
+        RuleFor(r => r.Provider).Must(p => Providers.Contains(p)).WithMessage("Unknown provider.");
+        RuleFor(r => r.Model).MaximumLength(100);
+        RuleFor(r => r.PromptVersion).NotEmpty().MaximumLength(100);
+    }
+}
+
+/// <summary>
+/// Bounds of an answer made elsewhere (the client sends it, unlike the server's own model call): cleaning keeps far less
+/// (50 skills, 10 duties, short values), so anything above these limits is refused before it is cleaned.
+/// </summary>
+public sealed class ExternalOutputValidator : AbstractValidator<ExtractionOutput>
+{
+    public const int MaxItems = 100;
+
+    public const int MaxValueLength = 2_000;
+
+    public ExternalOutputValidator()
+    {
+        RuleFor(o => o.Title).MaximumLength(MaxValueLength);
+        RuleFor(o => o.Company).MaximumLength(MaxValueLength);
+        RuleFor(o => o.Location).MaximumLength(MaxValueLength);
+        RuleFor(o => o.Seniority).MaximumLength(MaxValueLength);
+        RuleFor(o => o.Language).MaximumLength(MaxValueLength);
+        RuleFor(o => o.Salary!.Currency).MaximumLength(MaxValueLength).When(o => o.Salary is not null);
+        RuleFor(o => o.ContractTypes).Must(Bounded).WithMessage(TooMany);
+        RuleFor(o => o.RequiredSkills).Must(Bounded).WithMessage(TooMany);
+        RuleFor(o => o.NiceToHaveSkills).Must(Bounded).WithMessage(TooMany);
+        RuleFor(o => o.Responsibilities).Must(Bounded).WithMessage(TooMany);
+    }
+
+    private static string TooMany => $"At most {MaxItems} values of at most {MaxValueLength} characters.";
+
+    private static bool Bounded(IReadOnlyList<string>? values) =>
+        values is null || (values.Count <= MaxItems && values.All(v => v is null || v.Length <= MaxValueLength));
+}
 
 /// <summary>The offer fields read from the text; anything the offer does not state is null or empty.</summary>
 public sealed record OfferExtractionResponse(

@@ -40,6 +40,26 @@ internal sealed class OfferExtractor(
         SchemaName,
         "Structured data of one job offer.");
 
+    /// <summary>The prompt the server would send for this offer, for a model run elsewhere (no model call, no quota).</summary>
+    public static ExtractionPrompt Prompt(ExtractOfferRequest request) =>
+        new(PromptVersion, Instructions, OfferBlock(request), ((ChatResponseFormatJson)Format).Schema!.Value);
+
+    /// <summary>
+    /// Checks an answer made elsewhere with the server's rules: the same cleaning and skill matching as the server's own
+    /// answer (no model call, no quota). An answer to another prompt version is refused.
+    /// </summary>
+    public async Task<Result<OfferExtractionResponse>> ValidateAsync(ValidateExtractionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.PromptVersion != PromptVersion)
+        {
+            return Error.Validation("ai_prompt_outdated", $"The answer is for {request.PromptVersion}; the current prompt is {PromptVersion}.");
+        }
+
+        var model = AiText.Plain(request.Model, 100) ?? "unknown";
+        return await ToResponseAsync(Clean(request.Output), new ExtractionSource(request.Provider, model, PromptVersion, Cached: false), cancellationToken);
+    }
+
     public async Task<Result<OfferExtractionResponse>> ExtractAsync(ExtractOfferRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

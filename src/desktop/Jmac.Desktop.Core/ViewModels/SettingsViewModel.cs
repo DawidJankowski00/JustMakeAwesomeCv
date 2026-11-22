@@ -16,7 +16,8 @@ public sealed record Choice<T>(T Value, string Label)
 /// Settings of this computer: theme (applied at once), working folder (used by the next sync), language and
 /// server address (used after a restart, because the texts and the API client are set up at start-up).
 /// </summary>
-public sealed partial class SettingsViewModel(SettingsService settings, IThemeApplier themes) : ObservableObject
+public sealed partial class SettingsViewModel(SettingsService settings, IThemeApplier themes, Ai.AiSettings? aiSettings = null, Ai.ILocalAi? localAi = null)
+    : ObservableObject
 {
     private AppSettings? _saved;
 
@@ -41,6 +42,48 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
     [ObservableProperty]
     public partial string WebAddress { get; set; } = string.Empty;
 
+    public IReadOnlyList<Choice<Ai.AiProvider>> AiProviders { get; } =
+        [.. Enum.GetValues<Ai.AiProvider>().Select(provider => new Choice<Ai.AiProvider>(provider, Texts.Get($"ai.provider.{provider}")))];
+
+    [ObservableProperty]
+    public partial Choice<Ai.AiProvider>? AiProvider { get; set; }
+
+    /// <summary>The Claude Code program; empty: found on the PATH.</summary>
+    [ObservableProperty]
+    public partial string ClaudePath { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? AiStatus { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(TestLocalAiCommand))]
+    public partial bool IsTesting { get; set; }
+
+    /// <summary>Checks Claude Code: installed, its version tested, signed in (one short call).</summary>
+    [RelayCommand(CanExecute = nameof(CanTest))]
+    private async Task TestLocalAiAsync(CancellationToken cancellationToken)
+    {
+        if (localAi is null)
+        {
+            return;
+        }
+
+        IsTesting = true;
+        AiStatus = Texts.Get("ai.testing");
+        try
+        {
+            // The typed program is checked, not saved: only Save changes the settings.
+            var status = await localAi.CheckAsync(string.IsNullOrWhiteSpace(ClaudePath) ? null : ClaudePath.Trim(), cancellationToken);
+            AiStatus = Texts.Format($"ai.status.{status.State}", status.Version ?? string.Empty, status.Path ?? string.Empty);
+        }
+        finally
+        {
+            IsTesting = false;
+        }
+    }
+
+    private bool CanTest() => !IsTesting && localAi is not null;
+
     [ObservableProperty]
     public partial string? Error { get; set; }
 
@@ -56,6 +99,14 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
         ApiAddress = _saved.ApiBaseUrl.AbsoluteUri;
         WorkingFolder = _saved.WorkingFolder;
         WebAddress = _saved.WebBaseUrl.AbsoluteUri;
+        if (aiSettings is not null)
+        {
+            var provider = await aiSettings.GetProviderAsync(cancellationToken);
+            AiProvider = AiProviders.First(choice => choice.Value == provider);
+            ClaudePath = await aiSettings.GetClaudePathAsync(cancellationToken) ?? string.Empty;
+        }
+
+        AiStatus = null;
         Error = null;
         Message = null;
     }
@@ -86,6 +137,11 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
         var updated = new AppSettings(Theme?.Value ?? AppTheme.System, Language?.Value ?? AppLanguage.System, api, folder, web);
         await settings.SaveAsync(updated, cancellationToken);
         themes.Apply(updated.Theme);
+        if (aiSettings is not null)
+        {
+            await aiSettings.SetProviderAsync(AiProvider?.Value ?? Ai.AiProvider.Server, cancellationToken);
+            await aiSettings.SetClaudePathAsync(ClaudePath, cancellationToken);
+        }
 
         var restart = _saved is not null && (_saved.Language != updated.Language || _saved.ApiBaseUrl != updated.ApiBaseUrl);
         Message = Texts.Get(restart ? "settings.restart" : "settings.saved");

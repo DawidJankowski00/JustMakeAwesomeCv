@@ -33,6 +33,20 @@
                            IsSpellCheckEnabled="False"
                            SemanticProperties.Description="{l:Text settings.api}" />
 
+                    <Label Text="{l:Text ai.provider}" Margin="0,8,0,0" />
+                    <Picker ItemsSource="{Binding AiProviders}"
+                            SelectedItem="{Binding AiProvider}"
+                            SemanticProperties.Description="{l:Text ai.provider}" />
+                    <Label Text="{l:Text ai.claudePath}" />
+                    <Entry Text="{Binding ClaudePath}" IsSpellCheckEnabled="False" SemanticProperties.Description="{l:Text ai.claudePath}" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="{l:Text ai.test}" Command="{Binding TestLocalAiCommand}" Style="{StaticResource Secondary}" />
+                        <ActivityIndicator IsRunning="{Binding IsTesting}" IsVisible="{Binding IsTesting}" HeightRequest="18" WidthRequest="18" />
+                    </HorizontalStackLayout>
+                    <Label Text="{Binding AiStatus}" IsVisible="{Binding AiStatus, Converter={StaticResource HasValue}}"
+                           SemanticProperties.Description="{Binding AiStatus}" />
+                    <Label Text="{l:Text ai.privacy}" Style="{StaticResource Muted}" FontSize="12" />
+
                     <Label Text="{l:Text settings.web}" Margin="0,8,0,0" />
                     <Entry Text="{Binding WebAddress}"
                            Keyboard="Url"
