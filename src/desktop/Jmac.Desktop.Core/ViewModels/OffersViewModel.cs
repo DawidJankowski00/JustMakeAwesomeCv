@@ -179,7 +179,7 @@ public sealed partial class OffersViewModel(
 
     /// <summary>The selected offer's folders and files (empty until the offer has its folder on disk).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFolders))]
+    [NotifyPropertyChangedFor(nameof(HasFolders), nameof(HasCvFolder))]
     public partial IReadOnlyList<FolderRow> Folders { get; set; } = [];
 
     /// <summary>The selected offer's folder in the working folder.</summary>
@@ -187,6 +187,9 @@ public sealed partial class OffersViewModel(
     public partial string? OfferFolderPath { get; set; }
 
     public bool HasFolders => Folders.Count > 0;
+
+    /// <summary>The offer has a CV folder (the main CV is copied there).</summary>
+    public bool HasCvFolder => Folders.Any(f => f.Kind == FolderKind.Cv);
 
     /// <summary>The details load or stage change running in the background (tests wait for it).</summary>
     internal Task DetailTask { get; private set; } = Task.CompletedTask;
@@ -335,12 +338,24 @@ public sealed partial class OffersViewModel(
     [RelayCommand]
     private async Task AddMainCvAsync(string? language)
     {
-        if (language is null || Detail is not { } shown || Folders.FirstOrDefault(f => f.Kind == FolderKind.Cv) is not { } cvFolder)
+        if (language is null || Detail is not { } shown)
         {
             return;
         }
 
         var version = _detailVersion;
+        if (Folders.FirstOrDefault(f => f.Kind == FolderKind.Cv) is not { } cvFolder)
+        {
+            ShowMessage(version, "files.noCvFolder");
+            return;
+        }
+
+        if (!network.IsOnline)
+        {
+            ShowMessage(version, "files.mainCvOffline");
+            return;
+        }
+
         try
         {
             IsDetailBusy = true;

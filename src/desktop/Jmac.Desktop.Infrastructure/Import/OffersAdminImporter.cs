@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Import;
 using Jmac.Desktop.Core.Offers;
@@ -9,6 +12,7 @@ using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Infrastructure.Api;
 using Jmac.SharedKernel;
 using Jmac.SharedKernel.Files;
+using Refit;
 
 namespace Jmac.Desktop.Infrastructure.Import;
 
@@ -16,9 +20,10 @@ namespace Jmac.Desktop.Infrastructure.Import;
 /// Imports the old app (Offers_administrator). Every offer folder becomes an offer (with the same ID on every run, so
 /// a second run only fills in what is missing), its files go to the offer's folders (the CV folder for CVs, "Other"
 /// for the rest), its CVMaker JSON files become CVs linked to the offer, and the old main CV PDFs are copied into the
-/// working folder. The old folders are only read, never changed.
+/// working folder. The old folders are only read, never changed; links (junctions) in them are not followed.
 /// </summary>
 internal sealed class OffersAdminImporter(
+    IAuthService auth,
     IUserClient users,
     IOfferClient offers,
     IFilesApi filesApi,
@@ -32,48 +37,30 @@ internal sealed class OffersAdminImporter(
     /// <summary>A CVMaker file bigger than this is not a CV.</summary>
     private const long MaxCvJsonBytes = 5 * 1024 * 1024;
 
-    private Guid? _userId;
+    /// <summary>An info.txt bigger than this is read only up to it (the description takes 60,000 characters anyway).</summary>
+    private const int MaxInfoBytes = 1024 * 1024;
 
-    public Task<ImportScan> ScanAsync(string offersFolder, string? mainCvsFolder, CancellationToken cancellationToken)
-    {
-        // A new scan may be for another account (the user is read again at the first import).
-        _userId = null;
-        var candidates = new List<ImportCandidate>();
-        var unreadable = new List<string>();
-        foreach (var directory in Directory.EnumerateDirectories(offersFolder).Order(StringComparer.OrdinalIgnoreCase))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var name = Path.GetFileName(directory);
-            if (name.StartsWith('.') || (mainCvsFolder is not null && Same(directory, mainCvsFolder)))
-            {
-                continue;
-            }
+    /// <summary>Never follows links out of the chosen folders; a subfolder that cannot be read is skipped.</summary>
+    private static readonly EnumerationOptions Within = new() { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
 
-            try
-            {
-                candidates.Add(Read(directory));
-            }
-            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
-            {
-                unreadable.Add(name);
-            }
-        }
+    private static readonly EnumerationOptions WithinRecursive = new() { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true, RecurseSubdirectories = true };
 
-        var mainCvs = mainCvsFolder is null
-            ? []
-            : Directory.EnumerateFiles(mainCvsFolder, "*.pdf", SearchOption.AllDirectories)
-                .Select(path => Path.GetRelativePath(mainCvsFolder, path))
-                .Order(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        return Task.FromResult(new ImportScan(candidates, mainCvs, unreadable));
-    }
+    private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>The account the user ID below belongs to (the page lives as long as the app, across sign-ins).</summary>
+    private (string Account, Guid UserId)? _user;
+
+    static OffersAdminImporter() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+    /// <summary>Reads the folders on a background thread (a big folder never blocks the window).</summary>
+    public Task<ImportScan> ScanAsync(string offersFolder, string? mainCvsFolder, CancellationToken cancellationToken) =>
+        Task.Run(() => Scan(offersFolder, mainCvsFolder, cancellationToken), cancellationToken);
 
     public async Task<ImportResult> ImportAsync(ImportCandidate candidate, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(candidate);
         var old = candidate.Offer;
-        _userId ??= (await users.GetCurrentUserAsync(cancellationToken)).Id;
-        var offerId = OldOffers.ImportId(_userId.Value, old.FolderName, old.AppliedAt);
+        var offerId = OldOffers.ImportId(await UserIdAsync(cancellationToken), old.FolderName);
         ImportOutcome outcome;
         try
         {
@@ -101,34 +88,89 @@ internal sealed class OffersAdminImporter(
         }
 
         var problems = new List<string>();
-        var filesAdded = await ImportFilesAsync(candidate, offerId, problems, cancellationToken);
-        var cvsAdded = await ImportCvsAsync(candidate, offerId, problems, cancellationToken);
-        return new ImportResult(old.FolderName, outcome, filesAdded, cvsAdded, problems);
+        try
+        {
+            var filesAdded = await ImportFilesAsync(candidate, offerId, problems, cancellationToken);
+            var cvsAdded = await ImportCvsAsync(candidate, offerId, problems, cancellationToken);
+            return new ImportResult(old.FolderName, outcome, filesAdded, cvsAdded, problems);
+        }
+        catch (ApiRejectedException refused) when (refused.InnerException is ApiException { StatusCode: HttpStatusCode.NotFound })
+        {
+            // Imported before, then deleted in the new app: it stays deleted.
+            return new ImportResult(old.FolderName, ImportOutcome.DeletedInApp, 0, 0, []);
+        }
     }
 
-    public Task<int> CopyMainCvsAsync(string mainCvsFolder, CancellationToken cancellationToken) =>
-        CopyMainCvsCoreAsync(mainCvsFolder, cancellationToken);
-
-    private async Task<int> CopyMainCvsCoreAsync(string mainCvsFolder, CancellationToken cancellationToken)
+    public async Task<int> CopyMainCvsAsync(string mainCvsFolder, CancellationToken cancellationToken)
     {
         var target = Path.Combine(await settings.GetWorkingFolderAsync(cancellationToken), MainCvsDirectory);
         var copied = 0;
-        foreach (var source in Directory.EnumerateFiles(mainCvsFolder, "*.pdf", SearchOption.AllDirectories))
+        foreach (var source in Directory.EnumerateFiles(mainCvsFolder, "*.pdf", WithinRecursive))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var destination = Path.Combine(target, Path.GetRelativePath(mainCvsFolder, source));
-            if (File.Exists(destination) && new FileInfo(destination).Length == new FileInfo(source).Length)
+            var from = new FileInfo(source);
+            var to = new FileInfo(destination);
+
+            // A copy made before has the source's size and time; anything else is copied again.
+            if (to.Exists && to.Length == from.Length && to.LastWriteTimeUtc == from.LastWriteTimeUtc)
             {
                 continue;
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.Copy(source, destination, overwrite: true);
-            File.SetLastWriteTimeUtc(destination, File.GetLastWriteTimeUtc(source));
+            File.SetLastWriteTimeUtc(destination, from.LastWriteTimeUtc);
             copied++;
         }
 
         return copied;
+    }
+
+    /// <summary>The user's ID for the account signed in now (read again after another sign-in).</summary>
+    private async Task<Guid> UserIdAsync(CancellationToken cancellationToken)
+    {
+        var account = auth.Current is { } current ? LocalAccountData.Key(current) : string.Empty;
+        if (_user is { } known && known.Account == account)
+        {
+            return known.UserId;
+        }
+
+        var id = (await users.GetCurrentUserAsync(cancellationToken)).Id;
+        _user = (account, id);
+        return id;
+    }
+
+    private static ImportScan Scan(string offersFolder, string? mainCvsFolder, CancellationToken cancellationToken)
+    {
+        var candidates = new List<ImportCandidate>();
+        var unreadable = new List<string>();
+        foreach (var directory in Directory.EnumerateDirectories(offersFolder, "*", Within).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var name = Path.GetFileName(directory);
+            if (name.StartsWith('.') || (mainCvsFolder is not null && Same(directory, mainCvsFolder)))
+            {
+                continue;
+            }
+
+            try
+            {
+                candidates.Add(Read(directory));
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+            {
+                unreadable.Add(name);
+            }
+        }
+
+        var mainCvs = mainCvsFolder is null
+            ? []
+            : Directory.EnumerateFiles(mainCvsFolder, "*.pdf", WithinRecursive)
+                .Select(path => Path.GetRelativePath(mainCvsFolder, path))
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        return new ImportScan(candidates, mainCvs, unreadable);
     }
 
     /// <summary>Uploads the files the offer does not have yet (the same name and content counts as there).</summary>
@@ -176,7 +218,7 @@ internal sealed class OffersAdminImporter(
                 await files.UploadAsync(offerId, folder.Id, path, name, sha, cancellationToken);
                 added++;
             }
-            catch (ApiRejectedException)
+            catch (ApiRejectedException refused) when (refused.InnerException is not ApiException { StatusCode: HttpStatusCode.NotFound })
             {
                 problems.Add(name);
             }
@@ -228,7 +270,7 @@ internal sealed class OffersAdminImporter(
     private static ImportCandidate Read(string directory)
     {
         var info = Path.Combine(directory, OldOffers.InfoFileName);
-        var text = File.Exists(info) ? File.ReadAllText(info) : null;
+        var text = File.Exists(info) ? ReadText(info) : null;
         var created = Directory.GetCreationTimeUtc(directory);
         var written = Directory.GetLastWriteTimeUtc(directory);
         var time = new DateTimeOffset(created < written ? created : written, TimeSpan.Zero);
@@ -237,7 +279,7 @@ internal sealed class OffersAdminImporter(
         var uploads = new List<string>();
         var cvFiles = new List<string>();
         var skipped = new List<string>();
-        foreach (var file in new DirectoryInfo(directory).EnumerateFiles().OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
+        foreach (var file in new DirectoryInfo(directory).EnumerateFiles("*", Within).OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
         {
             if (file.Name.Equals(OldOffers.InfoFileName, StringComparison.OrdinalIgnoreCase) || OfferFolderNames.IsIgnored(file.Name))
             {
@@ -261,7 +303,31 @@ internal sealed class OffersAdminImporter(
         return new ImportCandidate(directory, offer, uploads, cvFiles, skipped);
     }
 
-    /// <summary>A CVMaker document: a JSON object with its "personal" section.</summary>
+    /// <summary>
+    /// The text of an info.txt: UTF-8 (with or without BOM), or Windows-1250 for files saved by an older Polish editor;
+    /// at most <see cref="MaxInfoBytes"/>.
+    /// </summary>
+    internal static string ReadText(string path)
+    {
+        byte[] bytes;
+        using (var stream = File.OpenRead(path))
+        {
+            bytes = new byte[Math.Min(stream.Length, MaxInfoBytes)];
+            stream.ReadExactly(bytes);
+        }
+
+        var start = bytes.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? 3 : 0;
+        try
+        {
+            return StrictUtf8.GetString(bytes, start, bytes.Length - start);
+        }
+        catch (DecoderFallbackException)
+        {
+            return Encoding.GetEncoding(1250).GetString(bytes);
+        }
+    }
+
+    /// <summary>A CVMaker document: a JSON object whose "personal" section is an object.</summary>
     private static bool IsCvMaker(FileInfo file)
     {
         if (file.Length is 0 or > MaxCvJsonBytes)
@@ -272,7 +338,8 @@ internal sealed class OffersAdminImporter(
         try
         {
             using var json = JsonDocument.Parse(File.ReadAllText(file.FullName));
-            return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("personal", out _);
+            return json.RootElement.ValueKind == JsonValueKind.Object
+                && json.RootElement.TryGetProperty("personal", out var personal) && personal.ValueKind == JsonValueKind.Object;
         }
         catch (JsonException)
         {

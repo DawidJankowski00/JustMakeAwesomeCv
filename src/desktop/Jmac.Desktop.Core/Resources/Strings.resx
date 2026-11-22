@@ -585,6 +585,24 @@
   <data name="import.stage.Withdrawn" xml:space="preserve">
     <value>Withdrawn</value>
   </data>
+  <data name="import.result.deleted" xml:space="preserve">
+    <value>Not imported: you deleted this offer in the app; it stays deleted.</value>
+  </data>
+  <data name="import.cancelled" xml:space="preserve">
+    <value>The import was stopped. Run it again to continue; nothing is added twice.</value>
+  </data>
+  <data name="import.cancel" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="cvs.fileFailed" xml:space="preserve">
+    <value>The PDF could not be saved on this computer. Try again.</value>
+  </data>
+  <data name="files.noCvFolder" xml:space="preserve">
+    <value>This offer has no CV folder.</value>
+  </data>
+  <data name="files.mainCvOffline" xml:space="preserve">
+    <value>Offline: the main CV can be added when the server can be reached.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Offers</value>
   </data>

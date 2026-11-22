@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using Jmac.Desktop.Core.Cvs;
+using Jmac.Desktop.Core.Users;
 using Refit;
 
 namespace Jmac.Desktop.Infrastructure.Api;
@@ -68,20 +70,82 @@ internal sealed class CvClient(ICvApi api, FilesClient files) : ICvClient
     }
 }
 
-/// <summary>PDFs of CV versions kept in the app's folder: printed once per version, then opened from here (also offline).</summary>
-internal sealed class CvPdfCache(ICvClient client, DesktopOptions options) : ICvPdfs
+/// <summary>
+/// PDFs of CV versions kept in the app's folder: printed once per version, then opened from here (also offline). One
+/// download per version at a time (two clicks share it); a file that is not a whole PDF is downloaded again.
+/// </summary>
+internal sealed class CvPdfCache(ICvClient client, DesktopOptions options) : ICvPdfs, IDisposable
 {
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _downloads = new();
+
+    private string Folder => Path.Combine(options.DataDirectory, "cv-pdf");
+
     public async Task<string> GetAsync(Guid cvId, CvVersion version, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(version);
-        var folder = Path.Combine(options.DataDirectory, "cv-pdf");
-        Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, $"{version.Id.ToString("N", CultureInfo.InvariantCulture)}.pdf");
-        if (!File.Exists(path))
+        Directory.CreateDirectory(Folder);
+        var path = Path.Combine(Folder, $"{version.Id.ToString("N", CultureInfo.InvariantCulture)}.pdf");
+        var gate = _downloads.GetOrAdd(version.Id, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
         {
-            await client.DownloadPdfAsync(cvId, version.VersionNo, path, cancellationToken);
+            if (!IsPdf(path))
+            {
+                var download = Path.Combine(Folder, $".{Guid.NewGuid():N}.part");
+                try
+                {
+                    await client.DownloadPdfAsync(cvId, version.VersionNo, download, cancellationToken);
+                    if (!IsPdf(download))
+                    {
+                        throw new ApiUnavailableException($"The PDF of CV {cvId} version {version.VersionNo} is not a PDF.");
+                    }
+
+                    File.Move(download, path, overwrite: true);
+                }
+                finally
+                {
+                    File.Delete(download);
+                }
+            }
+
+            return path;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public Task ClearAsync(CancellationToken cancellationToken)
+    {
+        if (Directory.Exists(Folder))
+        {
+            Directory.Delete(Folder, recursive: true);
         }
 
-        return path;
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+        foreach (var gate in _downloads.Values)
+        {
+            gate.Dispose();
+        }
+    }
+
+    /// <summary>A file that starts like a PDF.</summary>
+    private static bool IsPdf(string path)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            Span<byte> header = stackalloc byte[5];
+            return stream.Length > 5 && stream.ReadAtLeast(header, 5, throwOnEndOfStream: false) == 5 && header.SequenceEqual("%PDF-"u8);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }

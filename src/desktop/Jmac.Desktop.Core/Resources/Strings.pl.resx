@@ -585,6 +585,24 @@
   <data name="import.stage.Withdrawn" xml:space="preserve">
     <value>Rezygnacja</value>
   </data>
+  <data name="import.result.deleted" xml:space="preserve">
+    <value>Pominięto: usunąłeś tę ofertę w aplikacji; zostaje usunięta.</value>
+  </data>
+  <data name="import.cancelled" xml:space="preserve">
+    <value>Import zatrzymano. Uruchom go ponownie, aby kontynuować; nic nie zostanie dodane dwa razy.</value>
+  </data>
+  <data name="import.cancel" xml:space="preserve">
+    <value>Zatrzymaj</value>
+  </data>
+  <data name="cvs.fileFailed" xml:space="preserve">
+    <value>Nie udało się zapisać PDF na tym komputerze. Spróbuj ponownie.</value>
+  </data>
+  <data name="files.noCvFolder" xml:space="preserve">
+    <value>Ta oferta nie ma folderu CV.</value>
+  </data>
+  <data name="files.mainCvOffline" xml:space="preserve">
+    <value>Offline: główne CV można dodać, gdy serwer jest dostępny.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Oferty</value>
   </data>

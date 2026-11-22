@@ -26,6 +26,9 @@ public enum ImportOutcome
 
     /// <summary>The server refused the offer (e.g. a field too long).</summary>
     Refused,
+
+    /// <summary>Imported before and then deleted in the new app: it stays deleted.</summary>
+    DeletedInApp,
 }
 
 /// <summary>The result of one folder: what was added and what went wrong (text keys and names).</summary>

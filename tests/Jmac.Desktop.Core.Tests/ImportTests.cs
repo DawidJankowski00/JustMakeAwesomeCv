@@ -123,16 +123,68 @@ public sealed class OldOffersTests
     }
 
     [Fact]
-    public void Gives_the_same_folder_of_the_same_user_the_same_uuid_v7()
+    public void Gives_the_same_folder_of_the_same_user_the_same_uuid_v7_whatever_its_dates()
     {
         var user = Guid.NewGuid();
-        var id = OldOffers.ImportId(user, "Acme_Python Developer", FolderTime);
+        var id = OldOffers.ImportId(user, "Acme_Python Developer");
 
-        Assert.Equal(id, OldOffers.ImportId(user, " acme_python developer ", FolderTime));
+        Assert.Equal(id, OldOffers.ImportId(user, " acme_python developer "));
         Assert.Equal(7, id.Version);
-        Assert.NotEqual(id, OldOffers.ImportId(Guid.NewGuid(), "Acme_Python Developer", FolderTime));
-        Assert.NotEqual(id, OldOffers.ImportId(user, "Acme_Python Developer 2", FolderTime));
-        Assert.StartsWith(FolderTime.ToUnixTimeMilliseconds().ToString("x12", System.Globalization.CultureInfo.InvariantCulture), id.ToString("N"), StringComparison.Ordinal);
+        Assert.NotEqual(id, OldOffers.ImportId(Guid.NewGuid(), "Acme_Python Developer"));
+        Assert.NotEqual(id, OldOffers.ImportId(user, "Acme_Python Developer 2"));
+
+        // Its time part is a plausible moment (2020–2029), the same on every computer.
+        var bytes = id.ToByteArray(bigEndian: true);
+        var millis = 0L;
+        for (var i = 0; i < 6; i++)
+        {
+            millis = (millis << 8) | bytes[i];
+        }
+
+        Assert.InRange(DateTimeOffset.FromUnixTimeMilliseconds(millis).Year, 2020, 2029);
+    }
+
+    [Theory]
+    [InlineData("Nie złożona")]
+    [InlineData("Złożona? Nie")]
+    [InlineData("Odrzucona przez nas")]
+    [InlineData("2")]
+    public void Takes_only_a_whole_status(string status) => Assert.Null(OldOffers.StageFrom(status));
+
+    [Fact]
+    public void Reads_the_fields_from_the_header_only_and_the_link_from_its_label()
+    {
+        const string info = """
+            Firma: Delta
+            Stanowisko: Backend Developer
+
+            O firmie: https://delta.example.com/kariera
+            Status: aktywna rekrutacja
+            Lokalizacja: Warszawa
+            Link (od Dawida): https://justjoin.it/job-offer/delta-backend]
+            """;
+
+        var offer = OldOffers.Read("Delta_Backend", info, FolderTime);
+
+        Assert.Equal("https://justjoin.it/job-offer/delta-backend", offer.Url);
+        Assert.Equal(StageId.Applied, offer.Stage);
+        Assert.Null(offer.Location);
+        Assert.Empty(offer.Warnings);
+    }
+
+    [Fact]
+    public void Takes_the_first_valid_address_of_the_header_before_one_in_the_text()
+    {
+        const string info = """
+            Firma: Delta https:// broken
+            Ogłoszenie: https://theprotocol.it/szczegoly/praca/delta
+
+            Strona firmy: https://delta.example.com
+            """;
+
+        Assert.Equal("https://theprotocol.it/szczegoly/praca/delta", OldOffers.Read("Delta_Backend", info, FolderTime).Url);
+        Assert.Equal("https://delta.example.com", OldOffers.Read("Delta_Backend", "Opis\n\nhttps://delta.example.com", FolderTime).Url);
+        Assert.Null(OldOffers.Read("Delta_Backend", "Link: https://", FolderTime).Url);
     }
 }
 
@@ -223,6 +275,61 @@ public sealed class ImportViewModelTests : IDisposable
         Assert.False(model.IsBusy);
     }
 
+    [Fact]
+    public async Task One_offer_the_server_refuses_never_stops_the_others()
+    {
+        _importer.Scan = new ImportScan([Candidate("Acme_Dev"), Candidate("Beta_QA"), Candidate("Gamma_Ops")], [], []);
+        _importer.Failures["Acme_Dev"] = new ApiRejectedException("validation_failed", "400");
+        _importer.Results["Beta_QA"] = new ImportResult("Beta_QA", ImportOutcome.DeletedInApp, 0, 0, []);
+        var model = Create();
+        model.OffersFolder = _folder;
+        await model.ScanCommand.ExecuteAsync(null);
+
+        await model.ImportCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Acme_Dev", "Beta_QA", "Gamma_Ops"], _importer.Imported);
+        Assert.Equal("Not imported: the server refused the offer. Not imported: validation_failed.", model.Offers[0].Result);
+        Assert.Equal("Not imported: you deleted this offer in the app; it stays deleted.", model.Offers[1].Result);
+        Assert.EndsWith(model.Offers[1].Result!, model.Offers[1].AccessibleName, StringComparison.Ordinal);
+        Assert.Equal("Imported: 1. Imported before: 0. Not imported: 2. Main CV files copied: 0.", model.Status);
+    }
+
+    [Fact]
+    public async Task Never_imports_a_preview_made_for_another_account()
+    {
+        _importer.Scan = new ImportScan([Candidate("Acme_Dev")], [], []);
+        var auth = new FakeAuth { Current = new Account("ada@example.com", null, SignInMethod.Development) };
+        var model = new ImportViewModel(_importer, TestSync.Create(new MemoryOfferStore(), new MemoryPendingChanges(), _client, _network), _network, auth, new FakeNavigator());
+        model.OffersFolder = _folder;
+        await model.ScanCommand.ExecuteAsync(null);
+
+        auth.Current = new Account("bob@example.com", null, SignInMethod.Development);
+        await model.ImportCommand.ExecuteAsync(null);
+        Assert.Empty(_importer.Imported);
+        Assert.Empty(model.Offers);
+        Assert.Equal(string.Empty, model.OffersFolder);
+
+        model.OffersFolder = _folder;
+        await model.ScanCommand.ExecuteAsync(null);
+        model.LoadCommand.Execute(null);
+        Assert.Single(model.Offers);
+    }
+
+    [Fact]
+    public async Task Can_be_stopped_and_says_how_to_continue()
+    {
+        _importer.Scan = new ImportScan([Candidate("Acme_Dev")], [], []);
+        _importer.Failures["Acme_Dev"] = new OperationCanceledException();
+        var model = Create();
+        model.OffersFolder = _folder;
+        await model.ScanCommand.ExecuteAsync(null);
+
+        await model.ImportCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("The import was stopped.", model.Status, StringComparison.Ordinal);
+        Assert.False(model.IsBusy);
+    }
+
     private sealed class FakeImporter : IOldOffersImporter
     {
         public ImportScan Scan { get; set; } = new([], [], []);
@@ -305,6 +412,60 @@ public sealed class MainCvsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Keeps_the_error_when_the_main_cv_cannot_be_changed()
+    {
+        Cv("CV PL", "pl", main: true);
+        var other = Cv("CV PL 2", "pl");
+        var model = Create();
+        await model.LoadCommand.ExecuteAsync(null);
+        model.Selected = model.Cvs.Single(c => c.Cv.Id == other.Id);
+        await model.VersionsTask;
+        _client.Failure = new ApiRejectedException("cv_master_conflict", "409");
+        var calls = _client.Calls.Count;
+
+        await model.MakeMainCommand.ExecuteAsync(null);
+
+        Assert.Equal("The server refused the request.", model.Status);
+        Assert.Equal(calls + 1, _client.Calls.Count);
+        Assert.False(model.IsBusy);
+    }
+
+    [Fact]
+    public async Task Shows_nothing_of_another_account_also_offline()
+    {
+        Cv("CV PL", "pl", main: true);
+        var model = Create();
+        await model.LoadCommand.ExecuteAsync(null);
+        model.Selected = model.Cvs[0];
+        await model.VersionsTask;
+
+        _auth.Current = new Account("bob@example.com", null, SignInMethod.Development);
+        _network.IsOnline = false;
+        await model.LoadCommand.ExecuteAsync(null);
+
+        Assert.Empty(model.Cvs);
+        Assert.Empty(model.Versions);
+        Assert.Null(model.Selected);
+        Assert.Null(model.MainPl);
+    }
+
+    [Fact]
+    public async Task Says_when_the_pdf_cannot_be_saved_here()
+    {
+        Cv("CV PL", "pl", main: true);
+        var model = Create();
+        await model.LoadCommand.ExecuteAsync(null);
+        model.Selected = model.Cvs[0];
+        await model.VersionsTask;
+        _pdfs.Failure = new IOException("in use");
+
+        await model.OpenPdfCommand.ExecuteAsync(model.Versions[0]);
+
+        Assert.Equal("The PDF could not be saved on this computer. Try again.", model.Status);
+        Assert.Equal($"Open PDF, {model.Versions[0].Label}", model.Versions[0].OpenPdfName);
+    }
+
+    [Fact]
     public async Task Opens_the_pdf_of_a_version()
     {
         Cv("CV PL", "pl", main: true);
@@ -355,9 +516,14 @@ public sealed class MainCvsViewModelTests : IDisposable
 
             var first = await mainCvs.CopyToAsync("pl", folder, TestContext.Current.CancellationToken);
             var second = await mainCvs.CopyToAsync("pl", folder, TestContext.Current.CancellationToken);
-            var none = await mainCvs.CopyToAsync("en", folder, TestContext.Current.CancellationToken);
+            var none = await mainCvs.CopyToAsync("de", folder, TestContext.Current.CancellationToken);
 
             Assert.Equal(Path.Combine(folder, "Jan Testowy CV.pdf"), first);
+
+            // A name Windows does not allow, and a CV folder deleted on disk.
+            Cv("CON", "en", main: true);
+            var gone = Path.Combine(folder, "deleted");
+            Assert.Equal(Path.Combine(gone, "CON_.pdf"), await mainCvs.CopyToAsync("en", gone, TestContext.Current.CancellationToken));
             Assert.Equal(Path.Combine(folder, "Jan Testowy CV (2).pdf"), second);
             Assert.Null(none);
             Assert.Equal($"%PDF {main.Id} 3", await File.ReadAllTextAsync(first!, TestContext.Current.CancellationToken));
@@ -412,6 +578,12 @@ public sealed class AddMainCvTests : IDisposable
 
         await model.AddMainCvCommand.ExecuteAsync("en");
         Assert.StartsWith("There is no main CV in this language", model.DetailMessage, StringComparison.Ordinal);
+
+        _network.IsOnline = false;
+        await model.AddMainCvCommand.ExecuteAsync("pl");
+        Assert.StartsWith("Offline: the main CV can be added", model.DetailMessage, StringComparison.Ordinal);
+        _network.IsOnline = true;
+        Assert.True(model.HasCvFolder);
 
         _cvs.Failure = new ApiUnavailableException("down");
         await model.AddMainCvCommand.ExecuteAsync("pl");

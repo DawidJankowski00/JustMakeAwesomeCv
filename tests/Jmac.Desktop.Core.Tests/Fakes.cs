@@ -401,6 +401,14 @@ internal sealed class FakeCvPdfs : Jmac.Desktop.Core.Cvs.ICvPdfs
 
     public Exception? Failure { get; set; }
 
+    public int Cleared { get; private set; }
+
+    public Task ClearAsync(CancellationToken cancellationToken)
+    {
+        Cleared++;
+        return Task.CompletedTask;
+    }
+
     public Task<string> GetAsync(Guid cvId, Jmac.Desktop.Core.Cvs.CvVersion version, CancellationToken cancellationToken)
     {
         if (Failure is { } failure)

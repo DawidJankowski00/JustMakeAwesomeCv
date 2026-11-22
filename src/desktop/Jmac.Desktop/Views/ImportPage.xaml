@@ -27,6 +27,7 @@
                 <HorizontalStackLayout Spacing="12" Margin="0,8,0,0">
                     <Button Text="{l:Text import.scan}" Command="{Binding ScanCommand}" Style="{StaticResource Secondary}" />
                     <Button Text="{l:Text import.run}" Command="{Binding ImportCommand}" />
+                    <Button Text="{l:Text import.cancel}" Command="{Binding ImportCancelCommand}" Style="{StaticResource Secondary}" />
                     <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="18" WidthRequest="18" />
                 </HorizontalStackLayout>
             </VerticalStackLayout>

@@ -21,7 +21,11 @@ public sealed record CvRow(CvSummary Cv, string Language, string Details)
 }
 
 /// <summary>A version of the selected CV.</summary>
-public sealed record CvVersionRow(CvVersion Version, string Label);
+public sealed record CvVersionRow(CvVersion Version, string Label)
+{
+    /// <summary>What a screen reader says for its "Open PDF" button.</summary>
+    public string OpenPdfName => $"{Texts.Get("cvs.openPdf")}, {Label}";
+}
 
 /// <summary>
 /// The main CVs (PL and EN): the user's CVs from the web app, which one is main per language, the versions of the
@@ -47,6 +51,12 @@ public sealed partial class MainCvsViewModel(ICvClient client, ICvPdfs pdfs, INe
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    /// <summary>Calls running now (loading the versions may outlast loading the list).</summary>
+    private int _busy;
+
+    /// <summary>The account the page shows (the page lives as long as the app, across sign-ins).</summary>
+    private string? _shownFor;
+
     [ObservableProperty]
     public partial string? Status { get; set; }
 
@@ -56,13 +66,25 @@ public sealed partial class MainCvsViewModel(ICvClient client, ICvPdfs pdfs, INe
     [RelayCommand]
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
+        // Another account: nothing of the previous one stays on screen (also offline).
+        var account = auth.Current is { } current ? LocalAccountData.Key(current) : null;
+        if (account != _shownFor)
+        {
+            Selected = null;
+            Cvs.Clear();
+            Versions.Clear();
+            MainPl = MainEn = null;
+            Status = null;
+            _shownFor = account;
+        }
+
         if (!network.IsOnline)
         {
             Status = Texts.Get("cvs.offline");
             return;
         }
 
-        await RunAsync(async () =>
+        _ = await RunAsync(async () =>
         {
             var cvs = await client.GetCvsAsync(cancellationToken);
             var selected = Selected?.Cv.Id;
@@ -88,12 +110,11 @@ public sealed partial class MainCvsViewModel(ICvClient client, ICvPdfs pdfs, INe
             return;
         }
 
-        await RunAsync(async () =>
+        // The list is read again only when the change was made: an error stays on screen.
+        if (await RunAsync(() => client.SetMainAsync(cv.Cv.Language, cv.Cv.Id, CancellationToken.None)))
         {
-            await client.SetMainAsync(cv.Cv.Language, cv.Cv.Id, CancellationToken.None);
-            Selected = cv;
-        });
-        await LoadAsync(CancellationToken.None);
+            await LoadAsync(CancellationToken.None);
+        }
     }
 
     /// <summary>Opens the PDF of a version (printed once, then kept on this computer).</summary>
@@ -105,7 +126,7 @@ public sealed partial class MainCvsViewModel(ICvClient client, ICvPdfs pdfs, INe
             return;
         }
 
-        await RunAsync(async () =>
+        _ = await RunAsync(async () =>
         {
             Status = Texts.Get("cvs.printing");
             var path = await pdfs.GetAsync(cv.Cv.Id, version.Version, CancellationToken.None);
@@ -124,7 +145,7 @@ public sealed partial class MainCvsViewModel(ICvClient client, ICvPdfs pdfs, INe
     }
 
     private async Task LoadVersionsAsync(CvRow row) =>
-        await RunAsync(async () =>
+        _ = await RunAsync(async () =>
         {
             var versions = await client.GetVersionsAsync(row.Cv.Id, CancellationToken.None);
             if (Selected != row)
@@ -148,13 +169,14 @@ public sealed partial class MainCvsViewModel(ICvClient client, ICvPdfs pdfs, INe
         Texts.Get($"cvs.language.{cv.Language}"),
         Texts.Format("cvs.details", cv.CurrentVersionNo, cv.UpdatedAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)));
 
-    /// <summary>Runs a call to the server and says what went wrong.</summary>
-    private async Task RunAsync(Func<Task> call)
+    /// <summary>Runs a call to the server and says what went wrong; true when it succeeded.</summary>
+    private async Task<bool> RunAsync(Func<Task> call)
     {
-        IsBusy = true;
+        IsBusy = ++_busy > 0;
         try
         {
             await call();
+            return true;
         }
         catch (ApiUnavailableException)
         {
@@ -164,6 +186,10 @@ public sealed partial class MainCvsViewModel(ICvClient client, ICvPdfs pdfs, INe
         {
             Status = Texts.Get("cvs.refused");
         }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            Status = Texts.Get("cvs.fileFailed");
+        }
         catch (SessionExpiredException)
         {
             await auth.SignOutAsync(CancellationToken.None);
@@ -171,7 +197,9 @@ public sealed partial class MainCvsViewModel(ICvClient client, ICvPdfs pdfs, INe
         }
         finally
         {
-            IsBusy = false;
+            IsBusy = --_busy > 0;
         }
+
+        return false;
     }
 }

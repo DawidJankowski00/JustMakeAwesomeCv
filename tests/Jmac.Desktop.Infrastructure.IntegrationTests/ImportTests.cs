@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Jmac.Api.IntegrationTests.Infrastructure;
+using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Cvs;
 using Jmac.Desktop.Core.Import;
 using Jmac.Desktop.Core.Offers;
@@ -159,6 +160,66 @@ public sealed class ImportTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_offer_deleted_in_the_app_stays_deleted_and_the_others_are_still_completed()
+    {
+        await ImportAllAsync();
+        var gamma = (await ServerOffersAsync()).Single(o => o.GetProperty("company").GetString() == "Gamma Labs").GetProperty("id").GetGuid();
+        using (var web = Web())
+        {
+            (await web.DeleteAsync(new Uri($"/api/v1/offers/{gamma}", UriKind.Relative), Ct)).EnsureSuccessStatusCode();
+        }
+
+        var again = await ImportAllAsync();
+
+        Assert.Equal([ImportOutcome.AlreadyImported, ImportOutcome.AlreadyImported, ImportOutcome.DeletedInApp], again.Select(r => r.Outcome));
+        Assert.Equal(2, (await ServerOffersAsync()).Count);
+    }
+
+    [Fact]
+    public async Task An_import_stopped_after_the_offer_was_saved_adds_its_files_next_time()
+    {
+        var scan = await Importer.ScanAsync(OffersFolder, MainCvsFolder, Ct);
+        var acme = scan.Offers[0];
+        var userId = (await _app.Services.GetRequiredService<Core.Users.IUserClient>().GetCurrentUserAsync(Ct)).Id;
+        var old = acme.Offer;
+        await _app.Client.CreateAsync(
+            new NewOffer(old.Url, old.Title, old.Company, old.Location, old.WorkMode, old.Description, old.Stage, OldOffers.ImportId(userId, old.FolderName), old.AppliedAt),
+            Guid.CreateVersion7(),
+            Ct);
+
+        var result = await Importer.ImportAsync(acme, Ct);
+
+        Assert.Equal((ImportOutcome.AlreadyImported, 1, 1), (result.Outcome, result.FilesAdded, result.CvsAdded));
+    }
+
+    [Fact]
+    public async Task Reads_an_info_txt_saved_in_windows_1250()
+    {
+        var path = Path.Combine(_old, "cp1250.txt");
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        await File.WriteAllBytesAsync(path, System.Text.Encoding.GetEncoding(1250).GetBytes("Status: Złożona\nFirma: Łódzka Spółka"), Ct);
+
+        var text = OffersAdminImporter.ReadText(path);
+
+        Assert.Equal("Status: Złożona\nFirma: Łódzka Spółka", text);
+        Assert.Equal(StageId.Applied, OldOffers.Read("A_B", text, DateTimeOffset.UnixEpoch).Stage);
+    }
+
+    [Fact]
+    public async Task Copies_a_main_cv_again_when_it_changed_even_with_the_same_size()
+    {
+        Assert.Equal(3, await Importer.CopyMainCvsAsync(MainCvsFolder, Ct));
+        var source = Path.Combine(MainCvsFolder, "CV_PL.pdf");
+        var content = await File.ReadAllTextAsync(source, Ct);
+        await File.WriteAllTextAsync(source, content.Replace("CV PL", "CV XX", StringComparison.Ordinal), Ct);
+        File.SetLastWriteTimeUtc(source, DateTime.UtcNow.AddMinutes(5));
+
+        Assert.Equal(1, await Importer.CopyMainCvsAsync(MainCvsFolder, Ct));
+        var copy = Path.Combine(_app.Folder, "work", OffersAdminImporter.MainCvsDirectory, "CV_PL.pdf");
+        Assert.Contains("CV XX", await File.ReadAllTextAsync(copy, Ct), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Leaves_out_a_posting_saved_in_the_new_app_already()
     {
         await _app.Client.CreateAsync(
@@ -191,5 +252,15 @@ public sealed class ImportTests(ApiFactory factory) : IAsyncLifetime
         Assert.True(Assert.Single(await client.GetCvsAsync(Ct)).IsMain);
         Assert.Contains(marker, await File.ReadAllTextAsync(path, Ct), StringComparison.Ordinal);
         Assert.Equal(path, await pdfs.GetAsync(cv.Id, version, Ct));
+
+        // A damaged file is downloaded again; two requests at once share one download.
+        await File.WriteAllTextAsync(path, "half a file", Ct);
+        var both = await Task.WhenAll(pdfs.GetAsync(cv.Id, version, Ct), pdfs.GetAsync(cv.Id, version, Ct));
+        Assert.Equal([path, path], both);
+        Assert.Contains(marker, await File.ReadAllTextAsync(path, Ct), StringComparison.Ordinal);
+
+        // Signing out forgets them.
+        await _app.Services.GetRequiredService<Core.Accounts.LocalAccountData>().ForgetAsync(Ct);
+        Assert.False(File.Exists(path));
     }
 }

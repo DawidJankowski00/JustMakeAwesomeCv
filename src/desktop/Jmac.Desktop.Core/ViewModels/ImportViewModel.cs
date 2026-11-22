@@ -31,6 +31,7 @@ public sealed partial class ImportRow(ImportCandidate candidate, string stage) :
     public string? Warnings { get; } = candidate.Offer.Warnings.Count == 0 ? null : string.Join(" ", candidate.Offer.Warnings.Select(Texts.Get));
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     public partial string? Result { get; set; }
 
     public string AccessibleName => string.Join(", ", new[] { Title, Details, Warnings, Result }.Where(part => !string.IsNullOrEmpty(part)));
@@ -70,6 +71,27 @@ public sealed partial class ImportViewModel(
 
     private ImportScan? _scan;
 
+    /// <summary>The account the preview was made for (the page lives as long as the app, across sign-ins).</summary>
+    private string? _scannedFor;
+
+    private string? Account => auth.Current is { } current ? LocalAccountData.Key(current) : null;
+
+    /// <summary>Forgets the preview of another account when the page is shown again.</summary>
+    [RelayCommand]
+    private void Load()
+    {
+        if (_scannedFor is not null && _scannedFor != Account)
+        {
+            Offers.Clear();
+            _scan = null;
+            _scannedFor = null;
+            HasPreview = false;
+            OffersFolder = string.Empty;
+            MainCvsFolder = string.Empty;
+            Status = null;
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanScan))]
     private async Task ScanAsync(CancellationToken cancellationToken)
     {
@@ -94,6 +116,7 @@ public sealed partial class ImportViewModel(
         try
         {
             _scan = await importer.ScanAsync(offers, mainCvs.Length > 0 ? mainCvs : null, cancellationToken);
+            _scannedFor = Account;
             foreach (var candidate in _scan.Offers)
             {
                 Offers.Add(new ImportRow(candidate, Texts.Get($"import.stage.{candidate.Offer.Stage}")));
@@ -113,11 +136,13 @@ public sealed partial class ImportViewModel(
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanImport))]
+    [RelayCommand(CanExecute = nameof(CanImport), IncludeCancelCommand = true)]
     private async Task ImportAsync(CancellationToken cancellationToken)
     {
-        if (_scan is not { } scan)
+        if (_scan is not { } scan || _scannedFor != Account)
         {
+            // A preview of another account is never imported into this one.
+            Load();
             return;
         }
 
@@ -135,7 +160,17 @@ public sealed partial class ImportViewModel(
             foreach (var row in Offers)
             {
                 Status = Texts.Format("import.progress", ++done, Offers.Count);
-                var result = await importer.ImportAsync(row.Candidate, cancellationToken);
+                ImportResult result;
+                try
+                {
+                    result = await importer.ImportAsync(row.Candidate, cancellationToken);
+                }
+                catch (ApiRejectedException refused)
+                {
+                    // One offer the server does not take never stops the others.
+                    result = new ImportResult(row.Candidate.Offer.FolderName, ImportOutcome.Refused, 0, 0, [refused.Code ?? "refused"]);
+                }
+
                 counts[result.Outcome] = counts.GetValueOrDefault(result.Outcome) + 1;
                 row.Result = Describe(result);
             }
@@ -149,12 +184,16 @@ public sealed partial class ImportViewModel(
                 "import.done",
                 counts.GetValueOrDefault(ImportOutcome.Imported),
                 counts.GetValueOrDefault(ImportOutcome.AlreadyImported),
-                counts.GetValueOrDefault(ImportOutcome.Duplicate) + counts.GetValueOrDefault(ImportOutcome.Refused),
+                counts.GetValueOrDefault(ImportOutcome.Duplicate) + counts.GetValueOrDefault(ImportOutcome.Refused) + counts.GetValueOrDefault(ImportOutcome.DeletedInApp),
                 copied);
         }
         catch (ApiUnavailableException)
         {
             Status = Texts.Get("import.unavailable");
+        }
+        catch (OperationCanceledException)
+        {
+            Status = Texts.Get("import.cancelled");
         }
         catch (SessionExpiredException)
         {
@@ -178,6 +217,7 @@ public sealed partial class ImportViewModel(
             ImportOutcome.Imported => Texts.Format("import.result.imported", result.FilesAdded, result.CvsAdded),
             ImportOutcome.AlreadyImported => Texts.Format("import.result.already", result.FilesAdded, result.CvsAdded),
             ImportOutcome.Duplicate => Texts.Get("import.result.duplicate"),
+            ImportOutcome.DeletedInApp => Texts.Get("import.result.deleted"),
             _ => Texts.Get("import.result.refused"),
         };
         return result.Problems.Count == 0 ? text : $"{text} {Texts.Format("import.result.problems", string.Join(", ", result.Problems.Select(p => p.StartsWith("import.", StringComparison.Ordinal) ? Texts.Get(p) : p)))}";

@@ -121,7 +121,8 @@ public static class DesktopInfrastructure
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
         services.AddTransient<ICvClient, CvClient>();
-        services.AddTransient<ICvPdfs, CvPdfCache>();
+        // One store for the app: it lets one download of a version run at a time.
+        services.AddSingleton<ICvPdfs, CvPdfCache>();
         services.AddTransient<MainCvs>();
         services.AddTransient<IOldOffersImporter, OffersAdminImporter>();
         // One sync engine for the app: it lets one sync run at a time.

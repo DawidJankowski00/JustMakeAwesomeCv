@@ -34,12 +34,12 @@
             </Grid>
         </Border>
 
-        <HorizontalStackLayout Grid.Row="2" Grid.ColumnSpan="2" Spacing="8" IsVisible="{Binding IsBusy}">
-            <ActivityIndicator IsRunning="{Binding IsBusy}" HeightRequest="18" WidthRequest="18" />
+        <HorizontalStackLayout Grid.Row="2" Grid.ColumnSpan="2" Spacing="8">
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="18" WidthRequest="18" />
+            <Label Text="{Binding Status}" VerticalOptions="Center"
+                   IsVisible="{Binding Status, Converter={StaticResource HasValue}}"
+                   Style="{StaticResource Muted}" SemanticProperties.Description="{Binding Status}" />
         </HorizontalStackLayout>
-        <Label Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Status}"
-               IsVisible="{Binding Status, Converter={StaticResource HasValue}}"
-               Style="{StaticResource Muted}" SemanticProperties.Description="{Binding Status}" />
 
         <!-- All CVs -->
         <Grid Grid.Row="3" RowDefinitions="Auto,*" RowSpacing="6">
@@ -75,7 +75,7 @@
                                 <Button Grid.Column="1" Text="{l:Text cvs.openPdf}" Style="{StaticResource Secondary}"
                                         Command="{Binding OpenPdfCommand, Source={RelativeSource AncestorType={x:Type vm:MainCvsViewModel}}, x:DataType=vm:MainCvsViewModel}"
                                         CommandParameter="{Binding .}"
-                                        SemanticProperties.Description="{Binding Label}" />
+                                        SemanticProperties.Description="{Binding OpenPdfName}" />
                             </Grid>
                         </DataTemplate>
                     </CollectionView.ItemTemplate>
