@@ -132,10 +132,16 @@ public interface IOfferStore
     Task SaveAsync(OfferDetail offer, CancellationToken cancellationToken);
 
     Task RemoveAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Removes every offer and stage (another account signs in, or the user signs out).</summary>
+    Task ClearAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>The offers in the API (the signed-in user's).</summary>
-/// <remarks>Every call may throw <see cref="Users.ApiUnavailableException"/> or <see cref="Users.SessionExpiredException"/>.</remarks>
+/// <remarks>
+/// Every call may throw <see cref="Users.ApiUnavailableException"/>, <see cref="Users.SessionExpiredException"/> or
+/// <see cref="Users.ApiRejectedException"/>; nothing of the HTTP client leaks out.
+/// </remarks>
 public interface IOfferClient
 {
     Task<IReadOnlyList<Stage>> GetStagesAsync(CancellationToken cancellationToken);
@@ -146,9 +152,10 @@ public interface IOfferClient
     /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>
     Task<OfferDetail> GetOfferAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>Changes the stage of the version the offer was read in; there is no change without a version.</summary>
     /// <exception cref="OfferChangedException">The offer changed since <paramref name="eTag"/>.</exception>
     /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>
-    Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string? eTag, CancellationToken cancellationToken);
+    Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string eTag, CancellationToken cancellationToken);
 
     /// <exception cref="DuplicateOfferException">The same posting is already saved.</exception>
     Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken);

@@ -55,7 +55,7 @@ public sealed class NewOfferViewModelTests : IDisposable
 
         await _model.SaveCommand.ExecuteAsync(null);
 
-        Assert.Equal("The position or the company name is too long.", _model.Error);
+        Assert.StartsWith("A field is too long", _model.Error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -144,6 +144,74 @@ public sealed class NewOfferViewModelTests : IDisposable
         await _model.DuplicateTask;
 
         Assert.Empty(_client.Calls);
+        Assert.False(_model.HasExact);
+    }
+
+    [Theory]
+    [InlineData("location")]
+    [InlineData("description")]
+    [InlineData("url")]
+    public async Task Refuses_every_field_longer_than_the_api_accepts(string field)
+    {
+        _model.Title = "Developer";
+        _model.Company = "Acme";
+        switch (field)
+        {
+            case "location":
+                _model.Location = new string('a', NewOfferViewModel.LocationMaxLength + 1);
+                break;
+            case "description":
+                _model.Description = new string('a', NewOfferViewModel.DescriptionMaxLength + 1);
+                break;
+            default:
+                _model.Url = "https://example.com/" + new string('a', NewOfferViewModel.UrlMaxLength);
+                break;
+        }
+
+        await _model.SaveCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("A field is too long", _model.Error, StringComparison.Ordinal);
+        Assert.Empty(CreateCalls);
+    }
+
+    [Fact]
+    public async Task Says_when_the_server_refuses_the_offer()
+    {
+        _model.Title = "Developer";
+        _model.Company = "Acme";
+        _client.CreateFailure = new ApiRejectedException("validation_failed", "400");
+
+        await _model.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal("The server refused the offer. Check the fields and try again.", _model.Error);
+        Assert.Empty(_navigator.Visits);
+    }
+
+    [Fact]
+    public async Task Keeps_working_after_the_page_disposed_it()
+    {
+        _model.Title = "A";
+        _model.Dispose();
+
+        _model.Title = "AB";
+        _model.Company = "Acme";
+        _time.Advance(NewOfferViewModel.DuplicateCheckDelay);
+        await _model.DuplicateTask;
+
+        Assert.Contains("duplicates:|Acme|AB", _client.Calls);
+    }
+
+    [Fact]
+    public async Task A_failing_duplicate_check_never_escapes_the_background_task()
+    {
+        _client.DuplicateFailure = new SessionExpiredException("401");
+        _model.Title = "Developer";
+        _model.Company = "Acme";
+
+        _time.Advance(NewOfferViewModel.DuplicateCheckDelay);
+        await _model.DuplicateTask;
+
+        Assert.True(_model.DuplicateTask.IsCompletedSuccessfully);
         Assert.False(_model.HasExact);
     }
 

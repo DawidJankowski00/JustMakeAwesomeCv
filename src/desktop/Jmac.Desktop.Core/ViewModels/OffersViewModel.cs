@@ -32,6 +32,9 @@ public sealed record OfferRow(OfferSummary Offer, string StageLabel, string Stag
     public string AccessibleName => string.Join(", ", new[] { Title, Company, Location, StageLabel, Applied }.Where(part => !string.IsNullOrEmpty(part)));
 }
 
+/// <summary>A column header: its text (with the sort direction) and what a screen reader says.</summary>
+public sealed record ColumnHeader(string Text, string Description);
+
 /// <summary>The selected offer as the details panel shows it.</summary>
 public sealed record OfferDetailView(
     OfferDetail Detail,
@@ -65,6 +68,13 @@ public sealed partial class OffersViewModel(
     private bool _keepDetail;
     private Guid? _pendingSelection;
 
+    // Each selection gets a new number; a details answer or stage change of an older selection only updates
+    // the local copy, never the panel of the offer selected now.
+    private int _detailVersion;
+
+    // The account the list was last shown for (the view model lives as long as the app).
+    private string? _shownFor;
+
     public ObservableCollection<OfferRow> Offers { get; } = [];
 
     [ObservableProperty]
@@ -92,10 +102,20 @@ public sealed partial class OffersViewModel(
     public partial bool InProgressOnly { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitleColumn), nameof(CompanyColumn), nameof(StageColumn), nameof(AppliedColumn))]
     public partial OfferSort SortBy { get; set; } = OfferSort.Applied;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitleColumn), nameof(CompanyColumn), nameof(StageColumn), nameof(AppliedColumn))]
     public partial bool SortDescending { get; set; } = true;
+
+    public ColumnHeader TitleColumn => Header(OfferSort.Title, "offers.column.title");
+
+    public ColumnHeader CompanyColumn => Header(OfferSort.Company, "offers.column.company");
+
+    public ColumnHeader StageColumn => Header(OfferSort.Stage, "offers.column.stage");
+
+    public ColumnHeader AppliedColumn => Header(OfferSort.Applied, "offers.column.applied");
 
     [ObservableProperty]
     public partial string CountText { get; set; } = string.Empty;
@@ -132,6 +152,14 @@ public sealed partial class OffersViewModel(
     [RelayCommand]
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
+        // Another account on this computer: nothing of the previous one stays on screen.
+        var account = auth.Current is { } current ? LocalAccountData.Key(current) : null;
+        if (account != _shownFor)
+        {
+            Clear();
+            _shownFor = account;
+        }
+
         await ShowLocalAsync(cancellationToken);
         await RefreshAsync(cancellationToken);
     }
@@ -139,6 +167,12 @@ public sealed partial class OffersViewModel(
     [RelayCommand]
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
+        // One refresh at a time (the page loads on appearing, F5 and the button refresh too).
+        if (IsRefreshing)
+        {
+            return;
+        }
+
         if (!network.IsOnline)
         {
             Status = Texts.Get("offers.offline");
@@ -155,6 +189,10 @@ public sealed partial class OffersViewModel(
         catch (ApiUnavailableException)
         {
             Status = Texts.Get("offers.unavailable");
+        }
+        catch (ApiRejectedException)
+        {
+            Status = Texts.Get("offers.refused");
         }
         catch (SessionExpiredException)
         {
@@ -227,23 +265,28 @@ public sealed partial class OffersViewModel(
 
     partial void OnSelectedChanged(OfferRow? value)
     {
-        if (value is null)
+        if (_keepDetail && value is not null)
         {
-            Detail = null;
             return;
         }
 
-        if (!_keepDetail)
+        var version = ++_detailVersion;
+        if (value is null)
         {
-            DetailTask = LoadDetailAsync(value.Offer.Id);
+            Detail = null;
+            DetailMessage = null;
+            IsDetailBusy = false;
+            return;
         }
+
+        DetailTask = LoadDetailAsync(value.Offer.Id, version);
     }
 
     partial void OnDetailStageChanged(Choice<StageId>? value)
     {
         if (!_settingStage && value is not null && Detail is { } detail && value.Value != detail.Offer.Stage)
         {
-            DetailTask = ChangeStageAsync(detail, value.Value);
+            DetailTask = ChangeStageAsync(detail, value.Value, _detailVersion);
         }
     }
 
@@ -295,22 +338,46 @@ public sealed partial class OffersViewModel(
         }
 
         _keepDetail = reselect is not null && reselect.Offer.Id == Selected?.Offer.Id;
-        Selected = reselect;
-        _keepDetail = false;
+        try
+        {
+            Selected = reselect;
+        }
+        finally
+        {
+            _keepDetail = false;
+        }
     }
 
+    /// <summary>By the chosen column; offers equal in it are newest first, then by ID, so the order is stable.</summary>
     private IEnumerable<OfferSummary> Order(IEnumerable<OfferSummary> offers)
     {
-        var culture = StringComparer.Create(CultureInfo.CurrentCulture, ignoreCase: true);
-        IOrderedEnumerable<OfferSummary> ordered = SortBy switch
+        var text = StringComparer.Create(CultureInfo.CurrentCulture, ignoreCase: true);
+        static DateTimeOffset Date(OfferSummary offer) => offer.AppliedAt ?? offer.CreatedAt;
+        IOrderedEnumerable<OfferSummary> By<TKey>(Func<OfferSummary, TKey> key, IComparer<TKey>? comparer = null) =>
+            SortDescending ? offers.OrderByDescending(key, comparer) : offers.OrderBy(key, comparer);
+
+        var ordered = SortBy switch
         {
-            OfferSort.Title => offers.OrderBy(o => o.Title, culture),
-            OfferSort.Company => offers.OrderBy(o => o.Company, culture),
-            OfferSort.Stage => offers.OrderBy(o => _stages.TryGetValue(o.Stage, out var s) ? s.SortPriority : int.MaxValue),
-            OfferSort.Updated => offers.OrderBy(o => o.UpdatedAt),
-            _ => offers.OrderBy(o => o.AppliedAt ?? o.CreatedAt),
+            OfferSort.Title => By(o => o.Title, text),
+            OfferSort.Company => By(o => o.Company, text),
+            OfferSort.Stage => By(o => _stages.TryGetValue(o.Stage, out var s) ? s.SortPriority : int.MaxValue),
+            OfferSort.Updated => By(o => o.UpdatedAt),
+            _ => By(Date),
         };
-        return SortDescending ? ordered.Reverse() : ordered;
+        return ordered.ThenByDescending(Date).ThenBy(o => o.Id);
+    }
+
+    private ColumnHeader Header(OfferSort column, string key)
+    {
+        var label = Texts.Get(key);
+        if (SortBy != column)
+        {
+            return new ColumnHeader(label, label);
+        }
+
+        return SortDescending
+            ? new ColumnHeader($"{label} ↓", Texts.Format("offers.sortedDescending", label))
+            : new ColumnHeader($"{label} ↑", Texts.Format("offers.sortedAscending", label));
     }
 
     private OfferRow ToRow(OfferSummary offer)
@@ -324,15 +391,17 @@ public sealed partial class OffersViewModel(
             OfferFormat.Salary(offer));
     }
 
-    private async Task LoadDetailAsync(Guid id)
+    private bool IsCurrent(int version) => version == _detailVersion;
+
+    private async Task LoadDetailAsync(Guid id, int version)
     {
         DetailMessage = null;
-        if (await store.GetOfferAsync(id, CancellationToken.None) is { } local)
+        if (await store.GetOfferAsync(id, CancellationToken.None) is { } local && IsCurrent(version))
         {
             ShowDetail(local);
         }
 
-        if (!network.IsOnline)
+        if (!network.IsOnline || !IsCurrent(version))
         {
             return;
         }
@@ -342,20 +411,18 @@ public sealed partial class OffersViewModel(
         {
             var fresh = await client.GetOfferAsync(id, CancellationToken.None);
             await store.SaveAsync(fresh, CancellationToken.None);
-            if (Selected?.Offer.Id == id)
+            if (IsCurrent(version))
             {
                 ShowDetail(fresh);
             }
         }
         catch (OfferNotFoundException)
         {
-            await store.RemoveAsync(id, CancellationToken.None);
-            DetailMessage = Texts.Get("offers.deleted");
-            await ShowLocalAsync(CancellationToken.None);
+            await OfferDeletedAsync(id);
         }
-        catch (ApiUnavailableException)
+        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException)
         {
-            DetailMessage = Texts.Get("offers.detailOffline");
+            ShowMessage(version, "offers.detailOffline");
         }
         catch (SessionExpiredException)
         {
@@ -363,15 +430,18 @@ public sealed partial class OffersViewModel(
         }
         finally
         {
-            IsDetailBusy = false;
+            if (IsCurrent(version))
+            {
+                IsDetailBusy = false;
+            }
         }
     }
 
-    private async Task ChangeStageAsync(OfferDetailView detail, StageId stage)
+    private async Task ChangeStageAsync(OfferDetailView detail, StageId stage, int version)
     {
-        if (!network.IsOnline || detail.Detail.ETag is null)
+        if (!network.IsOnline || detail.Detail.ETag is not { } eTag)
         {
-            DetailMessage = Texts.Get("offers.stageNeedsServer");
+            ShowMessage(version, "offers.stageNeedsServer");
             ShowDetail(detail.Detail);
             return;
         }
@@ -380,28 +450,36 @@ public sealed partial class OffersViewModel(
         DetailMessage = null;
         try
         {
-            var updated = await client.ChangeStageAsync(detail.Offer.Id, stage, detail.Detail.ETag, CancellationToken.None);
+            var updated = await client.ChangeStageAsync(detail.Offer.Id, stage, eTag, CancellationToken.None);
             await store.SaveAsync(updated, CancellationToken.None);
-            ShowDetail(updated);
-            DetailMessage = Texts.Get("offers.stageChanged");
+            if (IsCurrent(version))
+            {
+                ShowDetail(updated);
+                DetailMessage = Texts.Get("offers.stageChanged");
+            }
+
             _all = await store.GetOffersAsync(CancellationToken.None);
             ApplyFilter();
         }
         catch (OfferChangedException)
         {
-            await LoadDetailAsync(detail.Offer.Id);
-            DetailMessage ??= Texts.Get("offers.changedElsewhere");
+            if (IsCurrent(version))
+            {
+                await LoadDetailAsync(detail.Offer.Id, version);
+                ShowMessage(version, "offers.changedElsewhere", keep: true);
+            }
         }
         catch (OfferNotFoundException)
         {
-            await store.RemoveAsync(detail.Offer.Id, CancellationToken.None);
-            DetailMessage = Texts.Get("offers.deleted");
-            await ShowLocalAsync(CancellationToken.None);
+            await OfferDeletedAsync(detail.Offer.Id);
         }
-        catch (ApiUnavailableException)
+        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException)
         {
-            DetailMessage = Texts.Get("offers.stageNeedsServer");
-            ShowDetail(detail.Detail);
+            if (IsCurrent(version))
+            {
+                DetailMessage = Texts.Get(failure is ApiUnavailableException ? "offers.stageNeedsServer" : "offers.stageRefused");
+                ShowDetail(detail.Detail);
+            }
         }
         catch (SessionExpiredException)
         {
@@ -409,7 +487,27 @@ public sealed partial class OffersViewModel(
         }
         finally
         {
-            IsDetailBusy = false;
+            if (IsCurrent(version))
+            {
+                IsDetailBusy = false;
+            }
+        }
+    }
+
+    /// <summary>The offer was deleted on another device: it leaves the list, which says why (its panel closes).</summary>
+    private async Task OfferDeletedAsync(Guid id)
+    {
+        await store.RemoveAsync(id, CancellationToken.None);
+        await ShowLocalAsync(CancellationToken.None);
+        Status = Texts.Get("offers.deleted");
+    }
+
+    /// <summary>A message for the details panel, only while it still shows the offer it is about.</summary>
+    private void ShowMessage(int version, string key, bool keep = false)
+    {
+        if (IsCurrent(version) && (!keep || DetailMessage is null))
+        {
+            DetailMessage = Texts.Get(key);
         }
     }
 
@@ -423,12 +521,32 @@ public sealed partial class OffersViewModel(
             OfferFormat.Date(offer.AppliedAt ?? offer.CreatedAt),
             detail.ExpiresAt is { } expires ? OfferFormat.Date(expires) : null);
         _settingStage = true;
-        DetailStage = Stages.FirstOrDefault(s => s.Value == offer.Stage);
-        _settingStage = false;
+        try
+        {
+            DetailStage = Stages.FirstOrDefault(s => s.Value == offer.Stage);
+        }
+        finally
+        {
+            _settingStage = false;
+        }
+    }
+
+    /// <summary>Forgets what is shown (another account, or the session ended).</summary>
+    private void Clear()
+    {
+        _all = [];
+        Offers.Clear();
+        Selected = null;
+        Search = string.Empty;
+        CountText = string.Empty;
+        Status = null;
     }
 
     private async Task EndSessionAsync(CancellationToken cancellationToken)
     {
+        Clear();
+        _shownFor = null;
+        _pendingSelection = null;
         await auth.SignOutAsync(cancellationToken);
         await navigator.ShowSignInAsync();
     }

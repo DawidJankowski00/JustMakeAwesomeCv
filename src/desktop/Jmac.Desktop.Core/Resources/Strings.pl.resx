@@ -183,6 +183,18 @@
   <data name="offers.stage" xml:space="preserve">
     <value>Etap</value>
   </data>
+  <data name="offers.refused" xml:space="preserve">
+    <value>Serwer odrzucił żądanie: widać oferty zapisane na tym komputerze.</value>
+  </data>
+  <data name="offers.stageRefused" xml:space="preserve">
+    <value>Serwer odrzucił tę zmianę etapu.</value>
+  </data>
+  <data name="offers.sortedAscending" xml:space="preserve">
+    <value>{0}, sortowanie rosnąco</value>
+  </data>
+  <data name="offers.sortedDescending" xml:space="preserve">
+    <value>{0}, sortowanie malejąco</value>
+  </data>
   <data name="offers.stageChanged" xml:space="preserve">
     <value>Zmieniono etap.</value>
   </data>
@@ -295,7 +307,10 @@
     <value>Podaj stanowisko i firmę.</value>
   </data>
   <data name="newOffer.tooLong" xml:space="preserve">
-    <value>Nazwa stanowiska lub firmy jest za długa.</value>
+    <value>Pole jest za długie: stanowisko do 300 znaków, firma i lokalizacja do 200, link do 2048, treść oferty do 60 000.</value>
+  </data>
+  <data name="newOffer.refused" xml:space="preserve">
+    <value>Serwer odrzucił ofertę. Sprawdź pola i spróbuj ponownie.</value>
   </data>
   <data name="newOffer.duplicate" xml:space="preserve">
     <value>Ta oferta jest już zapisana.</value>

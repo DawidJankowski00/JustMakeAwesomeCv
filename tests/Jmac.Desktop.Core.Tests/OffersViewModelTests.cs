@@ -221,7 +221,8 @@ public sealed class OffersViewModelTests : IDisposable
         model.Selected = model.Offers.Single();
         await model.DetailTask;
 
-        Assert.Equal("This offer was deleted on another device.", model.DetailMessage);
+        Assert.Equal("This offer was deleted on another device.", model.Status);
+        Assert.Null(model.Detail);
         Assert.Empty(model.Offers);
         Assert.Empty(_store.Offers);
     }

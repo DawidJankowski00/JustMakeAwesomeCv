@@ -76,6 +76,9 @@ internal sealed class OfferClient(IOffersApi api) : IOfferClient
     /// <summary>The API's largest page.</summary>
     private const int PageSize = 200;
 
+    /// <summary>200 000 offers: far beyond one person's applications, a stop for a broken cursor.</summary>
+    internal const int MaxPages = 1000;
+
     public Task<IReadOnlyList<Stage>> GetStagesAsync(CancellationToken cancellationToken) =>
         Call<IReadOnlyList<Stage>>(async () =>
             [.. (await api.GetStagesAsync(cancellationToken)).Select(s => new Stage(s.Id, s.LabelPl, s.LabelEn, s.Color, s.SortPriority, s.IsActivePipeline, s.IsTerminal))],
@@ -84,15 +87,21 @@ internal sealed class OfferClient(IOffersApi api) : IOfferClient
     public Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken) =>
         Call<IReadOnlyList<OfferSummary>>(async () =>
         {
+            // Stops at the last page, and on an empty or repeated cursor (a cursor must move forward).
             var offers = new List<OfferSummary>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             string? cursor = null;
-            do
+            for (var page = 0; page < MaxPages; page++)
             {
-                var page = await api.GetOffersAsync(cursor, PageSize, cancellationToken);
-                offers.AddRange(page.Items);
-                cursor = page.NextCursor;
+                var result = await api.GetOffersAsync(cursor, PageSize, cancellationToken);
+                offers.AddRange(result.Items);
+                if (string.IsNullOrEmpty(result.NextCursor) || !seen.Add(result.NextCursor))
+                {
+                    break;
+                }
+
+                cursor = result.NextCursor;
             }
-            while (cursor is not null);
 
             return offers;
         }, cancellationToken);
@@ -100,8 +109,12 @@ internal sealed class OfferClient(IOffersApi api) : IOfferClient
     public Task<OfferDetail> GetOfferAsync(Guid id, CancellationToken cancellationToken) =>
         Call(async () => Detail(await api.GetOfferAsync(id, cancellationToken), cancellationToken), cancellationToken);
 
-    public Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string? eTag, CancellationToken cancellationToken) =>
-        Call(async () => Detail(await api.ChangeStageAsync(id, new ChangeStageDto(stage), eTag ?? "*", cancellationToken), cancellationToken), cancellationToken);
+    public Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string eTag, CancellationToken cancellationToken)
+    {
+        // Never "*": a change without the version it is based on could overwrite a newer one.
+        ArgumentException.ThrowIfNullOrWhiteSpace(eTag);
+        return Call(async () => Detail(await api.ChangeStageAsync(id, new ChangeStageDto(stage), eTag, cancellationToken), cancellationToken), cancellationToken);
+    }
 
     public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken)
     {
@@ -137,23 +150,15 @@ internal sealed class OfferClient(IOffersApi api) : IOfferClient
     /// <summary>The saved offer named by an "offer_duplicate" problem.</summary>
     private static Guid? ExistingOfferId(string? problem)
     {
-        if (string.IsNullOrEmpty(problem))
+        if (ApiFailures.ProblemCode(problem) != "offer_duplicate")
         {
             return null;
         }
 
-        try
-        {
-            using var json = JsonDocument.Parse(problem);
-            return json.RootElement.TryGetProperty("code", out var code) && code.GetString() == "offer_duplicate"
-                && json.RootElement.TryGetProperty("existingOfferId", out var id) && id.TryGetGuid(out var existing)
-                ? existing
-                : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        using var json = JsonDocument.Parse(problem!);
+        return json.RootElement.TryGetProperty("existingOfferId", out var id) && id.ValueKind == JsonValueKind.String && id.TryGetGuid(out var existing)
+            ? existing
+            : null;
     }
 
     private static async Task<T> Call<T>(Func<Task<T>> call, CancellationToken cancellationToken)

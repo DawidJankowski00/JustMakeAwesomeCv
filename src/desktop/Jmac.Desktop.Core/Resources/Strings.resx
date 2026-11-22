@@ -183,6 +183,18 @@
   <data name="offers.stage" xml:space="preserve">
     <value>Stage</value>
   </data>
+  <data name="offers.refused" xml:space="preserve">
+    <value>The server refused the request: showing the offers saved on this computer.</value>
+  </data>
+  <data name="offers.stageRefused" xml:space="preserve">
+    <value>The server refused this stage change.</value>
+  </data>
+  <data name="offers.sortedAscending" xml:space="preserve">
+    <value>{0}, sorted ascending</value>
+  </data>
+  <data name="offers.sortedDescending" xml:space="preserve">
+    <value>{0}, sorted descending</value>
+  </data>
   <data name="offers.stageChanged" xml:space="preserve">
     <value>Stage changed.</value>
   </data>
@@ -295,7 +307,10 @@
     <value>Enter the position and the company.</value>
   </data>
   <data name="newOffer.tooLong" xml:space="preserve">
-    <value>The position or the company name is too long.</value>
+    <value>A field is too long: position up to 300 characters, company and location up to 200, link up to 2048, offer text up to 60 000.</value>
+  </data>
+  <data name="newOffer.refused" xml:space="preserve">
+    <value>The server refused the offer. Check the fields and try again.</value>
   </data>
   <data name="newOffer.duplicate" xml:space="preserve">
     <value>This offer is already saved.</value>

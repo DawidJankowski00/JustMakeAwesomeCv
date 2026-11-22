@@ -12,6 +12,13 @@ public partial class OffersPage : ContentPage
         BindingContext = _model = model;
 #if WINDOWS
         OfferList.HandlerChanged += (_, _) => NameRowsForScreenReaders();
+        OfferList.HandlerChanging += (_, e) =>
+        {
+            if (e.OldHandler?.PlatformView is Microsoft.UI.Xaml.Controls.ListViewBase old)
+            {
+                old.ContainerContentChanging -= NameRow;
+            }
+        };
 #endif
     }
 
@@ -36,13 +43,17 @@ public partial class OffersPage : ContentPage
     {
         if (OfferList.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.ListViewBase list)
         {
-            list.ContainerContentChanging += (_, args) =>
-            {
-                if (args.Item is Microsoft.Maui.Controls.Platform.ItemTemplateContext { Item: OfferRow row })
-                {
-                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer, row.AccessibleName);
-                }
-            };
+            // Once per list control: a new handler gets the handler of the old one removed first.
+            list.ContainerContentChanging -= NameRow;
+            list.ContainerContentChanging += NameRow;
+        }
+    }
+
+    private static void NameRow(Microsoft.UI.Xaml.Controls.ListViewBase sender, Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs args)
+    {
+        if (args.Item is Microsoft.Maui.Controls.Platform.ItemTemplateContext { Item: OfferRow row })
+        {
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer, row.AccessibleName);
         }
     }
 #endif

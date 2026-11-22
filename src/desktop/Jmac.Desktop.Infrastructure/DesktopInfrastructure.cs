@@ -73,6 +73,7 @@ public static class DesktopInfrastructure
         services.AddTransient<IOfferClient, OfferClient>();
         services.AddSingleton<IOfferStore, OfferStore>();
         services.AddTransient<OfferRefresher>();
+        services.AddSingleton<LocalAccountData>();
 
         return services;
 

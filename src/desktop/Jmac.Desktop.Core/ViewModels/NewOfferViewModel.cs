@@ -24,8 +24,12 @@ public sealed partial class NewOfferViewModel(
     IAuthService auth,
     TimeProvider time) : ObservableObject, IDisposable
 {
+    // The API's limits (OfferFieldsValidator).
     public const int TitleMaxLength = 300;
     public const int CompanyMaxLength = 200;
+    public const int LocationMaxLength = 200;
+    public const int UrlMaxLength = 2048;
+    public const int DescriptionMaxLength = 60_000;
 
     /// <summary>The pause after the last keystroke before duplicates are looked up.</summary>
     public static readonly TimeSpan DuplicateCheckDelay = TimeSpan.FromMilliseconds(400);
@@ -99,10 +103,12 @@ public sealed partial class NewOfferViewModel(
         _idempotencyKey = null;
     }
 
+    /// <summary>Stops a pending duplicate check; the form can be used again afterwards.</summary>
     public void Dispose()
     {
         _duplicateCheck?.Cancel();
         _duplicateCheck?.Dispose();
+        _duplicateCheck = null;
     }
 
     partial void OnUrlChanged(string value) => FieldChanged(checkDuplicates: true);
@@ -131,7 +137,8 @@ public sealed partial class NewOfferViewModel(
             return;
         }
 
-        if (title.Length > TitleMaxLength || company.Length > CompanyMaxLength)
+        if (title.Length > TitleMaxLength || company.Length > CompanyMaxLength || url.Length > UrlMaxLength
+            || Location.Trim().Length > LocationMaxLength || Description.Trim().Length > DescriptionMaxLength)
         {
             Error = Texts.Get("newOffer.tooLong");
             return;
@@ -169,6 +176,10 @@ public sealed partial class NewOfferViewModel(
         catch (ApiUnavailableException)
         {
             Error = Texts.Get("newOffer.unavailable");
+        }
+        catch (ApiRejectedException)
+        {
+            Error = Texts.Get("newOffer.refused");
         }
         catch (SessionExpiredException)
         {
@@ -221,9 +232,10 @@ public sealed partial class NewOfferViewModel(
         {
             // A newer check replaced this one.
         }
-        catch (ApiUnavailableException)
+        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException or SessionExpiredException)
         {
-            // Duplicates are a hint; the API checks the posting again when the offer is saved.
+            // Duplicates are a hint; the API checks the posting again when the offer is saved, and saving
+            // also handles an ended session. Nothing may escape this background check.
         }
     }
 

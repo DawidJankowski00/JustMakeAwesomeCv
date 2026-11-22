@@ -145,6 +145,13 @@ internal sealed class MemoryOfferStore : IOfferStore
         Offers.Remove(id);
         return Task.CompletedTask;
     }
+
+    public Task ClearAsync(CancellationToken cancellationToken)
+    {
+        Offers.Clear();
+        Stages.Clear();
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeOfferClient : IOfferClient
@@ -163,19 +170,58 @@ internal sealed class FakeOfferClient : IOfferClient
 
     public DuplicateCheck Duplicates { get; set; } = DuplicateCheck.None;
 
+    /// <summary>Holds the answer for an offer's details until completed (a slow request).</summary>
+    public Dictionary<Guid, TaskCompletionSource> DetailGates { get; } = [];
+
+    /// <summary>Holds the offer list until completed (a slow refresh).</summary>
+    public TaskCompletionSource? ListGate { get; set; }
+
+    /// <summary>Holds the next stage change until completed.</summary>
+    public TaskCompletionSource? StageGate { get; set; }
+
+    /// <summary>Thrown by the duplicate check when set.</summary>
+    public Exception? DuplicateFailure { get; set; }
+
     public List<string> Calls { get; } = [];
 
     public Task<IReadOnlyList<Stage>> GetStagesAsync(CancellationToken cancellationToken) =>
         Run<IReadOnlyList<Stage>>("stages", () => [.. Stages]);
 
-    public Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken) =>
-        Run<IReadOnlyList<OfferSummary>>("offers", () => [.. Offers.Values.Select(o => o.Summary)]);
+    public async Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken)
+    {
+        Calls.Add("offers");
+        if (ListGate is { } gate)
+        {
+            await gate.Task;
+        }
 
-    public Task<OfferDetail> GetOfferAsync(Guid id, CancellationToken cancellationToken) =>
-        Run($"offer:{id}", () => Offers.TryGetValue(id, out var offer) ? offer : throw new OfferNotFoundException());
+        return Failure is { } failure ? throw failure : [.. Offers.Values.Select(o => o.Summary)];
+    }
 
-    public Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string? eTag, CancellationToken cancellationToken) =>
-        Run($"stage:{id}:{stage}:{eTag}", () =>
+    public async Task<OfferDetail> GetOfferAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Calls.Add($"offer:{id}");
+        if (DetailGates.TryGetValue(id, out var gate))
+        {
+            await gate.Task;
+        }
+
+        if (Failure is { } failure)
+        {
+            throw failure;
+        }
+
+        return Offers.TryGetValue(id, out var offer) ? offer : throw new OfferNotFoundException();
+    }
+
+    public async Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string eTag, CancellationToken cancellationToken)
+    {
+        if (StageGate is { } gate)
+        {
+            await gate.Task;
+        }
+
+        return await Run($"stage:{id}:{stage}:{eTag}", () =>
         {
             if (StageFailure is { } failure)
             {
@@ -187,6 +233,7 @@ internal sealed class FakeOfferClient : IOfferClient
             Offers[id] = updated;
             return updated;
         });
+    }
 
     public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken) =>
         Run($"create:{idempotencyKey}", () =>
@@ -202,7 +249,7 @@ internal sealed class FakeOfferClient : IOfferClient
         });
 
     public Task<DuplicateCheck> FindDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken) =>
-        Run($"duplicates:{url}|{company}|{title}", () => Duplicates);
+        Run($"duplicates:{url}|{company}|{title}", () => DuplicateFailure is { } failure ? throw failure : Duplicates);
 
     private Task<T> Run<T>(string call, Func<T> answer)
     {

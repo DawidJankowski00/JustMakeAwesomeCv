@@ -38,7 +38,8 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
 
         modelBuilder.Entity<LocalOffer>(offer =>
         {
-            // Enums as their names, like the API's JSON: readable, and safe when values are added.
+            // Enums as their names, like the API's JSON (readable). A value added to the API needs a new app
+            // version: an unknown name fails here as it fails when the API's JSON is read.
             offer.ToTable("Offers");
             offer.HasKey(o => o.Id);
             offer.Property(o => o.Title).HasMaxLength(300);

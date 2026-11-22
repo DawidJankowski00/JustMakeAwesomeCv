@@ -17,7 +17,7 @@ public enum ConnectionState
 }
 
 /// <summary>The start page: the signed-in account, the connection to the API, sign-out.</summary>
-public sealed partial class StartViewModel(IUserClient users, IAuthService auth, INavigator navigator, INetworkStatus network) : ObservableObject
+public sealed partial class StartViewModel(IUserClient users, IAuthService auth, INavigator navigator, INetworkStatus network, LocalAccountData accountData) : ObservableObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SignedInAs), nameof(AiQuota))]
@@ -62,7 +62,7 @@ public sealed partial class StartViewModel(IUserClient users, IAuthService auth,
             User = await users.GetCurrentUserAsync(cancellationToken);
             Connection = ConnectionState.Online;
         }
-        catch (ApiUnavailableException)
+        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException)
         {
             Connection = ConnectionState.Unavailable;
             OnPropertyChanged(nameof(SignedInAs));
@@ -81,6 +81,8 @@ public sealed partial class StartViewModel(IUserClient users, IAuthService auth,
     [RelayCommand]
     private async Task SignOutAsync(CancellationToken cancellationToken)
     {
+        // Signing out on purpose leaves nothing of the account on this computer.
+        await accountData.ForgetAsync(cancellationToken);
         await auth.SignOutAsync(cancellationToken);
         User = null;
         await navigator.ShowSignInAsync();

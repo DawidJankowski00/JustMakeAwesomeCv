@@ -7,10 +7,12 @@ public partial class AppShell : Shell
 {
     private readonly IAuthService _auth;
     private readonly INavigator _navigator;
+    private readonly LocalAccountData _accountData;
     private bool _started;
 
-    public AppShell(IAuthService auth, INavigator navigator)
+    public AppShell(IAuthService auth, INavigator navigator, LocalAccountData accountData)
     {
+        _accountData = accountData;
         InitializeComponent();
         Routing.RegisterRoute(Platform.ShellNavigator.NewOfferRoute, typeof(Views.NewOfferPage));
         _auth = auth;
@@ -27,8 +29,9 @@ public partial class AppShell : Shell
         }
 
         _started = true;
-        if (await _auth.RestoreAsync(CancellationToken.None))
+        if (await _auth.RestoreAsync(CancellationToken.None) && _auth.Current is { } account)
         {
+            await _accountData.UseAsync(account, CancellationToken.None);
             await _navigator.ShowMainAsync();
         }
     }

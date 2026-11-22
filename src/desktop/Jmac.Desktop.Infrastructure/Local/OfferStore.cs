@@ -199,4 +199,11 @@ internal sealed class OfferStore(IDbContextFactory<LocalDbContext> contexts, Tim
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         await db.Offers.Where(o => o.Id == id).ExecuteDeleteAsync(cancellationToken);
     }
+
+    public async Task ClearAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        await db.Offers.ExecuteDeleteAsync(cancellationToken);
+        await db.Stages.ExecuteDeleteAsync(cancellationToken);
+    }
 }

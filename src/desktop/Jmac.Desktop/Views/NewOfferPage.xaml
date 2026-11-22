@@ -16,7 +16,7 @@
             <Label Text="{l:Text newOffer.title}" Style="{StaticResource Heading}" />
 
             <Label Text="{l:Text newOffer.urlLabel}" />
-            <Entry x:Name="UrlEntry" Text="{Binding Url}" Keyboard="Url" IsSpellCheckEnabled="False"
+            <Entry x:Name="UrlEntry" Text="{Binding Url}" Keyboard="Url" IsSpellCheckEnabled="False" MaxLength="2048"
                    SemanticProperties.Description="{l:Text newOffer.urlLabel}" />
 
             <!-- Already saved: shown while typing, before saving. -->
@@ -53,7 +53,7 @@
 
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto">
                 <Label Text="{l:Text newOffer.location}" />
-                <Entry Grid.Row="1" Text="{Binding Location}" SemanticProperties.Description="{l:Text newOffer.location}" />
+                <Entry Grid.Row="1" Text="{Binding Location}" MaxLength="200" SemanticProperties.Description="{l:Text newOffer.location}" />
                 <Label Grid.Column="1" Text="{l:Text newOffer.workMode}" />
                 <Picker Grid.Row="1" Grid.Column="1" ItemsSource="{Binding WorkModes}" SelectedItem="{Binding WorkMode}"
                         SemanticProperties.Description="{l:Text newOffer.workMode}" />
@@ -63,7 +63,7 @@
             </Grid>
 
             <Label Text="{l:Text newOffer.description}" />
-            <Editor Text="{Binding Description}" HeightRequest="220" AutoSize="Disabled"
+            <Editor Text="{Binding Description}" HeightRequest="220" AutoSize="Disabled" MaxLength="60000"
                     SemanticProperties.Description="{l:Text newOffer.description}" />
 
             <Label Text="{Binding Error}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />

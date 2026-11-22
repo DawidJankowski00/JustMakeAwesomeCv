@@ -84,12 +84,12 @@ public sealed class OffersTests(ApiFactory factory) : IAsyncLifetime
     {
         var created = await Client.CreateAsync(Offer("Developer"), Guid.CreateVersion7(), Ct);
 
-        var changed = await Client.ChangeStageAsync(created.Summary.Id, StageId.HrContact, created.ETag, Ct);
+        var changed = await Client.ChangeStageAsync(created.Summary.Id, StageId.HrContact, created.ETag!, Ct);
         Assert.Equal(StageId.HrContact, changed.Summary.Stage);
         Assert.NotEqual(created.ETag, changed.ETag);
 
         // A second device still holding the first version.
-        await Assert.ThrowsAsync<OfferChangedException>(() => Client.ChangeStageAsync(created.Summary.Id, StageId.Rejected, created.ETag, Ct));
+        await Assert.ThrowsAsync<OfferChangedException>(() => Client.ChangeStageAsync(created.Summary.Id, StageId.Rejected, created.ETag!, Ct));
         Assert.Equal(StageId.HrContact, (await Client.GetOfferAsync(created.Summary.Id, Ct)).Summary.Stage);
     }
 
@@ -141,7 +141,7 @@ public sealed class OffersTests(ApiFactory factory) : IAsyncLifetime
         using var web = factory.CreateClient();
         web.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", await _desktop.GetRequiredService<IAuthService>().GetAccessTokenAsync(Ct));
         (await web.DeleteAsync(new Uri($"/api/v1/offers/{deleted.Summary.Id}", UriKind.Relative), Ct)).EnsureSuccessStatusCode();
-        await Client.ChangeStageAsync(kept.Summary.Id, StageId.FinalStage, kept.ETag, Ct);
+        await Client.ChangeStageAsync(kept.Summary.Id, StageId.FinalStage, kept.ETag!, Ct);
 
         await refresher.RefreshAsync(Ct);
 
@@ -149,6 +149,27 @@ public sealed class OffersTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(StageId.FinalStage, offer.Stage);
         Assert.Equal("We need C# and Docker.", (await Store.GetOfferAsync(kept.Summary.Id, Ct))?.DescriptionText);
         Assert.Equal(9, (await Store.GetStagesAsync(Ct)).Count);
+    }
+
+    [Fact]
+    public async Task Clears_the_local_copy()
+    {
+        await _desktop.GetRequiredService<OfferRefresher>().RefreshAsync(Ct);
+        await Store.SaveAsync(await Client.CreateAsync(Offer("Developer"), Guid.CreateVersion7(), Ct), Ct);
+
+        await Store.ClearAsync(Ct);
+
+        Assert.Empty(await Store.GetOffersAsync(Ct));
+        Assert.Empty(await Store.GetStagesAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Reports_an_offer_the_api_refuses_with_its_code()
+    {
+        var refused = await Assert.ThrowsAsync<Jmac.Desktop.Core.Users.ApiRejectedException>(() =>
+            Client.CreateAsync(Offer(new string('x', 301)), Guid.CreateVersion7(), Ct));
+
+        Assert.False(string.IsNullOrEmpty(refused.Code));
     }
 
     [Fact]

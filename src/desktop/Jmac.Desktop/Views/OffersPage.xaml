@@ -66,13 +66,17 @@
 
         <!-- Column headers: sort by a column, again to reverse. -->
         <Grid Grid.Row="2" ColumnDefinitions="3*,2*,2*,*" ColumnSpacing="8">
-            <Button Text="{l:Text offers.column.title}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Title}"
+            <Button Text="{Binding TitleColumn.Text}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Title}"
+                    SemanticProperties.Description="{Binding TitleColumn.Description}"
                     Style="{StaticResource Header}" SemanticProperties.Hint="{l:Text offers.sortHint}" />
-            <Button Grid.Column="1" Text="{l:Text offers.column.company}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Company}"
+            <Button Grid.Column="1" Text="{Binding CompanyColumn.Text}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Company}"
+                    SemanticProperties.Description="{Binding CompanyColumn.Description}"
                     Style="{StaticResource Header}" SemanticProperties.Hint="{l:Text offers.sortHint}" />
-            <Button Grid.Column="2" Text="{l:Text offers.column.stage}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Stage}"
+            <Button Grid.Column="2" Text="{Binding StageColumn.Text}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Stage}"
+                    SemanticProperties.Description="{Binding StageColumn.Description}"
                     Style="{StaticResource Header}" SemanticProperties.Hint="{l:Text offers.sortHint}" />
-            <Button Grid.Column="3" Text="{l:Text offers.column.applied}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Applied}"
+            <Button Grid.Column="3" Text="{Binding AppliedColumn.Text}" Command="{Binding SortCommand}" CommandParameter="{x:Static vm:OfferSort.Applied}"
+                    SemanticProperties.Description="{Binding AppliedColumn.Description}"
                     Style="{StaticResource Header}" SemanticProperties.Hint="{l:Text offers.sortHint}" />
         </Grid>
 
@@ -135,12 +139,13 @@
                     </Grid>
 
                     <Label Text="{l:Text offers.stage}" />
-                    <HorizontalStackLayout Spacing="8">
-                        <Picker ItemsSource="{Binding Stages}" SelectedItem="{Binding DetailStage}" WidthRequest="240"
+                    <!-- The picker takes the card's width, also in the narrowest window. -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Picker ItemsSource="{Binding Stages}" SelectedItem="{Binding DetailStage}"
                                 IsEnabled="{Binding IsDetailBusy, Converter={StaticResource Not}}"
                                 SemanticProperties.Description="{l:Text offers.stage}" />
-                        <ActivityIndicator IsRunning="{Binding IsDetailBusy}" IsVisible="{Binding IsDetailBusy}" HeightRequest="18" WidthRequest="18" />
-                    </HorizontalStackLayout>
+                        <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsDetailBusy}" IsVisible="{Binding IsDetailBusy}" HeightRequest="18" WidthRequest="18" />
+                    </Grid>
                     <Label Text="{Binding DetailMessage}"
                            IsVisible="{Binding DetailMessage, Converter={StaticResource HasValue}}"
                            Style="{StaticResource Muted}" />
