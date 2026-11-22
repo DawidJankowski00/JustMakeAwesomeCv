@@ -603,6 +603,96 @@
   <data name="files.mainCvOffline" xml:space="preserve">
     <value>Offline: the main CV can be added when the server can be reached.</value>
   </data>
+  <data name="offers.board" xml:space="preserve">
+    <value>Board</value>
+  </data>
+  <data name="offers.followUpOnly" xml:space="preserve">
+    <value>To follow up</value>
+  </data>
+  <data name="followUps.count" xml:space="preserve">
+    <value>Offers waiting for your follow-up: {0}.</value>
+  </data>
+  <data name="followUps.row" xml:space="preserve">
+    <value>follow up</value>
+  </data>
+  <data name="followUps.show" xml:space="preserve">
+    <value>Show offers to follow up</value>
+  </data>
+  <data name="followUps.snooze" xml:space="preserve">
+    <value>Remind me in a week</value>
+  </data>
+  <data name="followUps.hint" xml:space="preserve">
+    <value>No change for a while: a short message to the recruiter may help.</value>
+  </data>
+  <data name="match.title" xml:space="preserve">
+    <value>Match</value>
+  </data>
+  <data name="match.check" xml:space="preserve">
+    <value>Check match</value>
+  </data>
+  <data name="match.hint" xml:space="preserve">
+    <value>Uses the server AI (counts against the daily limit).</value>
+  </data>
+  <data name="match.score" xml:space="preserve">
+    <value>Match: {0}%</value>
+  </data>
+  <data name="match.noScore" xml:space="preserve">
+    <value>The AI gave no score.</value>
+  </data>
+  <data name="match.matched" xml:space="preserve">
+    <value>You have: {0}</value>
+  </data>
+  <data name="match.missing" xml:space="preserve">
+    <value>Missing: {0}</value>
+  </data>
+  <data name="match.tailor" xml:space="preserve">
+    <value>Tailor CV in the web app</value>
+  </data>
+  <data name="match.offline" xml:space="preserve">
+    <value>Offline: the match needs the server.</value>
+  </data>
+  <data name="match.unavailable" xml:space="preserve">
+    <value>The AI is busy or the daily limit is reached. Try later.</value>
+  </data>
+  <data name="match.refused" xml:space="preserve">
+    <value>The match cannot be checked: add your profile and a main CV first.</value>
+  </data>
+  <data name="board.left" xml:space="preserve">
+    <value>Move to the previous stage</value>
+  </data>
+  <data name="board.right" xml:space="preserve">
+    <value>Move to the next stage</value>
+  </data>
+  <data name="board.empty" xml:space="preserve">
+    <value>No offers</value>
+  </data>
+  <data name="palette.title" xml:space="preserve">
+    <value>Go to…</value>
+  </data>
+  <data name="palette.hint" xml:space="preserve">
+    <value>Type an offer, a page or an action</value>
+  </data>
+  <data name="palette.moveTo" xml:space="preserve">
+    <value>Move to: {0}</value>
+  </data>
+  <data name="palette.board" xml:space="preserve">
+    <value>Show the board</value>
+  </data>
+  <data name="palette.list" xml:space="preserve">
+    <value>Show the list</value>
+  </data>
+  <data name="palette.close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="menu.palette" xml:space="preserve">
+    <value>Go to…</value>
+  </data>
+  <data name="settings.web" xml:space="preserve">
+    <value>Web app address</value>
+  </data>
+  <data name="error.webAddress" xml:space="preserve">
+    <value>Enter the full http or https address of the web app.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Offers</value>
   </data>

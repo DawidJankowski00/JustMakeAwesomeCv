@@ -603,6 +603,96 @@
   <data name="files.mainCvOffline" xml:space="preserve">
     <value>Offline: główne CV można dodać, gdy serwer jest dostępny.</value>
   </data>
+  <data name="offers.board" xml:space="preserve">
+    <value>Tablica</value>
+  </data>
+  <data name="offers.followUpOnly" xml:space="preserve">
+    <value>Do przypomnienia</value>
+  </data>
+  <data name="followUps.count" xml:space="preserve">
+    <value>Oferty czekające na Twoje przypomnienie się: {0}.</value>
+  </data>
+  <data name="followUps.row" xml:space="preserve">
+    <value>przypomnij się</value>
+  </data>
+  <data name="followUps.show" xml:space="preserve">
+    <value>Pokaż oferty do przypomnienia się</value>
+  </data>
+  <data name="followUps.snooze" xml:space="preserve">
+    <value>Przypomnij za tydzień</value>
+  </data>
+  <data name="followUps.hint" xml:space="preserve">
+    <value>Brak zmian od dłuższego czasu: krótka wiadomość do rekrutera może pomóc.</value>
+  </data>
+  <data name="match.title" xml:space="preserve">
+    <value>Dopasowanie</value>
+  </data>
+  <data name="match.check" xml:space="preserve">
+    <value>Sprawdź dopasowanie</value>
+  </data>
+  <data name="match.hint" xml:space="preserve">
+    <value>Używa AI na serwerze (liczy się do dziennego limitu).</value>
+  </data>
+  <data name="match.score" xml:space="preserve">
+    <value>Dopasowanie: {0}%</value>
+  </data>
+  <data name="match.noScore" xml:space="preserve">
+    <value>AI nie podało wyniku.</value>
+  </data>
+  <data name="match.matched" xml:space="preserve">
+    <value>Masz: {0}</value>
+  </data>
+  <data name="match.missing" xml:space="preserve">
+    <value>Brakuje: {0}</value>
+  </data>
+  <data name="match.tailor" xml:space="preserve">
+    <value>Dopasuj CV w aplikacji webowej</value>
+  </data>
+  <data name="match.offline" xml:space="preserve">
+    <value>Offline: dopasowanie wymaga połączenia z serwerem.</value>
+  </data>
+  <data name="match.unavailable" xml:space="preserve">
+    <value>AI jest zajęte albo wyczerpano dzienny limit. Spróbuj później.</value>
+  </data>
+  <data name="match.refused" xml:space="preserve">
+    <value>Nie można sprawdzić dopasowania: najpierw uzupełnij profil i główne CV.</value>
+  </data>
+  <data name="board.left" xml:space="preserve">
+    <value>Przenieś do poprzedniego etapu</value>
+  </data>
+  <data name="board.right" xml:space="preserve">
+    <value>Przenieś do następnego etapu</value>
+  </data>
+  <data name="board.empty" xml:space="preserve">
+    <value>Brak ofert</value>
+  </data>
+  <data name="palette.title" xml:space="preserve">
+    <value>Przejdź do…</value>
+  </data>
+  <data name="palette.hint" xml:space="preserve">
+    <value>Wpisz ofertę, stronę lub akcję</value>
+  </data>
+  <data name="palette.moveTo" xml:space="preserve">
+    <value>Przenieś do: {0}</value>
+  </data>
+  <data name="palette.board" xml:space="preserve">
+    <value>Pokaż tablicę</value>
+  </data>
+  <data name="palette.list" xml:space="preserve">
+    <value>Pokaż listę</value>
+  </data>
+  <data name="palette.close" xml:space="preserve">
+    <value>Zamknij</value>
+  </data>
+  <data name="menu.palette" xml:space="preserve">
+    <value>Przejdź do…</value>
+  </data>
+  <data name="settings.web" xml:space="preserve">
+    <value>Adres aplikacji webowej</value>
+  </data>
+  <data name="error.webAddress" xml:space="preserve">
+    <value>Podaj pełny adres http lub https aplikacji webowej.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Oferty</value>
   </data>

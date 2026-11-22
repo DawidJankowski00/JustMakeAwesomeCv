@@ -47,6 +47,8 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(CvPdfDto))]
 [JsonSerializable(typeof(CreateCvDto))]
 [JsonSerializable(typeof(CreatedCvDto))]
+[JsonSerializable(typeof(TailorRequestDto))]
+[JsonSerializable(typeof(TailoringMatchDto))]
 internal sealed partial class JmacApiJsonContext : JsonSerializerContext;
 
 internal static class JmacApiSettings
@@ -74,7 +76,7 @@ public static class DesktopInfrastructure
         services.AddDbContextFactory<LocalDbContext>(db =>
             db.UseSqlite($"Data Source={Path.Combine(options.DataDirectory, DatabaseFileName)}"));
         services.AddSingleton<ISettingsStore, SqliteSettingsStore>();
-        services.AddSingleton(provider => new SettingsService(provider.GetRequiredService<ISettingsStore>(), options.ApiBaseUrl, options.DefaultWorkingFolder));
+        services.AddSingleton(provider => new SettingsService(provider.GetRequiredService<ISettingsStore>(), options.ApiBaseUrl, options.DefaultWorkingFolder, options.WebBaseUrl));
 
         services.AddSingleton(new ApiEndpoint(options.ApiBaseUrl));
         services.AddSingleton<AuthService>();
@@ -125,6 +127,15 @@ public static class DesktopInfrastructure
         services.AddSingleton<ICvPdfs, CvPdfCache>();
         services.AddTransient<MainCvs>();
         services.AddTransient<IOldOffersImporter, OffersAdminImporter>();
+
+        // Reminders to follow up, the match of an offer (the server's AI) and the web app's pages.
+        services.AddRefitGeneratedClient<IAiApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddTransient<IOfferMatching, MatchClient>();
+        services.AddSingleton<FollowUps>();
+        services.AddSingleton<WebApp>();
         // One sync engine for the app: it lets one sync run at a time.
         services.AddSingleton<OfferSync>();
         services.AddSingleton<LocalAccountData>();

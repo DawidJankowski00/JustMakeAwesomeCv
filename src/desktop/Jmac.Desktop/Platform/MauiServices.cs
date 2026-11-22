@@ -27,6 +27,15 @@ internal sealed class ShellNavigator(IServiceProvider services) : INavigator
         return GoToAsync("//offers");
     }
 
+    public Task ShowAsync(AppPage page) => GoToAsync(page switch
+    {
+        AppPage.MainCvs => "//maincvs",
+        AppPage.Import => "//import",
+        AppPage.Start => "//start",
+        AppPage.Settings => "//settings",
+        _ => "//offers",
+    });
+
     private static Task GoToAsync(string route) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.GoToAsync(route));
 }
 

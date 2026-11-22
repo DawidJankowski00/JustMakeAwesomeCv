@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:l="clr-namespace:Jmac.Desktop.Platform"
+             xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             x:Class="Jmac.Desktop.Views.CommandPalettePage"
+             x:DataType="vm:CommandPaletteViewModel"
+             Title="{l:Text palette.title}"
+             Padding="24">
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12" MaximumWidthRequest="640" HorizontalOptions="Center">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <Label Text="{l:Text palette.title}" Style="{StaticResource Heading}" />
+            <Button Grid.Column="1" Text="{l:Text palette.close}" Clicked="OnClose" Style="{StaticResource Secondary}" />
+        </Grid>
+        <Entry x:Name="QueryEntry" Grid.Row="1" Text="{Binding Query}" Placeholder="{l:Text palette.hint}"
+               ReturnCommand="{Binding RunCommand}" IsSpellCheckEnabled="False"
+               SemanticProperties.Description="{l:Text palette.hint}" />
+        <CollectionView Grid.Row="2" ItemsSource="{Binding Items}" SelectionMode="Single" SelectionChanged="OnChosen">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:PaletteItem">
+                    <VerticalStackLayout Padding="8,6" SemanticProperties.Description="{Binding AccessibleName}">
+                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                        <Label Text="{Binding Detail}" Style="{StaticResource Muted}" FontSize="12" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

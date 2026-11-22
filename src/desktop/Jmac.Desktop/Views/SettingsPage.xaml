@@ -33,6 +33,12 @@
                            IsSpellCheckEnabled="False"
                            SemanticProperties.Description="{l:Text settings.api}" />
 
+                    <Label Text="{l:Text settings.web}" Margin="0,8,0,0" />
+                    <Entry Text="{Binding WebAddress}"
+                           Keyboard="Url"
+                           IsSpellCheckEnabled="False"
+                           SemanticProperties.Description="{l:Text settings.web}" />
+
                     <Label Text="{l:Text settings.workingFolder}" Margin="0,8,0,0" />
                     <Entry Text="{Binding WorkingFolder}"
                            IsSpellCheckEnabled="False"

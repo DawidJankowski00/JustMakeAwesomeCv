@@ -39,6 +39,9 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
     public partial string WorkingFolder { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial string WebAddress { get; set; } = string.Empty;
+
+    [ObservableProperty]
     public partial string? Error { get; set; }
 
     [ObservableProperty]
@@ -52,6 +55,7 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
         Language = Languages.First(choice => choice.Value == _saved.Language);
         ApiAddress = _saved.ApiBaseUrl.AbsoluteUri;
         WorkingFolder = _saved.WorkingFolder;
+        WebAddress = _saved.WebBaseUrl.AbsoluteUri;
         Error = null;
         Message = null;
     }
@@ -72,8 +76,14 @@ public sealed partial class SettingsViewModel(SettingsService settings, IThemeAp
             return;
         }
 
+        if (!SettingsService.IsApiAddress(WebAddress, out var web))
+        {
+            Error = Texts.Get("error.webAddress");
+            return;
+        }
+
         Error = null;
-        var updated = new AppSettings(Theme?.Value ?? AppTheme.System, Language?.Value ?? AppLanguage.System, api, folder);
+        var updated = new AppSettings(Theme?.Value ?? AppTheme.System, Language?.Value ?? AppLanguage.System, api, folder, web);
         await settings.SaveAsync(updated, cancellationToken);
         themes.Apply(updated.Theme);
 

@@ -6,9 +6,12 @@ public partial class OffersPage : ContentPage
 {
     private readonly OffersViewModel _model;
 
-    public OffersPage(OffersViewModel model)
+    private readonly IServiceProvider _services;
+
+    public OffersPage(OffersViewModel model, IServiceProvider services)
     {
         InitializeComponent();
+        _services = services;
         BindingContext = _model = model;
 #if WINDOWS
         OfferList.HandlerChanged += (_, _) => NameRowsForScreenReaders();
@@ -33,6 +36,29 @@ public partial class OffersPage : ContentPage
     }
 
     private void OnFind(object? sender, EventArgs e) => SearchEntry.Focus();
+
+    /// <summary>The command palette (Ctrl+K / Cmd+K).</summary>
+    private async void OnPalette(object? sender, EventArgs e) =>
+        await Navigation.PushModalAsync(_services.GetRequiredService<CommandPalettePage>());
+
+    private void OnCardDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (sender is BindableObject { BindingContext: OfferRow card })
+        {
+            e.Data.Properties["card"] = card;
+        }
+    }
+
+    /// <summary>A card dropped on a column moves the offer to that stage.</summary>
+    private void OnCardDropped(object? sender, DropEventArgs e)
+    {
+        if (sender is BindableObject { BindingContext: BoardColumn column }
+            && e.Data.Properties.TryGetValue("card", out var dragged) && dragged is OfferRow card
+            && _model.MoveCommand.CanExecute(null))
+        {
+            _model.MoveCommand.Execute(new BoardMove(card, column.Stage));
+        }
+    }
 
     /// <summary>A folder kept only on this computer, or synced again (the row shows the saved state after the change).</summary>
     private void OnLocalOnlyChanged(object? sender, CheckedChangedEventArgs e)

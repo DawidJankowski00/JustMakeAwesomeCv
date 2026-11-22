@@ -14,6 +14,9 @@ public sealed class DesktopOptions
     /// <summary>Offer the local API's development sign-in (debug builds against a local API).</summary>
     public bool DevelopmentSignIn { get; set; }
 
+    /// <summary>The web app until the user picks another address in the settings (null: the API's address).</summary>
+    public Uri? WebBaseUrl { get; set; }
+
     /// <summary>The working folder until the user picks another one in the settings.</summary>
     public string DefaultWorkingFolder { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "JustMakeAwsomeCv");
