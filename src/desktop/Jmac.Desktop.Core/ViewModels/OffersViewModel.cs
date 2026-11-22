@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Cvs;
 using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
@@ -43,7 +44,7 @@ public sealed record FileRow(string Name, string Path, string State)
 }
 
 /// <summary>A folder of the selected offer with its files.</summary>
-public sealed record FolderRow(Guid Id, string Name, string Path, bool LocalOnly, IReadOnlyList<FileRow> Files)
+public sealed record FolderRow(Guid Id, string Name, string Path, bool LocalOnly, IReadOnlyList<FileRow> Files, FolderKind Kind = FolderKind.Custom)
 {
     public bool IsEmpty => Files.Count == 0;
 
@@ -83,7 +84,8 @@ public sealed partial class OffersViewModel(
     INavigator navigator,
     IAuthService auth,
     IDesktopShell shell,
-    IOfferFiles files) : ObservableObject
+    IOfferFiles files,
+    MainCvs mainCvs) : ObservableObject
 {
     private IReadOnlyList<OfferSummary> _all = [];
     private HashSet<Guid> _waiting = [];
@@ -326,6 +328,43 @@ public sealed partial class OffersViewModel(
         }
     }
 
+    /// <summary>
+    /// Copies the PDF of the main CV in a language ("pl" or "en") into the offer's CV folder, like the old app did for
+    /// a new offer; the next sync sends it.
+    /// </summary>
+    [RelayCommand]
+    private async Task AddMainCvAsync(string? language)
+    {
+        if (language is null || Detail is not { } shown || Folders.FirstOrDefault(f => f.Kind == FolderKind.Cv) is not { } cvFolder)
+        {
+            return;
+        }
+
+        var version = _detailVersion;
+        try
+        {
+            IsDetailBusy = true;
+            var copied = await mainCvs.CopyToAsync(language, cvFolder.Path, CancellationToken.None);
+            ShowMessage(version, copied is null ? "files.noMainCv" : "files.mainCvAdded");
+            await ShowFilesAsync(shown.Offer.Id, version);
+        }
+        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException or IOException or UnauthorizedAccessException)
+        {
+            ShowMessage(version, "files.mainCvFailed");
+        }
+        catch (SessionExpiredException)
+        {
+            await EndSessionAsync(CancellationToken.None);
+        }
+        finally
+        {
+            if (IsCurrent(version))
+            {
+                IsDetailBusy = false;
+            }
+        }
+    }
+
     /// <summary>Keeps a folder only on this computer, or syncs it again.</summary>
     [RelayCommand]
     private async Task ToggleLocalOnlyAsync(FolderRow? folder)
@@ -354,7 +393,8 @@ public sealed partial class OffersViewModel(
             folder.Name,
             folder.Path,
             folder.LocalOnly,
-            [.. folder.Files.Select(file => new FileRow(file.Name, file.Path, Texts.Get($"files.state.{file.State}")))]))];
+            [.. folder.Files.Select(file => new FileRow(file.Name, file.Path, Texts.Get($"files.state.{file.State}")))],
+            folder.Kind))];
     }
 
     [RelayCommand]

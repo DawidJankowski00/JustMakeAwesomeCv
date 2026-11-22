@@ -1,0 +1,11 @@
+Nazwa: Acme Software_Python Developer
+Status: 🗣️ Rozmowa techniczna
+Link: https://justjoin.it/job-offer/acme-software-python-developer-gdansk
+CV: PL
+Dodano: 2026-10-14 09:30
+
+--- Treść oferty ---
+Python Developer w Acme Software.
+Wymagania:
+- Python 3.12, FastAPI
+- PostgreSQL

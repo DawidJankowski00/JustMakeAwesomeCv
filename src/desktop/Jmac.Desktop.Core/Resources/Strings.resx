@@ -399,6 +399,192 @@
   <data name="files.missing" xml:space="preserve">
     <value>It is no longer there; the list shows what is in the folder now.</value>
   </data>
+  <data name="nav.mainCvs" xml:space="preserve">
+    <value>Main CVs</value>
+  </data>
+  <data name="nav.import" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="cvs.title" xml:space="preserve">
+    <value>Main CVs</value>
+  </data>
+  <data name="cvs.hint" xml:space="preserve">
+    <value>CVs are edited in the web app. Here you choose the main CV for each language and open the PDF of any version.</value>
+  </data>
+  <data name="cvs.mainPl" xml:space="preserve">
+    <value>Main CV (PL)</value>
+  </data>
+  <data name="cvs.mainEn" xml:space="preserve">
+    <value>Main CV (EN)</value>
+  </data>
+  <data name="cvs.main" xml:space="preserve">
+    <value>main</value>
+  </data>
+  <data name="cvs.noMain" xml:space="preserve">
+    <value>none chosen</value>
+  </data>
+  <data name="cvs.all" xml:space="preserve">
+    <value>Your CVs</value>
+  </data>
+  <data name="cvs.versions" xml:space="preserve">
+    <value>Versions</value>
+  </data>
+  <data name="cvs.makeMain" xml:space="preserve">
+    <value>Make main</value>
+  </data>
+  <data name="cvs.openPdf" xml:space="preserve">
+    <value>Open PDF</value>
+  </data>
+  <data name="cvs.refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="cvs.empty" xml:space="preserve">
+    <value>No CVs yet: create one in the web app.</value>
+  </data>
+  <data name="cvs.offline" xml:space="preserve">
+    <value>Offline: CVs are shown when the server can be reached.</value>
+  </data>
+  <data name="cvs.unavailable" xml:space="preserve">
+    <value>The server cannot be reached. Try again later.</value>
+  </data>
+  <data name="cvs.refused" xml:space="preserve">
+    <value>The server refused the request.</value>
+  </data>
+  <data name="cvs.printing" xml:space="preserve">
+    <value>Printing the PDF on the server…</value>
+  </data>
+  <data name="cvs.version" xml:space="preserve">
+    <value>Version {0} · {1} {2}</value>
+  </data>
+  <data name="cvs.details" xml:space="preserve">
+    <value>version {0} · {1}</value>
+  </data>
+  <data name="cvs.language.pl" xml:space="preserve">
+    <value>Polish</value>
+  </data>
+  <data name="cvs.language.en" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="files.addMainCvPl" xml:space="preserve">
+    <value>Add main CV (PL)</value>
+  </data>
+  <data name="files.addMainCvEn" xml:space="preserve">
+    <value>Add main CV (EN)</value>
+  </data>
+  <data name="files.mainCvAdded" xml:space="preserve">
+    <value>The main CV was added to the CV folder; the next sync sends it.</value>
+  </data>
+  <data name="files.noMainCv" xml:space="preserve">
+    <value>There is no main CV in this language: choose one in "Main CVs".</value>
+  </data>
+  <data name="files.mainCvFailed" xml:space="preserve">
+    <value>The main CV could not be added. Try again later.</value>
+  </data>
+  <data name="import.title" xml:space="preserve">
+    <value>Import from Offers_administrator</value>
+  </data>
+  <data name="import.hint" xml:space="preserve">
+    <value>Reads the old offer folders (each with info.txt) and the old main CVs. Nothing in them is changed; importing again adds only what is missing.</value>
+  </data>
+  <data name="import.offersFolder" xml:space="preserve">
+    <value>Offer folders (e.g. C:\dev\cv\CVs)</value>
+  </data>
+  <data name="import.mainCvsFolder" xml:space="preserve">
+    <value>Main CVs folder "masters" (optional)</value>
+  </data>
+  <data name="import.scan" xml:space="preserve">
+    <value>Show what will be imported</value>
+  </data>
+  <data name="import.run" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="import.noFolder" xml:space="preserve">
+    <value>Enter the full path of an existing folder.</value>
+  </data>
+  <data name="import.noMainCvsFolder" xml:space="preserve">
+    <value>The main CVs folder does not exist.</value>
+  </data>
+  <data name="import.preview" xml:space="preserve">
+    <value>Offers to import: {0}. Main CV files: {1}.</value>
+  </data>
+  <data name="import.unreadable" xml:space="preserve">
+    <value>Folders that could not be read: {0}.</value>
+  </data>
+  <data name="import.files" xml:space="preserve">
+    <value>files: {0}</value>
+  </data>
+  <data name="import.skipped" xml:space="preserve">
+    <value>skipped: {0}</value>
+  </data>
+  <data name="import.offline" xml:space="preserve">
+    <value>Offline: the import needs the server.</value>
+  </data>
+  <data name="import.unavailable" xml:space="preserve">
+    <value>The server cannot be reached: the import stopped. Run it again later; it continues where it stopped.</value>
+  </data>
+  <data name="import.progress" xml:space="preserve">
+    <value>Importing {0} of {1}…</value>
+  </data>
+  <data name="import.done" xml:space="preserve">
+    <value>Imported: {0}. Imported before: {1}. Not imported: {2}. Main CV files copied: {3}.</value>
+  </data>
+  <data name="import.result.imported" xml:space="preserve">
+    <value>Imported (files: {0}, CVs: {1}).</value>
+  </data>
+  <data name="import.result.already" xml:space="preserve">
+    <value>Imported before (added files: {0}, CVs: {1}).</value>
+  </data>
+  <data name="import.result.duplicate" xml:space="preserve">
+    <value>Not imported: this posting is already saved.</value>
+  </data>
+  <data name="import.result.refused" xml:space="preserve">
+    <value>Not imported: the server refused the offer.</value>
+  </data>
+  <data name="import.result.problems" xml:space="preserve">
+    <value>Not imported: {0}.</value>
+  </data>
+  <data name="import.problem.noFolders" xml:space="preserve">
+    <value>the offer has no folders</value>
+  </data>
+  <data name="import.warning.noInfo" xml:space="preserve">
+    <value>No info.txt: the folder name is used.</value>
+  </data>
+  <data name="import.warning.noTitle" xml:space="preserve">
+    <value>No company or position: the folder name is used.</value>
+  </data>
+  <data name="import.warning.unknownStatus" xml:space="preserve">
+    <value>Unknown status: imported as applied.</value>
+  </data>
+  <data name="import.warning.longText" xml:space="preserve">
+    <value>The text was shortened to 60,000 characters.</value>
+  </data>
+  <data name="import.stage.Saved" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="import.stage.Applied" xml:space="preserve">
+    <value>Applied</value>
+  </data>
+  <data name="import.stage.HrContact" xml:space="preserve">
+    <value>HR contact</value>
+  </data>
+  <data name="import.stage.RecruitmentTask" xml:space="preserve">
+    <value>Recruitment task</value>
+  </data>
+  <data name="import.stage.TechnicalInterview" xml:space="preserve">
+    <value>Technical interview</value>
+  </data>
+  <data name="import.stage.FinalStage" xml:space="preserve">
+    <value>Final stage</value>
+  </data>
+  <data name="import.stage.JobOffer" xml:space="preserve">
+    <value>Job offer</value>
+  </data>
+  <data name="import.stage.Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="import.stage.Withdrawn" xml:space="preserve">
+    <value>Withdrawn</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Offers</value>
   </data>

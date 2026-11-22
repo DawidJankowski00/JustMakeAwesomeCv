@@ -101,6 +101,11 @@ public sealed class StorageClientTests : IDisposable
 
         public Task DeleteAsync(Guid id, string idempotencyKey, CancellationToken cancellationToken) => Task.CompletedTask;
 
+        public Task<OfferFoldersDto> GetOfferFoldersAsync(Guid offerId, CancellationToken cancellationToken) =>
+            Task.FromResult(new OfferFoldersDto([]));
+
+        public Task<List<FileDto>> ListFilesAsync(Guid offerId, CancellationToken cancellationToken) => Task.FromResult(new List<FileDto>());
+
         public Task<FolderDto> CreateFolderAsync(Guid offerId, CreateFolderDto request, string idempotencyKey, CancellationToken cancellationToken) =>
             Task.FromResult(new FolderDto(Guid.CreateVersion7(), null, request.Name, FolderKind.Custom, 10));
     }

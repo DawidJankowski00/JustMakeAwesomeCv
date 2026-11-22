@@ -44,7 +44,7 @@ public sealed record OfferDetailsDto(
 }
 
 /// <summary>The API request to save a new offer; the source tells the history it came from the desktop app.</summary>
-public sealed record CreateOfferDto(string? Url, string Title, string Company, string? Location, WorkMode WorkMode, string? DescriptionText, StageId Stage, string Source = "Desktop", Guid? Id = null);
+public sealed record CreateOfferDto(string? Url, string Title, string Company, string? Location, WorkMode WorkMode, string? DescriptionText, StageId Stage, string Source = "Desktop", Guid? Id = null, DateTimeOffset? AppliedAt = null);
 
 public sealed record ChangeStageDto(StageId Stage, string? Note = null, string Source = "Desktop");
 
@@ -119,7 +119,7 @@ internal sealed class OfferClient(IOffersApi api) : IOfferClient
     public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(offer);
-        var request = new CreateOfferDto(offer.Url, offer.Title, offer.Company, offer.Location, offer.WorkMode, offer.DescriptionText, offer.Stage, Id: offer.Id);
+        var request = new CreateOfferDto(offer.Url, offer.Title, offer.Company, offer.Location, offer.WorkMode, offer.DescriptionText, offer.Stage, Id: offer.Id, AppliedAt: offer.AppliedAt);
         return Call(async () => Detail(
             await api.CreateAsync(request, idempotencyKey.ToString("D", CultureInfo.InvariantCulture), cancellationToken),
             cancellationToken), cancellationToken);

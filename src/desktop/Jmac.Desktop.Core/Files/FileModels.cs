@@ -83,7 +83,7 @@ public enum FileState
 
 public sealed record FileEntry(string Name, string Path, FileState State);
 
-public sealed record FolderEntry(Guid Id, string Name, string Path, bool LocalOnly, IReadOnlyList<FileEntry> Files);
+public sealed record FolderEntry(Guid Id, string Name, string Path, bool LocalOnly, IReadOnlyList<FileEntry> Files, FolderKind Kind = FolderKind.Custom);
 
 /// <summary>An offer's folder on disk with its folders and files; <see cref="Path"/> is null until the offer has folders.</summary>
 public sealed record OfferFilesView(string? Path, IReadOnlyList<FolderEntry> Folders)

@@ -144,7 +144,7 @@ public sealed class OfferFilesPanelTests : IDisposable
     public void Dispose() => _culture.Dispose();
 
     private OffersViewModel Create() =>
-        new(_store, TestSync.Create(_store, _queue, _client, _network), _queue, _client, _network, new FakeNavigator(), _auth, _shell, _files);
+        new(_store, TestSync.Create(_store, _queue, _client, _network), _queue, _client, _network, new FakeNavigator(), _auth, _shell, _files, TestSync.MainCvs());
 
     [Fact]
     public async Task Shows_the_folders_and_files_of_the_selected_offer_and_opens_them()
@@ -290,7 +290,7 @@ public sealed class OfferSyncFileTests : IDisposable
         var files = new RecordingFileSync { Problems = [new FileProblem(FileProblemKind.Conflict, Guid.NewGuid(), "CV.pdf")] };
         using var sync = new OfferSync(_store, _queue, client, client, _settings, _network, TimeProvider.System, files);
         var model = new OffersViewModel(_store, sync, _queue, client, _network, new FakeNavigator(),
-            new FakeAuth { Current = new Account("ada@example.com", null, SignInMethod.Development) }, new FakeShell(), new FakeOfferFiles());
+            new FakeAuth { Current = new Account("ada@example.com", null, SignInMethod.Development) }, new FakeShell(), new FakeOfferFiles(), TestSync.MainCvs());
 
         await model.RefreshCommand.ExecuteAsync(null);
 

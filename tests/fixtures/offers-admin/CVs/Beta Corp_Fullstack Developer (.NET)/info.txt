@@ -1,0 +1,11 @@
+Firma: Beta Corp (platforma IoT dla flot)
+Stanowisko: Fullstack Developer (.NET)
+Lokalizacja: Gdańsk
+Tryb: hybrydowy
+Umowa: umowa o pracę
+Widełki: nie podano
+Link do oferty: https://theprotocol.it/szczegoly/praca/fullstack-developer-net-gdansk,oferta,00000000-0000-0000-0000-000000000001
+
+Wymagania:
+- min. 3 lata z C# i .NET
+- Vue 3 + TypeScript

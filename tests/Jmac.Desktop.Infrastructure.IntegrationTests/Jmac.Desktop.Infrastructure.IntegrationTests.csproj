@@ -12,6 +12,11 @@
     <ProjectReference Include="..\..\src\backend\Jmac.Api\Jmac.Api.csproj" />
   </ItemGroup>
 
+  <!-- An anonymized copy of the old app's folders (offer folders and main CVs). -->
+  <ItemGroup>
+    <None Include="..\fixtures\offers-admin\**\*" LinkBase="fixtures\offers-admin" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The API test host (SQL Server and Azurite in containers, test tokens) shared with the API tests. -->
   <ItemGroup>
     <Compile Include="..\Jmac.Api.IntegrationTests\Infrastructure\*.cs" LinkBase="ApiHost" />
