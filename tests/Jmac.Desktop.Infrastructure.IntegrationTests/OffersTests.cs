@@ -128,33 +128,9 @@ public sealed class OffersTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Refreshes_the_local_copy_and_keeps_details_already_read()
-    {
-        var kept = await Client.CreateAsync(Offer("Kept"), Guid.CreateVersion7(), Ct);
-        var deleted = await Client.CreateAsync(Offer("Deleted"), Guid.CreateVersion7(), Ct);
-        await Store.SaveAsync(kept, Ct);
-        var refresher = _desktop.GetRequiredService<OfferRefresher>();
-        await refresher.RefreshAsync(Ct);
-        Assert.Equal(2, (await Store.GetOffersAsync(Ct)).Count);
-
-        // Deleted and changed on another device.
-        using var web = factory.CreateClient();
-        web.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", await _desktop.GetRequiredService<IAuthService>().GetAccessTokenAsync(Ct));
-        (await web.DeleteAsync(new Uri($"/api/v1/offers/{deleted.Summary.Id}", UriKind.Relative), Ct)).EnsureSuccessStatusCode();
-        await Client.ChangeStageAsync(kept.Summary.Id, StageId.FinalStage, kept.ETag!, Ct);
-
-        await refresher.RefreshAsync(Ct);
-
-        var offer = Assert.Single(await Store.GetOffersAsync(Ct));
-        Assert.Equal(StageId.FinalStage, offer.Stage);
-        Assert.Equal("We need C# and Docker.", (await Store.GetOfferAsync(kept.Summary.Id, Ct))?.DescriptionText);
-        Assert.Equal(9, (await Store.GetStagesAsync(Ct)).Count);
-    }
-
-    [Fact]
     public async Task Clears_the_local_copy()
     {
-        await _desktop.GetRequiredService<OfferRefresher>().RefreshAsync(Ct);
+        await Store.SaveStagesAsync(await Client.GetStagesAsync(Ct), Ct);
         await Store.SaveAsync(await Client.CreateAsync(Offer("Developer"), Guid.CreateVersion7(), Ct), Ct);
 
         await Store.ClearAsync(Ct);
@@ -186,7 +162,8 @@ public sealed class OffersTests(ApiFactory factory) : IAsyncLifetime
         await Store.SaveAsync(detail, Ct);
         var read = await Store.GetOfferAsync(summary.Id, Ct);
 
-        Assert.Equal(detail with { ETag = null }, read);
+        // The version too: a change made offline is sent based on it.
+        Assert.Equal(detail, read);
         await Store.RemoveAsync(summary.Id, Ct);
         Assert.Null(await Store.GetOfferAsync(summary.Id, Ct));
     }

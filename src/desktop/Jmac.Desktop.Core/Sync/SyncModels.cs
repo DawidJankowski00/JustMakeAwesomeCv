@@ -1,0 +1,85 @@
+using Jmac.Desktop.Core.Offers;
+
+namespace Jmac.Desktop.Core.Sync;
+
+public enum PendingKind
+{
+    CreateOffer,
+    ChangeStage,
+}
+
+/// <summary>
+/// A change made on this computer and not yet sent. Changes are sent in the order they were made (the ID is
+/// a UUIDv7). <see cref="IdempotencyKey"/> stays the same for every attempt, so a request whose answer was
+/// lost cannot be applied twice.
+/// </summary>
+public sealed record PendingChange(
+    Guid Id,
+    PendingKind Kind,
+    Guid OfferId,
+    NewOffer? Offer,
+    StageId? Stage,
+    Guid IdempotencyKey,
+    DateTimeOffset CreatedAt);
+
+/// <summary>The changes made on this computer that wait to be sent (the local database).</summary>
+public interface IPendingChanges
+{
+    Task AddAsync(PendingChange change, CancellationToken cancellationToken);
+
+    /// <summary>All waiting changes, failed ones included, in the order they were made.</summary>
+    Task<IReadOnlyList<PendingChange>> GetAsync(CancellationToken cancellationToken);
+
+    Task CompleteAsync(Guid id, CancellationToken cancellationToken);
+
+
+    /// <summary>Drops every waiting change of an offer (it was deleted elsewhere, or was a duplicate).</summary>
+    Task DiscardForOfferAsync(Guid offerId, CancellationToken cancellationToken);
+
+    Task ClearAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>An offer changed on the server since the last sync; <see cref="Offer"/> is null for a deleted one.</summary>
+public sealed record RemoteOffer(Guid Id, OfferDetail? Offer)
+{
+    public bool Deleted => Offer is null;
+}
+
+/// <summary>A page of the API's change feed. <see cref="Token"/> is where the next sync continues.</summary>
+public sealed record ChangesPage(IReadOnlyList<RemoteOffer> Offers, string Token, bool HasMore);
+
+/// <summary>The API's change feed (<c>GET /sync/changes</c>), offers only for now.</summary>
+/// <remarks>May throw the same exceptions as <see cref="IOfferClient"/>.</remarks>
+public interface ISyncFeed
+{
+    Task<ChangesPage> GetChangesAsync(string? since, CancellationToken cancellationToken);
+}
+
+public enum SyncOutcome
+{
+    /// <summary>Everything waiting was sent (or refused) and the local copy is up to date.</summary>
+    Synced,
+
+    /// <summary>No network: nothing was sent.</summary>
+    Offline,
+
+    /// <summary>The server could not be reached during the sync; what was sent so far stays sent.</summary>
+    Unavailable,
+}
+
+public enum SyncProblemKind
+{
+    /// <summary>An offer added on this computer was already saved (the same posting).</summary>
+    Duplicate,
+
+    /// <summary>The offer was deleted on another device; its change was dropped.</summary>
+    Deleted,
+
+    /// <summary>The API refused the change; it stays in the queue, marked as failed.</summary>
+    Refused,
+}
+
+/// <summary>Something the user should know about a change made on this computer.</summary>
+public sealed record SyncProblem(SyncProblemKind Kind, Guid OfferId, string Title, Guid? ExistingOfferId = null);
+
+public sealed record SyncResult(SyncOutcome Outcome, int Waiting, IReadOnlyList<SyncProblem> Problems);

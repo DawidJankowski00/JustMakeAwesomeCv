@@ -1,5 +1,6 @@
 using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Core.ViewModels;
 using Microsoft.Extensions.Time.Testing;
@@ -14,11 +15,13 @@ public sealed class NewOfferViewModelTests : IDisposable
     private readonly FakeNavigator _navigator = new();
     private readonly FakeAuth _auth = new() { Current = new Account("ada@example.com", null, SignInMethod.Development) };
     private readonly FakeTimeProvider _time = new();
+    private readonly FakeNetwork _network = new();
+    private readonly MemoryPendingChanges _queue = new();
     private readonly NewOfferViewModel _model;
 
     public NewOfferViewModelTests()
     {
-        _model = new NewOfferViewModel(_client, _store, _navigator, _auth, _time);
+        _model = new NewOfferViewModel(_client, _store, TestSync.Create(_store, _queue, _client, _network, time: _time), _network, _navigator, _auth, _time);
         _model.Reset();
     }
 
@@ -83,17 +86,60 @@ public sealed class NewOfferViewModelTests : IDisposable
     {
         _model.Title = "Developer";
         _model.Company = "Acme";
-        _client.CreateFailure = new ApiUnavailableException("down");
+        _client.CreateFailure = new ApiRejectedException("validation_failed", "400");
 
         await _model.SaveCommand.ExecuteAsync(null);
         await _model.SaveCommand.ExecuteAsync(null);
         _model.Location = "Gdańsk";
         await _model.SaveCommand.ExecuteAsync(null);
 
-        Assert.Equal("The offer could not be saved: the server cannot be reached. Try again.", _model.Error);
         Assert.Equal(3, CreateCalls.Length);
         Assert.Equal(CreateCalls[0], CreateCalls[1]);
         Assert.NotEqual(CreateCalls[1], CreateCalls[2]);
+    }
+
+    [Fact]
+    public async Task Saves_on_this_computer_with_the_same_key_and_id_when_the_answer_is_lost()
+    {
+        _model.Title = "Developer";
+        _model.Company = "Acme";
+        _client.CreateFailure = new ApiUnavailableException("down");
+
+        await _model.SaveCommand.ExecuteAsync(null);
+
+        // The server may have saved it: the queued copy is the same attempt, so sending it cannot add a second one.
+        var queued = Assert.Single(_queue.Changes);
+        Assert.Equal(PendingKind.CreateOffer, queued.Kind);
+        Assert.Equal($"create:{queued.IdempotencyKey}:{queued.OfferId}", Assert.Single(CreateCalls));
+        Assert.Equal(queued.OfferId, queued.Offer?.Id);
+        Assert.Null(_model.Error);
+        Assert.Equal(queued.OfferId, Assert.Single(_store.Offers.Keys));
+        Assert.Equal([$"offers:{queued.OfferId}"], _navigator.Visits);
+    }
+
+    [Fact]
+    public async Task Saves_offline_on_this_computer_and_refuses_a_posting_saved_here_already()
+    {
+        _network.IsOnline = false;
+        _model.Url = "https://justjoin.it/job-offer/acme-net?utm_source=x";
+        _model.Title = ".NET Developer";
+        _model.Company = "Acme";
+
+        await _model.SaveCommand.ExecuteAsync(null);
+
+        var queued = Assert.Single(_queue.Changes);
+        Assert.Equal(OfferSource.JustJoinIt, _store.Offers[queued.OfferId].Summary.Source);
+        Assert.Null(_store.Offers[queued.OfferId].ETag);
+        Assert.Empty(_client.Calls);
+
+        _model.Url = "https://JUSTJOIN.IT/job-offer/acme-net/";
+        _model.Title = "Another title";
+        _model.Company = "Acme";
+        await _model.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal("This offer is already saved.", _model.Error);
+        Assert.Equal(queued.OfferId, _model.Exact?.Id);
+        Assert.Single(_queue.Changes);
     }
 
     [Fact]

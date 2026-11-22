@@ -29,6 +29,10 @@
                         <Button Text="{l:Text start.refresh}" Command="{Binding LoadCommand}" Style="{StaticResource Secondary}" />
                         <Button Text="{l:Text start.signOut}" Command="{Binding SignOutCommand}" Style="{StaticResource Secondary}" />
                     </HorizontalStackLayout>
+                    <Label Text="{Binding SignOutWarning}"
+                           IsVisible="{Binding SignOutWarning, Converter={StaticResource HasValue}}"
+                           Style="{StaticResource Error}"
+                           SemanticProperties.Description="{Binding SignOutWarning}" />
                 </VerticalStackLayout>
             </Border>
 

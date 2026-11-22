@@ -14,7 +14,7 @@ public sealed class SignInViewModelTests : IDisposable
     private readonly MemoryOfferStore _offers = new();
     private readonly MemorySettingsStore _settings = new();
 
-    private SignInViewModel Create() => new(_auth, _navigator, new LocalAccountData(_offers, _settings));
+    private SignInViewModel Create() => new(_auth, _navigator, new LocalAccountData(_offers, new MemoryPendingChanges(), _settings));
 
     [Fact]
     public async Task Signs_in_for_development_and_opens_the_app()
@@ -80,7 +80,7 @@ public sealed class SignInViewModelTests : IDisposable
     [Fact]
     public void Shows_only_the_sign_in_methods_of_the_build()
     {
-        var data = new LocalAccountData(_offers, _settings);
+        var data = new LocalAccountData(_offers, new MemoryPendingChanges(), _settings);
         var development = new SignInViewModel(new FakeAuth { Methods = new SignInMethods(Microsoft: false, Development: true) }, _navigator, data);
         var none = new SignInViewModel(new FakeAuth { Methods = new SignInMethods(Microsoft: false, Development: false) }, _navigator, data);
 

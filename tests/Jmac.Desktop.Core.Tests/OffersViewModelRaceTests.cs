@@ -12,13 +12,14 @@ public sealed class OffersViewModelRaceTests : IDisposable
     private readonly MemoryOfferStore _store = new();
     private readonly FakeOfferClient _client = new();
     private readonly FakeNetwork _network = new();
+    private readonly MemoryPendingChanges _queue = new();
     private readonly FakeNavigator _navigator = new();
     private readonly FakeAuth _auth = new() { Current = new Account("ada@example.com", "Ada", SignInMethod.Development) };
 
     public void Dispose() => _culture.Dispose();
 
     private OffersViewModel Create() =>
-        new(_store, new OfferRefresher(_client, _store), _client, _network, _navigator, _auth, new FakeShell());
+        new(_store, TestSync.Create(_store, _queue, _client, _network), _queue, _client, _network, _navigator, _auth, new FakeShell());
 
     private OfferDetail ServerOffer(string title, string company = "Acme", DateTimeOffset? applied = null)
     {
@@ -201,6 +202,9 @@ public sealed class OffersViewModelRaceTests : IDisposable
         await model.DetailTask;
         Assert.Equal("The server refused this stage change.", model.DetailMessage);
         Assert.Equal(StageId.Applied, model.DetailStage?.Value);
+        Assert.Equal("Applied", model.Offers.Single().StageLabel);
+        Assert.StartsWith("The server refused a change of \"A\"", model.Status, StringComparison.Ordinal);
+        Assert.Empty(_queue.Changes);
 
         _client.Failure = new ApiRejectedException(null, "400");
         await model.RefreshCommand.ExecuteAsync(null);
@@ -226,7 +230,7 @@ public sealed class LocalAccountDataTests
     [Fact]
     public async Task Keeps_the_local_copy_for_the_same_account()
     {
-        var data = new LocalAccountData(_offers, _settings);
+        var data = new LocalAccountData(_offers, new MemoryPendingChanges(), _settings);
         await data.UseAsync(new Account("ada@example.com", null, SignInMethod.Development), Ct);
         Seed();
 
@@ -238,7 +242,7 @@ public sealed class LocalAccountDataTests
     [Fact]
     public async Task Clears_the_local_copy_for_another_account()
     {
-        var data = new LocalAccountData(_offers, _settings);
+        var data = new LocalAccountData(_offers, new MemoryPendingChanges(), _settings);
         await data.UseAsync(new Account("ada@example.com", null, SignInMethod.Development), Ct);
         Seed();
 
@@ -252,7 +256,7 @@ public sealed class LocalAccountDataTests
     public async Task Clears_a_copy_of_unknown_origin_and_forgets_everything_on_sign_out()
     {
         Seed();
-        var data = new LocalAccountData(_offers, _settings);
+        var data = new LocalAccountData(_offers, new MemoryPendingChanges(), _settings);
 
         await data.UseAsync(new Account("ada@example.com", null, SignInMethod.Microsoft), Ct);
         Assert.Empty(_offers.Offers);
@@ -266,7 +270,7 @@ public sealed class LocalAccountDataTests
     [Fact]
     public async Task A_sign_in_with_another_account_clears_the_copy_before_the_app_opens()
     {
-        var data = new LocalAccountData(_offers, _settings);
+        var data = new LocalAccountData(_offers, new MemoryPendingChanges(), _settings);
         await data.UseAsync(new Account("ada@example.com", null, SignInMethod.Development), Ct);
         Seed();
         var navigator = new FakeNavigator();
@@ -281,7 +285,7 @@ public sealed class LocalAccountDataTests
     [Fact]
     public async Task Signing_out_on_purpose_leaves_nothing_on_this_computer()
     {
-        var data = new LocalAccountData(_offers, _settings);
+        var data = new LocalAccountData(_offers, new MemoryPendingChanges(), _settings);
         await data.UseAsync(new Account("ada@example.com", null, SignInMethod.Development), Ct);
         Seed();
         var auth = new FakeAuth { Current = new Account("ada@example.com", null, SignInMethod.Development) };

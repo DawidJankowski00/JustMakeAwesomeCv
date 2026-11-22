@@ -70,14 +70,15 @@ internal sealed class UserClient(IJmacApi api) : IUserClient
 internal static class ApiFailures
 {
     /// <summary>
-    /// Unauthorized → session expired; a server error (5xx), no network (Refit wraps transport errors in
-    /// ApiRequestException), timeouts or an open circuit → unavailable; any other refusal (4xx) → rejected,
-    /// with the API's problem code. Every answer of the API becomes one of the app's cases.
+    /// Unauthorized → session expired; a server error (5xx), a timeout or rate limit (408, 429: try again
+    /// later), no network (Refit wraps transport errors in ApiRequestException) or an open circuit →
+    /// unavailable; any other refusal (4xx) → rejected, with the API's problem code. Every answer of the API
+    /// becomes one of the app's cases, and nothing that may succeed later counts as refused.
     /// </summary>
     public static Exception? Classify(Exception failure, CancellationToken cancellationToken) => failure switch
     {
         ApiException { StatusCode: HttpStatusCode.Unauthorized } api => new SessionExpiredException("The API refused the access token.", api),
-        ApiException { StatusCode: >= HttpStatusCode.InternalServerError } api =>
+        ApiException { StatusCode: >= HttpStatusCode.InternalServerError or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests } api =>
             new ApiUnavailableException($"The API answered {(int)api.StatusCode}.", api),
         ApiException api => new ApiRejectedException(ProblemCode(api.Content), $"The API refused the request ({(int)api.StatusCode}).", api),
         ApiRequestException or HttpRequestException or TimeoutRejectedException or BrokenCircuitException =>

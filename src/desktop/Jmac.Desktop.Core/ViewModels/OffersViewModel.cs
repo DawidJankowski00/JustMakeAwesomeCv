@@ -6,6 +6,7 @@ using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Resources;
+using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
 
 namespace Jmac.Desktop.Core.ViewModels;
@@ -19,8 +20,8 @@ public enum OfferSort
     Updated,
 }
 
-/// <summary>One row of the offer list.</summary>
-public sealed record OfferRow(OfferSummary Offer, string StageLabel, string StageColor, string Applied, string? Salary)
+/// <summary>One row of the offer list; <see cref="Waiting"/> when a change of it was not sent yet.</summary>
+public sealed record OfferRow(OfferSummary Offer, string StageLabel, string StageColor, string Applied, string? Salary, bool Waiting = false)
 {
     public string Title => Offer.Title;
 
@@ -29,7 +30,9 @@ public sealed record OfferRow(OfferSummary Offer, string StageLabel, string Stag
     public string? Location => Offer.Location;
 
     /// <summary>What a screen reader says for the row.</summary>
-    public string AccessibleName => string.Join(", ", new[] { Title, Company, Location, StageLabel, Applied }.Where(part => !string.IsNullOrEmpty(part)));
+    public string AccessibleName => string.Join(
+        ", ",
+        new[] { Title, Company, Location, StageLabel, Applied, Waiting ? Texts.Get("offers.waitingRow") : null }.Where(part => !string.IsNullOrEmpty(part)));
 }
 
 /// <summary>A column header: its text (with the sort direction) and what a screen reader says.</summary>
@@ -49,13 +52,15 @@ public sealed record OfferDetailView(
 }
 
 /// <summary>
-/// The offer list: the local copy (works offline), refreshed from the API when online; search, filters and
-/// sorting run in memory (instant for thousands of offers, and case-insensitive with Polish letters). The
-/// details panel reads the latest version from the API and changes the stage there.
+/// The offer list: the local copy (works offline), kept in sync with the API (changes made here are sent,
+/// the server's changes pulled); search, filters and sorting run in memory (instant for thousands of
+/// offers, and case-insensitive with Polish letters). Stage changes are made here at once and sent by the
+/// sync; the details panel reads the latest version from the API unless a change of the offer waits.
 /// </summary>
 public sealed partial class OffersViewModel(
     IOfferStore store,
-    OfferRefresher refresher,
+    OfferSync sync,
+    IPendingChanges queue,
     IOfferClient client,
     INetworkStatus network,
     INavigator navigator,
@@ -63,6 +68,7 @@ public sealed partial class OffersViewModel(
     IDesktopShell shell) : ObservableObject
 {
     private IReadOnlyList<OfferSummary> _all = [];
+    private HashSet<Guid> _waiting = [];
     private Dictionary<StageId, Stage> _stages = [];
     private bool _settingStage;
     private bool _keepDetail;
@@ -164,31 +170,22 @@ public sealed partial class OffersViewModel(
         await RefreshAsync(cancellationToken);
     }
 
+    /// <summary>Sends the changes made here and pulls the server's; offline it says what waits.</summary>
     [RelayCommand]
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        // One refresh at a time (the page loads on appearing, F5 and the button refresh too).
+        // One refresh at a time (the page loads on appearing, F5, the button and the timer refresh too).
         if (IsRefreshing)
         {
-            return;
-        }
-
-        if (!network.IsOnline)
-        {
-            Status = Texts.Get("offers.offline");
             return;
         }
 
         IsRefreshing = true;
         try
         {
-            await refresher.RefreshAsync(cancellationToken);
-            Status = null;
+            var result = await sync.SyncAsync(cancellationToken);
             await ShowLocalAsync(cancellationToken);
-        }
-        catch (ApiUnavailableException)
-        {
-            Status = Texts.Get("offers.unavailable");
+            Status = Describe(result);
         }
         catch (ApiRejectedException)
         {
@@ -202,6 +199,28 @@ public sealed partial class OffersViewModel(
         {
             IsRefreshing = false;
         }
+    }
+
+    /// <summary>What the user should know after a sync: problems first, then what still waits.</summary>
+    private static string? Describe(SyncResult result)
+    {
+        var parts = result.Problems.Select(problem => problem.Kind switch
+        {
+            SyncProblemKind.Duplicate => Texts.Format("sync.duplicate", problem.Title),
+            SyncProblemKind.Deleted => Texts.Format("sync.deleted", problem.Title),
+            _ => Texts.Format("sync.refused", problem.Title),
+        }).ToList();
+
+        if (result.Outcome == SyncOutcome.Offline)
+        {
+            parts.Add(result.Waiting > 0 ? Texts.Format("sync.offlineWaiting", result.Waiting) : Texts.Get("offers.offline"));
+        }
+        else if (result.Outcome == SyncOutcome.Unavailable)
+        {
+            parts.Add(result.Waiting > 0 ? Texts.Format("sync.unavailableWaiting", result.Waiting) : Texts.Get("offers.unavailable"));
+        }
+
+        return parts.Count == 0 ? null : string.Join(" ", parts);
     }
 
     /// <summary>Sorts by the column; the same column again reverses the order.</summary>
@@ -302,6 +321,7 @@ public sealed partial class OffersViewModel(
             StageFilters = [new(null, Texts.Get("offers.allStages")), .. ordered.Select(s => new Choice<StageId?>(s.Id, s.Label(culture)))];
         }
 
+        _waiting = (await queue.GetAsync(cancellationToken)).Select(c => c.OfferId).ToHashSet();
         _all = await store.GetOffersAsync(cancellationToken);
         ApplyFilter();
     }
@@ -388,7 +408,8 @@ public sealed partial class OffersViewModel(
             stage?.Label(CultureInfo.CurrentUICulture) ?? offer.Stage.ToString(),
             stage?.Color ?? "#64748B",
             OfferFormat.Date(offer.AppliedAt ?? offer.CreatedAt),
-            OfferFormat.Salary(offer));
+            OfferFormat.Salary(offer),
+            _waiting.Contains(offer.Id));
     }
 
     private bool IsCurrent(int version) => version == _detailVersion;
@@ -401,7 +422,7 @@ public sealed partial class OffersViewModel(
             ShowDetail(local);
         }
 
-        if (!network.IsOnline || !IsCurrent(version))
+        if (!network.IsOnline || !IsCurrent(version) || _waiting.Contains(id))
         {
             return;
         }
@@ -437,49 +458,44 @@ public sealed partial class OffersViewModel(
         }
     }
 
+    /// <summary>
+    /// Changes the stage here at once (also offline) and queues it; when online it is sent right away. A
+    /// conflict with a change made elsewhere is resolved by the sync: the later change wins.
+    /// </summary>
     private async Task ChangeStageAsync(OfferDetailView detail, StageId stage, int version)
     {
-        if (!network.IsOnline || detail.Detail.ETag is not { } eTag)
-        {
-            ShowMessage(version, "offers.stageNeedsServer");
-            ShowDetail(detail.Detail);
-            return;
-        }
-
+        var id = detail.Offer.Id;
         IsDetailBusy = true;
         DetailMessage = null;
         try
         {
-            var updated = await client.ChangeStageAsync(detail.Offer.Id, stage, eTag, CancellationToken.None);
-            await store.SaveAsync(updated, CancellationToken.None);
+            var local = await sync.ChangeStageLocallyAsync(id, stage, CancellationToken.None);
             if (IsCurrent(version))
             {
-                ShowDetail(updated);
-                DetailMessage = Texts.Get("offers.stageChanged");
+                ShowDetail(local);
             }
 
-            _all = await store.GetOffersAsync(CancellationToken.None);
-            ApplyFilter();
-        }
-        catch (OfferChangedException)
-        {
+            await ShowLocalAsync(CancellationToken.None);
+            var result = await sync.SyncAsync(CancellationToken.None);
+            await ShowLocalAsync(CancellationToken.None);
+            Status = Describe(result);
+            if (await store.GetOfferAsync(id, CancellationToken.None) is not { } current)
+            {
+                return;
+            }
+
             if (IsCurrent(version))
             {
-                await LoadDetailAsync(detail.Offer.Id, version);
-                ShowMessage(version, "offers.changedElsewhere", keep: true);
+                // A refused change was dropped and the offer shows the server's stage again.
+                var refused = result.Problems.Any(p => p.OfferId == id && p.Kind == SyncProblemKind.Refused);
+                var message = _waiting.Contains(id) ? "offers.stageWaiting" : "offers.stageChanged";
+                ShowDetail(current);
+                ShowMessage(version, refused ? "offers.stageRefused" : message);
             }
         }
         catch (OfferNotFoundException)
         {
-            await OfferDeletedAsync(detail.Offer.Id);
-        }
-        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException)
-        {
-            if (IsCurrent(version))
-            {
-                DetailMessage = Texts.Get(failure is ApiUnavailableException ? "offers.stageNeedsServer" : "offers.stageRefused");
-                ShowDetail(detail.Detail);
-            }
+            await OfferDeletedAsync(id);
         }
         catch (SessionExpiredException)
         {

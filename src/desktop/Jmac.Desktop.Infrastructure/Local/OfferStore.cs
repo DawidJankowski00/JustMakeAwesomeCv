@@ -73,6 +73,9 @@ public sealed class LocalOffer
     /// <summary>When the details were last read from the API; null when only the list fields are known.</summary>
     public DateTimeOffset? DetailsReadAt { get; set; }
 
+    /// <summary>The server's version of the offer (its ETag); null for one created here and not sent yet.</summary>
+    public string? ETag { get; set; }
+
     public OfferSummary ToSummary() => new(
         Id, Title, Company, Location, WorkMode, Source, SourceUrl, Stage, AppliedAt,
         SalaryMin, SalaryMax, SalaryCurrency, SalaryPeriod, Rating, CvLanguage, CreatedAt, UpdatedAt);
@@ -128,17 +131,15 @@ internal sealed class OfferStore(IDbContextFactory<LocalDbContext> contexts, Tim
         var offer = await db.Offers.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
         return offer is null
             ? null
-            : new OfferDetail(offer.ToSummary(), offer.ContractTypes, offer.Seniority, offer.DescriptionText, offer.ApplyUrl, offer.ExpiresAt, offer.Notes, ETag: null);
+            : new OfferDetail(offer.ToSummary(), offer.ContractTypes, offer.Seniority, offer.DescriptionText, offer.ApplyUrl, offer.ExpiresAt, offer.Notes, offer.ETag);
     }
 
-    public async Task ReplaceAllAsync(IReadOnlyList<Stage> stages, IReadOnlyList<OfferSummary> offers, CancellationToken cancellationToken)
+    public async Task SaveStagesAsync(IReadOnlyList<Stage> stages, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stages);
-        ArgumentNullException.ThrowIfNull(offers);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
-        db.Stages.RemoveRange(await db.Stages.ToListAsync(cancellationToken));
+        await db.Stages.ExecuteDeleteAsync(cancellationToken);
         db.Stages.AddRange(stages.Select(s => new LocalStage
         {
             Id = s.Id,
@@ -149,22 +150,6 @@ internal sealed class OfferStore(IDbContextFactory<LocalDbContext> contexts, Tim
             IsActivePipeline = s.IsActivePipeline,
             IsTerminal = s.IsTerminal,
         }));
-
-        var existing = await db.Offers.ToDictionaryAsync(o => o.Id, cancellationToken);
-        var current = offers.Select(o => o.Id).ToHashSet();
-        db.Offers.RemoveRange(existing.Values.Where(o => !current.Contains(o.Id)));
-        foreach (var offer in offers)
-        {
-            if (existing.TryGetValue(offer.Id, out var local))
-            {
-                local.SetSummary(offer);
-            }
-            else
-            {
-                db.Offers.Add(LocalOffer.From(offer));
-            }
-        }
-
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
@@ -190,6 +175,7 @@ internal sealed class OfferStore(IDbContextFactory<LocalDbContext> contexts, Tim
         local.ApplyUrl = offer.ApplyUrl;
         local.ExpiresAt = offer.ExpiresAt;
         local.Notes = offer.Notes;
+        local.ETag = offer.ETag;
         local.DetailsReadAt = time.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
     }

@@ -24,6 +24,8 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
 
     public DbSet<LocalOffer> Offers => Set<LocalOffer>();
 
+    public DbSet<LocalPendingChange> PendingChanges => Set<LocalPendingChange>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<LocalStage>(stage =>
@@ -48,6 +50,18 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
             offer.Property(o => o.Source).HasConversion<string>().HasMaxLength(20);
             offer.Property(o => o.Stage).HasConversion<string>().HasMaxLength(40);
             offer.Property(o => o.SalaryPeriod).HasConversion<string>().HasMaxLength(10);
+            offer.Property(o => o.ETag).HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<LocalPendingChange>(change =>
+        {
+            change.ToTable("PendingChanges");
+            change.HasKey(c => c.Sequence);
+            change.Property(c => c.Sequence).ValueGeneratedOnAdd();
+            change.HasIndex(c => c.Id).IsUnique();
+            change.HasIndex(c => c.OfferId);
+            change.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
+            change.Property(c => c.Stage).HasConversion<string>().HasMaxLength(40);
         });
 
         modelBuilder.Entity<LocalSetting>(setting =>

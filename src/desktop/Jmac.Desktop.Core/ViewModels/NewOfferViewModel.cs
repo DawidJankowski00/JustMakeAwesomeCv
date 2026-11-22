@@ -5,7 +5,9 @@ using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Resources;
+using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
+using Jmac.SharedKernel.Urls;
 
 namespace Jmac.Desktop.Core.ViewModels;
 
@@ -14,12 +16,16 @@ public sealed record DuplicateRow(Guid Id, string Text);
 
 /// <summary>
 /// The new offer form. While the user types the link, company or title, the API is asked for offers that
-/// are already saved (the same posting, or a similar title at the same company), after a short pause.
-/// Saving uses one idempotency key per attempt, so a retry after a network error cannot add it twice.
+/// are already saved (the same posting, or a similar title at the same company), after a short pause;
+/// offline the local copy is searched instead, with the API's link normalization. Online, saving uses one
+/// idempotency key per attempt, so a retry after a network error cannot add it twice; offline (or when the
+/// server cannot be reached) the offer is saved on this computer and sent by the next sync.
 /// </summary>
 public sealed partial class NewOfferViewModel(
     IOfferClient client,
     IOfferStore store,
+    OfferSync sync,
+    INetworkStatus network,
     INavigator navigator,
     IAuthService auth,
     TimeProvider time) : ObservableObject, IDisposable
@@ -35,7 +41,13 @@ public sealed partial class NewOfferViewModel(
     public static readonly TimeSpan DuplicateCheckDelay = TimeSpan.FromMilliseconds(400);
 
     private CancellationTokenSource? _duplicateCheck;
-    private Guid? _idempotencyKey;
+
+    /// <summary>
+    /// One attempt to save the form: its idempotency key and the offer's ID. Both stay the same when the offer is
+    /// queued after the server could not be reached, because the server may have saved it and only the answer
+    /// was lost; the queued copy then cannot be saved twice.
+    /// </summary>
+    private (Guid Key, Guid OfferId)? _attempt;
 
     public IReadOnlyList<Choice<WorkMode>> WorkModes { get; } =
         [.. Enum.GetValues<WorkMode>().Select(m => new Choice<WorkMode>(m, OfferFormat.WorkMode(m)))];
@@ -100,7 +112,7 @@ public sealed partial class NewOfferViewModel(
         Exact = null;
         Similar.Clear();
         HasSimilar = false;
-        _idempotencyKey = null;
+        _attempt = null;
     }
 
     /// <summary>Stops a pending duplicate check; the form can be used again afterwards.</summary>
@@ -152,18 +164,25 @@ public sealed partial class NewOfferViewModel(
 
         Error = null;
         IsSaving = true;
-        _idempotencyKey ??= Guid.CreateVersion7();
+        var attempt = _attempt ??= (Guid.CreateVersion7(), Guid.CreateVersion7());
+        var offer = new NewOffer(
+            url.Length > 0 ? url : null,
+            title,
+            company,
+            NullIfEmpty(Location),
+            WorkMode?.Value ?? Offers.WorkMode.Unknown,
+            NullIfEmpty(Description),
+            Stage?.Value ?? StageId.Applied,
+            attempt.OfferId);
         try
         {
-            var offer = new NewOffer(
-                url.Length > 0 ? url : null,
-                title,
-                company,
-                NullIfEmpty(Location),
-                WorkMode?.Value ?? Offers.WorkMode.Unknown,
-                NullIfEmpty(Description),
-                Stage?.Value ?? StageId.Applied);
-            var saved = await client.CreateAsync(offer, _idempotencyKey.Value, cancellationToken);
+            if (!network.IsOnline)
+            {
+                await SaveHereAsync(offer, attempt.Key, cancellationToken);
+                return;
+            }
+
+            var saved = await client.CreateAsync(offer, attempt.Key, cancellationToken);
             await store.SaveAsync(saved, cancellationToken);
             Reset();
             await navigator.ShowOffersAsync(saved.Summary.Id);
@@ -175,7 +194,8 @@ public sealed partial class NewOfferViewModel(
         }
         catch (ApiUnavailableException)
         {
-            Error = Texts.Get("newOffer.unavailable");
+            // The server cannot be reached: the offer waits on this computer for the next sync.
+            await SaveHereAsync(offer, attempt.Key, cancellationToken);
         }
         catch (ApiRejectedException)
         {
@@ -193,6 +213,44 @@ public sealed partial class NewOfferViewModel(
     }
 
     private bool CanSave() => !IsSaving;
+
+    /// <summary>Saves the offer on this computer, unless the local copy already has the same posting.</summary>
+    private async Task SaveHereAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken)
+    {
+        var local = await LocalDuplicatesAsync(offer.Url, offer.Company, offer.Title, cancellationToken);
+        if (local.Exact is { } exact)
+        {
+            Error = Texts.Get("newOffer.duplicate");
+            Exact = new DuplicateRow(exact.Id, Texts.Get("newOffer.openSaved"));
+            return;
+        }
+
+        var saved = await sync.CreateLocallyAsync(offer, idempotencyKey, cancellationToken);
+        Reset();
+        await navigator.ShowOffersAsync(saved.Summary.Id);
+    }
+
+    /// <summary>
+    /// Duplicates in the local copy: the same posting (the API's link normalization), or the same company with
+    /// the same title (the server also finds similar titles).
+    /// </summary>
+    private async Task<DuplicateCheck> LocalDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken)
+    {
+        var offers = await store.GetOffersAsync(cancellationToken);
+        var normalized = OfferUrl.TryParse(url, out var parsed) ? parsed!.Normalized : null;
+        var exact = normalized is null
+            ? null
+            : offers.FirstOrDefault(o => OfferUrl.TryParse(o.SourceUrl, out var other) && other!.Normalized == normalized);
+        var similar = string.IsNullOrWhiteSpace(company) || string.IsNullOrWhiteSpace(title)
+            ? []
+            : offers
+                .Where(o => o.Id != exact?.Id
+                    && string.Equals(o.Company.Trim(), company.Trim(), StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(o.Title.Trim(), title.Trim(), StringComparison.OrdinalIgnoreCase))
+                .Select(o => new SimilarOffer(o, 1))
+                .ToList();
+        return new DuplicateCheck(exact, similar);
+    }
 
     [RelayCommand]
     private Task CancelAsync()
@@ -224,7 +282,19 @@ public sealed partial class NewOfferViewModel(
         try
         {
             await Task.Delay(DuplicateCheckDelay, time, cancellationToken);
-            var found = await client.FindDuplicatesAsync(hasUrl ? url : null, NullIfEmpty(company), NullIfEmpty(title), cancellationToken);
+            DuplicateCheck found;
+            try
+            {
+                var link = hasUrl ? url : null;
+                found = network.IsOnline
+                    ? await client.FindDuplicatesAsync(link, NullIfEmpty(company), NullIfEmpty(title), cancellationToken)
+                    : await LocalDuplicatesAsync(url, company, title, cancellationToken);
+            }
+            catch (ApiUnavailableException)
+            {
+                found = await LocalDuplicatesAsync(url, company, title, cancellationToken);
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             ShowDuplicates(found);
         }
@@ -232,7 +302,7 @@ public sealed partial class NewOfferViewModel(
         {
             // A newer check replaced this one.
         }
-        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException or SessionExpiredException)
+        catch (Exception failure) when (failure is ApiRejectedException or SessionExpiredException)
         {
             // Duplicates are a hint; the API checks the posting again when the offer is saved, and saving
             // also handles an ended session. Nothing may escape this background check.
@@ -242,7 +312,7 @@ public sealed partial class NewOfferViewModel(
     private void FieldChanged(bool checkDuplicates)
     {
         // A changed form is a new attempt with its own key; the server's duplicate check still applies.
-        _idempotencyKey = null;
+        _attempt = null;
         if (!checkDuplicates)
         {
             return;

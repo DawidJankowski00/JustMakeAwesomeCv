@@ -8,6 +8,11 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
 
+  <!-- The API's offer URL normalization, for finding duplicates offline. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\backend\Jmac.SharedKernel\Jmac.SharedKernel.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Jmac.Desktop.Core.Tests" />
   </ItemGroup>

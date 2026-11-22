@@ -11,6 +11,7 @@ public sealed class OffersViewModelTests : IDisposable
     private readonly MemoryOfferStore _store = new();
     private readonly FakeOfferClient _client = new();
     private readonly FakeNetwork _network = new();
+    private readonly MemoryPendingChanges _queue = new();
     private readonly FakeNavigator _navigator = new();
     private readonly FakeAuth _auth = new() { Current = new Account("ada@example.com", "Ada", SignInMethod.Development) };
     private readonly FakeShell _shell = new();
@@ -18,7 +19,7 @@ public sealed class OffersViewModelTests : IDisposable
     public void Dispose() => _culture.Dispose();
 
     private OffersViewModel Create() =>
-        new(_store, new OfferRefresher(_client, _store), _client, _network, _navigator, _auth, _shell);
+        new(_store, TestSync.Create(_store, _queue, _client, _network), _queue, _client, _network, _navigator, _auth, _shell);
 
     private OfferDetail ServerOffer(string title, string company, StageId stage = StageId.Applied, DateTimeOffset? applied = null, string? location = null)
     {
@@ -175,7 +176,7 @@ public sealed class OffersViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Reloads_an_offer_changed_on_another_device_before_changing_its_stage()
+    public async Task The_later_stage_change_wins_over_one_made_on_another_device()
     {
         var offer = ServerOffer(".NET Developer", "Acme");
         var model = Create();
@@ -187,15 +188,18 @@ public sealed class OffersViewModelTests : IDisposable
         model.DetailStage = model.Stages.Single(s => s.Value == StageId.Rejected);
         await model.DetailTask;
 
-        Assert.StartsWith("The offer was changed on another device", model.DetailMessage, StringComparison.Ordinal);
-        Assert.Equal(StageId.Applied, model.DetailStage?.Value);
-        Assert.Equal(2, _client.Calls.Count(c => c == $"offer:{offer.Summary.Id}"));
+        // Refused on the old version, read again and sent on the latest one.
+        Assert.Equal(2, _client.Calls.Count(c => c.StartsWith($"stage:{offer.Summary.Id}:Rejected:", StringComparison.Ordinal)));
+        Assert.Equal("Stage changed.", model.DetailMessage);
+        Assert.Equal(StageId.Rejected, model.DetailStage?.Value);
+        Assert.Equal(StageId.Rejected, _client.Offers[offer.Summary.Id].Summary.Stage);
+        Assert.Empty(_queue.Changes);
     }
 
     [Fact]
-    public async Task Changes_the_stage_only_with_a_connection_to_the_server()
+    public async Task Changes_the_stage_offline_and_sends_it_when_the_server_is_back()
     {
-        ServerOffer(".NET Developer", "Acme");
+        var offer = ServerOffer(".NET Developer", "Acme");
         var model = Create();
         await model.LoadCommand.ExecuteAsync(null);
         model.Selected = model.Offers.Single();
@@ -205,9 +209,19 @@ public sealed class OffersViewModelTests : IDisposable
         model.DetailStage = model.Stages.Single(s => s.Value == StageId.Rejected);
         await model.DetailTask;
 
-        Assert.StartsWith("The stage can be changed only with a connection", model.DetailMessage, StringComparison.Ordinal);
-        Assert.Equal(StageId.Applied, model.DetailStage?.Value);
+        Assert.StartsWith("Saved on this computer", model.DetailMessage, StringComparison.Ordinal);
+        Assert.Equal(StageId.Rejected, model.DetailStage?.Value);
+        Assert.True(model.Offers.Single().Waiting);
+        Assert.Equal("Offline: changes waiting to be sent: 1.", model.Status);
         Assert.DoesNotContain(_client.Calls, c => c.StartsWith("stage:", StringComparison.Ordinal));
+
+        _network.IsOnline = true;
+        await model.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Contains($"stage:{offer.Summary.Id}:Rejected:\"v1\"", _client.Calls);
+        Assert.False(model.Offers.Single().Waiting);
+        Assert.Equal("Rejected", model.Offers.Single().StageLabel);
+        Assert.Null(model.Status);
     }
 
     [Fact]

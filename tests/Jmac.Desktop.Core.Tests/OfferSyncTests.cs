@@ -1,0 +1,237 @@
+using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Sync;
+using Jmac.Desktop.Core.Users;
+
+namespace Jmac.Desktop.Core.Tests;
+
+/// <summary>The sync engine against the in-memory server.</summary>
+public sealed class OfferSyncTests : IDisposable
+{
+    private readonly FakeServer _server = new();
+    private readonly Device _device;
+
+    public OfferSyncTests() => _device = new Device(_server);
+
+    public void Dispose() => _device.Dispose();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static NewOffer Offer(string title, string? url = null) =>
+        new(url, title, "Acme", null, WorkMode.Remote, null, StageId.Applied);
+
+    private Task<OfferDetail> CreateHereAsync(string title, string? url = null) =>
+        _device.Sync.CreateLocallyAsync(Offer(title, url), Guid.CreateVersion7(), Ct);
+
+    [Fact]
+    public async Task Offline_changes_wait_on_this_computer_and_are_sent_in_order()
+    {
+        _device.Network.IsOnline = false;
+        var created = await CreateHereAsync("Developer");
+        await _device.Sync.ChangeStageLocallyAsync(created.Summary.Id, StageId.TechnicalInterview, Ct);
+
+        var offline = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Equal(new SyncResult(SyncOutcome.Offline, 2, []), offline with { Problems = [] });
+        Assert.Equal(StageId.TechnicalInterview, _device.Store.Offers[created.Summary.Id].Summary.Stage);
+        Assert.Empty(_device.Link.Calls);
+
+        _device.Network.IsOnline = true;
+        var synced = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Equal(SyncOutcome.Synced, synced.Outcome);
+        Assert.Equal(0, synced.Waiting);
+        Assert.Equal(StageId.TechnicalInterview, _server.Get(created.Summary.Id).Summary.Stage);
+        Assert.Equal(_server.Get(created.Summary.Id).ETag, _device.Store.Offers[created.Summary.Id].ETag);
+        Assert.Empty(_device.Queue.Changes);
+    }
+
+    [Fact]
+    public async Task A_lost_answer_never_saves_an_offer_twice()
+    {
+        var created = await CreateHereAsync("Developer");
+        _device.Link.Faults = call => call.StartsWith("create:", StringComparison.Ordinal) ? Fault.LostAnswer : Fault.None;
+
+        var lost = await _device.Sync.SyncAsync(Ct);
+        _device.Link.Faults = _ => Fault.None;
+        var retried = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Equal(SyncOutcome.Unavailable, lost.Outcome);
+        Assert.Equal(1, lost.Waiting);
+        Assert.Equal(SyncOutcome.Synced, retried.Outcome);
+        Assert.Equal(1, _server.Creates);
+        Assert.Equal(created.Summary.Id, Assert.Single(_server.Live).Summary.Id);
+        Assert.Empty(_device.Queue.Changes);
+    }
+
+    [Fact]
+    public async Task An_offer_saved_before_its_key_expired_is_taken_from_the_server()
+    {
+        var created = await CreateHereAsync("Developer");
+        _device.Link.Faults = call => call.StartsWith("create:", StringComparison.Ordinal) ? Fault.LostAnswer : Fault.None;
+        await _device.Sync.SyncAsync(Ct);
+        _server.ForgetIdempotencyKeys();
+        _device.Link.Faults = _ => Fault.None;
+
+        var result = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(1, _server.Creates);
+        Assert.NotNull(_device.Store.Offers[created.Summary.Id].ETag);
+        Assert.Empty(_device.Queue.Changes);
+    }
+
+    [Fact]
+    public async Task An_offer_saved_before_with_the_same_link_is_not_its_own_duplicate()
+    {
+        var created = await CreateHereAsync("Developer", "https://justjoin.it/job-offer/acme-net");
+        _device.Link.Faults = call => call.StartsWith("create:", StringComparison.Ordinal) ? Fault.LostAnswer : Fault.None;
+        await _device.Sync.SyncAsync(Ct);
+        _server.ForgetIdempotencyKeys();
+        _device.Link.Faults = _ => Fault.None;
+
+        var result = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Empty(result.Problems);
+        Assert.True(_device.Store.Offers.ContainsKey(created.Summary.Id));
+    }
+
+    [Fact]
+    public async Task Drops_and_reports_an_offer_added_here_that_another_device_saved_first()
+    {
+        var other = _server.Create(Offer("Saved on the web", "https://justjoin.it/job-offer/acme-net"), Guid.NewGuid());
+        var created = await CreateHereAsync("Added offline", "https://justjoin.it/job-offer/acme-net?utm_source=x");
+        await _device.Sync.ChangeStageLocallyAsync(created.Summary.Id, StageId.Rejected, Ct);
+
+        var result = await _device.Sync.SyncAsync(Ct);
+
+        var problem = Assert.Single(result.Problems);
+        Assert.Equal(new SyncProblem(SyncProblemKind.Duplicate, created.Summary.Id, "Added offline", other.Summary.Id), problem);
+        Assert.Empty(_device.Queue.Changes);
+        Assert.Equal(other.Summary.Id, Assert.Single(_device.Store.Offers.Keys));
+    }
+
+    [Fact]
+    public async Task The_later_stage_change_wins_when_another_device_changed_the_offer()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        await _device.Sync.SyncAsync(Ct);
+        _device.Network.IsOnline = false;
+        await _device.Sync.ChangeStageLocallyAsync(offer.Summary.Id, StageId.Rejected, Ct);
+        _server.ChangeStage(offer.Summary.Id, StageId.TechnicalInterview, _server.Get(offer.Summary.Id).ETag!);
+        _device.Network.IsOnline = true;
+
+        var result = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(StageId.Rejected, _server.Get(offer.Summary.Id).Summary.Stage);
+        Assert.Equal(StageId.Rejected, _device.Store.Offers[offer.Summary.Id].Summary.Stage);
+    }
+
+    [Fact]
+    public async Task Drops_and_reports_a_change_of_an_offer_deleted_elsewhere()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        await _device.Sync.SyncAsync(Ct);
+        _device.Network.IsOnline = false;
+        await _device.Sync.ChangeStageLocallyAsync(offer.Summary.Id, StageId.Rejected, Ct);
+        _server.Delete(offer.Summary.Id);
+        _device.Network.IsOnline = true;
+
+        var result = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Equal(SyncProblemKind.Deleted, Assert.Single(result.Problems).Kind);
+        Assert.Empty(_device.Store.Offers);
+        Assert.Empty(_device.Queue.Changes);
+    }
+
+    [Fact]
+    public async Task A_refused_change_is_dropped_and_the_offer_shows_the_server_version_again()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        await _device.Sync.SyncAsync(Ct);
+        await _device.Sync.ChangeStageLocallyAsync(offer.Summary.Id, StageId.Rejected, Ct);
+        var other = await CreateHereAsync("Other");
+        var refusing = new RefusingLink(_device.Link, "stage:", () => new ApiRejectedException("validation_failed", "400"));
+        using var sync = new OfferSync(_device.Store, _device.Queue, refusing, _device.Link, _device.Settings, _device.Network, TimeProvider.System);
+
+        var result = await sync.SyncAsync(Ct);
+
+        Assert.Equal(new SyncProblem(SyncProblemKind.Refused, offer.Summary.Id, "Developer"), Assert.Single(result.Problems));
+        Assert.Equal(StageId.Applied, _device.Store.Offers[offer.Summary.Id].Summary.Stage);
+        Assert.Equal(offer.ETag, _device.Store.Offers[offer.Summary.Id].ETag);
+        Assert.True(_server.Rows.ContainsKey(other.Summary.Id));
+        Assert.Empty(_device.Queue.Changes);
+    }
+
+    [Fact]
+    public async Task Keeps_the_local_state_of_offers_with_changes_still_waiting()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        await _device.Sync.SyncAsync(Ct);
+        await _device.Sync.ChangeStageLocallyAsync(offer.Summary.Id, StageId.Rejected, Ct);
+        _server.ChangeStage(offer.Summary.Id, StageId.TechnicalInterview, _server.Get(offer.Summary.Id).ETag!);
+
+        // Changed elsewhere on every attempt: the change keeps waiting while the pull brings the server's version.
+        var conflicting = new RefusingLink(_device.Link, "stage:", () => new OfferChangedException());
+        using var sync = new OfferSync(_device.Store, _device.Queue, conflicting, _device.Link, _device.Settings, _device.Network, TimeProvider.System);
+        var result = await sync.SyncAsync(Ct);
+
+        Assert.Equal(new SyncResult(SyncOutcome.Synced, 1, []), result with { Problems = [] });
+        Assert.Empty(result.Problems);
+        Assert.Equal(StageId.Rejected, _device.Store.Offers[offer.Summary.Id].Summary.Stage);
+    }
+
+    [Fact]
+    public async Task Pulls_every_page_and_removes_offers_deleted_elsewhere()
+    {
+        var offers = Enumerable.Range(1, 7).Select(i => _server.Create(Offer($"Offer {i}"), Guid.NewGuid())).ToList();
+        await _device.Sync.SyncAsync(Ct);
+        Assert.Equal(7, _device.Store.Offers.Count);
+        Assert.Equal(OfferData.Stages.Length, _device.Store.Stages.Count);
+
+        _server.Delete(offers[0].Summary.Id);
+        _device.Link.Calls.Clear();
+        await _device.Sync.SyncAsync(Ct);
+
+        Assert.Equal(6, _device.Store.Offers.Count);
+        Assert.DoesNotContain(offers[0].Summary.Id, _device.Store.Offers.Keys);
+        Assert.Equal(["changes:7"], _device.Link.Calls);
+        Assert.Equal("8", _device.Settings.Values[OfferSync.TokenKey]);
+    }
+
+    [Fact]
+    public async Task Reads_everything_again_when_the_token_is_refused()
+    {
+        _server.Create(Offer("Developer"), Guid.NewGuid());
+        _device.Settings.Values[OfferSync.TokenKey] = "bad";
+        var refusing = new RefusingLink(_device.Link, "changes:bad", () => new ApiRejectedException("invalid_token", "400"));
+        using var sync = new OfferSync(_device.Store, _device.Queue, _device.Link, refusing, _device.Settings, _device.Network, TimeProvider.System);
+
+        await sync.SyncAsync(Ct);
+
+        Assert.Single(_device.Store.Offers);
+        Assert.Equal("1", _device.Settings.Values[OfferSync.TokenKey]);
+    }
+
+    /// <summary>Fails the stage changes ("stage:") or the feed request with a token ("changes:token"); passes the others on.</summary>
+    private sealed class RefusingLink(ServerLink link, string prefix, Func<Exception> failure) : IOfferClient, ISyncFeed
+    {
+        public Task<IReadOnlyList<Stage>> GetStagesAsync(CancellationToken cancellationToken) => link.GetStagesAsync(cancellationToken);
+
+        public Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken) => link.GetOffersAsync(cancellationToken);
+
+        public Task<OfferDetail> GetOfferAsync(Guid id, CancellationToken cancellationToken) => link.GetOfferAsync(id, cancellationToken);
+
+        public Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string eTag, CancellationToken cancellationToken) =>
+            prefix == "stage:" ? Task.FromException<OfferDetail>(failure()) : link.ChangeStageAsync(id, stage, eTag, cancellationToken);
+
+        public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken) =>
+            link.CreateAsync(offer, idempotencyKey, cancellationToken);
+
+        public Task<DuplicateCheck> FindDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken) =>
+            link.FindDuplicatesAsync(url, company, title, cancellationToken);
+
+        public Task<ChangesPage> GetChangesAsync(string? since, CancellationToken cancellationToken) =>
+            $"changes:{since}" == prefix ? Task.FromException<ChangesPage>(failure()) : link.GetChangesAsync(since, cancellationToken);
+    }
+}

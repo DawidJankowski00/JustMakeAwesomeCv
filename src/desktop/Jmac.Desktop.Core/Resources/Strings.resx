@@ -330,6 +330,30 @@
   <data name="newOffer.similarItem" xml:space="preserve">
     <value>{0} — {1} ({2})</value>
   </data>
+  <data name="offers.waitingRow" xml:space="preserve">
+    <value>not sent yet</value>
+  </data>
+  <data name="offers.stageWaiting" xml:space="preserve">
+    <value>Saved on this computer; it will be sent when the server can be reached.</value>
+  </data>
+  <data name="sync.duplicate" xml:space="preserve">
+    <value>"{0}" was already saved: the copy added on this computer was removed.</value>
+  </data>
+  <data name="sync.deleted" xml:space="preserve">
+    <value>"{0}" was deleted on another device: the change made here was dropped.</value>
+  </data>
+  <data name="sync.refused" xml:space="preserve">
+    <value>The server refused a change of "{0}": it was dropped and the offer shows what the server has.</value>
+  </data>
+  <data name="sync.offlineWaiting" xml:space="preserve">
+    <value>Offline: changes waiting to be sent: {0}.</value>
+  </data>
+  <data name="sync.unavailableWaiting" xml:space="preserve">
+    <value>The server cannot be reached: changes waiting to be sent: {0}.</value>
+  </data>
+  <data name="start.signOutWaiting" xml:space="preserve">
+    <value>Changes made on this computer and not sent yet: {0}. Signing out drops them; click "Sign out" again to sign out anyway.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Offers</value>
   </data>

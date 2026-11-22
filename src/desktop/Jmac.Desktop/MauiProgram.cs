@@ -57,6 +57,7 @@ public static class MauiProgram
         // One offer list for the whole app: adding an offer selects it there.
         builder.Services.AddSingleton<OffersViewModel>();
         builder.Services.AddTransient<NewOfferViewModel>();
+        builder.Services.AddSingleton<BackgroundSync>();
         builder.Services.AddTransient<OffersPage>();
         builder.Services.AddTransient<NewOfferPage>();
         builder.Services.AddTransient<StartViewModel>();

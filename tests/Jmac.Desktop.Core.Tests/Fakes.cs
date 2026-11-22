@@ -3,6 +3,7 @@ using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Settings;
+using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
 
 namespace Jmac.Desktop.Core.Tests;
@@ -114,23 +115,12 @@ internal sealed class MemoryOfferStore : IOfferStore
         Task.FromResult<IReadOnlyList<OfferSummary>>([.. Offers.Values.Select(o => o.Summary)]);
 
     public Task<OfferDetail?> GetOfferAsync(Guid id, CancellationToken cancellationToken) =>
-        Task.FromResult(Offers.TryGetValue(id, out var offer) ? offer with { ETag = null } : null);
+        Task.FromResult(Offers.TryGetValue(id, out var offer) ? offer : null);
 
-    public Task ReplaceAllAsync(IReadOnlyList<Stage> stages, IReadOnlyList<OfferSummary> offers, CancellationToken cancellationToken)
+    public Task SaveStagesAsync(IReadOnlyList<Stage> stages, CancellationToken cancellationToken)
     {
         Stages.Clear();
         Stages.AddRange(stages);
-        var keep = offers.ToDictionary(o => o.Id);
-        foreach (var id in Offers.Keys.Where(id => !keep.ContainsKey(id)).ToList())
-        {
-            Offers.Remove(id);
-        }
-
-        foreach (var offer in offers)
-        {
-            Offers[offer.Id] = Offers.TryGetValue(offer.Id, out var known) ? known with { Summary = offer } : OfferData.Detail(offer);
-        }
-
         return Task.CompletedTask;
     }
 
@@ -154,8 +144,47 @@ internal sealed class MemoryOfferStore : IOfferStore
     }
 }
 
-internal sealed class FakeOfferClient : IOfferClient
+/// <summary>The waiting changes in memory, in the order they were added.</summary>
+internal sealed class MemoryPendingChanges : IPendingChanges
 {
+    public List<PendingChange> Changes { get; } = [];
+
+    public Task AddAsync(PendingChange change, CancellationToken cancellationToken)
+    {
+        Changes.Add(change);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<PendingChange>> GetAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<PendingChange>>([.. Changes]);
+
+    public Task CompleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Changes.RemoveAll(c => c.Id == id);
+        return Task.CompletedTask;
+    }
+
+    public Task DiscardForOfferAsync(Guid offerId, CancellationToken cancellationToken)
+    {
+        Changes.RemoveAll(c => c.OfferId == offerId);
+        return Task.CompletedTask;
+    }
+
+    public Task ClearAsync(CancellationToken cancellationToken)
+    {
+        Changes.Clear();
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// The API for the view model tests. Its change feed sends every offer it has (and the offers it sent before
+/// and no longer has, as deleted), whatever the token: simple, and what a first sync gets.
+/// </summary>
+internal sealed class FakeOfferClient : IOfferClient, ISyncFeed
+{
+    private readonly HashSet<Guid> _sent = [];
+
     public List<Stage> Stages { get; } = [.. OfferData.Stages];
 
     public Dictionary<Guid, OfferDetail> Offers { get; } = [];
@@ -189,13 +218,27 @@ internal sealed class FakeOfferClient : IOfferClient
 
     public async Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken)
     {
+        Calls.Add("list");
+        return Failure is { } failure ? throw failure : [.. Offers.Values.Select(o => o.Summary)];
+    }
+
+    public async Task<ChangesPage> GetChangesAsync(string? since, CancellationToken cancellationToken)
+    {
         Calls.Add("offers");
         if (ListGate is { } gate)
         {
             await gate.Task;
         }
 
-        return Failure is { } failure ? throw failure : [.. Offers.Values.Select(o => o.Summary)];
+        if (Failure is { } failure)
+        {
+            throw failure;
+        }
+
+        var deleted = _sent.Where(id => !Offers.ContainsKey(id)).Select(id => new RemoteOffer(id, null)).ToList();
+        _sent.ExceptWith(deleted.Select(d => d.Id));
+        _sent.UnionWith(Offers.Keys);
+        return new ChangesPage([.. Offers.Values.Select(o => new RemoteOffer(o.Summary.Id, o)), .. deleted], "token", HasMore: false);
     }
 
     public async Task<OfferDetail> GetOfferAsync(Guid id, CancellationToken cancellationToken)
@@ -236,14 +279,15 @@ internal sealed class FakeOfferClient : IOfferClient
     }
 
     public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken) =>
-        Run($"create:{idempotencyKey}", () =>
+        Run($"create:{idempotencyKey}:{offer.Id}", () =>
         {
             if (CreateFailure is { } failure)
             {
                 throw failure;
             }
 
-            var created = OfferData.Detail(OfferData.Summary(offer.Title, offer.Company, offer.Stage) with { SourceUrl = offer.Url, WorkMode = offer.WorkMode });
+            var summary = OfferData.Summary(offer.Title, offer.Company, offer.Stage) with { SourceUrl = offer.Url, WorkMode = offer.WorkMode };
+            var created = OfferData.Detail(offer.Id is { } id ? summary with { Id = id } : summary);
             Offers[created.Summary.Id] = created;
             return created;
         });
@@ -256,6 +300,19 @@ internal sealed class FakeOfferClient : IOfferClient
         Calls.Add(call);
         return Failure is { } failure ? Task.FromException<T>(failure) : Task.FromResult(answer());
     }
+}
+
+internal static class TestSync
+{
+    /// <summary>The sync engine on the fakes (the fake client is also the change feed).</summary>
+    public static OfferSync Create(
+        IOfferStore store,
+        IPendingChanges queue,
+        FakeOfferClient client,
+        INetworkStatus network,
+        ISettingsStore? settings = null,
+        TimeProvider? time = null) =>
+        new(store, queue, client, client, settings ?? new MemorySettingsStore(), network, time ?? TimeProvider.System);
 }
 
 /// <summary>Stages and offers as the API sends them.</summary>

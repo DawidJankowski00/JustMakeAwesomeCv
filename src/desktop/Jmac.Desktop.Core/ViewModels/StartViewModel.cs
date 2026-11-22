@@ -30,6 +30,10 @@ public sealed partial class StartViewModel(IUserClient users, IAuthService auth,
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
+    /// <summary>Shown after the first "Sign out" while changes wait to be sent; a second click signs out.</summary>
+    [ObservableProperty]
+    public partial string? SignOutWarning { get; set; }
+
     /// <summary>The account name: from the API, or from the sign-in while the API cannot be reached.</summary>
     public string? SignedInAs =>
         (User?.DisplayName ?? User?.Email ?? auth.Current?.Name ?? auth.Current?.Email) is { } name
@@ -81,6 +85,16 @@ public sealed partial class StartViewModel(IUserClient users, IAuthService auth,
     [RelayCommand]
     private async Task SignOutAsync(CancellationToken cancellationToken)
     {
+        // Changes not sent yet would be lost: the first click says so, the second signs out anyway.
+        var waiting = await accountData.WaitingChangesAsync(cancellationToken);
+        if (waiting > 0 && SignOutWarning is null)
+        {
+            SignOutWarning = Texts.Format("start.signOutWaiting", waiting);
+            return;
+        }
+
+        SignOutWarning = null;
+
         // Signing out on purpose leaves nothing of the account on this computer.
         await accountData.ForgetAsync(cancellationToken);
         await auth.SignOutAsync(cancellationToken);

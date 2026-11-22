@@ -84,7 +84,7 @@ public sealed record OfferDetail(
     string? Notes,
     string? ETag);
 
-/// <summary>A new offer typed by the user.</summary>
+/// <summary>A new offer typed by the user; <see cref="Id"/> is set when it was created on this computer first.</summary>
 public sealed record NewOffer(
     string? Url,
     string Title,
@@ -92,7 +92,8 @@ public sealed record NewOffer(
     string? Location,
     WorkMode WorkMode,
     string? DescriptionText,
-    StageId Stage);
+    StageId Stage,
+    Guid? Id = null);
 
 /// <summary>Offers already saved that look like the one being added.</summary>
 public sealed record DuplicateCheck(OfferSummary? Exact, IReadOnlyList<SimilarOffer> Similar)
@@ -123,12 +124,12 @@ public interface IOfferStore
 
     Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken);
 
-    /// <summary>The offer with the details read last time, or only its summary fields when they were never read.</summary>
+    /// <summary>The offer with its version (ETag) as last known from the server, or null.</summary>
     Task<OfferDetail?> GetOfferAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>Replaces the whole copy with the server's state (offers deleted elsewhere disappear; read details stay).</summary>
-    Task ReplaceAllAsync(IReadOnlyList<Stage> stages, IReadOnlyList<OfferSummary> offers, CancellationToken cancellationToken);
+    Task SaveStagesAsync(IReadOnlyList<Stage> stages, CancellationToken cancellationToken);
 
+    /// <summary>Saves the offer with its version (null for one created here and not sent yet).</summary>
     Task SaveAsync(OfferDetail offer, CancellationToken cancellationToken);
 
     Task RemoveAsync(Guid id, CancellationToken cancellationToken);
@@ -161,15 +162,4 @@ public interface IOfferClient
     Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken);
 
     Task<DuplicateCheck> FindDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken);
-}
-
-/// <summary>Brings the local copy up to date with the API (in D3 replaced by incremental sync).</summary>
-public sealed class OfferRefresher(IOfferClient client, IOfferStore store)
-{
-    public async Task RefreshAsync(CancellationToken cancellationToken)
-    {
-        var stages = await client.GetStagesAsync(cancellationToken);
-        var offers = await client.GetOffersAsync(cancellationToken);
-        await store.ReplaceAllAsync(stages, offers, cancellationToken);
-    }
 }
