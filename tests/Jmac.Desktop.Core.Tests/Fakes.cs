@@ -1,5 +1,6 @@
 using System.Globalization;
 using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Core.Users;
@@ -70,6 +71,162 @@ internal sealed class FakeNavigator : INavigator
         Visits.Add("main");
         return Task.CompletedTask;
     }
+
+    public Task ShowNewOfferAsync()
+    {
+        Visits.Add("new-offer");
+        return Task.CompletedTask;
+    }
+
+    public Task ShowOffersAsync(Guid? selected = null)
+    {
+        Visits.Add(selected is { } id ? $"offers:{id}" : "offers");
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeShell : IDesktopShell
+{
+    public List<string> Calls { get; } = [];
+
+    public Task OpenAsync(Uri url)
+    {
+        Calls.Add($"open:{url}");
+        return Task.CompletedTask;
+    }
+
+    public Task CopyAsync(string text)
+    {
+        Calls.Add($"copy:{text}");
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class MemoryOfferStore : IOfferStore
+{
+    public List<Stage> Stages { get; } = [];
+
+    public Dictionary<Guid, OfferDetail> Offers { get; } = [];
+
+    public Task<IReadOnlyList<Stage>> GetStagesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Stage>>([.. Stages]);
+
+    public Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<OfferSummary>>([.. Offers.Values.Select(o => o.Summary)]);
+
+    public Task<OfferDetail?> GetOfferAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(Offers.TryGetValue(id, out var offer) ? offer with { ETag = null } : null);
+
+    public Task ReplaceAllAsync(IReadOnlyList<Stage> stages, IReadOnlyList<OfferSummary> offers, CancellationToken cancellationToken)
+    {
+        Stages.Clear();
+        Stages.AddRange(stages);
+        var keep = offers.ToDictionary(o => o.Id);
+        foreach (var id in Offers.Keys.Where(id => !keep.ContainsKey(id)).ToList())
+        {
+            Offers.Remove(id);
+        }
+
+        foreach (var offer in offers)
+        {
+            Offers[offer.Id] = Offers.TryGetValue(offer.Id, out var known) ? known with { Summary = offer } : OfferData.Detail(offer);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task SaveAsync(OfferDetail offer, CancellationToken cancellationToken)
+    {
+        Offers[offer.Summary.Id] = offer;
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Offers.Remove(id);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeOfferClient : IOfferClient
+{
+    public List<Stage> Stages { get; } = [.. OfferData.Stages];
+
+    public Dictionary<Guid, OfferDetail> Offers { get; } = [];
+
+    /// <summary>Thrown by every call when set.</summary>
+    public Exception? Failure { get; set; }
+
+    /// <summary>Thrown by the next stage change when set.</summary>
+    public Exception? StageFailure { get; set; }
+
+    public Exception? CreateFailure { get; set; }
+
+    public DuplicateCheck Duplicates { get; set; } = DuplicateCheck.None;
+
+    public List<string> Calls { get; } = [];
+
+    public Task<IReadOnlyList<Stage>> GetStagesAsync(CancellationToken cancellationToken) =>
+        Run<IReadOnlyList<Stage>>("stages", () => [.. Stages]);
+
+    public Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken) =>
+        Run<IReadOnlyList<OfferSummary>>("offers", () => [.. Offers.Values.Select(o => o.Summary)]);
+
+    public Task<OfferDetail> GetOfferAsync(Guid id, CancellationToken cancellationToken) =>
+        Run($"offer:{id}", () => Offers.TryGetValue(id, out var offer) ? offer : throw new OfferNotFoundException());
+
+    public Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string? eTag, CancellationToken cancellationToken) =>
+        Run($"stage:{id}:{stage}:{eTag}", () =>
+        {
+            if (StageFailure is { } failure)
+            {
+                StageFailure = null;
+                throw failure;
+            }
+
+            var updated = Offers[id] with { Summary = Offers[id].Summary with { Stage = stage }, ETag = "\"v2\"" };
+            Offers[id] = updated;
+            return updated;
+        });
+
+    public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken) =>
+        Run($"create:{idempotencyKey}", () =>
+        {
+            if (CreateFailure is { } failure)
+            {
+                throw failure;
+            }
+
+            var created = OfferData.Detail(OfferData.Summary(offer.Title, offer.Company, offer.Stage) with { SourceUrl = offer.Url, WorkMode = offer.WorkMode });
+            Offers[created.Summary.Id] = created;
+            return created;
+        });
+
+    public Task<DuplicateCheck> FindDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken) =>
+        Run($"duplicates:{url}|{company}|{title}", () => Duplicates);
+
+    private Task<T> Run<T>(string call, Func<T> answer)
+    {
+        Calls.Add(call);
+        return Failure is { } failure ? Task.FromException<T>(failure) : Task.FromResult(answer());
+    }
+}
+
+/// <summary>Stages and offers as the API sends them.</summary>
+internal static class OfferData
+{
+    public static readonly Stage[] Stages =
+    [
+        new(StageId.Saved, "Zapisana", "Saved", "#64748b", 20, false, false),
+        new(StageId.Applied, "Złożona", "Applied", "#2563eb", 30, false, false),
+        new(StageId.TechnicalInterview, "Rozmowa techniczna", "Technical interview", "#c026d3", 60, true, false),
+        new(StageId.Rejected, "Odrzucona", "Rejected", "#dc2626", 0, false, true),
+    ];
+
+    public static OfferSummary Summary(string title, string company, StageId stage = StageId.Applied, DateTimeOffset? applied = null, string? location = null) =>
+        new(Guid.CreateVersion7(), title, company, location, WorkMode.Remote, OfferSource.Manual, null, stage, applied ?? DateTimeOffset.Parse("2026-11-01T10:00:00Z", CultureInfo.InvariantCulture),
+            null, null, null, null, null, null, DateTimeOffset.Parse("2026-10-01T10:00:00Z", CultureInfo.InvariantCulture), DateTimeOffset.Parse("2026-11-02T10:00:00Z", CultureInfo.InvariantCulture));
+
+    public static OfferDetail Detail(OfferSummary summary) => new(summary, null, null, "Opis", null, null, null, "\"v1\"");
 }
 
 internal sealed class FakeUsers : IUserClient
@@ -116,12 +273,21 @@ internal sealed class MemorySettingsStore : ISettingsStore
     }
 }
 
-/// <summary>Runs a test body in a UI culture and restores the previous one.</summary>
+/// <summary>Runs a test body in a culture (texts and number/date formats) and restores the previous one.</summary>
 internal sealed class UiCulture : IDisposable
 {
-    private readonly CultureInfo _previous = CultureInfo.CurrentUICulture;
+    private readonly CultureInfo _previousUi = CultureInfo.CurrentUICulture;
+    private readonly CultureInfo _previous = CultureInfo.CurrentCulture;
 
-    public UiCulture(string name) => CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(name);
+    public UiCulture(string name)
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(name);
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(name);
+    }
 
-    public void Dispose() => CultureInfo.CurrentUICulture = _previous;
+    public void Dispose()
+    {
+        CultureInfo.CurrentUICulture = _previousUi;
+        CultureInfo.CurrentCulture = _previous;
+    }
 }

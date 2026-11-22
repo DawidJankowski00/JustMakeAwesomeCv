@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:l="clr-namespace:Jmac.Desktop.Platform"
+             xmlns:views="clr-namespace:Jmac.Desktop.Views"
+             xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             x:Class="Jmac.Desktop.Views.NewOfferPage"
+             x:DataType="vm:NewOfferViewModel"
+             Title="{l:Text newOffer.title}">
+    <ContentPage.Resources>
+        <views:HasValueConverter x:Key="HasValue" />
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout MaximumWidthRequest="760" HorizontalOptions="Start" Spacing="10">
+            <Label Text="{l:Text newOffer.title}" Style="{StaticResource Heading}" />
+
+            <Label Text="{l:Text newOffer.urlLabel}" />
+            <Entry x:Name="UrlEntry" Text="{Binding Url}" Keyboard="Url" IsSpellCheckEnabled="False"
+                   SemanticProperties.Description="{l:Text newOffer.urlLabel}" />
+
+            <!-- Already saved: shown while typing, before saving. -->
+            <Border Style="{StaticResource Card}" Padding="16" IsVisible="{Binding HasExact}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="{Binding Exact.Text}" Style="{StaticResource Error}" FontAttributes="Bold" />
+                    <Button Text="{l:Text newOffer.openSaved}" Command="{Binding OpenCommand}" CommandParameter="{Binding Exact}"
+                            Style="{StaticResource Secondary}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto">
+                <Label Text="{l:Text newOffer.position}" />
+                <Entry Grid.Row="1" Text="{Binding Title}" MaxLength="300" SemanticProperties.Description="{l:Text newOffer.position}" />
+                <Label Grid.Column="1" Text="{l:Text newOffer.company}" />
+                <Entry Grid.Row="1" Grid.Column="1" Text="{Binding Company}" MaxLength="200" SemanticProperties.Description="{l:Text newOffer.company}" />
+            </Grid>
+
+            <Border Style="{StaticResource Card}" Padding="16" IsVisible="{Binding HasSimilar}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="{l:Text newOffer.similarTitle}" FontAttributes="Bold" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Similar}" Spacing="4">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DuplicateRow">
+                                <Button Text="{Binding Text}"
+                                        Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type vm:NewOfferViewModel}}, x:DataType=vm:NewOfferViewModel}"
+                                        CommandParameter="{Binding .}"
+                                        Style="{StaticResource Secondary}" HorizontalOptions="Start" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto">
+                <Label Text="{l:Text newOffer.location}" />
+                <Entry Grid.Row="1" Text="{Binding Location}" SemanticProperties.Description="{l:Text newOffer.location}" />
+                <Label Grid.Column="1" Text="{l:Text newOffer.workMode}" />
+                <Picker Grid.Row="1" Grid.Column="1" ItemsSource="{Binding WorkModes}" SelectedItem="{Binding WorkMode}"
+                        SemanticProperties.Description="{l:Text newOffer.workMode}" />
+                <Label Grid.Column="2" Text="{l:Text newOffer.stage}" />
+                <Picker Grid.Row="1" Grid.Column="2" ItemsSource="{Binding Stages}" SelectedItem="{Binding Stage}"
+                        SemanticProperties.Description="{l:Text newOffer.stage}" />
+            </Grid>
+
+            <Label Text="{l:Text newOffer.description}" />
+            <Editor Text="{Binding Description}" HeightRequest="220" AutoSize="Disabled"
+                    SemanticProperties.Description="{l:Text newOffer.description}" />
+
+            <Label Text="{Binding Error}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />
+
+            <HorizontalStackLayout Spacing="12" Margin="0,8,0,0">
+                <Button Text="{l:Text newOffer.save}" Command="{Binding SaveCommand}" />
+                <Button Text="{l:Text newOffer.cancel}" Command="{Binding CancelCommand}" Style="{StaticResource Secondary}" />
+                <ActivityIndicator IsRunning="{Binding IsSaving}" IsVisible="{Binding IsSaving}" HeightRequest="20" WidthRequest="20" />
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

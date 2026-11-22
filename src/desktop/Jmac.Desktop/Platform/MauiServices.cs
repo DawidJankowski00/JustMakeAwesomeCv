@@ -1,21 +1,46 @@
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Resources;
+using Jmac.Desktop.Core.ViewModels;
 using Microsoft.Maui.Networking;
 using AppTheme = Jmac.Desktop.Core.Settings.AppTheme;
 
 namespace Jmac.Desktop.Platform;
 
-/// <summary>Moves between the sign-in page and the app through the shell's absolute routes.</summary>
-internal sealed class ShellNavigator : INavigator
+/// <summary>Moves between the app's areas through the shell's routes.</summary>
+internal sealed class ShellNavigator(IServiceProvider services) : INavigator
 {
-    public Task ShowSignInAsync() => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.GoToAsync("//signin"));
+    public const string NewOfferRoute = "newoffer";
 
-    public Task ShowMainAsync() => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.GoToAsync("//start"));
+    public Task ShowSignInAsync() => GoToAsync("//signin");
+
+    public Task ShowMainAsync() => GoToAsync("//offers");
+
+    public Task ShowNewOfferAsync() => GoToAsync(NewOfferRoute);
+
+    public Task ShowOffersAsync(Guid? selected = null)
+    {
+        if (selected is { } id)
+        {
+            services.GetRequiredService<OffersViewModel>().SelectWhenShown(id);
+        }
+
+        return GoToAsync("//offers");
+    }
+
+    private static Task GoToAsync(string route) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.GoToAsync(route));
 }
 
 internal sealed class MauiNetworkStatus : INetworkStatus
 {
     public bool IsOnline => Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
+}
+
+/// <summary>Links open in the system browser; text goes to the system clipboard.</summary>
+internal sealed class MauiDesktopShell : IDesktopShell
+{
+    public Task OpenAsync(Uri url) => Launcher.Default.OpenAsync(url);
+
+    public Task CopyAsync(string text) => Clipboard.Default.SetTextAsync(text);
 }
 
 internal sealed class MauiThemeApplier : IThemeApplier

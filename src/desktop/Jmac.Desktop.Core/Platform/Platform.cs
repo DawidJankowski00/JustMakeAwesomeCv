@@ -8,12 +8,25 @@ public interface INavigator
     Task ShowSignInAsync();
 
     Task ShowMainAsync();
+
+    Task ShowNewOfferAsync();
+
+    /// <summary>Back to the offer list, with the offer selected (when given).</summary>
+    Task ShowOffersAsync(Guid? selected = null);
 }
 
 /// <summary>Whether this computer has a network connection.</summary>
 public interface INetworkStatus
 {
     bool IsOnline { get; }
+}
+
+/// <summary>Opens links in the browser and copies text (platform services).</summary>
+public interface IDesktopShell
+{
+    Task OpenAsync(Uri url);
+
+    Task CopyAsync(string text);
 }
 
 /// <summary>Applies the theme to the running app.</summary>

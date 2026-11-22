@@ -1,0 +1,168 @@
+using System.Globalization;
+
+namespace Jmac.Desktop.Core.Offers;
+
+// The names match the API's JSON (enums as strings).
+public enum StageId
+{
+    Saved = 1,
+    Applied = 2,
+    HrContact = 3,
+    RecruitmentTask = 4,
+    TechnicalInterview = 5,
+    FinalStage = 6,
+    JobOffer = 7,
+    Rejected = 8,
+    Withdrawn = 9,
+}
+
+public enum WorkMode
+{
+    Unknown = 0,
+    Remote = 1,
+    Hybrid = 2,
+    OnSite = 3,
+}
+
+public enum OfferSource
+{
+    Other = 0,
+    Manual = 1,
+    JustJoinIt = 2,
+    TheProtocol = 3,
+    Olx = 4,
+    PracaPl = 5,
+    LinkedIn = 6,
+}
+
+public enum SalaryPeriod
+{
+    Month = 1,
+    Hour = 2,
+    Day = 3,
+    Year = 4,
+}
+
+/// <summary>A recruitment stage with its labels and colour (from the API, the same everywhere).</summary>
+public sealed record Stage(StageId Id, string LabelPl, string LabelEn, string Color, int SortPriority, bool IsActivePipeline, bool IsTerminal)
+{
+    public string Label(CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+        return culture.TwoLetterISOLanguageName == "pl" ? LabelPl : LabelEn;
+    }
+}
+
+/// <summary>An offer as the list shows it.</summary>
+public sealed record OfferSummary(
+    Guid Id,
+    string Title,
+    string Company,
+    string? Location,
+    WorkMode WorkMode,
+    OfferSource Source,
+    string? SourceUrl,
+    StageId Stage,
+    DateTimeOffset? AppliedAt,
+    decimal? SalaryMin,
+    decimal? SalaryMax,
+    string? SalaryCurrency,
+    SalaryPeriod? SalaryPeriod,
+    byte? Rating,
+    string? CvLanguage,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>The whole offer. <see cref="ETag"/> is the version a change is based on (null when read from the local copy).</summary>
+public sealed record OfferDetail(
+    OfferSummary Summary,
+    string? ContractTypes,
+    string? Seniority,
+    string? DescriptionText,
+    string? ApplyUrl,
+    DateTimeOffset? ExpiresAt,
+    string? Notes,
+    string? ETag);
+
+/// <summary>A new offer typed by the user.</summary>
+public sealed record NewOffer(
+    string? Url,
+    string Title,
+    string Company,
+    string? Location,
+    WorkMode WorkMode,
+    string? DescriptionText,
+    StageId Stage);
+
+/// <summary>Offers already saved that look like the one being added.</summary>
+public sealed record DuplicateCheck(OfferSummary? Exact, IReadOnlyList<SimilarOffer> Similar)
+{
+    public static DuplicateCheck None { get; } = new(null, []);
+
+    public bool Any => Exact is not null || Similar.Count > 0;
+}
+
+public sealed record SimilarOffer(OfferSummary Offer, double TitleSimilarity);
+
+/// <summary>The offer was saved before (the same posting); <see cref="ExistingOfferId"/> is the saved one.</summary>
+public sealed class DuplicateOfferException(Guid existingOfferId) : Exception("This offer is already saved.")
+{
+    public Guid ExistingOfferId { get; } = existingOfferId;
+}
+
+/// <summary>The offer changed elsewhere since it was read; reload it before changing it again.</summary>
+public sealed class OfferChangedException() : Exception("The offer was changed elsewhere.");
+
+/// <summary>The offer no longer exists (deleted on another device).</summary>
+public sealed class OfferNotFoundException() : Exception("The offer no longer exists.");
+
+/// <summary>The local copy of the offers on this computer: what the app shows, also offline.</summary>
+public interface IOfferStore
+{
+    Task<IReadOnlyList<Stage>> GetStagesAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken);
+
+    /// <summary>The offer with the details read last time, or only its summary fields when they were never read.</summary>
+    Task<OfferDetail?> GetOfferAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the whole copy with the server's state (offers deleted elsewhere disappear; read details stay).</summary>
+    Task ReplaceAllAsync(IReadOnlyList<Stage> stages, IReadOnlyList<OfferSummary> offers, CancellationToken cancellationToken);
+
+    Task SaveAsync(OfferDetail offer, CancellationToken cancellationToken);
+
+    Task RemoveAsync(Guid id, CancellationToken cancellationToken);
+}
+
+/// <summary>The offers in the API (the signed-in user's).</summary>
+/// <remarks>Every call may throw <see cref="Users.ApiUnavailableException"/> or <see cref="Users.SessionExpiredException"/>.</remarks>
+public interface IOfferClient
+{
+    Task<IReadOnlyList<Stage>> GetStagesAsync(CancellationToken cancellationToken);
+
+    /// <summary>All offers, page by page.</summary>
+    Task<IReadOnlyList<OfferSummary>> GetOffersAsync(CancellationToken cancellationToken);
+
+    /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>
+    Task<OfferDetail> GetOfferAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <exception cref="OfferChangedException">The offer changed since <paramref name="eTag"/>.</exception>
+    /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>
+    Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string? eTag, CancellationToken cancellationToken);
+
+    /// <exception cref="DuplicateOfferException">The same posting is already saved.</exception>
+    Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken);
+
+    Task<DuplicateCheck> FindDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken);
+}
+
+/// <summary>Brings the local copy up to date with the API (in D3 replaced by incremental sync).</summary>
+public sealed class OfferRefresher(IOfferClient client, IOfferStore store)
+{
+    public async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        var stages = await client.GetStagesAsync(cancellationToken);
+        var offers = await client.GetOffersAsync(cancellationToken);
+        await store.ReplaceAllAsync(stages, offers, cancellationToken);
+    }
+}

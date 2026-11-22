@@ -12,6 +12,7 @@ public partial class AppShell : Shell
     public AppShell(IAuthService auth, INavigator navigator)
     {
         InitializeComponent();
+        Routing.RegisterRoute(Platform.ShellNavigator.NewOfferRoute, typeof(Views.NewOfferPage));
         _auth = auth;
         _navigator = navigator;
     }

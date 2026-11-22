@@ -14,6 +14,10 @@
                   Shell.FlyoutBehavior="Disabled"
                   ContentTemplate="{DataTemplate views:SignInPage}" />
 
+    <FlyoutItem Route="offers" Title="{l:Text nav.offers}">
+        <ShellContent ContentTemplate="{DataTemplate views:OffersPage}" />
+    </FlyoutItem>
+
     <FlyoutItem Route="start" Title="{l:Text nav.start}">
         <ShellContent ContentTemplate="{DataTemplate views:StartPage}" />
     </FlyoutItem>
