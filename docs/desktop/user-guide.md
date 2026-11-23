@@ -31,7 +31,7 @@ If you do not want to install anything, `JustMakeAwsomeCv-win-Portable.zip` hold
 - **List and board.** The offers page shows a table with search, filters (stage, work mode, offers in progress, offers to follow up) and sorting. The **Board** switch shows one column per stage. To move an offer to another stage, drag its card or use the card's arrow buttons.
 - **Details.** Select an offer to see its details, the history of its stages and its files.
 - **New offer** (Ctrl+N / Cmd+N). While you type, the app warns about an offer you already have with the same company, title or link. Under **Fill in from the offer's text**, paste the offer and choose **Fill in**: the AI fills in the empty fields and leaves what you typed (see [AI](#ai)).
-- **Follow-up reminders.** An offer still waiting for an answer (applied or in progress) that has not changed for 7 days is marked "to follow up". You can change the number of days in **Settings**. **Remind me in a week** in the details puts the reminder off.
+- **Follow-up reminders.** An offer still waiting for an answer (applied or in progress) that has not changed for 7 days is marked "to follow up". You can change the number of days in **Settings**. **Remind me in a week** in the details puts the reminder off. On Windows a system notification tells you when an offer starts waiting (one notice for several offers, and again a week later while one still waits); clicking it opens the offer. Turn it off in **Settings**. macOS has no notifications yet: the offers stay marked in the list.
 - **Match.** **Check match** compares the offer with your profile and main CV, using the server's AI. **Tailor CV in the web app** opens the tailoring page for that offer.
 
 ## Offline work and sync
@@ -103,6 +103,7 @@ The installed app checks for a new version each time it starts and downloads it 
 - **Working folder**: where the offer folders are kept.
 - **Where the AI runs** and the Claude Code program.
 - **Check for updates when the app starts**.
+- **Remind me with a system notification** when an application waits for a follow-up (Windows).
 - **Claude (MCP server)**: connecting Claude Code and Claude Desktop, the permission for changes and the call log (see [Claude](#claude-mcp-server)).
 
 ## Your data on this computer

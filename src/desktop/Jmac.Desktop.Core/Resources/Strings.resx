@@ -894,4 +894,19 @@
   <data name="mcp.connect.noDesktop" xml:space="preserve">
     <value>No app opened the extension: install Claude Desktop first, then try again.</value>
   </data>
+  <data name="followUps.notice.title" xml:space="preserve">
+    <value>Time to follow up</value>
+  </data>
+  <data name="followUps.notice.one" xml:space="preserve">
+    <value>{0} at {1}: no news for {2} days.</value>
+  </data>
+  <data name="followUps.notice.many" xml:space="preserve">
+    <value>{0} applications have had no news for {1} days: {2}.</value>
+  </data>
+  <data name="followUps.notice.manyMore" xml:space="preserve">
+    <value>{0} applications have had no news for {1} days: {2} and {3} more.</value>
+  </data>
+  <data name="settings.reminderNotices" xml:space="preserve">
+    <value>Remind me with a system notification when an application waits for a follow-up</value>
+  </data>
 </root>

@@ -103,7 +103,8 @@ public sealed partial class OffersViewModel(
     MainCvs mainCvs,
     FollowUps? followUps = null,
     IOfferMatching? matching = null,
-    WebApp? webApp = null) : ObservableObject
+    WebApp? webApp = null,
+    FollowUpNotifier? notifier = null) : ObservableObject
 {
     private IReadOnlyList<OfferSummary> _all = [];
     private HashSet<Guid> _waiting = [];
@@ -251,6 +252,25 @@ public sealed partial class OffersViewModel(
 
         await ShowLocalAsync(cancellationToken);
         await SyncAndShowAsync(userAsked: false, cancellationToken);
+        await NotifyFollowUpsAsync(cancellationToken);
+    }
+
+    /// <summary>A system notification for offers that became due for a follow-up (after the sync: on the latest data).</summary>
+    private async Task NotifyFollowUpsAsync(CancellationToken cancellationToken)
+    {
+        if (notifier is null || _shownFor is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await notifier.NotifyAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
+        {
+            // A notification that cannot be shown never breaks the list: the reminders stay marked in it.
+        }
     }
 
     /// <summary>Sends the changes made here and pulls the server's; offline it says what waits.</summary>
