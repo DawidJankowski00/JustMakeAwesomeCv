@@ -71,7 +71,10 @@ public enum SyncOutcome
     /// <summary>The server could not be reached during the sync; what was sent so far stays sent.</summary>
     Unavailable,
 
-    /// <summary>Stopped because the local copy is being cleared (signing out, another account).</summary>
+    /// <summary>
+    /// Stopped because the local copy is being cleared (signing out, another account), or it may not run now (the local copy
+    /// belongs to another account).
+    /// </summary>
     Stopped,
 }
 
@@ -100,3 +103,16 @@ public enum SyncProblemKind
 public sealed record SyncProblem(SyncProblemKind Kind, Guid OfferId, string Title, Guid? ExistingOfferId = null);
 
 public sealed record SyncResult(SyncOutcome Outcome, int Waiting, IReadOnlyList<SyncProblem> Problems);
+
+/// <summary>
+/// Locks shared by every process that uses the local data on this computer (the desktop app and the MCP server for
+/// Claude). Each process also keeps its own order inside; these only make the processes take turns.
+/// </summary>
+public interface ILocalLocks
+{
+    /// <summary>One sync, or one clearing of the local copy, at a time on this computer.</summary>
+    Task<IAsyncDisposable> SyncAsync(CancellationToken cancellationToken);
+
+    /// <summary>One local write at a time (a waiting change and the offer it changes are saved together).</summary>
+    Task<IAsyncDisposable> WriteAsync(CancellationToken cancellationToken);
+}

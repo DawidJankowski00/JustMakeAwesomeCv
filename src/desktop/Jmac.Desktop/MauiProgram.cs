@@ -81,7 +81,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<AppShell>();
 
         var app = builder.Build();
-        Prepare(app.Services);
+        Prepare(app.Services, options);
         return app;
     }
 
@@ -89,7 +89,7 @@ public static class MauiProgram
     /// Before the first page: the local database is up to date, and the language and API address come from
     /// the user's settings (the texts and the API client read them when they are created).
     /// </summary>
-    private static void Prepare(IServiceProvider services)
+    private static void Prepare(IServiceProvider services, DesktopOptions options)
     {
         var settings = Task.Run(async () =>
         {
@@ -102,6 +102,16 @@ public static class MauiProgram
         CultureInfo.CurrentUICulture = culture;
         services.GetRequiredService<ApiEndpoint>().BaseUrl = settings.ApiBaseUrl;
         App.InitialTheme = settings.Theme;
+
+        try
+        {
+            // The local MCP server uses the same account and server.
+            SharedConnection.From(settings.ApiBaseUrl, options.MicrosoftSignIn).Save(options.DataDirectory);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The app works without it; the server then works on the local data only.
+        }
     }
 
     private static BuildSettings ReadBuildSettings()

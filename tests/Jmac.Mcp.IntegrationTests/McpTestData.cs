@@ -23,15 +23,18 @@ public sealed class McpTestData : IAsyncDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("jmac-mcp-").FullName;
 
-    private McpTestData()
+    private McpTestData(Action<DesktopOptions>? options, Action<IServiceCollection>? replace)
     {
         DataDirectory = Path.Combine(_root, "data");
         WorkingFolder = Path.Combine(_root, "work");
         Directory.CreateDirectory(WorkingFolder);
+        var desktop = new DesktopOptions { DataDirectory = DataDirectory };
+        options?.Invoke(desktop);
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDesktopInfrastructure(new DesktopOptions { DataDirectory = DataDirectory });
+        services.AddDesktopInfrastructure(desktop);
         services.AddJmacTools(new LocalDataLocation(DataDirectory, available: true));
+        replace?.Invoke(services);
         Services = services.BuildServiceProvider();
     }
 
@@ -50,9 +53,14 @@ public sealed class McpTestData : IAsyncDisposable
 
     public OfferResources Resources => Services.GetRequiredService<OfferResources>();
 
-    public static async Task<McpTestData> CreateAsync(CancellationToken cancellationToken)
+    public static Task<McpTestData> CreateAsync(CancellationToken cancellationToken) => CreateAsync(null, null, cancellationToken);
+
+    /// <param name="options">Changes the desktop app's build settings (e.g. the API's address).</param>
+    /// <param name="replace">Replaces services after the app's (e.g. the sign-in).</param>
+    /// <param name="cancellationToken">Stops the preparation.</param>
+    public static async Task<McpTestData> CreateAsync(Action<DesktopOptions>? options, Action<IServiceCollection>? replace, CancellationToken cancellationToken)
     {
-        var data = new McpTestData();
+        var data = new McpTestData(options, replace);
         await data.Services.MigrateLocalDatabaseAsync(cancellationToken);
         // Saved, as the desktop app's settings page does: another process (the server) reads it from the database.
         var settings = data.Services.GetRequiredService<SettingsService>();

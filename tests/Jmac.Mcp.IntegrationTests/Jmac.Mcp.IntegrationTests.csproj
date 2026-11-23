@@ -1,10 +1,35 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="Testcontainers.Azurite" />
+    <PackageReference Include="WireMock.Net" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The server itself: the process-level tests start its build output over stdio. -->
-    <ProjectReference Include="..\..\src\mcp\Jmac.Mcp\Jmac.Mcp.csproj" />
+    <!--
+      The server itself: the process-level tests start its build output over stdio. Under an alias, so its Program does not
+      hide the API's.
+    -->
+    <ProjectReference Include="..\..\src\mcp\Jmac.Mcp\Jmac.Mcp.csproj" Aliases="server" />
+    <!-- The real API, for the server's sync with the account. -->
+    <ProjectReference Include="..\..\src\backend\Jmac.Api\Jmac.Api.csproj" />
+  </ItemGroup>
+
+  <!--
+    Where the server's own build output is: the process tests run it from there, as Claude does (this folder also has the
+    API's assemblies, whose shared framework the server does not use).
+  -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>ServerDll</_Parameter1>
+      <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/mcp/Jmac.Mcp/bin/$(Configuration)/$(TargetFramework)/Jmac.Mcp.dll'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <!-- The API test host (SQL Server and Azurite in containers, test tokens) shared with the API tests. -->
+  <ItemGroup>
+    <Compile Include="..\Jmac.Api.IntegrationTests\Infrastructure\*.cs" LinkBase="ApiHost" />
   </ItemGroup>
 </Project>

@@ -24,7 +24,14 @@ internal sealed class AuthService(DesktopOptions options, IHttpClientFactory htt
     private IAccount? _msalAccount;
     private DevTokenDto? _developmentToken;
 
-    public SignInMethods Methods { get; } = new(options.MicrosoftSignIn.IsConfigured, options.DevelopmentSignIn);
+    public SignInMethods Methods { get; } = new(options.MicrosoftSignIn.IsConfigured && HasEncryptedCache, options.DevelopmentSignIn);
+
+    /// <summary>
+    /// Whether the system encrypts the sign-in cache here: DPAPI on Windows, the Keychain on macOS. Elsewhere (Linux, where
+    /// the local MCP server may run without the desktop app) the Microsoft sign-in is off rather than keeping tokens
+    /// unencrypted.
+    /// </summary>
+    internal static bool HasEncryptedCache => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsMacCatalyst();
 
     public Account? Current { get; private set; }
 

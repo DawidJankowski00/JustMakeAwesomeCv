@@ -25,6 +25,8 @@ namespace Jmac.Desktop.Core.Sync;
 /// </list>
 /// One sync runs at a time. The local writes (a change made here, an answer of the server, a pulled page)
 /// take turns, so none of them overwrites another, and clearing the local copy first stops a running sync.
+/// With <see cref="ILocalLocks"/> this holds across processes too: the desktop app and the MCP server never sync
+/// at once, a clearing waits for the other process's sync, and a change saved by one is never split by the other.
 /// </summary>
 public sealed class OfferSync(
     IOfferStore store,
@@ -34,7 +36,8 @@ public sealed class OfferSync(
     ISettingsStore settings,
     INetworkStatus network,
     TimeProvider time,
-    IFileSync? files = null) : IDisposable
+    IFileSync? files = null,
+    ILocalLocks? locks = null) : IDisposable
 {
     /// <summary>Where the change feed continues (cleared with the local copy).</summary>
     public const string TokenKey = "sync.offers.token";
@@ -144,6 +147,8 @@ public sealed class OfferSync(
         await _running.WaitAsync(cancellationToken);
         try
         {
+            // Another process's sync finishes first, so it cannot write the account's data back afterwards.
+            await using var shared = await SharedSyncLockAsync(cancellationToken);
             await WriteAsync(
                 async () =>
                 {
@@ -165,7 +170,16 @@ public sealed class OfferSync(
 
     /// <summary>Sends the waiting changes, then pulls the server's changes.</summary>
     /// <exception cref="SessionExpiredException">The session ended (sign in again; nothing waiting is lost).</exception>
-    public async Task<SyncResult> SyncAsync(CancellationToken cancellationToken)
+    public Task<SyncResult> SyncAsync(CancellationToken cancellationToken) => SyncAsync(mayRun: null, cancellationToken);
+
+    /// <summary>Sends the waiting changes, then pulls the server's changes, if <paramref name="mayRun"/> agrees.</summary>
+    /// <param name="mayRun">
+    /// Asked once this sync holds the computer's sync lock, when no other sync and no clearing can run: false stops the sync
+    /// before anything is sent or saved (e.g. the local copy is another account's now).
+    /// </param>
+    /// <param name="cancellationToken">Stops the sync (what was sent so far stays sent).</param>
+    /// <exception cref="SessionExpiredException">The session ended (sign in again; nothing waiting is lost).</exception>
+    public async Task<SyncResult> SyncAsync(Func<CancellationToken, Task<bool>>? mayRun, CancellationToken cancellationToken)
     {
         if (!network.IsOnline)
         {
@@ -178,6 +192,12 @@ public sealed class OfferSync(
         var problems = new List<SyncProblem>();
         try
         {
+            await using var shared = await SharedSyncLockAsync(stop.Token);
+            if (mayRun is not null && !await mayRun(stop.Token))
+            {
+                return new SyncResult(SyncOutcome.Stopped, 0, []);
+            }
+
             await PushAsync(problems, stop.Token);
             await PullAsync(stop.Token);
             if (files is not null)
@@ -408,12 +428,29 @@ public sealed class OfferSync(
         await _writing.WaitAsync(cancellationToken);
         try
         {
-            await write();
+            await using (await SharedWriteLockAsync(cancellationToken))
+            {
+                await write();
+            }
         }
         finally
         {
             _writing.Release();
         }
+    }
+
+    private async Task<IAsyncDisposable> SharedSyncLockAsync(CancellationToken cancellationToken) =>
+        locks is null ? NoLock.Instance : await locks.SyncAsync(cancellationToken);
+
+    private async Task<IAsyncDisposable> SharedWriteLockAsync(CancellationToken cancellationToken) =>
+        locks is null ? NoLock.Instance : await locks.WriteAsync(cancellationToken);
+
+    /// <summary>Only this process uses the data (no <see cref="ILocalLocks"/>).</summary>
+    private sealed class NoLock : IAsyncDisposable
+    {
+        public static readonly NoLock Instance = new();
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private async Task<SyncResult> ResultAsync(SyncOutcome outcome, IReadOnlyList<SyncProblem> problems, CancellationToken cancellationToken)
