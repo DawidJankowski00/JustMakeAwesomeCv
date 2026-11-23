@@ -26,7 +26,9 @@ import {
 const fixture = (name: string) =>
   readFileSync(path.resolve(process.cwd(), '../../tests/fixtures/cvmaker', name), 'utf8');
 
-describe('templates', () => {
+// Every template rendered in jsdom: a few hundred milliseconds alone, but several seconds on a busy CI runner (the
+// workspace's tasks run side by side), so these tests get more time than vitest's default 5 s.
+describe('templates', { timeout: 30_000 }, () => {
   const { t } = createTranslator('en');
 
   it('provides the 41 CVMaker templates with metadata', () => {

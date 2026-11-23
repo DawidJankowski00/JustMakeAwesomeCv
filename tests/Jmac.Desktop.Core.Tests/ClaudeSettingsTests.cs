@@ -89,7 +89,10 @@ public sealed class ClaudeSettingsTests : IDisposable
         Assert.Null(model.ClaudeStatus);
 
         await model.CopyClaudeCodeCommandCommand.ExecuteAsync(null);
-        Assert.Equal("""copy:claude mcp add --scope user jmac -- "C:\Users\Ada\AppData\Local\data\mcp\Jmac.Mcp.exe" """.TrimEnd(), _shell.Calls[^1]);
+        // Quoted for this system's shells (the quoting itself is tested on its own, for both systems).
+        Assert.Equal(
+            $"copy:claude mcp add --scope user jmac -- {ClaudeConnection.Quote(_server.Install.ExecutablePath, OperatingSystem.IsWindows())}",
+            _shell.Calls[^1]);
         Assert.Contains("Run it once in a terminal", model.ClaudeStatus, StringComparison.Ordinal);
 
         await model.ConnectClaudeDesktopCommand.ExecuteAsync(null);
