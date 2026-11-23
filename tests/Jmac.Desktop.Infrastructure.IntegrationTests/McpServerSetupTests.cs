@@ -104,6 +104,8 @@ public sealed class McpServerSetupTests : IDisposable
     [Fact]
     public async Task A_server_that_cannot_be_moved_aside_stays_until_the_next_try()
     {
+        // Only Windows lets an open file refuse a rename; elsewhere the server is always replaced (a lock there is advisory).
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows keeps an open file from being renamed.");
         Ship("version 1", new DateTime(2026, 11, 1, 10, 0, 0, DateTimeKind.Utc));
         var installed = (await _setup.InstallAsync(Ct))!.ExecutablePath;
         Ship("version 2", new DateTime(2026, 11, 2, 10, 0, 0, DateTimeKind.Utc));
