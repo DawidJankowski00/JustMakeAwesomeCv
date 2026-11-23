@@ -317,6 +317,42 @@ public sealed class OfferSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_refused_note_goes_alone_and_the_stage_change_made_after_it_is_still_sent()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        var id = offer.Summary.Id;
+        await _device.Sync.SyncAsync(Ct);
+        for (var i = 0; i < 3; i++)
+        {
+            _server.AppendNote(id, new string('w', OfferSync.MaxNoteLength), Guid.NewGuid());
+        }
+
+        _server.AppendNote(id, new string('w', OfferSync.MaxNoteLength - 10), Guid.NewGuid());
+        await _device.Sync.AppendNoteLocallyAsync(id, "Mine", Ct);
+        await _device.Sync.ChangeStageLocallyAsync(id, StageId.TechnicalInterview, Ct);
+
+        var result = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Equal(new SyncProblem(SyncProblemKind.Refused, id, "Developer"), Assert.Single(result.Problems));
+        Assert.Equal(StageId.TechnicalInterview, _server.Get(id).Summary.Stage);
+        Assert.Empty(_device.Queue.Changes);
+        Assert.Equal(_server.Get(id).Notes, _device.Store.Offers[id].Notes);
+        Assert.Equal(StageId.TechnicalInterview, _device.Store.Offers[id].Summary.Stage);
+    }
+
+    [Fact]
+    public async Task A_note_of_an_offer_added_here_is_sent_after_the_offer()
+    {
+        var created = await CreateHereAsync("Developer");
+        await _device.Sync.AppendNoteLocallyAsync(created.Summary.Id, "Found on a meetup.", Ct);
+
+        Assert.Equal(SyncOutcome.Synced, (await _device.Sync.SyncAsync(Ct)).Outcome);
+
+        Assert.Equal("Found on a meetup.", _server.Get(created.Summary.Id).Notes);
+        Assert.Empty(_device.Queue.Changes);
+    }
+
+    [Fact]
     public async Task A_refused_change_is_dropped_and_the_offer_shows_the_server_version_again()
     {
         var offer = _server.Create(Offer("Developer"), Guid.NewGuid());

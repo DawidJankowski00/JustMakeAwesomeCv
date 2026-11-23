@@ -43,7 +43,8 @@ public sealed class AccountTools(LocalData data)
         return new ProfileResult(
             Has("skills") ? profile.Skills : null,
             Has("experiences") ? profile.Experiences : null,
-            Has("projects") ? profile.Projects : null,
+            // A project that is not public keeps its address to itself (as in the CVs made from the profile).
+            Has("projects") ? [.. profile.Projects.Select(project => project.IsPublic ? project : project with { Link = null })] : null,
             Has("certifications") ? profile.Certifications : null,
             Has("educations") ? profile.Educations : null,
             Has("languages") ? profile.Languages : null);
@@ -61,20 +62,14 @@ public sealed class AccountTools(LocalData data)
     [Description("A CV's current content in the CVMaker format, without contact data and the photo. Read from the user's account: needs the user signed in to the desktop app.")]
     public async Task<CvContent> GetCvAsync([Description("The CV's id from list_cvs.")] Guid cvId, CancellationToken cancellationToken = default)
     {
-        CvDocument cv;
-        try
-        {
-            cv = await FromAccountAsync(() => data.Cvs.GetCvAsync(cvId, cancellationToken), cancellationToken);
-        }
-        catch (ApiRejectedException)
-        {
-            throw new McpException("No CV has this id: use list_cvs.");
-        }
-
+        var cv = await FromAccountAsync(() => data.Cvs.GetCvAsync(cvId, cancellationToken), cancellationToken);
         return new CvContent(new CvItem(cv.Id, cv.Name, cv.Language, cv.IsMain, cv.VersionNo, cv.SourceOfferId, cv.UpdatedAt), WithoutContactData(cv.Content));
     }
 
-    /// <summary>The CV's content with its personal section cut to the name and the headline.</summary>
+    /// <summary>
+    /// The CV's content with its personal section cut to the name and the headline, and without the health data of its
+    /// extra section (a disability and its degree).
+    /// </summary>
     internal static JsonElement WithoutContactData(JsonElement content)
     {
         if (JsonNode.Parse(content.GetRawText()) is not JsonObject document)
@@ -82,10 +77,18 @@ public sealed class AccountTools(LocalData data)
             return content;
         }
 
-        if (document["personal"] is JsonObject personal)
+        // Every spelling of "personal" goes (the CV keeps fields it does not know); only the section itself comes back cut.
+        var personal = document["personal"] as JsonObject;
+        var spellings = document.Select(field => field.Key).Where(key => key.Equals("personal", StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var key in spellings)
+        {
+            document.Remove(key);
+        }
+
+        if (spellings.Count > 0)
         {
             var shared = new JsonObject();
-            foreach (var (name, value) in personal)
+            foreach (var (name, value) in personal ?? [])
             {
                 if (SharedPersonalFields.Contains(name))
                 {
@@ -95,14 +98,20 @@ public sealed class AccountTools(LocalData data)
 
             document["personal"] = shared;
         }
-        else if (document.ContainsKey("personal"))
+
+        foreach (var extra in document.Where(field => field.Key.Equals("extra", StringComparison.OrdinalIgnoreCase)).Select(field => field.Value).OfType<JsonObject>())
         {
-            // Not the expected shape: nothing of it is shared.
-            document["personal"] = new JsonObject();
+            foreach (var key in extra.Select(field => field.Key).Where(key => HealthFields.Contains(key)).ToList())
+            {
+                extra.Remove(key);
+            }
         }
 
         return JsonSerializer.SerializeToElement(document);
     }
+
+    /// <summary>Health data a CV may hold (special-category data under the GDPR): never shared.</summary>
+    private static readonly HashSet<string> HealthFields = new(StringComparer.OrdinalIgnoreCase) { "disability", "disabilityDegree" };
 
     /// <summary>Runs a read of the account with the desktop app's sign-in, and says what to do when it cannot.</summary>
     private async Task<T> FromAccountAsync<T>(Func<Task<T>> read, CancellationToken cancellationToken)
@@ -134,5 +143,16 @@ public sealed class AccountTools(LocalData data)
                 "The user's account could not be reached (is this computer offline?). The profile and the CVs are read from the account; " +
                 "the offers and their files on this computer are still available.");
         }
+        catch (ApiRejectedException rejected) when (rejected.Code == CvNotFound)
+        {
+            throw new McpException("No CV has this id: use list_cvs.");
+        }
+        catch (ApiRejectedException rejected)
+        {
+            throw new McpException($"The user's account refused the request ({rejected.Code ?? "no reason given"}).");
+        }
     }
+
+    /// <summary>The API's problem code for a CV the user does not have.</summary>
+    private const string CvNotFound = "cv_not_found";
 }

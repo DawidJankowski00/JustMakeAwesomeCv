@@ -182,6 +182,14 @@ public sealed class AccountTests(ApiFactory factory) : IClassFixture<ApiFactory>
             new Uri("/api/v1/profile/experiences", UriKind.Relative),
             new { role = ".NET Developer", company = "Contoso", sortOrder = 0, bullets = new[] { new { textEn = "Built the billing API" } } },
             Ct)).EnsureSuccessStatusCode();
+        foreach (var (name, isPublic) in new[] { ("Open tool", true), ("Client portal", false) })
+        {
+            (await web.PostAsJsonAsync(
+                new Uri("/api/v1/profile/projects", UriKind.Relative),
+                new { name, link = $"https://example.com/{name.Replace(' ', '-')}", isPublic, sortOrder = 0, elements = Array.Empty<object>() },
+                Ct)).EnsureSuccessStatusCode();
+        }
+
         var content = JsonDocument.Parse(
             """
             {"settings":{"template":"ats","lang":"en"},
@@ -198,6 +206,10 @@ public sealed class AccountTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("C#", Assert.Single(profile.Skills!).Name);
         var experience = Assert.Single(profile.Experiences!);
         Assert.Equal("Built the billing API", Assert.Single(experience.Bullets).TextEn);
+
+        // A project that is not public keeps its address to itself, as in the CVs made from the profile.
+        Assert.Equal("https://example.com/Open-tool", profile.Projects!.Single(p => p.Name == "Open tool").Link);
+        Assert.Null(profile.Projects!.Single(p => p.Name == "Client portal").Link);
         var skillsOnly = await Tools.GetProfileAsync(["skills"], Ct);
         Assert.NotNull(skillsOnly.Skills);
         Assert.Null(skillsOnly.Experiences);

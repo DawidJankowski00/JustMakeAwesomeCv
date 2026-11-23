@@ -293,7 +293,8 @@ public sealed class OfferSync(
                 {
                     PendingKind.CreateOffer => await CreateOnServerAsync(change, cancellationToken),
                     PendingKind.AppendNote => await client.AppendNoteAsync(change.OfferId, change.Note ?? string.Empty, change.IdempotencyKey, cancellationToken),
-                    _ => await ChangeStageOnServerAsync(change, cancellationToken),
+                    PendingKind.ChangeStage => await ChangeStageOnServerAsync(change, cancellationToken),
+                    _ => throw new InvalidOperationException($"A waiting change of an unknown kind: {change.Kind}."),
                 };
                 await WriteAsync(
                     async () =>
@@ -320,6 +321,21 @@ public sealed class OfferSync(
             {
                 // Changed elsewhere again between the two attempts: the next sync tries once more.
                 blocked.Add(change.OfferId);
+            }
+            catch (ApiRejectedException) when (change.Kind == PendingKind.AppendNote)
+            {
+                // A note does not change what comes after it: only the note goes (the notes are full on the server).
+                var title = (await store.GetOfferAsync(change.OfferId, cancellationToken))?.Summary.Title ?? string.Empty;
+                problems.Add(new SyncProblem(SyncProblemKind.Refused, change.OfferId, title));
+                await WriteAsync(
+                    async () =>
+                    {
+                        await queue.CompleteAsync(change.Id, cancellationToken);
+
+                        // The local copy shows the note: the pull reads everything again.
+                        await settings.SetAsync(TokenKey, null, cancellationToken);
+                    },
+                    cancellationToken);
             }
             catch (ApiRejectedException)
             {

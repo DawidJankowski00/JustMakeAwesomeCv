@@ -9,6 +9,12 @@ public enum PendingKind
 
     /// <summary>A note added after the offer's notes (<see cref="PendingChange.Note"/>).</summary>
     AppendNote,
+
+    /// <summary>
+    /// A change a newer version of the app (or of the MCP server) made: this version cannot send it, so it is left waiting
+    /// for that version and never read.
+    /// </summary>
+    Unknown,
 }
 
 /// <summary>

@@ -163,6 +163,50 @@ public sealed class OfferEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_note_sent_again_with_its_key_is_added_once_and_a_refused_precondition_is_not_kept_for_the_key()
+    {
+        var client = factory.CreateClientForNewUser();
+        var created = await client.PostJsonAsync("/api/v1/offers", NewOffer(null));
+        var staleETag = created.Headers.ETag!.ToString();
+        var offer = await created.ReadJsonAsync<OfferDetails>();
+
+        // The answer was lost: the same request with the same key adds the note once.
+        var key = Guid.NewGuid().ToString();
+        var first = await PostNoteAsync(client, offer.Id, "Asked about the salary.", key);
+        var again = await PostNoteAsync(client, offer.Id, "Asked about the salary.", key);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.True(again.Headers.Contains("Idempotent-Replayed"));
+        Assert.Equal("Asked about the salary.", (await client.GetJsonAsync<OfferDetails>($"/api/v1/offers/{offer.Id}")).Notes);
+        Assert.NotEqual(staleETag, first.Headers.ETag!.ToString());
+
+        // Refused because the offer changed (nothing was done): a retry with the key is answered again, not from the store.
+        var otherKey = Guid.NewGuid().ToString();
+        var refused = await PostNoteAsync(client, offer.Id, "Second round on Monday", otherKey, staleETag);
+        var retried = await PostNoteAsync(client, offer.Id, "Second round on Monday", otherKey, staleETag);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, retried.StatusCode);
+        Assert.False(retried.Headers.Contains("Idempotent-Replayed"));
+        var current = await PostNoteAsync(client, offer.Id, "Second round on Monday", Guid.NewGuid().ToString(), first.Headers.ETag.ToString());
+        Assert.Equal(HttpStatusCode.OK, current.StatusCode);
+        Assert.Equal("Asked about the salary.\n\nSecond round on Monday", (await current.ReadJsonAsync<OfferDetails>()).Notes);
+    }
+
+    private static Task<HttpResponseMessage> PostNoteAsync(HttpClient client, Guid offerId, string text, string key, string? ifMatch = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/v1/offers/{offerId}/notes", UriKind.Relative))
+        {
+            Content = System.Net.Http.Json.JsonContent.Create(new AppendNoteRequest(text), options: HttpJson.Options),
+        };
+        request.Headers.Add("Idempotency-Key", key);
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
+        return client.SendAsync(request, Ct);
+    }
+
+    [Fact]
     public async Task Stage_changes_are_recorded_and_set_the_application_date()
     {
         var client = factory.CreateClientForNewUser();

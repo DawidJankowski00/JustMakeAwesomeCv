@@ -40,6 +40,43 @@ public sealed class LocalDatabaseTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_waiting_change_of_a_newer_version_neither_breaks_the_queue_nor_is_read()
+    {
+        var queue = _services.GetRequiredService<Jmac.Desktop.Core.Sync.IPendingChanges>();
+        var now = DateTimeOffset.UtcNow;
+        var newer = new Jmac.Desktop.Core.Sync.PendingChange(Guid.CreateVersion7(), Jmac.Desktop.Core.Sync.PendingKind.ChangeStage, Guid.CreateVersion7(), null, Jmac.Desktop.Core.Offers.StageId.Applied, Guid.CreateVersion7(), now);
+        var note = new Jmac.Desktop.Core.Sync.PendingChange(Guid.CreateVersion7(), Jmac.Desktop.Core.Sync.PendingKind.AppendNote, Guid.CreateVersion7(), null, null, Guid.CreateVersion7(), now, "A note");
+        await queue.AddAsync(newer, Ct);
+        await queue.AddAsync(note, Ct);
+
+        // A later version wrote a kind this one does not know.
+        await using (var db = await _services.GetRequiredService<IDbContextFactory<LocalDbContext>>().CreateDbContextAsync(Ct))
+        {
+            await db.Database.ExecuteSqlRawAsync("UPDATE PendingChanges SET Kind = 'SetReminder' WHERE Sequence = (SELECT MIN(Sequence) FROM PendingChanges)", Ct);
+        }
+
+        Assert.Equal([note], await queue.GetAsync(Ct));
+        Assert.Equal(Jmac.Desktop.Core.Sync.PendingKind.Unknown, PendingChangeStore.KindOf("7"));
+        Assert.Equal(Jmac.Desktop.Core.Sync.PendingKind.Unknown, PendingChangeStore.KindOf("appendnote"));
+
+        // Clearing the local copy (signing out) removes it too.
+        await queue.ClearAsync(Ct);
+        await using var after = await _services.GetRequiredService<IDbContextFactory<LocalDbContext>>().CreateDbContextAsync(Ct);
+        Assert.Equal(0, await after.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM PendingChanges").SingleAsync(Ct));
+    }
+
+    [Fact]
+    public void A_sign_in_that_cannot_get_a_token_is_an_expired_session_or_an_unreachable_service_never_a_raw_failure()
+    {
+        Assert.IsType<Jmac.Desktop.Core.Users.SessionExpiredException>(
+            Jmac.Desktop.Infrastructure.Api.ApiFailures.Classify(new Microsoft.Identity.Client.MsalUiRequiredException("invalid_grant", "Sign in again."), Ct));
+        Assert.IsType<Jmac.Desktop.Core.Users.ApiUnavailableException>(
+            Jmac.Desktop.Infrastructure.Api.ApiFailures.Classify(new Microsoft.Identity.Client.MsalServiceException("service_not_available", "Offline."), Ct));
+        Assert.IsType<Jmac.Desktop.Core.Users.ApiUnavailableException>(
+            Jmac.Desktop.Infrastructure.Api.ApiFailures.Classify(new Microsoft.Identity.Client.MsalClientException("unknown_error", "The cache could not be read."), Ct));
+    }
+
+    [Fact]
     public async Task Migrating_again_changes_nothing()
     {
         var store = _services.GetRequiredService<ISettingsStore>();

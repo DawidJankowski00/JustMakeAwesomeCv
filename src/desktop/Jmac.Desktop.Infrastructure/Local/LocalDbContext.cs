@@ -72,7 +72,8 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
             change.Property(c => c.Sequence).ValueGeneratedOnAdd();
             change.HasIndex(c => c.Id).IsUnique();
             change.HasIndex(c => c.OfferId);
-            change.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
+            // Read without failing on a kind a newer version wrote (it becomes Unknown and waits for that version).
+            change.Property(c => c.Kind).HasConversion(kind => kind.ToString(), stored => PendingChangeStore.KindOf(stored)).HasMaxLength(20);
             change.Property(c => c.Stage).HasConversion<string>().HasMaxLength(40);
         });
 

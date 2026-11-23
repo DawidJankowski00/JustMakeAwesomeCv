@@ -38,6 +38,10 @@ internal sealed partial class LocalJsonContext : JsonSerializerContext;
 /// <summary>The changes waiting to be sent, in the local database next to the offers they change.</summary>
 internal sealed class PendingChangeStore(IDbContextFactory<LocalDbContext> contexts) : IPendingChanges
 {
+    /// <summary>The kind a row was saved with, or <see cref="PendingKind.Unknown"/> for one this version does not know.</summary>
+    public static PendingKind KindOf(string stored) =>
+        Enum.TryParse<PendingKind>(stored, ignoreCase: false, out var kind) && Enum.IsDefined(kind) && !int.TryParse(stored, out _) ? kind : PendingKind.Unknown;
+
     public async Task AddAsync(PendingChange change, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(change);
@@ -60,7 +64,9 @@ internal sealed class PendingChangeStore(IDbContextFactory<LocalDbContext> conte
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         var rows = await db.PendingChanges.AsNoTracking().OrderBy(c => c.Sequence).ToListAsync(cancellationToken);
-        return [.. rows.Select(c => new PendingChange(
+
+        // A newer version's change waits for that version: it is neither sent nor dropped here.
+        return [.. rows.Where(c => c.Kind != PendingKind.Unknown).Select(c => new PendingChange(
             c.Id,
             c.Kind,
             c.OfferId,

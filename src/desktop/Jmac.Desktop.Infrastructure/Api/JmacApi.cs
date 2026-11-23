@@ -90,6 +90,10 @@ internal static class ApiFailures
         ApiException api => new ApiRejectedException(ProblemCode(api.Content), $"The API refused the request ({(int)api.StatusCode}).", api),
         ApiRequestException or HttpRequestException or TimeoutRejectedException or BrokenCircuitException =>
             new ApiUnavailableException("The API could not be reached.", failure),
+
+        // Getting the access token: the sign-in must be done again, or the identity provider could not be reached (offline).
+        Microsoft.Identity.Client.MsalUiRequiredException => new SessionExpiredException("The sign-in must be done again.", failure),
+        Microsoft.Identity.Client.MsalException => new ApiUnavailableException("The sign-in service could not be reached.", failure),
         TaskCanceledException when !cancellationToken.IsCancellationRequested =>
             new ApiUnavailableException("The API did not answer in time.", failure),
         _ => null,
