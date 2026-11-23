@@ -27,6 +27,9 @@ public sealed class DesktopOptions
     /// </summary>
     public string? UpdateUrl { get; set; }
 
+    /// <summary>Where the app's own files hold the MCP server for Claude (the installed app has it; a development build does not).</summary>
+    public string McpServerDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "mcp");
+
     /// <summary>Names the copy from this computer when a file was changed here and elsewhere.</summary>
     public string ComputerName { get; set; } = Environment.MachineName;
 }

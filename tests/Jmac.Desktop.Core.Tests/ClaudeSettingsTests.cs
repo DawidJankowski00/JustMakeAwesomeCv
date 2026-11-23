@@ -9,13 +9,15 @@ public sealed class ClaudeSettingsTests : IDisposable
     private readonly UiCulture _culture = new("en-US");
     private readonly MemorySettingsStore _store = new();
     private readonly FakeCallLog _calls = new();
+    private readonly FakeServerSetup _server = new();
+    private readonly FakeShell _shell = new();
 
     public void Dispose() => _culture.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private SettingsViewModel Model() =>
-        new(new SettingsService(_store, new Uri("https://api.example.com/"), Path.GetTempPath()), new FakeThemes(), mcpSettings: new McpSettings(_store), mcpCalls: _calls);
+        new(new SettingsService(_store, new Uri("https://api.example.com/"), Path.GetTempPath()), new FakeThemes(), mcpSettings: new McpSettings(_store), mcpCalls: _calls, mcpServer: _server, shell: _shell);
 
     [Fact]
     public async Task Changes_by_claude_are_off_until_allowed_and_saved_with_the_other_settings()
@@ -72,6 +74,67 @@ public sealed class ClaudeSettingsTests : IDisposable
 
         Assert.False(model.HasClaude);
         Assert.True(model.HasNoClaudeCalls);
+    }
+
+    [Fact]
+    public async Task Shows_the_installed_server_and_connects_claude_code_and_claude_desktop_to_it()
+    {
+        _server.Install = new McpServerInstall(@"C:\Users\Ada\AppData\Local\data\mcp\Jmac.Mcp.exe", UpdateWaiting: false);
+        var model = Model();
+        await model.LoadCommand.ExecuteAsync(null);
+
+        Assert.True(model.HasClaudeServer);
+        Assert.False(model.HasNoClaudeServer);
+        Assert.Equal(_server.Install.ExecutablePath, model.ClaudeServerPath);
+        Assert.Null(model.ClaudeStatus);
+
+        await model.CopyClaudeCodeCommandCommand.ExecuteAsync(null);
+        Assert.Equal("""copy:claude mcp add --scope user jmac -- "C:\Users\Ada\AppData\Local\data\mcp\Jmac.Mcp.exe" """.TrimEnd(), _shell.Calls[^1]);
+        Assert.Contains("Run it once in a terminal", model.ClaudeStatus, StringComparison.Ordinal);
+
+        await model.ConnectClaudeDesktopCommand.ExecuteAsync(null);
+        Assert.Equal("path:" + FakeServerSetup.Bundle, _shell.Calls[^1]);
+        Assert.Contains("confirm the installation", model.ClaudeStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Says_when_this_build_has_no_server_or_a_newer_one_waits()
+    {
+        var model = Model();
+        await model.LoadCommand.ExecuteAsync(null);
+        Assert.False(model.HasClaudeServer);
+        Assert.True(model.HasNoClaudeServer);
+        await model.CopyClaudeCodeCommandCommand.ExecuteAsync(null);
+        Assert.Empty(_shell.Calls);
+
+        _server.Install = new McpServerInstall("Jmac.Mcp.exe", UpdateWaiting: true);
+        await model.LoadCommand.ExecuteAsync(null);
+        Assert.Contains("newer server", model.ClaudeStatus, StringComparison.Ordinal);
+
+        _server.Failure = new IOException("The disk is full.");
+        await model.ConnectClaudeDesktopCommand.ExecuteAsync(null);
+        Assert.Equal("Could not prepare the connection: The disk is full.", model.ClaudeStatus);
+    }
+
+    private sealed class FakeServerSetup : IMcpServerSetup
+    {
+        public const string Bundle = "jmac.mcpb";
+
+        public McpServerInstall? Install { get; set; }
+
+        public Exception? Failure { get; set; }
+
+        public Task<McpServerInstall?> InstallAsync(CancellationToken cancellationToken) => Task.FromResult(Install);
+
+        public Task<string?> CreateBundleAsync(CancellationToken cancellationToken)
+        {
+            if (Failure is { } failure)
+            {
+                return Task.FromException<string?>(failure);
+            }
+
+            return Task.FromResult<string?>(Install is null ? null : Bundle);
+        }
     }
 
     private sealed class FakeCallLog : IMcpCallLog

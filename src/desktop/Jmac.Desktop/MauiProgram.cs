@@ -112,6 +112,19 @@ public static class MauiProgram
         {
             // The app works without it; the server then works on the local data only.
         }
+
+        // The MCP server that came with this version replaces the installed one (in the background: it may be large).
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await services.GetRequiredService<Jmac.Desktop.Core.Mcp.IMcpServerSetup>().InstallAsync(CancellationToken.None);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Tried again when the settings page opens, and at the next start.
+            }
+        });
     }
 
     private static BuildSettings ReadBuildSettings()

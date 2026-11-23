@@ -54,6 +54,7 @@ public static class JmacMcp
         // Syncs with the account in the background, also without the desktop app open.
         services.AddSingleton<AccountSync>();
         services.AddHostedService(provider => provider.GetRequiredService<AccountSync>());
+        services.AddJmacPrompts();
         return services;
     }
 }

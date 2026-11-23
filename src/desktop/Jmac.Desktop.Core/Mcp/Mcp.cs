@@ -29,3 +29,30 @@ public sealed class McpSettings(ISettingsStore store)
     public Task SetWritesAllowedAsync(bool allowed, CancellationToken cancellationToken) =>
         store.SetAsync(WritesKey, allowed ? "on" : null, cancellationToken);
 }
+
+/// <summary>The MCP server installed on this computer, in its own folder outside the app's (so a running server never blocks an update).</summary>
+/// <param name="ExecutablePath">What Claude starts.</param>
+/// <param name="UpdateWaiting">A newer server came with the app, but the installed one could not be replaced yet (it is running).</param>
+public sealed record McpServerInstall(string ExecutablePath, bool UpdateWaiting);
+
+/// <summary>Installs the MCP server that comes with the app and prepares the ways to connect Claude to it.</summary>
+public interface IMcpServerSetup
+{
+    /// <summary>Copies the server that came with the app to its own folder when it changed; null when this build has none.</summary>
+    Task<McpServerInstall?> InstallAsync(CancellationToken cancellationToken);
+
+    /// <summary>A Claude Desktop extension (.mcpb) with the installed server, ready to open; null when this build has no server.</summary>
+    Task<string?> CreateBundleAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>How Claude Code adds the server: for every folder (the user's scope), under the name "jmac".</summary>
+public static class ClaudeConnection
+{
+    public const string ServerName = "jmac";
+
+    public static string CodeCommand(string executablePath)
+    {
+        ArgumentNullException.ThrowIfNull(executablePath);
+        return $"claude mcp add --scope user {ServerName} -- \"{executablePath}\"";
+    }
+}

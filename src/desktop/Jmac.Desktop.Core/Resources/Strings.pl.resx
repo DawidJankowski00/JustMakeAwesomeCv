@@ -850,7 +850,7 @@
     <value>Claude Code i Claude Desktop czytają Twoje oferty i ich pliki przez lokalny serwer MCP. Niczego nie zmienią, dopóki na to nie pozwolisz poniżej, i nigdy niczego nie usuwają.</value>
   </data>
   <data name="mcp.writes" xml:space="preserve">
-    <value>Pozwól Claude wprowadzać zmiany: zapisywać nowe oferty, zmieniać etapy, zapisywać pliki tekstowe w folderach ofert</value>
+    <value>Pozwól Claude wprowadzać zmiany: zapisywać nowe oferty, zmieniać etapy, dopisywać notatki, zapisywać pliki tekstowe w folderach ofert</value>
   </data>
   <data name="mcp.calls" xml:space="preserve">
     <value>Co ostatnio zrobił Claude</value>
@@ -866,5 +866,29 @@
   </data>
   <data name="mcp.call.failed" xml:space="preserve">
     <value>Nie wykonano: {0}</value>
+  </data>
+  <data name="mcp.server.none" xml:space="preserve">
+    <value>Ta wersja nie ma serwera MCP: jest częścią zainstalowanej aplikacji.</value>
+  </data>
+  <data name="mcp.server.path" xml:space="preserve">
+    <value>Serwer uruchamiany przez Claude:</value>
+  </data>
+  <data name="mcp.server.waiting" xml:space="preserve">
+    <value>Z aplikacją przyszedł nowszy serwer; Claude użyje go po ponownym uruchomieniu serwera (zamknij i otwórz Claude).</value>
+  </data>
+  <data name="mcp.connect.code" xml:space="preserve">
+    <value>Skopiuj polecenie dla Claude Code</value>
+  </data>
+  <data name="mcp.connect.codeDone" xml:space="preserve">
+    <value>Skopiowano. Uruchom je raz w terminalu: Claude Code znajdzie wtedy serwer w każdym folderze.</value>
+  </data>
+  <data name="mcp.connect.desktop" xml:space="preserve">
+    <value>Dodaj do Claude Desktop</value>
+  </data>
+  <data name="mcp.connect.desktopDone" xml:space="preserve">
+    <value>Claude Desktop otwiera rozszerzenie: potwierdź tam instalację. Po aktualizacji tej aplikacji dodaj je ponownie.</value>
+  </data>
+  <data name="mcp.connect.failed" xml:space="preserve">
+    <value>Nie udało się przygotować połączenia: {0}</value>
   </data>
 </root>
