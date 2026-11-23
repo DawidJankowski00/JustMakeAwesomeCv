@@ -29,10 +29,14 @@ public sealed class LocalPendingChange
 
     /// <summary>The note added (adding a note only).</summary>
     public string? Note { get; set; }
+
+    /// <summary>The reminder as JSON (adding a reminder or marking one done).</summary>
+    public string? Reminder { get; set; }
 }
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(NewOffer))]
+[JsonSerializable(typeof(Reminder))]
 internal sealed partial class LocalJsonContext : JsonSerializerContext;
 
 /// <summary>The changes waiting to be sent, in the local database next to the offers they change.</summary>
@@ -56,6 +60,7 @@ internal sealed class PendingChangeStore(IDbContextFactory<LocalDbContext> conte
             IdempotencyKey = change.IdempotencyKey,
             CreatedAt = change.CreatedAt,
             Note = change.Note,
+            Reminder = change.Reminder is null ? null : JsonSerializer.Serialize(change.Reminder, LocalJsonContext.Default.Reminder),
         });
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -74,7 +79,8 @@ internal sealed class PendingChangeStore(IDbContextFactory<LocalDbContext> conte
             c.Stage,
             c.IdempotencyKey,
             c.CreatedAt,
-            c.Note))];
+            c.Note,
+            c.Reminder is null ? null : JsonSerializer.Deserialize(c.Reminder, LocalJsonContext.Default.Reminder)))];
     }
 
     public async Task CompleteAsync(Guid id, CancellationToken cancellationToken)

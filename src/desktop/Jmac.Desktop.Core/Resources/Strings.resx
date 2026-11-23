@@ -909,4 +909,37 @@
   <data name="settings.reminderNotices" xml:space="preserve">
     <value>Remind me with a system notification when an application waits for a follow-up</value>
   </data>
+  <data name="reminders.notice.title" xml:space="preserve">
+    <value>Reminder</value>
+  </data>
+  <data name="reminders.notice.one" xml:space="preserve">
+    <value>{0} ({1} at {2})</value>
+  </data>
+  <data name="reminders.notice.many" xml:space="preserve">
+    <value>{0} reminders are due: {1}.</value>
+  </data>
+  <data name="reminders.notice.manyMore" xml:space="preserve">
+    <value>{0} reminders are due: {1} and {2} more.</value>
+  </data>
+  <data name="reminders.title" xml:space="preserve">
+    <value>Reminders</value>
+  </data>
+  <data name="reminders.add" xml:space="preserve">
+    <value>Add reminder</value>
+  </data>
+  <data name="reminders.placeholder" xml:space="preserve">
+    <value>What to do (e.g. call back)</value>
+  </data>
+  <data name="reminders.date" xml:space="preserve">
+    <value>Reminder date</value>
+  </data>
+  <data name="reminders.markDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="reminders.done" xml:space="preserve">
+    <value>done</value>
+  </data>
+  <data name="reminders.invalid" xml:space="preserve">
+    <value>Write what to do, in at most {0} characters.</value>
+  </data>
 </root>

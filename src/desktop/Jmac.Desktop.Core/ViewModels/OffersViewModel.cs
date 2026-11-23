@@ -38,6 +38,14 @@ public sealed record OfferRow(OfferSummary Offer, string StageLabel, string Stag
             .Where(part => !string.IsNullOrEmpty(part)));
 }
 
+/// <summary>A reminder of the selected offer as the details list it.</summary>
+public sealed record ReminderRow(Guid Id, string When, string Text, bool Done)
+{
+    public bool Open => !Done;
+
+    public string AccessibleName => Done ? $"{When}, {Text}, {Texts.Get("reminders.done")}" : $"{When}, {Text}";
+}
+
 /// <summary>A file of the selected offer: its name, where it is and whether it is on the server.</summary>
 public sealed record FileRow(string Name, string Path, string State)
 {
@@ -104,7 +112,8 @@ public sealed partial class OffersViewModel(
     FollowUps? followUps = null,
     IOfferMatching? matching = null,
     WebApp? webApp = null,
-    FollowUpNotifier? notifier = null) : ObservableObject
+    FollowUpNotifier? notifier = null,
+    IReminderStore? reminders = null) : ObservableObject
 {
     private IReadOnlyList<OfferSummary> _all = [];
     private HashSet<Guid> _waiting = [];
@@ -252,6 +261,12 @@ public sealed partial class OffersViewModel(
 
         await ShowLocalAsync(cancellationToken);
         await SyncAndShowAsync(userAsked: false, cancellationToken);
+        if (Detail is { } shown)
+        {
+            // The sync may have brought reminders made elsewhere.
+            await ShowRemindersAsync(shown.Offer.Id);
+        }
+
         await NotifyFollowUpsAsync(cancellationToken);
     }
 
@@ -678,6 +693,89 @@ public sealed partial class OffersViewModel(
         return index >= 0 && index < stages.Count ? MoveAsync(new BoardMove(card, stages[index])) : Task.CompletedTask;
     }
 
+    /// <summary>The selected offer's reminders, the earliest first.</summary>
+    public ObservableCollection<ReminderRow> Reminders { get; } = [];
+
+    /// <summary>Whether this app keeps reminders (not in tests that leave them out).</summary>
+    public bool HasReminderStore => reminders is not null;
+
+    [ObservableProperty]
+    public partial string NewReminderText { get; set; } = string.Empty;
+
+    /// <summary>The day of a new reminder (a week from today by default); it comes at 9:00 that day.</summary>
+    [ObservableProperty]
+    public partial DateTime NewReminderDate { get; set; } = DateTime.Today.AddDays(7);
+
+    [ObservableProperty]
+    public partial string? ReminderMessage { get; set; }
+
+    /// <summary>Adds a reminder to the selected offer (saved here at once, sent with the next sync).</summary>
+    [RelayCommand]
+    private async Task AddReminderAsync()
+    {
+        if (reminders is null || Detail is not { } shown)
+        {
+            return;
+        }
+
+        var text = NewReminderText.Trim();
+        if (text.Length is 0 or > Reminder.MaxTextLength)
+        {
+            ReminderMessage = Texts.Format("reminders.invalid", Reminder.MaxTextLength);
+            return;
+        }
+
+        var due = new DateTimeOffset(DateTime.SpecifyKind(NewReminderDate.Date.AddHours(9), DateTimeKind.Local));
+        try
+        {
+            await sync.AddReminderLocallyAsync(shown.Offer.Id, due, text, CancellationToken.None);
+        }
+        catch (OfferNotFoundException)
+        {
+            ReminderMessage = Texts.Get("offers.deleted");
+            return;
+        }
+
+        NewReminderText = string.Empty;
+        ReminderMessage = null;
+        await ShowRemindersAsync(shown.Offer.Id);
+    }
+
+    /// <summary>Marks a reminder done (it stays in the list, crossed out).</summary>
+    [RelayCommand]
+    private async Task CompleteReminderAsync(ReminderRow? row)
+    {
+        if (reminders is null || row is null || Detail is not { } shown)
+        {
+            return;
+        }
+
+        await sync.CompleteReminderLocallyAsync(row.Id, CancellationToken.None);
+        await ShowRemindersAsync(shown.Offer.Id);
+    }
+
+    private async Task ShowRemindersAsync(Guid offerId)
+    {
+        if (reminders is null)
+        {
+            return;
+        }
+
+        var rows = (await reminders.GetForOfferAsync(offerId, CancellationToken.None))
+            .Select(r => new ReminderRow(r.Id, OfferFormat.Date(r.DueAt), r.Text, r.IsDone))
+            .ToList();
+        if (Detail?.Offer.Id != offerId)
+        {
+            return;
+        }
+
+        Reminders.Clear();
+        foreach (var row in rows)
+        {
+            Reminders.Add(row);
+        }
+    }
+
     /// <summary>Puts the follow-up reminder of the selected offer off for a week.</summary>
     [RelayCommand]
     private async Task SnoozeFollowUpAsync()
@@ -799,9 +897,12 @@ public sealed partial class OffersViewModel(
         Folders = [];
         OfferFolderPath = null;
         Match = null;
+        Reminders.Clear();
+        ReminderMessage = null;
         if (await store.GetOfferAsync(id, CancellationToken.None) is { } local && IsCurrent(version))
         {
             ShowDetail(local);
+            await ShowRemindersAsync(id);
         }
 
         await ShowFilesAsync(id, version);

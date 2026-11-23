@@ -174,6 +174,24 @@ public sealed class AccountTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_reminder_claude_adds_reaches_the_account()
+    {
+        var offer = await Server.CreateAsync(new NewOffer(null, "Analyst", "Contoso", null, WorkMode.Remote, null, StageId.Applied), Guid.CreateVersion7(), Ct);
+        Assert.Equal(AccountSyncState.Synced, await Sync.RunOnceAsync(Ct));
+
+        var added = await _data.Services.GetRequiredService<WriteTools>().CreateReminderAsync(
+            offer.Summary.Id, DateTimeOffset.UtcNow.AddDays(2).ToString("O", System.Globalization.CultureInfo.InvariantCulture), "Ask about the decision", Ct);
+        Assert.Equal(AccountSyncState.Synced, await Sync.RunOnceAsync(Ct));
+
+        using var web = Web();
+        var reminders = await web.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/offers/{offer.Summary.Id}/reminders", UriKind.Relative), Ct);
+        var saved = Assert.Single(reminders.EnumerateArray());
+        Assert.Equal(added.Reminder.Id, saved.GetProperty("id").GetGuid());
+        Assert.Equal("Ask about the decision", saved.GetProperty("text").GetString());
+        Assert.Empty(await Waiting.GetAsync(Ct));
+    }
+
+    [Fact]
     public async Task Reads_the_profile_and_the_cvs_from_the_account_without_contact_data()
     {
         using var web = Web();

@@ -25,5 +25,5 @@ public static class OffersModule
     }
 
     public static RouteGroupBuilder MapOffersEndpoints(this RouteGroupBuilder api) =>
-        api.MapOfferEndpoints().MapFolderEndpoints().MapFileEndpoints().MapStatsEndpoints();
+        api.MapOfferEndpoints().MapFolderEndpoints().MapFileEndpoints().MapReminderEndpoints().MapStatsEndpoints();
 }

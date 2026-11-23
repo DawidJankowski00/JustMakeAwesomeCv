@@ -31,6 +31,8 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(CreateOfferDto))]
 [JsonSerializable(typeof(ChangeStageDto))]
 [JsonSerializable(typeof(AppendNoteDto))]
+[JsonSerializable(typeof(ReminderDto))]
+[JsonSerializable(typeof(CreateReminderDto))]
 [JsonSerializable(typeof(DuplicateCheck))]
 [JsonSerializable(typeof(ChangesDto))]
 [JsonSerializable(typeof(RequestUploadDto))]
@@ -104,6 +106,7 @@ public static class DesktopInfrastructure
         services.AddTransient<IOfferClient, OfferClient>();
         services.AddSingleton<IOfferStore, OfferStore>();
         services.AddSingleton<IPendingChanges, PendingChangeStore>();
+        services.AddSingleton<IReminderStore, ReminderStore>();
         services.AddRefitGeneratedClient<ISyncApi>(JmacApiSettings.Refit)
             .ConfigureHttpClient(ConfigureBaseAddress)
             .AddHttpMessageHandler<AccessTokenHandler>()

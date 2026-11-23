@@ -99,6 +99,32 @@ public sealed class FollowUpNoticeTests : IDisposable
     }
 
     [Fact]
+    public async Task Tells_about_a_reminder_once_when_its_day_comes_and_never_about_one_done()
+    {
+        var reminders = new MemoryReminderStore();
+        var notifier = new FollowUpNotifier(new FollowUps(_settings, _time), _store, _settings, _notifications, _time, reminders);
+        var offer = Offer(".NET Developer", "Contoso", daysAgo: 0);
+        var due = new Reminder(Guid.CreateVersion7(), offer.Id, _time.GetUtcNow().AddDays(1), "Send the task", null);
+        await reminders.SaveAsync(due, Ct);
+        await reminders.SaveAsync(new Reminder(Guid.CreateVersion7(), offer.Id, _time.GetUtcNow().AddDays(-1), "Already done", _time.GetUtcNow()), Ct);
+
+        Assert.Equal(0, await notifier.NotifyAsync(Ct));
+        _time.Advance(TimeSpan.FromDays(1));
+        Assert.Equal(1, await notifier.NotifyAsync(Ct));
+        Assert.Equal(new SystemNotice("Reminder", "Send the task (.NET Developer at Contoso)", offer.Id), Assert.Single(_notifications.Shown));
+
+        // Once: the next loads say nothing more about it.
+        Assert.Equal(0, await notifier.NotifyAsync(Ct));
+
+        // Two at once: one notice that names them.
+        await reminders.SaveAsync(new Reminder(Guid.CreateVersion7(), offer.Id, _time.GetUtcNow(), "Call back", null), Ct);
+        await reminders.SaveAsync(new Reminder(Guid.CreateVersion7(), offer.Id, _time.GetUtcNow(), "Ask about the salary", null), Ct);
+        Assert.Equal(2, await notifier.NotifyAsync(Ct));
+        Assert.Equal("2 reminders are due: Call back; Ask about the salary.", _notifications.Shown[^1].Body);
+        Assert.Null(_notifications.Shown[^1].OfferId);
+    }
+
+    [Fact]
     public async Task Says_nothing_when_turned_off_or_when_the_system_has_no_notifications()
     {
         Offer(".NET Developer", "Contoso", daysAgo: 8);

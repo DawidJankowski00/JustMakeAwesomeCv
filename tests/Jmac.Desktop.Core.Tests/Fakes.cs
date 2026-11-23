@@ -173,6 +173,48 @@ internal sealed class MemoryOfferStore : IOfferStore
     }
 }
 
+/// <summary>The reminders in memory.</summary>
+internal sealed class MemoryReminderStore : IReminderStore
+{
+    public Dictionary<Guid, Reminder> Reminders { get; } = [];
+
+    public Task<IReadOnlyList<Reminder>> GetForOfferAsync(Guid offerId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Reminder>>([.. Reminders.Values.Where(r => r.OfferId == offerId).OrderBy(r => r.DueAt)]);
+
+    public Task<IReadOnlyList<Reminder>> GetOpenAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Reminder>>([.. Reminders.Values.Where(r => r.DoneAt is null).OrderBy(r => r.DueAt)]);
+
+    public Task<Reminder?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Reminders.GetValueOrDefault(id));
+
+    public Task SaveAsync(Reminder reminder, CancellationToken cancellationToken)
+    {
+        Reminders[reminder.Id] = reminder;
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Reminders.Remove(id);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveForOfferAsync(Guid offerId, CancellationToken cancellationToken)
+    {
+        foreach (var id in Reminders.Values.Where(r => r.OfferId == offerId).Select(r => r.Id).ToList())
+        {
+            Reminders.Remove(id);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task ClearAsync(CancellationToken cancellationToken)
+    {
+        Reminders.Clear();
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>The waiting changes in memory, in the order they were added.</summary>
 internal sealed class MemoryPendingChanges : IPendingChanges
 {
@@ -331,6 +373,12 @@ internal sealed class FakeOfferClient : IOfferClient, ISyncFeed
             Offers[id] = updated;
             return updated;
         });
+
+    public Task<Reminder> CreateReminderAsync(Reminder reminder, Guid idempotencyKey, CancellationToken cancellationToken) =>
+        Run($"reminder:{reminder.Id}", () => reminder);
+
+    public Task<Reminder> CompleteReminderAsync(Guid reminderId, Guid idempotencyKey, CancellationToken cancellationToken) =>
+        Run<Reminder>($"done:{reminderId}", () => throw new OfferNotFoundException());
 
     public Task<DuplicateCheck> FindDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken) =>
         Run($"duplicates:{url}|{company}|{title}", () => DuplicateFailure is { } failure ? throw failure : Duplicates);

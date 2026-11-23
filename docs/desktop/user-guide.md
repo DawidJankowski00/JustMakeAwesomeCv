@@ -31,6 +31,7 @@ If you do not want to install anything, `JustMakeAwsomeCv-win-Portable.zip` hold
 - **List and board.** The offers page shows a table with search, filters (stage, work mode, offers in progress, offers to follow up) and sorting. The **Board** switch shows one column per stage. To move an offer to another stage, drag its card or use the card's arrow buttons.
 - **Details.** Select an offer to see its details, the history of its stages and its files.
 - **New offer** (Ctrl+N / Cmd+N). While you type, the app warns about an offer you already have with the same company, title or link. Under **Fill in from the offer's text**, paste the offer and choose **Fill in**: the AI fills in the empty fields and leaves what you typed (see [AI](#ai)).
+- **Reminders.** In an offer's details, add a reminder for a day (what to do, e.g. "call back"); it comes at 9:00 that day as a system notification on Windows, and clicking it opens the offer. **Done** marks it done (it stays, crossed out). Reminders reach your account with the sync, also when added offline, and Claude can add them too.
 - **Follow-up reminders.** An offer still waiting for an answer (applied or in progress) that has not changed for 7 days is marked "to follow up". You can change the number of days in **Settings**. **Remind me in a week** in the details puts the reminder off. On Windows a system notification tells you when an offer starts waiting (one notice for several offers, and again a week later while one still waits); clicking it opens the offer. Turn it off in **Settings**. macOS has no notifications yet: the offers stay marked in the list.
 - **Match.** **Check match** compares the offer with your profile and main CV, using the server's AI. **Tailor CV in the web app** opens the tailoring page for that offer.
 
@@ -69,7 +70,7 @@ Connect it in **Settings → Claude (MCP server)**:
 What Claude can do:
 
 - **Read**: search offers, read an offer and its files (PDF, DOCX and text files), check whether a posting is already saved, recruitment statistics, your profile and your CVs. Folders kept only on this computer are never shown. The contact data and the photo of your CVs are left out.
-- **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change an offer's stage, add a note after an offer's notes, save a text file in an offer's folder. Nothing is ever deleted or overwritten; at most 5 changes a minute and 20 a session. Changes reach your account at the next sync: the server syncs by itself while you are signed in to this app, also with the app closed.
+- **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change an offer's stage, add a note after an offer's notes, add a reminder to an offer, save a text file in an offer's folder. Nothing is ever deleted or overwritten; at most 5 changes a minute and 20 a session. Changes reach your account at the next sync: the server syncs by itself while you are signed in to this app, also with the app closed.
 - **Ready-made scenarios** (prompts in Claude): prepare for an interview, follow up on applications, write a cover letter, analyse an offer, the weekly summary. They ask Claude to use only facts from your profile.
 
 **What Claude did recently** in the same settings lists every call (without the content of offers, notes or files).

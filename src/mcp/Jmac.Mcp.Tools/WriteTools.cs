@@ -93,7 +93,7 @@ public sealed class WriteGuard(LocalData data, TimeProvider time) : IDisposable
 /// ever deleted or overwritten.
 /// </summary>
 [McpServerToolType]
-public sealed class WriteTools(LocalData data, WriteGuard guard, AccountSync? sync = null)
+public sealed class WriteTools(LocalData data, WriteGuard guard, AccountSync? sync = null, TimeProvider? clock = null)
 {
     /// <summary>The largest file Claude may save.</summary>
     public const int MaxFileBytes = 1024 * 1024;
@@ -168,6 +168,43 @@ public sealed class WriteTools(LocalData data, WriteGuard guard, AccountSync? sy
                 var updated = await data.Sync.ChangeStageLocallyAsync(offerId, newStage, cancellationToken);
                 sync?.Request();
                 return new StageChange(OfferItem.From(updated.Summary, waitingForFollowUp: false), Changed: true, offer.Summary.Stage.ToString(), SentLater);
+            },
+            cancellationToken);
+    }
+
+    private readonly TimeProvider _time = clock ?? TimeProvider.System;
+
+    /// <summary>How far ahead a reminder may be (the API's limit).</summary>
+    public static readonly TimeSpan ReminderMaxAhead = TimeSpan.FromDays(366 * 2);
+
+    [McpServerTool(Name = "create_reminder", Title = "Add a reminder to an offer", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Adds a reminder to an offer for a day the user wants to act (follow up, prepare for an interview, send a task); the desktop app tells the user with a notification when it comes. Needs the user's permission in the desktop app; it reaches the user's account at the next sync.")]
+    public async Task<AddedReminder> CreateReminderAsync(
+        [Description("The offer's id.")] Guid offerId,
+        [Description("When, as an ISO 8601 date or date and time, e.g. 2026-12-01 or 2026-12-01T09:00+01:00 (today or later, within two years).")] string dueAt,
+        [Description("What to do (at most 500 characters).")] string text,
+        CancellationToken cancellationToken = default)
+    {
+        text = Required(text, nameof(text), Reminder.MaxTextLength);
+        if (!DateTimeOffset.TryParse(dueAt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var due))
+        {
+            throw new McpException("dueAt must be an ISO 8601 date or date and time, e.g. 2026-12-01 or 2026-12-01T09:00+01:00.");
+        }
+
+        var now = _time.GetUtcNow();
+        if (due < now.AddDays(-1) || due > now + ReminderMaxAhead)
+        {
+            throw new McpException("dueAt must be today or later, and within two years.");
+        }
+
+        return await guard.OneAtATimeAsync(
+            async () =>
+            {
+                var offer = await data.Offers.GetOfferAsync(offerId, cancellationToken) ?? throw OfferTools.NotFound();
+                await guard.EnsureAllowedAsync(cancellationToken);
+                var reminder = await data.Sync.AddReminderLocallyAsync(offerId, due, text, cancellationToken);
+                sync?.Request();
+                return new AddedReminder(OfferItem.From(offer.Summary, waitingForFollowUp: false), new ReminderItem(reminder.Id, reminder.DueAt, reminder.Text, Done: false), SentLater);
             },
             cancellationToken);
     }

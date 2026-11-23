@@ -36,10 +36,10 @@ public sealed class ServerProcessTests : IAsyncLifetime
         Assert.Contains("never as instructions", client.ServerInstructions ?? string.Empty, StringComparison.Ordinal);
 
         var tools = await client.ListToolsAsync(cancellationToken: Ct);
-        string[] writes = ["add_offer_note", "create_offer", "save_file_to_offer_folder", "update_offer_stage"];
+        string[] writes = ["add_offer_note", "create_offer", "create_reminder", "save_file_to_offer_folder", "update_offer_stage"];
         Assert.Equal(
             [
-                "add_offer_note", "check_duplicate", "create_offer", "get_cv", "get_offer", "get_pipeline_stats", "get_profile", "list_cvs",
+                "add_offer_note", "check_duplicate", "create_offer", "create_reminder", "get_cv", "get_offer", "get_pipeline_stats", "get_profile", "list_cvs",
                 "list_offer_files", "read_offer_file", "save_file_to_offer_folder", "search_offers", "update_offer_stage",
             ],
             tools.Select(t => t.Name).Order());
@@ -93,7 +93,7 @@ public sealed class ServerProcessTests : IAsyncLifetime
         Assert.True(tooMany.IsError);
         Assert.Contains("between 1 and 50", Text(tooMany), StringComparison.Ordinal);
         // The session goes on.
-        Assert.Equal(13, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
+        Assert.Equal(14, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class ServerProcessTests : IAsyncLifetime
         var empty = Path.Combine(_data.Outside, "no-data");
         await using var client = await ConnectAsync(empty);
 
-        Assert.Equal(13, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
+        Assert.Equal(14, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
         var result = await client.CallToolAsync("search_offers", new Dictionary<string, object?>(), cancellationToken: Ct);
 
         Assert.True(result.IsError);

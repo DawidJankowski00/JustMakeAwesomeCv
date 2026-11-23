@@ -163,6 +163,14 @@ public interface IOfferClient
     /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>
     Task<OfferDetail> AppendNoteAsync(Guid id, string note, Guid idempotencyKey, CancellationToken cancellationToken);
 
+    /// <summary>Saves a reminder of the offer with its own ID (made here, maybe offline).</summary>
+    /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>
+    Task<Reminder> CreateReminderAsync(Reminder reminder, Guid idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>Marks a reminder done.</summary>
+    /// <exception cref="OfferNotFoundException">The reminder (or its offer) no longer exists.</exception>
+    Task<Reminder> CompleteReminderAsync(Guid reminderId, Guid idempotencyKey, CancellationToken cancellationToken);
+
     /// <exception cref="DuplicateOfferException">The same posting is already saved.</exception>
     Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken);
 

@@ -21,7 +21,8 @@ public interface ISystemNotifications
 /// due (the offer itself when there is one), and again a week later while it still waits. On by default; the user turns
 /// it off in the settings. Kept on this computer.
 /// </summary>
-public sealed class FollowUpNotifier(FollowUps followUps, IOfferStore store, ISettingsStore settings, ISystemNotifications notifications, TimeProvider time)
+public sealed class FollowUpNotifier(
+    FollowUps followUps, IOfferStore store, ISettingsStore settings, ISystemNotifications notifications, TimeProvider time, IReminderStore? reminders = null)
 {
     /// <summary>How long before an offer still waiting is mentioned again.</summary>
     public static readonly TimeSpan Repeat = TimeSpan.FromDays(7);
@@ -31,6 +32,7 @@ public sealed class FollowUpNotifier(FollowUps followUps, IOfferStore store, ISe
 
     private const string EnabledKey = "reminders.notifications";
     private const string NotifiedKey = "reminders.notified";
+    private const string NotifiedRemindersKey = "reminders.notifiedReminders";
 
     public async Task<bool> GetEnabledAsync(CancellationToken cancellationToken) =>
         await settings.GetAsync(EnabledKey, cancellationToken) != "off";
@@ -66,7 +68,46 @@ public sealed class FollowUpNotifier(FollowUps followUps, IOfferStore store, ISe
         }
 
         await SaveNotifiedAsync(notified, cancellationToken);
-        return fresh.Count;
+        return fresh.Count + await NotifyRemindersAsync(offers, cancellationToken);
+    }
+
+    /// <summary>A notice for each reminder that came due (once: a reminder is mentioned when its day comes).</summary>
+    private async Task<int> NotifyRemindersAsync(IReadOnlyList<OfferSummary> offers, CancellationToken cancellationToken)
+    {
+        if (reminders is null)
+        {
+            return 0;
+        }
+
+        var now = time.GetUtcNow();
+        var open = await reminders.GetOpenAsync(cancellationToken);
+        var told = ((await settings.GetAsync(NotifiedRemindersKey, cancellationToken)) ?? string.Empty)
+            .Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(id => Guid.TryParse(id, out var parsed) ? parsed : Guid.Empty)
+            .ToHashSet();
+        var byId = offers.ToDictionary(offer => offer.Id);
+        var due = open.Where(r => r.DueAt <= now && !told.Contains(r.Id) && byId.ContainsKey(r.OfferId)).ToList();
+        if (due.Count == 1)
+        {
+            var offer = byId[due[0].OfferId];
+            await notifications.ShowAsync(
+                new SystemNotice(Texts.Get("reminders.notice.title"), Texts.Format("reminders.notice.one", due[0].Text, offer.Title, offer.Company), offer.Id),
+                cancellationToken);
+        }
+        else if (due.Count > 1)
+        {
+            var named = string.Join("; ", due.Take(Named).Select(r => r.Text));
+            var body = due.Count > Named
+                ? Texts.Format("reminders.notice.manyMore", due.Count, named, due.Count - Named)
+                : Texts.Format("reminders.notice.many", due.Count, named);
+            await notifications.ShowAsync(new SystemNotice(Texts.Get("reminders.notice.title"), body, null), cancellationToken);
+        }
+
+        // Only reminders still open are remembered.
+        var openIds = open.Select(r => r.Id).ToHashSet();
+        var remembered = told.Where(openIds.Contains).Concat(due.Select(r => r.Id)).Distinct().ToList();
+        await settings.SetAsync(NotifiedRemindersKey, remembered.Count == 0 ? null : string.Join(';', remembered.Select(id => id.ToString("N"))), cancellationToken);
+        return due.Count;
     }
 
     private static SystemNotice Notice(List<OfferSummary> offers, int days)
