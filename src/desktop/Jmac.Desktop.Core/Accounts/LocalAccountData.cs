@@ -38,6 +38,13 @@ public sealed class LocalAccountData(OfferSync sync, IPendingChanges queue, ISet
         await settings.SetAsync(OwnerKey, null, cancellationToken);
     }
 
+    /// <summary>
+    /// Whether the local copy belongs to an account: false after signing out (or before the first sign-in), when the next
+    /// sign-in clears it.
+    /// </summary>
+    public async Task<bool> HasOwnerAsync(CancellationToken cancellationToken) =>
+        await settings.GetAsync(OwnerKey, cancellationToken) is not null;
+
     /// <summary>Changes waiting to be sent (signing out drops them).</summary>
     public async Task<int> WaitingChangesAsync(CancellationToken cancellationToken) =>
         (await queue.GetAsync(cancellationToken)).Count;

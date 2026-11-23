@@ -58,6 +58,10 @@ public sealed class ClaudeSettingsTests : IDisposable
         Assert.Equal("Done", model.ClaudeCalls[1].Outcome);
         Assert.Equal("{\"query\":\"contoso\"}", model.ClaudeCalls[1].Arguments);
         Assert.Equal(SettingsViewModel.ShownCalls, _calls.LastCount);
+
+        // A screen reader hears when, which tool and how it ended, not the tool's name alone.
+        var row = model.ClaudeCalls[0];
+        Assert.Equal($"{row.When}, create_offer, Not done: Changes by Claude are turned off.", row.AccessibleName);
     }
 
     [Fact]

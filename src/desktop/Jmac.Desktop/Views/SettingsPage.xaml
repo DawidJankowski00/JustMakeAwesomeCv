@@ -105,7 +105,7 @@
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding ClaudeCalls}" Spacing="6">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:McpCallRow">
-                                <VerticalStackLayout Spacing="0" SemanticProperties.Description="{Binding Tool}">
+                                <VerticalStackLayout Spacing="0" SemanticProperties.Description="{Binding AccessibleName}">
                                     <HorizontalStackLayout Spacing="8">
                                         <Label Text="{Binding When}" Style="{StaticResource Muted}" FontSize="12" />
                                         <Label Text="{Binding Tool}" FontAttributes="Bold" FontSize="12" />

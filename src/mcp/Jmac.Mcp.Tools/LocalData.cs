@@ -1,3 +1,4 @@
+using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Mcp;
 using Jmac.Desktop.Core.Offers;
@@ -42,6 +43,9 @@ public sealed class LocalData(IServiceProvider services, LocalDataLocation locat
     public McpSettings McpSettings => Get<McpSettings>();
 
     public IMcpCallLog CallLog => Get<IMcpCallLog>();
+
+    /// <summary>Whose the local copy is (changes are allowed only while somebody is signed in).</summary>
+    public LocalAccountData Account => Get<LocalAccountData>();
 
     /// <summary>Whether the data can be used now (the call log is written only then).</summary>
     public bool Available => location.Available;

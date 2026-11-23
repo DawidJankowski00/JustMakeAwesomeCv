@@ -14,16 +14,37 @@ namespace Jmac.Mcp.Tools;
 /// works at once), and limits per session and per minute, so text in an offer that talks the model into changes cannot do
 /// many of them.
 /// </summary>
-public sealed class WriteGuard(LocalData data, TimeProvider time)
+public sealed class WriteGuard(LocalData data, TimeProvider time) : IDisposable
 {
     public const int MaxPerSession = 20;
     public const int MaxPerMinute = 5;
 
     private readonly Lock _lock = new();
+    private readonly SemaphoreSlim _writing = new(1, 1);
     private readonly Queue<DateTimeOffset> _lastMinute = new();
     private int _session;
 
-    /// <exception cref="McpException">Writes are off, or a limit is reached.</exception>
+    public void Dispose() => _writing.Dispose();
+
+    /// <summary>
+    /// Runs a change, from its checks to its write, one at a time: a client may send calls at once, and two of them must not
+    /// both find a posting missing and save it twice.
+    /// </summary>
+    public async Task<T> OneAtATimeAsync<T>(Func<Task<T>> change, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        await _writing.WaitAsync(cancellationToken);
+        try
+        {
+            return await change();
+        }
+        finally
+        {
+            _writing.Release();
+        }
+    }
+
+    /// <exception cref="McpException">Writes are off, nobody is signed in, or a limit is reached.</exception>
     public async Task EnsureAllowedAsync(CancellationToken cancellationToken)
     {
         if (!await data.McpSettings.GetWritesAllowedAsync(cancellationToken))
@@ -31,6 +52,14 @@ public sealed class WriteGuard(LocalData data, TimeProvider time)
             throw new McpException(
                 "Changes by Claude are turned off. Ask the user to allow them in the JustMakeAwsomeCv desktop app: Settings, " +
                 "\"Let Claude make changes\". Nothing was changed.");
+        }
+
+        // Signed out, the local copy belongs to nobody and the next sign-in clears it: the change would be lost.
+        if (!await data.Account.HasOwnerAsync(cancellationToken))
+        {
+            throw new McpException(
+                "Nobody is signed in to the JustMakeAwsomeCv desktop app on this computer, so a change would be lost at the next " +
+                "sign-in. Ask the user to sign in there first. Nothing was changed.");
         }
 
         lock (_lock)
@@ -99,16 +128,21 @@ public sealed class WriteTools(LocalData data, WriteGuard guard)
             throw new McpException("url must be an absolute http or https address of at most 2048 characters.");
         }
 
-        var all = await data.Offers.GetOffersAsync(cancellationToken);
-        if (address is not null && all.FirstOrDefault(o => OfferUrl.TryParse(o.SourceUrl, out var saved) && saved!.Normalized == address.Normalized) is { } existing)
-        {
-            return new CreatedOffer(OfferItem.From(existing, waitingForFollowUp: false), Created: false, "This posting is already saved: nothing was created.");
-        }
+        return await guard.OneAtATimeAsync(
+            async () =>
+            {
+                var all = await data.Offers.GetOffersAsync(cancellationToken);
+                if (address is not null && all.FirstOrDefault(o => OfferUrl.TryParse(o.SourceUrl, out var saved) && saved!.Normalized == address.Normalized) is { } existing)
+                {
+                    return new CreatedOffer(OfferItem.From(existing, waitingForFollowUp: false), Created: false, "This posting is already saved: nothing was created.");
+                }
 
-        await guard.EnsureAllowedAsync(cancellationToken);
-        var created = await data.Sync.CreateLocallyAsync(
-            new NewOffer(url?.Trim(), title, company, location, mode, description, newStage), Guid.CreateVersion7(), cancellationToken);
-        return new CreatedOffer(OfferItem.From(created.Summary, waitingForFollowUp: false), Created: true, SentLater);
+                await guard.EnsureAllowedAsync(cancellationToken);
+                var created = await data.Sync.CreateLocallyAsync(
+                    new NewOffer(url?.Trim(), title, company, location, mode, description, newStage), Guid.CreateVersion7(), cancellationToken);
+                return new CreatedOffer(OfferItem.From(created.Summary, waitingForFollowUp: false), Created: true, SentLater);
+            },
+            cancellationToken);
     }
 
     [McpServerTool(Name = "update_offer_stage", Title = "Change an offer's stage", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
@@ -119,15 +153,20 @@ public sealed class WriteTools(LocalData data, WriteGuard guard)
         CancellationToken cancellationToken = default)
     {
         var newStage = OfferTools.Parse<StageId>(stage, nameof(stage));
-        var offer = await data.Offers.GetOfferAsync(offerId, cancellationToken) ?? throw OfferTools.NotFound();
-        if (offer.Summary.Stage == newStage)
-        {
-            return new StageChange(OfferItem.From(offer.Summary, waitingForFollowUp: false), Changed: false, offer.Summary.Stage.ToString(), "The offer is already at this stage: nothing was changed.");
-        }
+        return await guard.OneAtATimeAsync(
+            async () =>
+            {
+                var offer = await data.Offers.GetOfferAsync(offerId, cancellationToken) ?? throw OfferTools.NotFound();
+                if (offer.Summary.Stage == newStage)
+                {
+                    return new StageChange(OfferItem.From(offer.Summary, waitingForFollowUp: false), Changed: false, offer.Summary.Stage.ToString(), "The offer is already at this stage: nothing was changed.");
+                }
 
-        await guard.EnsureAllowedAsync(cancellationToken);
-        var updated = await data.Sync.ChangeStageLocallyAsync(offerId, newStage, cancellationToken);
-        return new StageChange(OfferItem.From(updated.Summary, waitingForFollowUp: false), Changed: true, offer.Summary.Stage.ToString(), SentLater);
+                await guard.EnsureAllowedAsync(cancellationToken);
+                var updated = await data.Sync.ChangeStageLocallyAsync(offerId, newStage, cancellationToken);
+                return new StageChange(OfferItem.From(updated.Summary, waitingForFollowUp: false), Changed: true, offer.Summary.Stage.ToString(), SentLater);
+            },
+            cancellationToken);
     }
 
     [McpServerTool(Name = "save_file_to_offer_folder", Title = "Save a file in an offer's folder", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
@@ -143,7 +182,8 @@ public sealed class WriteTools(LocalData data, WriteGuard guard)
         if (!IsWritableName(fileName))
         {
             throw new McpException(
-                "fileName must be a plain file name (no folders, no reserved characters, not starting with a dot) with a text extension: " +
+                $"fileName must be a plain file name of at most {MaxFileNameLength} characters (no folders, no reserved characters, " +
+                "not starting with a dot) with a text extension: " +
                 $"{string.Join(", ", WritableExtensions.Order())}.");
         }
 
@@ -184,34 +224,71 @@ public sealed class WriteTools(LocalData data, WriteGuard guard)
 
     private const string SentLater = "Saved on this computer; the desktop app sends it to the user's account at its next sync.";
 
+    /// <summary>The most numbered names tried for one file ("name (100).md").</summary>
+    private const int MaxNumber = 100;
+
+    /// <summary>The longest name Claude may give: with " (100)" added it still fits the account's and the disk's limit.</summary>
+    public const int MaxFileNameLength = FileRules.MaxFileNameLength - 6;
+
     private static bool IsWritableName(string name) =>
-        name.Length is > 0 and <= FileRules.MaxFileNameLength
+        name.Length is > 0 and <= MaxFileNameLength
         && OfferFolderNames.Clean(name) == name
         && !OfferFolderNames.IsIgnored(name)
         && WritableExtensions.Contains(Path.GetExtension(name));
 
-    /// <summary>Creates the file under a name not used yet ("name (2).md"); an existing file is never opened.</summary>
-    private static async Task<(string Path, string Name)> WriteNewAsync(string directory, string fileName, byte[] bytes, CancellationToken cancellationToken)
+    /// <summary>
+    /// Creates the file under a name not used yet ("name (2).md"); an existing file is never opened, and a file that could not
+    /// be written whole is removed.
+    /// </summary>
+    internal static async Task<(string Path, string Name)> WriteNewAsync(string directory, string fileName, byte[] bytes, CancellationToken cancellationToken)
     {
         var stem = Path.GetFileNameWithoutExtension(fileName);
         var extension = Path.GetExtension(fileName);
-        for (var number = 1; number <= 100; number++)
+        for (var number = 1; number <= MaxNumber; number++)
         {
             var name = number == 1 ? fileName : $"{stem} ({number}){extension}";
             var path = Path.Combine(directory, name);
+            FileStream stream;
             try
             {
-                await using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                await stream.WriteAsync(bytes, cancellationToken);
-                return (path, name);
+                stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             }
             catch (IOException) when (File.Exists(path) || Directory.Exists(path))
             {
                 // Taken: the next number.
+                continue;
+            }
+
+            try
+            {
+                await using (stream)
+                {
+                    await stream.WriteAsync(bytes, cancellationToken);
+                }
+
+                return (path, name);
+            }
+            catch (Exception)
+            {
+                // Created by this call and not finished (cancelled, a full disk): no empty or cut file is left.
+                TryDelete(path);
+                throw;
             }
         }
 
         throw new McpException("This folder has too many files of that name; choose another name.");
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The file stays; the original error is the one reported.
+        }
     }
 
     private static string Required(string? value, string name, int maxLength) =>

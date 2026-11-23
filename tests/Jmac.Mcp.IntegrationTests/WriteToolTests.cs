@@ -1,12 +1,16 @@
 using System.Text;
+using System.Text.Json;
+using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Mcp;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Sync;
 using Jmac.Mcp.Tools;
+using Jmac.SharedKernel.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
 
 namespace Jmac.Mcp.IntegrationTests;
 
@@ -14,6 +18,7 @@ public sealed class WriteToolTests : IAsyncLifetime
 {
     private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
     private McpTestData _data = null!;
+    private WriteGuard _guard = null!;
     private WriteTools _tools = null!;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -22,10 +27,15 @@ public sealed class WriteToolTests : IAsyncLifetime
     {
         _data = await McpTestData.CreateAsync(Ct);
         var local = _data.Services.GetRequiredService<LocalData>();
-        _tools = new WriteTools(local, new WriteGuard(local, _time));
+        _guard = new WriteGuard(local, _time);
+        _tools = new WriteTools(local, _guard);
     }
 
-    public async ValueTask DisposeAsync() => await _data.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        _guard.Dispose();
+        await _data.DisposeAsync();
+    }
 
     private Task AllowAsync(bool allowed = true) => _data.Services.GetRequiredService<McpSettings>().SetWritesAllowedAsync(allowed, Ct);
 
@@ -52,6 +62,35 @@ public sealed class WriteToolTests : IAsyncLifetime
         await _tools.UpdateOfferStageAsync(offer.Id, "HrContact", Ct);
         await AllowAsync(false);
         await Assert.ThrowsAsync<McpException>(() => _tools.UpdateOfferStageAsync(offer.Id, "Rejected", Ct));
+    }
+
+    [Fact]
+    public async Task Nothing_is_written_while_nobody_is_signed_in_to_the_desktop_app()
+    {
+        await AllowAsync();
+        var accounts = _data.Services.GetRequiredService<LocalAccountData>();
+        await accounts.ForgetAsync(Ct);
+
+        // Signed out, the next sign-in clears the local copy: a change made now would be lost.
+        var refused = await Assert.ThrowsAsync<McpException>(() => _tools.CreateOfferAsync("Tester", "Fabrikam", cancellationToken: Ct));
+        Assert.Contains("signed in", refused.Message, StringComparison.Ordinal);
+        Assert.Empty(await PendingAsync());
+
+        await accounts.UseAsync(new Account("ada@example.com", "Ada", SignInMethod.Development), Ct);
+        Assert.True((await _tools.CreateOfferAsync("Tester", "Fabrikam", cancellationToken: Ct)).Created);
+    }
+
+    [Fact]
+    public async Task Calls_sent_at_once_save_a_posting_once()
+    {
+        await AllowAsync();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, WriteGuard.MaxPerMinute).Select(_ => Task.Run(
+            () => _tools.CreateOfferAsync("Tester", "Fabrikam", "https://justjoin.it/job-offer/fabrikam-tester", cancellationToken: Ct), Ct)));
+
+        Assert.Single(results, r => r.Created);
+        Assert.Single(await PendingAsync());
+        Assert.Single(await _data.Services.GetRequiredService<IOfferStore>().GetOffersAsync(Ct));
     }
 
     [Fact]
@@ -198,6 +237,44 @@ public sealed class WriteToolTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_longest_name_gets_a_number_within_the_limit_and_a_longer_name_is_refused()
+    {
+        await AllowAsync();
+        var offer = await _data.AddOfferAsync(".NET Developer", "Contoso", cancellationToken: Ct);
+        var notes = await _data.AddFolderAsync(offer.Id, "Notes", FolderKind.Notes, cancellationToken: Ct);
+        var stem = new string('n', WriteTools.MaxFileNameLength - 3);
+
+        var first = await _tools.SaveFileToOfferFolderAsync(offer.Id, "Notes", stem + ".md", "one", Ct);
+        var second = await _tools.SaveFileToOfferFolderAsync(offer.Id, "Notes", stem + ".md", "two", Ct);
+
+        Assert.Equal(stem + ".md", first.Name);
+        Assert.Equal(stem + " (2).md", second.Name);
+        Assert.True(second.Name.Length <= FileRules.MaxFileNameLength);
+        Assert.Equal("two", await File.ReadAllTextAsync(Path.Combine(notes, second.Name), Ct));
+        await Assert.ThrowsAsync<McpException>(() => _tools.SaveFileToOfferFolderAsync(offer.Id, "Notes", stem + "n.md", "three", Ct));
+        Assert.Equal(2, Directory.GetFiles(notes).Length);
+    }
+
+    [Fact]
+    public async Task A_file_that_could_not_be_written_whole_is_removed()
+    {
+        var directory = Directory.CreateTempSubdirectory("jmac-write-").FullName;
+        try
+        {
+            using var cancelled = new CancellationTokenSource();
+            await cancelled.CancelAsync();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => WriteTools.WriteNewAsync(directory, "solution.md", new byte[WriteTools.MaxFileBytes], cancelled.Token));
+
+            Assert.Empty(Directory.GetFiles(directory));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Refuses_too_much_content_a_hidden_or_unknown_folder_and_a_folder_that_is_a_link()
     {
         await AllowAsync();
@@ -266,5 +343,33 @@ public sealed class CallLogTests : IAsyncLifetime
         Assert.Equal(500, calls[0].Error!.Length);
         Assert.Equal("tool 1004", calls[1].Tool);
         Assert.Equal("tool 6", calls[^1].Tool);
+    }
+
+    [Fact]
+    public async Task A_call_the_client_gave_up_on_is_logged_as_not_done()
+    {
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await CallLogFilter.RecordAsync(
+            _data.Services, "save_file_to_offer_folder", null, () => ValueTask.FromException<CallToolResult>(new OperationCanceledException())));
+
+        var call = Assert.Single(await _data.Services.GetRequiredService<IMcpCallLog>().GetRecentAsync(10, Ct));
+        Assert.Equal("save_file_to_offer_folder", call.Tool);
+        Assert.False(call.Succeeded);
+        Assert.Equal(CallLogFilter.Cancelled, call.Error);
+    }
+
+    [Fact]
+    public void Content_that_is_not_text_stays_out_of_the_log_too()
+    {
+        var arguments = new Dictionary<string, JsonElement>
+        {
+            ["description"] = JsonDocument.Parse("[\"the offer's secret text\"]").RootElement,
+            ["content"] = JsonDocument.Parse("{\"text\":\"the file's secret text\"}").RootElement,
+            ["fileName"] = JsonDocument.Parse("\"solution.md\"").RootElement,
+        };
+
+        var shown = CallLogFilter.Describe(arguments);
+
+        Assert.DoesNotContain("secret", shown, StringComparison.Ordinal);
+        Assert.Equal("{\"description\":\"(not text)\",\"content\":\"(not text)\",\"fileName\":\"solution.md\"}", shown);
     }
 }

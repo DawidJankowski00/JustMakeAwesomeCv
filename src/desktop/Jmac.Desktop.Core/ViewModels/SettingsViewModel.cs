@@ -225,6 +225,9 @@ public sealed partial class SettingsViewModel(
 /// <summary>A call of the MCP server as the settings list it.</summary>
 public sealed record McpCallRow(string When, string Tool, string Arguments, string Outcome, bool Succeeded)
 {
+    /// <summary>What a screen reader says for the row: when, which tool and how it ended.</summary>
+    public string AccessibleName => $"{When}, {Tool}, {Outcome}";
+
     public static McpCallRow From(McpCall call)
     {
         ArgumentNullException.ThrowIfNull(call);
