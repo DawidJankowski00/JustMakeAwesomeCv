@@ -103,6 +103,18 @@ jobs:
           -p:ApplicationVersion=${{ github.run_number }}
           --output artifacts/publish
 
+      # The MCP server for Claude comes with the app (one self-contained program in its mcp folder); the app installs it
+      # outside its version folder, so a running server never blocks an update.
+      - name: Publish the MCP server
+        shell: bash
+        run: >
+          dotnet publish src/mcp/Jmac.Mcp/Jmac.Mcp.csproj
+          --configuration Release --runtime win-x64 --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none -p:PublishDocumentationFile=false -p:PublishReferencesDocumentationFiles=false
+          -p:Version=${{ needs.version.outputs.version }}
+          --output artifacts/publish/mcp
+
       # The previous release lets vpk make a delta package (a small update instead of the whole app).
       - name: Download the previous release
         if: github.ref_type == 'tag'

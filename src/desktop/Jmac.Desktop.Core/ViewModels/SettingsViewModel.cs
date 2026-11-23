@@ -28,7 +28,9 @@ public sealed partial class SettingsViewModel(
     UpdateSettings? updateSettings = null,
     AppUpdater? updater = null,
     McpSettings? mcpSettings = null,
-    IMcpCallLog? mcpCalls = null)
+    IMcpCallLog? mcpCalls = null,
+    IMcpServerSetup? mcpServer = null,
+    IDesktopShell? shell = null)
     : ObservableObject
 {
     private AppSettings? _saved;
@@ -115,6 +117,86 @@ public sealed partial class SettingsViewModel(
     [ObservableProperty]
     public partial bool HasNoClaudeCalls { get; set; } = true;
 
+    /// <summary>The installed server Claude starts, or null when this build has none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasClaudeServer), nameof(HasNoClaudeServer))]
+    public partial string? ClaudeServerPath { get; set; }
+
+    public bool HasClaudeServer => ClaudeServerPath is not null;
+
+    public bool HasNoClaudeServer => HasClaude && ClaudeServerPath is null;
+
+    /// <summary>What the last connection step did (or why it did not).</summary>
+    [ObservableProperty]
+    public partial string? ClaudeStatus { get; set; }
+
+    /// <summary>Copies the command that adds the server to Claude Code, for every folder.</summary>
+    [RelayCommand]
+    private async Task CopyClaudeCodeCommandAsync()
+    {
+        if (ClaudeServerPath is null || shell is null)
+        {
+            return;
+        }
+
+        await shell.CopyAsync(ClaudeConnection.CodeCommand(ClaudeServerPath));
+        ClaudeStatus = Texts.Get("mcp.connect.codeDone");
+    }
+
+    /// <summary>Prepares the Claude Desktop extension with the installed server and opens it (Claude Desktop installs it).</summary>
+    [RelayCommand]
+    private async Task ConnectClaudeDesktopAsync(CancellationToken cancellationToken)
+    {
+        if (mcpServer is null || shell is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (await mcpServer.CreateBundleAsync(cancellationToken) is not { } bundle)
+            {
+                ClaudeStatus = Texts.Get("mcp.server.none");
+                return;
+            }
+
+            await shell.OpenPathAsync(bundle);
+            ClaudeStatus = Texts.Get("mcp.connect.desktopDone");
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // No app opens .mcpb files on this computer.
+            ClaudeStatus = Texts.Get("mcp.connect.noDesktop");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ClaudeStatus = Texts.Format("mcp.connect.failed", exception.Message);
+        }
+    }
+
+    /// <summary>Installs the server that came with the app (when it changed) and shows where it is.</summary>
+    private async Task LoadClaudeServerAsync(CancellationToken cancellationToken)
+    {
+        ClaudeStatus = null;
+        if (mcpServer is null)
+        {
+            ClaudeServerPath = null;
+            return;
+        }
+
+        try
+        {
+            var install = await mcpServer.InstallAsync(cancellationToken);
+            ClaudeServerPath = install?.ExecutablePath;
+            ClaudeStatus = install is { UpdateWaiting: true } ? Texts.Get("mcp.server.waiting") : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ClaudeServerPath = null;
+            ClaudeStatus = Texts.Format("mcp.connect.failed", exception.Message);
+        }
+    }
+
     /// <summary>Reads the call log again (the server writes it while the page is open).</summary>
     [RelayCommand]
     private async Task RefreshClaudeCallsAsync(CancellationToken cancellationToken)
@@ -168,6 +250,7 @@ public sealed partial class SettingsViewModel(
         }
 
         await RefreshClaudeCallsAsync(cancellationToken);
+        await LoadClaudeServerAsync(cancellationToken);
 
         AiStatus = null;
         Error = null;

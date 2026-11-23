@@ -57,6 +57,25 @@ Each offer has a folder in the working folder, with the subfolders of your folde
 - **On the server** (default): the server's AI reads it, which counts against your daily AI limit.
 - **Claude Code on this computer**: your own [Claude Code](https://claude.com/claude-code) reads it, using your Claude account, so it does not count against the daily limit. Install Claude Code, run `claude` once and sign in. Then choose **Test Claude Code** in Settings. Claude Code runs without any tools, in an empty temporary folder, and the server checks its answer by the same rules as its own. The offer's text goes to Anthropic under the terms of your Claude account.
 
+## Claude (MCP server)
+
+The app comes with a local MCP server, so [Claude Code](https://claude.com/claude-code) and Claude Desktop can work with your data: your offers, their stages, notes and files on this computer, and, while you are signed in to this app, your profile and CVs. Nothing leaves this computer except what Claude reads in a conversation.
+
+Connect it in **Settings → Claude (MCP server)**:
+
+- **Copy the command for Claude Code** copies `claude mcp add --scope user jmac -- "<the server's path>"`. Run it once in a terminal; Claude Code then has the server in every folder.
+- **Add to Claude Desktop** prepares an extension (`jmac.mcpb`) and opens it: confirm the installation in Claude Desktop. Claude Desktop keeps its own copy of the server, so after an update of this app add it again.
+
+What Claude can do:
+
+- **Read**: search offers, read an offer and its files (PDF, DOCX and text files), check whether a posting is already saved, recruitment statistics, your profile and your CVs. Folders kept only on this computer are never shown. The contact data and the photo of your CVs are left out.
+- **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change an offer's stage, add a note after an offer's notes, save a text file in an offer's folder. Nothing is ever deleted or overwritten; at most 5 changes a minute and 20 a session. Changes reach your account at the next sync: the server syncs by itself while you are signed in to this app, also with the app closed.
+- **Ready-made scenarios** (prompts in Claude): prepare for an interview, follow up on applications, write a cover letter, analyse an offer, the weekly summary. They ask Claude to use only facts from your profile.
+
+**What Claude did recently** in the same settings lists every call (without the content of offers, notes or files).
+
+The server is installed in the `mcp` folder of the data folder, outside the app's own folder, so an update of the app never stops a conversation. A server Claude is running is replaced the next time Claude starts it.
+
 ## Keyboard shortcuts
 
 On macOS, use Cmd instead of Ctrl.
@@ -84,6 +103,7 @@ The installed app checks for a new version each time it starts and downloads it 
 - **Working folder**: where the offer folders are kept.
 - **Where the AI runs** and the Claude Code program.
 - **Check for updates when the app starts**.
+- **Claude (MCP server)**: connecting Claude Code and Claude Desktop, the permission for changes and the call log (see [Claude](#claude-mcp-server)).
 
 ## Your data on this computer
 

@@ -850,7 +850,7 @@
     <value>Claude Code and Claude Desktop read your offers and their files through the local MCP server. They can change nothing unless you allow it below, and they never delete anything.</value>
   </data>
   <data name="mcp.writes" xml:space="preserve">
-    <value>Let Claude make changes: save new offers, change stages, save text files in offer folders</value>
+    <value>Let Claude make changes: save new offers, change stages, add notes, save text files in offer folders</value>
   </data>
   <data name="mcp.calls" xml:space="preserve">
     <value>What Claude did recently</value>
@@ -866,5 +866,32 @@
   </data>
   <data name="mcp.call.failed" xml:space="preserve">
     <value>Not done: {0}</value>
+  </data>
+  <data name="mcp.server.none" xml:space="preserve">
+    <value>This build has no MCP server: it comes with the installed app.</value>
+  </data>
+  <data name="mcp.server.path" xml:space="preserve">
+    <value>Server Claude starts:</value>
+  </data>
+  <data name="mcp.server.waiting" xml:space="preserve">
+    <value>A newer server came with the app; Claude uses it after it restarts the server (close and open Claude).</value>
+  </data>
+  <data name="mcp.connect.code" xml:space="preserve">
+    <value>Copy the command for Claude Code</value>
+  </data>
+  <data name="mcp.connect.codeDone" xml:space="preserve">
+    <value>Copied. Run it once in a terminal: Claude Code then finds the server in every folder.</value>
+  </data>
+  <data name="mcp.connect.desktop" xml:space="preserve">
+    <value>Add to Claude Desktop</value>
+  </data>
+  <data name="mcp.connect.desktopDone" xml:space="preserve">
+    <value>Claude Desktop opens the extension: confirm the installation there. After an update of this app, add it again.</value>
+  </data>
+  <data name="mcp.connect.failed" xml:space="preserve">
+    <value>Could not prepare the connection: {0}</value>
+  </data>
+  <data name="mcp.connect.noDesktop" xml:space="preserve">
+    <value>No app opened the extension: install Claude Desktop first, then try again.</value>
   </data>
 </root>

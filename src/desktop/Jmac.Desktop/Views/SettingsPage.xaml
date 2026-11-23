@@ -97,6 +97,18 @@
             <Border Style="{StaticResource Card}" IsVisible="{Binding HasClaude}">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="{l:Text mcp.title}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <!-- Connecting Claude: the installed server's path, the command for Claude Code and the Claude Desktop extension. -->
+                    <VerticalStackLayout Spacing="6" IsVisible="{Binding HasClaudeServer}">
+                        <Label Text="{l:Text mcp.server.path}" Style="{StaticResource Muted}" FontSize="12" />
+                        <Label Text="{Binding ClaudeServerPath}" FontSize="12" LineBreakMode="CharacterWrap" />
+                        <HorizontalStackLayout Spacing="8">
+                            <Button Text="{l:Text mcp.connect.code}" Command="{Binding CopyClaudeCodeCommandCommand}" Style="{StaticResource Secondary}" />
+                            <Button Text="{l:Text mcp.connect.desktop}" Command="{Binding ConnectClaudeDesktopCommand}" Style="{StaticResource Secondary}" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                    <Label Text="{l:Text mcp.server.none}" IsVisible="{Binding HasNoClaudeServer}" Style="{StaticResource Muted}" />
+                    <Label Text="{Binding ClaudeStatus}" IsVisible="{Binding ClaudeStatus, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}"
+                           SemanticProperties.Description="{Binding ClaudeStatus}" />
                     <HorizontalStackLayout Spacing="8">
                         <Label Text="{l:Text mcp.calls}" VerticalOptions="Center" />
                         <Button Text="{l:Text mcp.refresh}" Command="{Binding RefreshClaudeCallsCommand}" Style="{StaticResource Secondary}" />

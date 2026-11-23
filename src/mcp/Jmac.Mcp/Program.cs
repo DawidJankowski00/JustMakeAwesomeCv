@@ -1,4 +1,5 @@
 using System.Globalization;
+using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Infrastructure;
 using Jmac.Mcp;
 using Jmac.Mcp.Tools;
@@ -62,6 +63,10 @@ if (location.Available)
     {
         // The same migrations as the desktop app (they ship together): a newer server finds the database it expects.
         await host.Services.MigrateLocalDatabaseAsync(CancellationToken.None);
+
+        // The prompts speak the desktop app's language.
+        var settings = await host.Services.GetRequiredService<SettingsService>().LoadAsync(CancellationToken.None);
+        host.Services.GetRequiredService<PromptLanguage>().Use(settings.Culture(CultureInfo.CurrentUICulture));
         ServerLog.Started(logger, dataDirectory);
     }
     catch (Exception exception) when (exception is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException or IOException or UnauthorizedAccessException)
