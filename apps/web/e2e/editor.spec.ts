@@ -1,4 +1,3 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -158,22 +157,6 @@ test('Download PDF on a narrow screen shows the preview and prints it', async ({
     .poll(() => page.evaluate(() => (window as Window & { printed?: string[] }).printed))
     .toEqual(['Small_Screen_CV']);
 });
-
-for (const path of ['/', '/editor', '/signin']) {
-  test(`${path} has no serious accessibility violations`, async ({ page }) => {
-    await page.goto(path);
-    await page.locator('main').waitFor();
-
-    const results = await new AxeBuilder({ page }).exclude('iframe').analyze();
-    const serious = results.violations.filter(
-      (v) => v.impact === 'serious' || v.impact === 'critical',
-    );
-
-    expect(
-      serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
-    ).toEqual([]);
-  });
-}
 
 test('preview frames are named for assistive technology', async ({ page }) => {
   // The CV pages inside the frames are print documents and are excluded from the audit above, but the

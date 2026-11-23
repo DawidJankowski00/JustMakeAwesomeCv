@@ -11,6 +11,7 @@ export const pl: Translation = {
   'landing.cta': 'Utwórz CV',
   'landing.language': 'Język',
   'editor.home': 'Strona główna',
+  'editor.title': 'Edytor CV',
   'editor.saveFailed':
     'Nie udało się zapisać w tej przeglądarce (brak miejsca lub zablokowany zapis).',
   'nav.main': 'Nawigacja główna',

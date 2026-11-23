@@ -10,6 +10,7 @@ export const en = {
   'landing.cta': 'Create your CV',
   'landing.language': 'Language',
   'editor.home': 'Home',
+  'editor.title': 'CV editor',
   'editor.saveFailed': 'Could not save in this browser (storage full or blocked).',
   'nav.main': 'Main navigation',
   'nav.cvs': 'My CVs',
