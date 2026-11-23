@@ -1,26 +1,27 @@
+# Monthly and grouped: every update pull request runs CI, and Actions minutes are limited in a private repository.
+# Minor and patch updates of an ecosystem come together; a major update comes on its own (it may need changes).
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
-      aspire:
-        patterns: ['Aspire.*']
-      opentelemetry:
-        patterns: ['OpenTelemetry.*']
-      microsoft:
-        patterns: ['Microsoft.*']
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
-      dev-tooling:
-        dependency-type: development
+      npm-minor-and-patch:
+        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ['*']
