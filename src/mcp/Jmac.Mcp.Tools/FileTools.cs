@@ -30,7 +30,7 @@ public sealed class FileTools(LocalData data)
             .Select(f => new OfferFolderItem(
                 f.Name,
                 f.Kind.ToString(),
-                [.. f.Files.Where(file => SafePaths.IsSafe(file.Path, root)).Select(file => Item(f, file))]))
+                [.. f.Files.Where(file => SafePaths.IsSafe(file.Path, root)).Select(file => Item(f, file)).OfType<OfferFileItem>()]))
             .ToList();
         return new OfferFiles(offerId, folders, view.Folders.Count(f => f.LocalOnly));
     }
@@ -40,7 +40,7 @@ public sealed class FileTools(LocalData data)
     public async Task<OfferFileText> ReadOfferFileAsync(
         [Description("The offer's id.")] Guid offerId,
         [Description("The file's id (from list_offer_files).")] string fileId,
-        [Description("Where to start in the text (0 by default; next_offset of the previous part).")] int offset = 0,
+        [Description("Where to start in the text (0 by default; nextOffset of the previous part).")] int offset = 0,
         [Description("How many characters to return: 1–50000, 20000 by default.")] int maxChars = DefaultChars,
         CancellationToken cancellationToken = default)
     {
@@ -57,7 +57,19 @@ public sealed class FileTools(LocalData data)
         var (folder, path) = await FindAsync(offerId, fileId, cancellationToken);
         var text = TextExtractor.Read(path);
         var start = Math.Min(offset, text.Length);
-        var part = text.Substring(start, Math.Min(maxChars, text.Length - start));
+        // A character outside the basic plane (an emoji) is two UTF-16 units: a part never splits it.
+        if (start > 0 && start < text.Length && char.IsLowSurrogate(text[start]) && char.IsHighSurrogate(text[start - 1]))
+        {
+            start--;
+        }
+
+        var length = Math.Min(maxChars, text.Length - start);
+        if (length > 1 && start + length < text.Length && char.IsHighSurrogate(text[start + length - 1]))
+        {
+            length--;
+        }
+
+        var part = text.Substring(start, length);
         var next = start + part.Length < text.Length ? start + part.Length : (int?)null;
         return new OfferFileText(Path.GetFileName(path), folder.Name, text.Length, start, next, part);
     }
@@ -88,10 +100,18 @@ public sealed class FileTools(LocalData data)
         }
     }
 
-    private static OfferFileItem Item(FolderEntry folder, FileEntry file)
+    private static OfferFileItem? Item(FolderEntry folder, FileEntry file)
     {
-        var info = new FileInfo(file.Path);
-        return new OfferFileItem(OfferFileIds.For(folder, file), file.Name, info.Length, info.LastWriteTimeUtc, file.State.ToString(), TextExtractor.CanRead(file.Name));
+        try
+        {
+            var info = new FileInfo(file.Path);
+            return new OfferFileItem(OfferFileIds.For(folder, file), file.Name, info.Length, info.LastWriteTimeUtc, file.State.ToString(), TextExtractor.CanRead(file.Name));
+        }
+        catch (IOException)
+        {
+            // Gone since the folder was read (the file sync moved it to the bin): not listed.
+            return null;
+        }
     }
 }
 
@@ -119,15 +139,17 @@ internal static class SafePaths
     /// <exception cref="McpException">The path leaves the working folder or goes through a link.</exception>
     public static string Check(string path, string workingFolder)
     {
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(workingFolder));
+        // "C:\" or "/" keeps its separator: a working folder at a drive's root works too.
+        var root = Path.GetFullPath(workingFolder);
+        var prefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
         var full = Path.GetFullPath(path);
-        if (!full.StartsWith(root + Path.DirectorySeparatorChar, PathComparison))
+        if (!Inside(full, prefix))
         {
             throw Refused();
         }
 
         // The file and every folder between it and the working folder: a link could lead anywhere.
-        for (FileSystemInfo? entry = new FileInfo(full); entry is not null && !string.Equals(entry.FullName.TrimEnd(Path.DirectorySeparatorChar), root, PathComparison);
+        for (FileSystemInfo? entry = new FileInfo(full); entry is not null && Inside(entry.FullName, prefix);
              entry = entry is FileInfo file ? file.Directory : ((DirectoryInfo)entry).Parent)
         {
             if (!entry.Exists || entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
@@ -138,6 +160,9 @@ internal static class SafePaths
 
         return full;
     }
+
+    /// <summary>Strictly below the folder (the folder itself is not checked: it is the user's choice).</summary>
+    private static bool Inside(string path, string prefix) => path.Length > prefix.Length && path.StartsWith(prefix, PathComparison);
 
     private static McpException Refused() => new("This file is not inside the working folder, or it is reached through a link.");
 }

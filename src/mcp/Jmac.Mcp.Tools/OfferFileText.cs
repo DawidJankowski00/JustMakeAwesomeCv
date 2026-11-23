@@ -25,6 +25,14 @@ internal static class TextExtractor
     /// <summary>The largest file read (the same as the server's upload limit).</summary>
     public const long MaxFileBytes = 25 * 1024 * 1024;
 
+    /// <summary>The most text read from one file (far more than any CV, task or letter).</summary>
+    public const int MaxTextChars = 5_000_000;
+
+    /// <summary>The largest XML part of a DOCX (its markup is several times its text).</summary>
+    private const long MaxPartChars = 50_000_000;
+
+    private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
     private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".txt", ".md", ".markdown", ".eml", ".csv", ".json", ".xml", ".yaml", ".yml", ".html", ".htm", ".log",
@@ -52,21 +60,26 @@ internal static class TextExtractor
             throw new McpException("This file is larger than 25 MB.");
         }
 
+        string text;
         try
         {
-            return Path.GetExtension(path).ToUpperInvariant() switch
+            text = Path.GetExtension(path).ToUpperInvariant() switch
             {
                 ".PDF" => Pdf(path),
                 ".DOCX" => Docx(path),
-                _ => File.ReadAllText(path),
+                _ => Text(path),
             };
         }
         catch (Exception exception) when (exception is not McpException and not OperationCanceledException)
         {
-            // A damaged or protected document, or a file another app keeps open.
-            throw new McpException("The file could not be read (it may be damaged, protected or open in another app).", exception);
+            // A damaged or protected document, one that unpacks to far too much, or a file another app keeps open.
+            throw new McpException("The file could not be read (it may be damaged, protected, far too large inside or open in another app).", exception);
         }
+
+        return text.Length <= MaxTextChars ? text : throw TooLong();
     }
+
+    private static McpException TooLong() => new($"This file has more than {MaxTextChars} characters of text.");
 
     private static string Pdf(string path)
     {
@@ -80,6 +93,11 @@ internal static class TextExtractor
             }
 
             text.Append(ContentOrderTextExtractor.GetText(page));
+            if (text.Length > MaxTextChars)
+            {
+                // Stops early: a small file can hold far more text than is ever read.
+                throw TooLong();
+            }
         }
 
         return text.ToString();
@@ -87,8 +105,24 @@ internal static class TextExtractor
 
     private static string Docx(string path)
     {
-        using var document = WordprocessingDocument.Open(path, isEditable: false);
+        // A DOCX is a zip: a small file can unpack to gigabytes of XML ("zip bomb"); a part above the limit is refused.
+        using var document = WordprocessingDocument.Open(path, isEditable: false, new OpenSettings { MaxCharactersInPart = MaxPartChars });
         var body = document.MainDocumentPart?.Document?.Body;
         return body is null ? string.Empty : string.Join('\n', body.Descendants<Paragraph>().Select(p => p.InnerText));
+    }
+
+    /// <summary>UTF-8 or a byte order mark's encoding; otherwise Windows-1250, the encoding of older Polish files.</summary>
+    private static string Text(string path)
+    {
+        try
+        {
+            using var reader = new StreamReader(path, StrictUtf8, detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
+        }
+        catch (DecoderFallbackException)
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            return File.ReadAllText(path, Encoding.GetEncoding(1250));
+        }
     }
 }

@@ -135,12 +135,35 @@ public sealed class ServerProcessTests : IAsyncLifetime
 
             Assert.All(lines, line => Assert.Equal("2.0", JsonNode.Parse(line)!["jsonrpc"]!.GetValue<string>()));
             Assert.Equal([1, 2], lines.Select(line => JsonNode.Parse(line)!["id"]!.GetValue<int>()));
+
+            // The client closes the connection: the server ends on its own and says nothing more on stdout.
+            process.StandardInput.Close();
+            var rest = await process.StandardOutput.ReadToEndAsync(Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+            await process.WaitForExitAsync(Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+            Assert.Equal(string.Empty, rest);
+            Assert.Equal(0, process.ExitCode);
         }
         finally
         {
-            process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync(Ct);
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(Ct);
+            }
         }
+    }
+
+    [Fact]
+    public async Task A_damaged_database_does_not_stop_the_server_and_every_tool_says_so()
+    {
+        var damaged = Directory.CreateDirectory(Path.Combine(_data.Outside, "damaged")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(damaged, "jmac.db"), "this is not a database", Ct);
+        await using var client = await ConnectAsync(damaged);
+
+        var result = await client.CallToolAsync("get_pipeline_stats", new Dictionary<string, object?>(), cancellationToken: Ct);
+
+        Assert.True(result.IsError);
+        Assert.Contains("could not be opened (SQLite error 26)", Text(result), StringComparison.Ordinal);
     }
 
     [Fact]

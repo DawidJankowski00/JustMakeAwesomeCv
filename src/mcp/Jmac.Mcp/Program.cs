@@ -49,9 +49,18 @@ var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Jmac.Mcp");
 if (location.Available)
 {
-    // The same migrations as the desktop app (they ship together): a newer server finds the database it expects.
-    await host.Services.MigrateLocalDatabaseAsync(CancellationToken.None);
-    ServerLog.Started(logger, dataDirectory);
+    try
+    {
+        // The same migrations as the desktop app (they ship together): a newer server finds the database it expects.
+        await host.Services.MigrateLocalDatabaseAsync(CancellationToken.None);
+        ServerLog.Started(logger, dataDirectory);
+    }
+    catch (Exception exception) when (exception is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException or IOException or UnauthorizedAccessException)
+    {
+        // A damaged or unreadable database: the server still answers, and every tool says what happened.
+        location.Fail(exception is Microsoft.Data.Sqlite.SqliteException sqlite ? $"SQLite error {sqlite.SqliteErrorCode}" : exception.GetType().Name);
+        ServerLog.DatabaseFailed(logger, dataDirectory, exception);
+    }
 }
 else
 {

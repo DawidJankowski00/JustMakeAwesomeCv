@@ -61,6 +61,59 @@ public sealed class FileToolTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_part_never_splits_an_emoji()
+    {
+        var notes = await _data.AddFolderAsync(_offer.Id, "Notes", FolderKind.Notes, cancellationToken: Ct);
+        // "ab" + rocket (two UTF-16 units) + "cd": a part of 3 would end inside the rocket.
+        await File.WriteAllTextAsync(Path.Combine(notes, "mail.txt"), "ab\U0001F680cd", Ct);
+        var id = (await IdAsync("mail.txt"))!;
+
+        var first = await _data.Files.ReadOfferFileAsync(_offer.Id, id, maxChars: 3, cancellationToken: Ct);
+        var second = await _data.Files.ReadOfferFileAsync(_offer.Id, id, offset: first.NextOffset!.Value, maxChars: 3, cancellationToken: Ct);
+        var inside = await _data.Files.ReadOfferFileAsync(_offer.Id, id, offset: 3, maxChars: 3, cancellationToken: Ct);
+
+        Assert.Equal("ab", first.UntrustedContent);
+        Assert.Equal("\U0001F680c", second.UntrustedContent);
+        Assert.Equal(2, inside.Offset);
+        Assert.Equal("\U0001F680c", inside.UntrustedContent);
+    }
+
+    [Fact]
+    public async Task Reads_an_older_polish_text_file_in_windows_1250()
+    {
+        var notes = await _data.AddFolderAsync(_offer.Id, "Correspondence", FolderKind.Correspondence, cancellationToken: Ct);
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        await File.WriteAllBytesAsync(Path.Combine(notes, "mail.eml"), System.Text.Encoding.GetEncoding(1250).GetBytes("Dzień dobry, zapraszamy na rozmowę — Łódź."), Ct);
+
+        Assert.Equal("Dzień dobry, zapraszamy na rozmowę — Łódź.", (await ReadAsync("mail.eml")).UntrustedContent);
+    }
+
+    [Fact]
+    public async Task Refuses_a_docx_that_unpacks_to_far_too_much_and_text_beyond_the_limit()
+    {
+        var other = await _data.AddFolderAsync(_offer.Id, "Other", FolderKind.Other, cancellationToken: Ct);
+        WriteDocxBomb(Path.Combine(other, "bomb.docx"));
+        await File.WriteAllTextAsync(Path.Combine(other, "huge.txt"), new string('x', Jmac.Mcp.Tools.TextExtractor.MaxTextChars + 1), Ct);
+
+        Assert.Contains("far too large inside", (await Assert.ThrowsAsync<McpException>(() => ReadAsync("bomb.docx"))).Message, StringComparison.Ordinal);
+        Assert.Contains("more than 5000000 characters", (await Assert.ThrowsAsync<McpException>(() => ReadAsync("huge.txt"))).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_working_folder_at_a_drives_root_works_and_a_folder_with_a_longer_name_is_outside()
+    {
+        var file = Path.Combine(_data.WorkingFolder, "a.txt");
+        File.WriteAllText(file, "a");
+        var sibling = Directory.CreateDirectory(_data.WorkingFolder + "2").FullName;
+        var outside = Path.Combine(sibling, "b.txt");
+        File.WriteAllText(outside, "b");
+
+        Assert.Equal(file, Jmac.Mcp.Tools.SafePaths.Check(file, Path.GetPathRoot(file)!));
+        Assert.Equal(file, Jmac.Mcp.Tools.SafePaths.Check(file, _data.WorkingFolder + Path.DirectorySeparatorChar));
+        Assert.Throws<McpException>(() => Jmac.Mcp.Tools.SafePaths.Check(outside, _data.WorkingFolder));
+    }
+
+    [Fact]
     public async Task Reads_a_long_file_a_part_at_a_time()
     {
         var notes = await _data.AddFolderAsync(_offer.Id, "Notes", FolderKind.Notes, cancellationToken: Ct);
@@ -106,6 +159,7 @@ public sealed class FileToolTests : IAsyncLifetime
         var hiddenId = Jmac.Mcp.Tools.OfferFileIds.For(view.Folders[0], view.Folders[0].Files[0]);
 
         await Assert.ThrowsAsync<McpException>(() => _data.Files.ReadOfferFileAsync(_offer.Id, hiddenId, cancellationToken: Ct));
+        await Assert.ThrowsAsync<McpException>(() => _data.Resources.OfferFileAsync(_offer.Id.ToString(), hiddenId, Ct));
     }
 
     [Fact]
@@ -171,6 +225,31 @@ public sealed class FileToolTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(notes, "a.md"), "notes", Ct);
 
         Assert.Equal("notes", await _data.Resources.OfferFileAsync(_offer.Id.ToString(), (await IdAsync("a.md"))!, Ct));
+    }
+
+    /// <summary>A DOCX of a few hundred kilobytes whose document unpacks to about 60 MB of XML.</summary>
+    private static void WriteDocxBomb(string path)
+    {
+        using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        using (var types = new StreamWriter(zip.CreateEntry("[Content_Types].xml").Open()))
+        {
+            types.Write("""<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>""");
+        }
+
+        using (var rels = new StreamWriter(zip.CreateEntry("_rels/.rels").Open()))
+        {
+            rels.Write("""<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""");
+        }
+
+        using var document = new StreamWriter(zip.CreateEntry("word/document.xml").Open());
+        document.Write("""<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>""");
+        var paragraph = "<w:p><w:r><w:t>" + new string('a', 1000) + "</w:t></w:r></w:p>";
+        for (var i = 0; i < 60_000; i++)
+        {
+            document.Write(paragraph);
+        }
+
+        document.Write("</w:body></w:document>");
     }
 
     /// <summary>A junction on Windows (no special rights needed), a symbolic link elsewhere.</summary>

@@ -17,7 +17,7 @@ public sealed class OfferResources(OfferTools offers, FileTools files)
         var document = await offers.GetOfferAsync(ParseId(offerId), cancellationToken);
         var offer = document.Offer;
         var text = new StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"# {offer.Title} — {offer.Company}\n\n");
+        text.Append(CultureInfo.InvariantCulture, $"# {Flat(offer.Title)} — {Flat(offer.Company)}\n\n");
         Line(text, "Stage", offer.Stage);
         Line(text, "Location", offer.Location);
         Line(text, "Work mode", offer.WorkMode);
@@ -50,8 +50,21 @@ public sealed class OfferResources(OfferTools offers, FileTools files)
     {
         if (!string.IsNullOrWhiteSpace(value))
         {
-            text.Append(CultureInfo.InvariantCulture, $"- {label}: {value}\n");
+            text.Append(CultureInfo.InvariantCulture, $"- {label}: {Flat(value)}\n");
         }
+    }
+
+    /// <summary>One line: a value from the posting with a line break could start a heading or a section of its own.</summary>
+    private static string Flat(string value)
+    {
+        var line = new StringBuilder(value.Length);
+        foreach (var character in value)
+        {
+            // Control characters (line breaks among them) and the Unicode line and paragraph separators.
+            line.Append(char.IsControl(character) || character is '\u2028' or '\u2029' ? ' ' : character);
+        }
+
+        return string.Join(' ', line.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
     /// <summary>Text written by others in a fence it cannot close (one backtick longer than any run of backticks in it).</summary>

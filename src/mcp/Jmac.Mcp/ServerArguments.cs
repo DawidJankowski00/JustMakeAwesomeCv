@@ -37,6 +37,9 @@ internal static partial class ServerLog
     [LoggerMessage(Level = LogLevel.Information, Message = "JustMakeAwsomeCv MCP server started with the desktop app's data in {DataDirectory}.")]
     public static partial void Started(ILogger logger, string dataDirectory);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "The desktop app's database in {DataDirectory} could not be opened or updated; the tools say so.")]
+    public static partial void DatabaseFailed(ILogger logger, string dataDirectory, Exception exception);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "No desktop app data in {DataDirectory}: the tools say how to fix it. Open the desktop app once, or pass --data-dir.")]
     public static partial void NoData(ILogger logger, string dataDirectory);
 }

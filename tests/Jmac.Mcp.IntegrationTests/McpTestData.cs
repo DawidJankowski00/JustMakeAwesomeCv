@@ -30,7 +30,7 @@ public sealed class McpTestData : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDesktopInfrastructure(new DesktopOptions { DataDirectory = DataDirectory });
-        services.AddJmacTools(new LocalDataLocation(DataDirectory, Available: true));
+        services.AddJmacTools(new LocalDataLocation(DataDirectory, available: true));
         Services = services.BuildServiceProvider();
     }
 

@@ -29,7 +29,7 @@ public sealed class OfferTools(LocalData data, TimeProvider time)
         [Description("Only offers applied to on or after this day (yyyy-mm-dd).")] DateOnly? appliedAfter = null,
         [Description("Only offers applied to on or before this day (yyyy-mm-dd).")] DateOnly? appliedBefore = null,
         [Description("How many offers to return: 1–50, 20 by default.")] int limit = DefaultLimit,
-        [Description("The next page: next_cursor from the previous answer.")] string? cursor = null,
+        [Description("The next page: nextCursor from the previous answer.")] string? cursor = null,
         CancellationToken cancellationToken = default)
     {
         if (limit is < 1 or > MaxLimit)
@@ -54,6 +54,8 @@ public sealed class OfferTools(LocalData data, TimeProvider time)
             .Where(o => appliedAfter is null || (o.AppliedAt is { } applied && Day(applied) >= appliedAfter))
             .Where(o => appliedBefore is null || (o.AppliedAt is { } applied && Day(applied) <= appliedBefore))
             .OrderByDescending(o => o.UpdatedAt)
+            // The same order on every page, also for offers changed at the same moment (an import).
+            .ThenByDescending(o => o.Id)
             .ToList();
 
         var page = matches.Skip(offset).Take(limit).Select(o => OfferItem.From(o, due.Contains(o.Id))).ToList();
@@ -141,7 +143,8 @@ public sealed class OfferTools(LocalData data, TimeProvider time)
             .Where(o => (from is null || Day(o.CreatedAt) >= from) && (to is null || Day(o.CreatedAt) <= to))
             .ToList();
         var due = await data.FollowUps.DueAsync(offers, cancellationToken);
-        var applied = offers.Where(o => o.Stage != StageId.Saved).ToList();
+        // Applied: a day of applying, or a stage after it (withdrawing a saved offer is not applying).
+        var applied = offers.Where(o => o.AppliedAt is not null || o.Stage is not (StageId.Saved or StageId.Withdrawn)).ToList();
         var answered = applied.Count(o => AnsweredStages.Contains(o.Stage));
         return new PipelineStats(
             from,
@@ -168,7 +171,12 @@ public sealed class OfferTools(LocalData data, TimeProvider time)
             ? offset
             : throw new McpException("cursor is not one this server gave.");
 
-    private static bool Contains(string? text, string word) => text?.Contains(word, StringComparison.CurrentCultureIgnoreCase) == true;
+    /// <summary>
+    /// Any case and accents, as in the desktop app ("gdansk" finds Gdańsk, "lodz" finds Łódź: ICU's collation, used by .NET on
+    /// Windows, Linux and macOS, takes "ł" for "l" with an accent).
+    /// </summary>
+    private static bool Contains(string? text, string word) =>
+        text is not null && CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, word, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
 
     private static DateOnly Day(DateTimeOffset moment) => DateOnly.FromDateTime(moment.ToLocalTime().DateTime);
 }
