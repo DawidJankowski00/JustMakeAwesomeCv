@@ -123,6 +123,90 @@ public sealed class OfferEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_note_is_added_after_the_notes_and_never_replaces_them()
+    {
+        var client = factory.CreateClientForNewUser();
+        var created = await client.PostJsonAsync("/api/v1/offers", NewOffer(null, notes: "Recruiter: Ola"));
+        var etag = created.Headers.ETag!.ToString();
+        var offer = await created.ReadJsonAsync<OfferDetails>();
+
+        var first = await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest("  Asked about the salary range.  "));
+        var second = await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest("Second round on Monday"));
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.NotEqual(etag, first.Headers.ETag!.ToString());
+        Assert.Equal("Recruiter: Ola\n\nAsked about the salary range.\n\nSecond round on Monday", (await second.ReadJsonAsync<OfferDetails>()).Notes);
+
+        // An offer without notes gets the note alone; an empty note, a note too long or notes growing too long are refused.
+        var empty = await (await client.PostJsonAsync("/api/v1/offers", NewOffer(null, title: "Tester"))).ReadJsonAsync<OfferDetails>();
+        var alone = await client.PostJsonAsync($"/api/v1/offers/{empty.Id}/notes", new AppendNoteRequest("First note"));
+        Assert.Equal("First note", (await alone.ReadJsonAsync<OfferDetails>()).Notes);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest("   "))).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest(new string('n', AppendNoteRequestValidator.MaxNoteLength + 1)))).StatusCode);
+        for (var i = 0; i < 3; i++)
+        {
+            await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest(new string('n', AppendNoteRequestValidator.MaxNoteLength)));
+        }
+
+        var before = (await client.GetJsonAsync<OfferDetails>($"/api/v1/offers/{offer.Id}")).Notes;
+        var full = await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest(new string('n', AppendNoteRequestValidator.MaxNoteLength)));
+        Assert.Equal(HttpStatusCode.Conflict, full.StatusCode);
+        Assert.Equal("notes_full", (await full.ReadProblemAsync()).Code);
+        var kept = await client.GetJsonAsync<OfferDetails>($"/api/v1/offers/{offer.Id}");
+        Assert.Equal(before, kept.Notes);
+        Assert.StartsWith("Recruiter: Ola\n\nAsked about the salary range.", kept.Notes, StringComparison.Ordinal);
+
+        var stranger = factory.CreateClientForNewUser();
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest("Mine now"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_note_sent_again_with_its_key_is_added_once_and_a_refused_precondition_is_not_kept_for_the_key()
+    {
+        var client = factory.CreateClientForNewUser();
+        var created = await client.PostJsonAsync("/api/v1/offers", NewOffer(null));
+        var staleETag = created.Headers.ETag!.ToString();
+        var offer = await created.ReadJsonAsync<OfferDetails>();
+
+        // The answer was lost: the same request with the same key adds the note once.
+        var key = Guid.NewGuid().ToString();
+        var first = await PostNoteAsync(client, offer.Id, "Asked about the salary.", key);
+        var again = await PostNoteAsync(client, offer.Id, "Asked about the salary.", key);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.True(again.Headers.Contains("Idempotent-Replayed"));
+        Assert.Equal("Asked about the salary.", (await client.GetJsonAsync<OfferDetails>($"/api/v1/offers/{offer.Id}")).Notes);
+        Assert.NotEqual(staleETag, first.Headers.ETag!.ToString());
+
+        // Refused because the offer changed (nothing was done): a retry with the key is answered again, not from the store.
+        var otherKey = Guid.NewGuid().ToString();
+        var refused = await PostNoteAsync(client, offer.Id, "Second round on Monday", otherKey, staleETag);
+        var retried = await PostNoteAsync(client, offer.Id, "Second round on Monday", otherKey, staleETag);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, retried.StatusCode);
+        Assert.False(retried.Headers.Contains("Idempotent-Replayed"));
+        var current = await PostNoteAsync(client, offer.Id, "Second round on Monday", Guid.NewGuid().ToString(), first.Headers.ETag.ToString());
+        Assert.Equal(HttpStatusCode.OK, current.StatusCode);
+        Assert.Equal("Asked about the salary.\n\nSecond round on Monday", (await current.ReadJsonAsync<OfferDetails>()).Notes);
+    }
+
+    private static Task<HttpResponseMessage> PostNoteAsync(HttpClient client, Guid offerId, string text, string key, string? ifMatch = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/v1/offers/{offerId}/notes", UriKind.Relative))
+        {
+            Content = System.Net.Http.Json.JsonContent.Create(new AppendNoteRequest(text), options: HttpJson.Options),
+        };
+        request.Headers.Add("Idempotency-Key", key);
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
+        return client.SendAsync(request, Ct);
+    }
+
+    [Fact]
     public async Task Stage_changes_are_recorded_and_set_the_application_date()
     {
         var client = factory.CreateClientForNewUser();

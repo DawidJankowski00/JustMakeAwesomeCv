@@ -30,6 +30,7 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(OfferDetailsDto))]
 [JsonSerializable(typeof(CreateOfferDto))]
 [JsonSerializable(typeof(ChangeStageDto))]
+[JsonSerializable(typeof(AppendNoteDto))]
 [JsonSerializable(typeof(DuplicateCheck))]
 [JsonSerializable(typeof(ChangesDto))]
 [JsonSerializable(typeof(RequestUploadDto))]
@@ -43,6 +44,8 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(List<FileDto>))]
 [JsonSerializable(typeof(List<CvSummaryDto>))]
 [JsonSerializable(typeof(List<CvVersionDto>))]
+[JsonSerializable(typeof(CvDto))]
+[JsonSerializable(typeof(ProfileDto))]
 [JsonSerializable(typeof(SetMasterDto))]
 [JsonSerializable(typeof(CvPdfDto))]
 [JsonSerializable(typeof(CreateCvDto))]
@@ -127,6 +130,13 @@ public static class DesktopInfrastructure
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
         services.AddTransient<ICvClient, CvClient>();
+
+        // The profile library (read by the MCP server for Claude; not kept on this computer).
+        services.AddRefitGeneratedClient<IProfileApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddTransient<Jmac.Desktop.Core.Profile.IProfileClient, ProfileClient>();
         // One store for the app: it lets one download of a version run at a time.
         services.AddSingleton<ICvPdfs, CvPdfCache>();
         services.AddTransient<MainCvs>();

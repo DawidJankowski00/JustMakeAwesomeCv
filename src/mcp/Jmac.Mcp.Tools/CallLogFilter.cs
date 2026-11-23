@@ -17,7 +17,7 @@ public static class CallLogFilter
     public const string Cancelled = "Cancelled before it finished.";
 
     /// <summary>Arguments that carry text rather than choices: logged as their length.</summary>
-    private static readonly HashSet<string> ContentArguments = new(StringComparer.OrdinalIgnoreCase) { "content", "description" };
+    private static readonly HashSet<string> ContentArguments = new(StringComparer.OrdinalIgnoreCase) { "content", "description", "text" };
 
     public static McpRequestHandler<CallToolRequestParams, CallToolResult> Create(McpRequestHandler<CallToolRequestParams, CallToolResult> next) =>
         (request, cancellationToken) => RecordAsync(request.Services, request.Params?.Name, request.Params?.Arguments, () => next(request, cancellationToken));

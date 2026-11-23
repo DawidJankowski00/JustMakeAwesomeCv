@@ -46,6 +46,8 @@ public sealed record OfferDetailsDto(
 /// <summary>The API request to save a new offer; the source tells the history it came from the desktop app.</summary>
 public sealed record CreateOfferDto(string? Url, string Title, string Company, string? Location, WorkMode WorkMode, string? DescriptionText, StageId Stage, string Source = "Desktop", Guid? Id = null, DateTimeOffset? AppliedAt = null);
 
+public sealed record AppendNoteDto(string Text);
+
 public sealed record ChangeStageDto(StageId Stage, string? Note = null, string Source = "Desktop");
 
 /// <summary>The offer endpoints of the API.</summary>
@@ -62,6 +64,9 @@ public interface IOffersApi
 
     [Post("/api/v1/offers/{id}/stage")]
     Task<IApiResponse<OfferDetailsDto>> ChangeStageAsync(Guid id, [Body] ChangeStageDto request, [Header("If-Match")] string eTag, CancellationToken cancellationToken);
+
+    [Post("/api/v1/offers/{id}/notes")]
+    Task<IApiResponse<OfferDetailsDto>> AppendNoteAsync(Guid id, [Body] AppendNoteDto request, [Header("Idempotency-Key")] string idempotencyKey, CancellationToken cancellationToken);
 
     [Post("/api/v1/offers")]
     Task<IApiResponse<OfferDetailsDto>> CreateAsync([Body] CreateOfferDto request, [Header("Idempotency-Key")] string idempotencyKey, CancellationToken cancellationToken);
@@ -114,6 +119,14 @@ internal sealed class OfferClient(IOffersApi api) : IOfferClient
         // Never "*": a change without the version it is based on could overwrite a newer one.
         ArgumentException.ThrowIfNullOrWhiteSpace(eTag);
         return Call(async () => Detail(await api.ChangeStageAsync(id, new ChangeStageDto(stage), eTag, cancellationToken), cancellationToken), cancellationToken);
+    }
+
+    public Task<OfferDetail> AppendNoteAsync(Guid id, string note, Guid idempotencyKey, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(note);
+        return Call(async () => Detail(
+            await api.AppendNoteAsync(id, new AppendNoteDto(note), idempotencyKey.ToString("D", CultureInfo.InvariantCulture), cancellationToken),
+            cancellationToken), cancellationToken);
     }
 
     public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken)

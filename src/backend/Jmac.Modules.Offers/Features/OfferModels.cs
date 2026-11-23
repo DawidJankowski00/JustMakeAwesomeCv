@@ -91,6 +91,9 @@ public sealed record UpdateOfferRequest(
     string? Notes = null,
     byte? Rating = null) : IOfferFields;
 
+/// <summary>A note added after the offer's notes (the desktop app, the MCP server for Claude).</summary>
+public sealed record AppendNoteRequest(string Text);
+
 public sealed record ChangeStageRequest(StageId Stage, string? Note = null, ChangeSource Source = ChangeSource.Api);
 
 public sealed record StageResponse(

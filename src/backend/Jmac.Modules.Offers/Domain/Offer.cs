@@ -170,6 +170,27 @@ public sealed class Offer : UserOwnedEntity, ISoftDeletable
         return new OfferStageHistory(historyId, UserId, Id, from, to, now, Clean(note), source);
     }
 
+    /// <summary>The longest notes of an offer.</summary>
+    public const int MaxNotesLength = 20_000;
+
+    /// <summary>
+    /// Adds a note after the offer's notes (a blank line between); the notes written before are never changed. False, and
+    /// nothing changed, when the notes would grow beyond <see cref="MaxNotesLength"/>.
+    /// </summary>
+    public bool AppendNote(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var note = text.Trim();
+        var notes = Notes is null ? note : $"{Notes}\n\n{note}";
+        if (notes.Length > MaxNotesLength)
+        {
+            return false;
+        }
+
+        Notes = notes;
+        return true;
+    }
+
     public void AttachSentCv(Guid cvVersionId) => SentCvVersionId = cvVersionId;
 
     public void MarkDeleted(DateTimeOffset at) => DeletedAt ??= at;

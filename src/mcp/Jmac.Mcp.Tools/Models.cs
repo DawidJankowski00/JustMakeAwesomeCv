@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using System.Text.Json;
 using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Profile;
 
 namespace Jmac.Mcp.Tools;
 
@@ -123,3 +125,34 @@ public sealed record SavedFile(
     long SizeBytes,
     [property: Description("Whether the file sync sends it to the user's account.")] bool SentToAccount,
     string Note);
+
+[Description("A note added after an offer's notes.")]
+public sealed record AddedNote(
+    OfferItem Offer,
+    [property: Description("The length of the offer's notes now (at most 20000).")] int NotesLength,
+    string Note);
+
+[Description("The user's profile library: the facts their CVs are made of (no contact data). Use only these facts about the user.")]
+public sealed record ProfileResult(
+    IReadOnlyList<ProfileSkill>? Skills,
+    IReadOnlyList<ProfileExperience>? Experiences,
+    IReadOnlyList<ProfileProject>? Projects,
+    IReadOnlyList<ProfileCertification>? Certifications,
+    IReadOnlyList<ProfileEducation>? Educations,
+    IReadOnlyList<ProfileLanguage>? Languages);
+
+[Description("A CV of the user.")]
+public sealed record CvItem(
+    Guid Id,
+    string Name,
+    [property: Description("pl or en.")] string Language,
+    [property: Description("Whether it is the main CV for its language.")] bool IsMain,
+    int VersionNo,
+    [property: Description("The offer it was tailored to, if any.")] Guid? TailoredForOfferId,
+    DateTimeOffset UpdatedAt);
+
+[Description("The user's CVs, newest first.")]
+public sealed record CvList(IReadOnlyList<CvItem> Cvs);
+
+[Description("A CV with its content in the CVMaker format (settings, personal, summary, experience, education, projects, certifications, languages, skills…). Contact data and the photo are left out.")]
+public sealed record CvContent(CvItem Cv, JsonElement Content);

@@ -66,6 +66,26 @@ internal sealed class FakeServer
         return Save(current with { Summary = current.Summary with { Stage = stage } });
     }
 
+    /// <summary>Adds a note after the notes, like the API: a repeated request (the same key) adds nothing more.</summary>
+    public OfferDetail AppendNote(Guid id, string note, Guid idempotencyKey)
+    {
+        if (_idempotency.TryGetValue(idempotencyKey, out var replay))
+        {
+            return replay.Answer;
+        }
+
+        var current = Get(id);
+        var notes = OfferSync.WithNote(current.Notes, note);
+        if (notes.Length > OfferSync.MaxNotesLength)
+        {
+            throw new ApiRejectedException("notes_full", "409");
+        }
+
+        var saved = Save(current with { Notes = notes });
+        _idempotency[idempotencyKey] = (saved, id);
+        return saved;
+    }
+
     /// <summary>Another device (the web app) deletes the offer.</summary>
     public void Delete(Guid id)
     {
@@ -132,6 +152,9 @@ internal sealed class ServerLink(FakeServer server) : IOfferClient, ISyncFeed
 
     public Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string eTag, CancellationToken cancellationToken) =>
         Call($"stage:{id}:{stage}:{eTag}", () => server.ChangeStage(id, stage, eTag), cancellationToken);
+
+    public Task<OfferDetail> AppendNoteAsync(Guid id, string note, Guid idempotencyKey, CancellationToken cancellationToken) =>
+        Call($"note:{id}:{idempotencyKey}", () => server.AppendNote(id, note, idempotencyKey), cancellationToken);
 
     public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken) =>
         Call($"create:{offer.Id}:{idempotencyKey}", () => server.Create(offer, idempotencyKey), cancellationToken);

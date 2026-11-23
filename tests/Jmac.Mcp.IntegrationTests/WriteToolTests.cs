@@ -50,6 +50,7 @@ public sealed class WriteToolTests : IAsyncLifetime
         await Assert.ThrowsAsync<McpException>(() => _tools.CreateOfferAsync("Tester", "Fabrikam", cancellationToken: Ct));
         await Assert.ThrowsAsync<McpException>(() => _tools.UpdateOfferStageAsync(offer.Id, "Rejected", Ct));
         var refused = await Assert.ThrowsAsync<McpException>(() => _tools.SaveFileToOfferFolderAsync(offer.Id, "Recruitment tasks", "solution.md", "# Solution", Ct));
+        await Assert.ThrowsAsync<McpException>(() => _tools.AddOfferNoteAsync(offer.Id, "A note", Ct));
 
         Assert.Contains("Let Claude make changes", refused.Message, StringComparison.Ordinal);
         Assert.Empty(await PendingAsync());
@@ -159,6 +160,29 @@ public sealed class WriteToolTests : IAsyncLifetime
         Assert.Equal((PendingKind.ChangeStage, offer.Id, StageId.TechnicalInterview), (change.Kind, change.OfferId, change.Stage));
         await Assert.ThrowsAsync<McpException>(() => _tools.UpdateOfferStageAsync(Guid.CreateVersion7(), "Rejected", Ct));
         await Assert.ThrowsAsync<McpException>(() => _tools.UpdateOfferStageAsync(offer.Id, "Hired", Ct));
+    }
+
+    [Fact]
+    public async Task Adds_a_note_after_the_notes_here_and_queues_it_and_never_one_that_does_not_fit()
+    {
+        await AllowAsync();
+        var offer = await _data.AddOfferAsync(".NET Developer", "Contoso", notes: "Recruiter: Ola", cancellationToken: Ct);
+
+        var added = await _tools.AddOfferNoteAsync(offer.Id, "  Ask about the team size.  ", Ct);
+
+        const string Notes = "Recruiter: Ola\n\nAsk about the team size.";
+        Assert.Equal(Notes.Length, added.NotesLength);
+        Assert.Equal(Notes, (await _data.Services.GetRequiredService<IOfferStore>().GetOfferAsync(offer.Id, Ct))!.Notes);
+        var change = Assert.Single(await PendingAsync());
+        Assert.Equal((PendingKind.AppendNote, offer.Id, "Ask about the team size."), (change.Kind, change.OfferId, change.Note));
+
+        await Assert.ThrowsAsync<McpException>(() => _tools.AddOfferNoteAsync(offer.Id, "   ", Ct));
+        await Assert.ThrowsAsync<McpException>(() => _tools.AddOfferNoteAsync(offer.Id, new string('n', OfferSync.MaxNoteLength + 1), Ct));
+        await Assert.ThrowsAsync<McpException>(() => _tools.AddOfferNoteAsync(Guid.CreateVersion7(), "A note", Ct));
+        var full = await _data.AddOfferAsync("Tester", "Fabrikam", notes: new string('o', OfferSync.MaxNotesLength - 3), cancellationToken: Ct);
+        var refused = await Assert.ThrowsAsync<McpException>(() => _tools.AddOfferNoteAsync(full.Id, "abc", Ct));
+        Assert.Contains("nothing was added", refused.Message, StringComparison.Ordinal);
+        Assert.Single(await PendingAsync());
     }
 
     [Fact]
@@ -365,11 +389,12 @@ public sealed class CallLogTests : IAsyncLifetime
             ["description"] = JsonDocument.Parse("[\"the offer's secret text\"]").RootElement,
             ["content"] = JsonDocument.Parse("{\"text\":\"the file's secret text\"}").RootElement,
             ["fileName"] = JsonDocument.Parse("\"solution.md\"").RootElement,
+            ["text"] = JsonDocument.Parse("\"a secret note\"").RootElement,
         };
 
         var shown = CallLogFilter.Describe(arguments);
 
         Assert.DoesNotContain("secret", shown, StringComparison.Ordinal);
-        Assert.Equal("{\"description\":\"(not text)\",\"content\":\"(not text)\",\"fileName\":\"solution.md\"}", shown);
+        Assert.Equal("{\"description\":\"(not text)\",\"content\":\"(not text)\",\"fileName\":\"solution.md\",\"text\":\"(13 characters)\"}", shown);
     }
 }

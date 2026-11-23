@@ -262,6 +262,97 @@ public sealed class OfferSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_note_is_shown_here_at_once_and_added_after_the_notes_written_elsewhere_once_even_when_the_answer_is_lost()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        await _device.Sync.SyncAsync(Ct);
+        _server.AppendNote(offer.Summary.Id, "From the web app", Guid.NewGuid());
+
+        var local = await _device.Sync.AppendNoteLocallyAsync(offer.Summary.Id, "  Asked about the salary.  ", Ct);
+
+        Assert.Equal("Asked about the salary.", local.Notes);
+        Assert.Equal("Asked about the salary.", _device.Store.Offers[offer.Summary.Id].Notes);
+        var waiting = Assert.Single(_device.Queue.Changes);
+        Assert.Equal((PendingKind.AppendNote, "Asked about the salary."), (waiting.Kind, waiting.Note));
+
+        _device.Link.Faults = call => call.StartsWith("note:", StringComparison.Ordinal) ? Fault.LostAnswer : Fault.None;
+        Assert.Equal(SyncOutcome.Unavailable, (await _device.Sync.SyncAsync(Ct)).Outcome);
+        _device.Link.Faults = _ => Fault.None;
+        Assert.Equal(SyncOutcome.Synced, (await _device.Sync.SyncAsync(Ct)).Outcome);
+
+        // Sent with the same key both times: added once, after the note written elsewhere, which stays.
+        Assert.Equal("From the web app\n\nAsked about the salary.", _server.Get(offer.Summary.Id).Notes);
+        Assert.Equal(_server.Get(offer.Summary.Id).Notes, _device.Store.Offers[offer.Summary.Id].Notes);
+        Assert.Empty(_device.Queue.Changes);
+    }
+
+    [Fact]
+    public async Task A_note_that_does_not_fit_is_refused_here_or_reported_when_the_server_refuses_it()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        var id = offer.Summary.Id;
+        await _device.Sync.SyncAsync(Ct);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _device.Sync.AppendNoteLocallyAsync(id, "   ", Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => _device.Sync.AppendNoteLocallyAsync(id, new string('n', OfferSync.MaxNoteLength + 1), Ct));
+        _device.Store.Offers[id] = _device.Store.Offers[id] with { Notes = new string('o', OfferSync.MaxNotesLength - 3) };
+        await Assert.ThrowsAsync<ArgumentException>(() => _device.Sync.AppendNoteLocallyAsync(id, "ab", Ct));
+        Assert.Empty(_device.Queue.Changes);
+        _device.Store.Offers[id] = _device.Store.Offers[id] with { Notes = null };
+
+        // The web app filled the notes meanwhile: the server refuses the note, which is dropped and reported.
+        for (var i = 0; i < 3; i++)
+        {
+            _server.AppendNote(id, new string('w', OfferSync.MaxNoteLength), Guid.NewGuid());
+        }
+
+        _server.AppendNote(id, new string('w', OfferSync.MaxNoteLength - 10), Guid.NewGuid());
+        await _device.Sync.AppendNoteLocallyAsync(id, "Mine", Ct);
+        var result = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Equal(new SyncProblem(SyncProblemKind.Refused, id, "Developer"), Assert.Single(result.Problems));
+        Assert.Empty(_device.Queue.Changes);
+        Assert.Equal(_server.Get(id).Notes, _device.Store.Offers[id].Notes);
+        Assert.DoesNotContain("Mine", _server.Get(id).Notes, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_refused_note_goes_alone_and_the_stage_change_made_after_it_is_still_sent()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        var id = offer.Summary.Id;
+        await _device.Sync.SyncAsync(Ct);
+        for (var i = 0; i < 3; i++)
+        {
+            _server.AppendNote(id, new string('w', OfferSync.MaxNoteLength), Guid.NewGuid());
+        }
+
+        _server.AppendNote(id, new string('w', OfferSync.MaxNoteLength - 10), Guid.NewGuid());
+        await _device.Sync.AppendNoteLocallyAsync(id, "Mine", Ct);
+        await _device.Sync.ChangeStageLocallyAsync(id, StageId.TechnicalInterview, Ct);
+
+        var result = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Equal(new SyncProblem(SyncProblemKind.Refused, id, "Developer"), Assert.Single(result.Problems));
+        Assert.Equal(StageId.TechnicalInterview, _server.Get(id).Summary.Stage);
+        Assert.Empty(_device.Queue.Changes);
+        Assert.Equal(_server.Get(id).Notes, _device.Store.Offers[id].Notes);
+        Assert.Equal(StageId.TechnicalInterview, _device.Store.Offers[id].Summary.Stage);
+    }
+
+    [Fact]
+    public async Task A_note_of_an_offer_added_here_is_sent_after_the_offer()
+    {
+        var created = await CreateHereAsync("Developer");
+        await _device.Sync.AppendNoteLocallyAsync(created.Summary.Id, "Found on a meetup.", Ct);
+
+        Assert.Equal(SyncOutcome.Synced, (await _device.Sync.SyncAsync(Ct)).Outcome);
+
+        Assert.Equal("Found on a meetup.", _server.Get(created.Summary.Id).Notes);
+        Assert.Empty(_device.Queue.Changes);
+    }
+
+    [Fact]
     public async Task A_refused_change_is_dropped_and_the_offer_shows_the_server_version_again()
     {
         var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
@@ -344,6 +435,9 @@ public sealed class OfferSyncTests : IDisposable
 
         public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken) =>
             link.CreateAsync(offer, idempotencyKey, cancellationToken);
+
+        public Task<OfferDetail> AppendNoteAsync(Guid id, string note, Guid idempotencyKey, CancellationToken cancellationToken) =>
+            prefix == "note:" ? Task.FromException<OfferDetail>(failure()) : link.AppendNoteAsync(id, note, idempotencyKey, cancellationToken);
 
         public Task<DuplicateCheck> FindDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken) =>
             link.FindDuplicatesAsync(url, company, title, cancellationToken);
