@@ -26,6 +26,9 @@ public sealed class LocalPendingChange
     public Guid IdempotencyKey { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>The note added (adding a note only).</summary>
+    public string? Note { get; set; }
 }
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, UseStringEnumConverter = true)]
@@ -48,6 +51,7 @@ internal sealed class PendingChangeStore(IDbContextFactory<LocalDbContext> conte
             Stage = change.Stage,
             IdempotencyKey = change.IdempotencyKey,
             CreatedAt = change.CreatedAt,
+            Note = change.Note,
         });
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -63,7 +67,8 @@ internal sealed class PendingChangeStore(IDbContextFactory<LocalDbContext> conte
             c.Offer is null ? null : JsonSerializer.Deserialize(c.Offer, LocalJsonContext.Default.NewOffer),
             c.Stage,
             c.IdempotencyKey,
-            c.CreatedAt))];
+            c.CreatedAt,
+            c.Note))];
     }
 
     public async Task CompleteAsync(Guid id, CancellationToken cancellationToken)

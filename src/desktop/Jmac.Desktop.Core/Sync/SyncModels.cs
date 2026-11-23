@@ -6,6 +6,9 @@ public enum PendingKind
 {
     CreateOffer,
     ChangeStage,
+
+    /// <summary>A note added after the offer's notes (<see cref="PendingChange.Note"/>).</summary>
+    AppendNote,
 }
 
 /// <summary>
@@ -20,7 +23,8 @@ public sealed record PendingChange(
     NewOffer? Offer,
     StageId? Stage,
     Guid IdempotencyKey,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? Note = null);
 
 /// <summary>The changes made on this computer that wait to be sent (the local database).</summary>
 public interface IPendingChanges

@@ -126,6 +126,55 @@ public sealed class OfferSync(
         return updated!;
     }
 
+    /// <summary>The longest notes of an offer (the API's limit).</summary>
+    public const int MaxNotesLength = 20_000;
+
+    /// <summary>The longest note added at once (the API's limit).</summary>
+    public const int MaxNoteLength = 5000;
+
+    /// <summary>The notes with a note added after them, as the API adds it (a blank line between).</summary>
+    public static string WithNote(string? notes, string note)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        return string.IsNullOrWhiteSpace(notes) ? note.Trim() : $"{notes}\n\n{note.Trim()}";
+    }
+
+    /// <summary>Adds a note after the offer's notes on this computer and queues it; the notes written before stay.</summary>
+    /// <exception cref="OfferNotFoundException">The offer is not in the local copy.</exception>
+    /// <exception cref="ArgumentException">The note is empty or too long, or the notes would grow too long.</exception>
+    public async Task<OfferDetail> AppendNoteLocallyAsync(Guid offerId, string note, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        var text = note.Trim();
+        if (text.Length is 0 or > MaxNoteLength)
+        {
+            throw new ArgumentException($"A note has 1 to {MaxNoteLength} characters.", nameof(note));
+        }
+
+        OfferDetail? updated = null;
+        await WriteAsync(
+            async () =>
+            {
+                var local = await store.GetOfferAsync(offerId, cancellationToken) ?? throw new OfferNotFoundException();
+                var notes = WithNote(local.Notes, text);
+                if (notes.Length > MaxNotesLength)
+                {
+                    throw new ArgumentException($"The offer's notes would be longer than {MaxNotesLength} characters.");
+                }
+
+                var now = time.GetUtcNow();
+                updated = local with { Notes = notes, Summary = local.Summary with { UpdatedAt = now } };
+
+                // Queued first, like a new offer.
+                await queue.AddAsync(
+                    new PendingChange(Guid.CreateVersion7(now), PendingKind.AppendNote, offerId, null, null, Guid.CreateVersion7(now), now, text),
+                    cancellationToken);
+                await store.SaveAsync(updated, cancellationToken);
+            },
+            cancellationToken);
+        return updated!;
+    }
+
     /// <summary>
     /// Stops a running sync, then clears the local copy: the offers, the waiting changes and the sync position
     /// (another account, or signing out). A sync that was running writes nothing afterwards.
@@ -240,9 +289,12 @@ public sealed class OfferSync(
 
             try
             {
-                var saved = change.Kind == PendingKind.CreateOffer
-                    ? await CreateOnServerAsync(change, cancellationToken)
-                    : await ChangeStageOnServerAsync(change, cancellationToken);
+                var saved = change.Kind switch
+                {
+                    PendingKind.CreateOffer => await CreateOnServerAsync(change, cancellationToken),
+                    PendingKind.AppendNote => await client.AppendNoteAsync(change.OfferId, change.Note ?? string.Empty, change.IdempotencyKey, cancellationToken),
+                    _ => await ChangeStageOnServerAsync(change, cancellationToken),
+                };
                 await WriteAsync(
                     async () =>
                     {

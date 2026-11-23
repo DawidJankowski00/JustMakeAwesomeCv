@@ -159,6 +159,10 @@ public interface IOfferClient
     /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>
     Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string eTag, CancellationToken cancellationToken);
 
+    /// <summary>Adds a note after the offer's notes (the notes written before are never changed).</summary>
+    /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>
+    Task<OfferDetail> AppendNoteAsync(Guid id, string note, Guid idempotencyKey, CancellationToken cancellationToken);
+
     /// <exception cref="DuplicateOfferException">The same posting is already saved.</exception>
     Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken);
 

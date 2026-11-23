@@ -48,6 +48,14 @@ public sealed class CreateOfferRequestValidator : OfferFieldsValidator<CreateOff
 
 public sealed class UpdateOfferRequestValidator : OfferFieldsValidator<UpdateOfferRequest>;
 
+public sealed class AppendNoteRequestValidator : AbstractValidator<AppendNoteRequest>
+{
+    /// <summary>The longest note added at once.</summary>
+    public const int MaxNoteLength = 5000;
+
+    public AppendNoteRequestValidator() => RuleFor(r => r.Text).NotEmpty().MaximumLength(MaxNoteLength).Must(text => !string.IsNullOrWhiteSpace(text));
+}
+
 public sealed class ChangeStageRequestValidator : AbstractValidator<ChangeStageRequest>
 {
     public ChangeStageRequestValidator()

@@ -17,6 +17,11 @@ public sealed record CvVersionDto(Guid Id, int VersionNo, string CreatedBy, stri
     public CvVersion ToVersion() => new(Id, VersionNo, CreatedBy, ChangeNote, CreatedAt);
 }
 
+public sealed record CvDto(Guid Id, string Name, string Language, bool IsMaster, int VersionNo, Guid? SourceOfferId, DateTimeOffset UpdatedAt, JsonElement Content)
+{
+    public CvDocument ToDocument() => new(Id, Name, Language, IsMaster, VersionNo, SourceOfferId, UpdatedAt, Content);
+}
+
 public sealed record SetMasterDto(Guid CvId);
 
 public sealed record CvPdfDto(Uri Url, DateTimeOffset ExpiresAt);
@@ -31,6 +36,9 @@ public interface ICvApi
 {
     [Get("/api/v1/cvs")]
     Task<List<CvSummaryDto>> GetCvsAsync(CancellationToken cancellationToken);
+
+    [Get("/api/v1/cvs/{id}")]
+    Task<CvDto> GetCvAsync(Guid id, CancellationToken cancellationToken);
 
     [Get("/api/v1/cvs/{id}/versions")]
     Task<List<CvVersionDto>> GetVersionsAsync(Guid id, CancellationToken cancellationToken);
@@ -53,6 +61,9 @@ internal sealed class CvClient(ICvApi api, FilesClient files) : ICvClient
 
     public async Task<IReadOnlyList<CvVersion>> GetVersionsAsync(Guid cvId, CancellationToken cancellationToken) =>
         [.. (await FilesClient.CallAsync(() => api.GetVersionsAsync(cvId, cancellationToken), cancellationToken)).Select(v => v.ToVersion())];
+
+    public async Task<CvDocument> GetCvAsync(Guid cvId, CancellationToken cancellationToken) =>
+        (await FilesClient.CallAsync(() => api.GetCvAsync(cvId, cancellationToken), cancellationToken)).ToDocument();
 
     public Task SetMainAsync(string language, Guid cvId, CancellationToken cancellationToken) =>
         FilesClient.CallAsync(

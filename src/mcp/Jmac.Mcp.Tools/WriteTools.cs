@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text;
 using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Sync;
 using Jmac.SharedKernel.Files;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -167,6 +168,31 @@ public sealed class WriteTools(LocalData data, WriteGuard guard, AccountSync? sy
                 var updated = await data.Sync.ChangeStageLocallyAsync(offerId, newStage, cancellationToken);
                 sync?.Request();
                 return new StageChange(OfferItem.From(updated.Summary, waitingForFollowUp: false), Changed: true, offer.Summary.Stage.ToString(), SentLater);
+            },
+            cancellationToken);
+    }
+
+    [McpServerTool(Name = "add_offer_note", Title = "Add a note to an offer", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Adds a note after an offer's notes (a blank line between); the notes written before are never changed. Needs the user's permission in the desktop app; the note reaches the user's account at the next sync.")]
+    public async Task<AddedNote> AddOfferNoteAsync(
+        [Description("The offer's id.")] Guid offerId,
+        [Description("The note (at most 5000 characters).")] string text,
+        CancellationToken cancellationToken = default)
+    {
+        text = Required(text, nameof(text), OfferSync.MaxNoteLength);
+        return await guard.OneAtATimeAsync(
+            async () =>
+            {
+                var offer = await data.Offers.GetOfferAsync(offerId, cancellationToken) ?? throw OfferTools.NotFound();
+                if (OfferSync.WithNote(offer.Notes, text).Length > OfferSync.MaxNotesLength)
+                {
+                    throw new McpException($"The offer's notes would be longer than {OfferSync.MaxNotesLength} characters: nothing was added. Ask the user to tidy them in the app.");
+                }
+
+                await guard.EnsureAllowedAsync(cancellationToken);
+                var updated = await data.Sync.AppendNoteLocallyAsync(offerId, text, cancellationToken);
+                sync?.Request();
+                return new AddedNote(OfferItem.From(updated.Summary, waitingForFollowUp: false), updated.Notes?.Length ?? 0, SentLater);
             },
             cancellationToken);
     }

@@ -123,6 +123,46 @@ public sealed class OfferEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_note_is_added_after_the_notes_and_never_replaces_them()
+    {
+        var client = factory.CreateClientForNewUser();
+        var created = await client.PostJsonAsync("/api/v1/offers", NewOffer(null, notes: "Recruiter: Ola"));
+        var etag = created.Headers.ETag!.ToString();
+        var offer = await created.ReadJsonAsync<OfferDetails>();
+
+        var first = await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest("  Asked about the salary range.  "));
+        var second = await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest("Second round on Monday"));
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.NotEqual(etag, first.Headers.ETag!.ToString());
+        Assert.Equal("Recruiter: Ola\n\nAsked about the salary range.\n\nSecond round on Monday", (await second.ReadJsonAsync<OfferDetails>()).Notes);
+
+        // An offer without notes gets the note alone; an empty note, a note too long or notes growing too long are refused.
+        var empty = await (await client.PostJsonAsync("/api/v1/offers", NewOffer(null, title: "Tester"))).ReadJsonAsync<OfferDetails>();
+        var alone = await client.PostJsonAsync($"/api/v1/offers/{empty.Id}/notes", new AppendNoteRequest("First note"));
+        Assert.Equal("First note", (await alone.ReadJsonAsync<OfferDetails>()).Notes);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest("   "))).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest(new string('n', AppendNoteRequestValidator.MaxNoteLength + 1)))).StatusCode);
+        for (var i = 0; i < 3; i++)
+        {
+            await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest(new string('n', AppendNoteRequestValidator.MaxNoteLength)));
+        }
+
+        var before = (await client.GetJsonAsync<OfferDetails>($"/api/v1/offers/{offer.Id}")).Notes;
+        var full = await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest(new string('n', AppendNoteRequestValidator.MaxNoteLength)));
+        Assert.Equal(HttpStatusCode.Conflict, full.StatusCode);
+        Assert.Equal("notes_full", (await full.ReadProblemAsync()).Code);
+        var kept = await client.GetJsonAsync<OfferDetails>($"/api/v1/offers/{offer.Id}");
+        Assert.Equal(before, kept.Notes);
+        Assert.StartsWith("Recruiter: Ola\n\nAsked about the salary range.", kept.Notes, StringComparison.Ordinal);
+
+        var stranger = factory.CreateClientForNewUser();
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostJsonAsync($"/api/v1/offers/{offer.Id}/notes", new AppendNoteRequest("Mine now"))).StatusCode);
+    }
+
+    [Fact]
     public async Task Stage_changes_are_recorded_and_set_the_application_date()
     {
         var client = factory.CreateClientForNewUser();

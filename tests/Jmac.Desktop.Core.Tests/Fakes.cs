@@ -324,6 +324,14 @@ internal sealed class FakeOfferClient : IOfferClient, ISyncFeed
             return created;
         });
 
+    public Task<OfferDetail> AppendNoteAsync(Guid id, string note, Guid idempotencyKey, CancellationToken cancellationToken) =>
+        Run($"note:{id}:{idempotencyKey}", () =>
+        {
+            var updated = Offers[id] with { Notes = OfferSync.WithNote(Offers[id].Notes, note), ETag = "\"v2\"" };
+            Offers[id] = updated;
+            return updated;
+        });
+
     public Task<DuplicateCheck> FindDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken) =>
         Run($"duplicates:{url}|{company}|{title}", () => DuplicateFailure is { } failure ? throw failure : Duplicates);
 
@@ -368,6 +376,9 @@ internal sealed class FakeCvClient : Jmac.Desktop.Core.Cvs.ICvClient
 
     public Task<IReadOnlyList<Jmac.Desktop.Core.Cvs.CvSummary>> GetCvsAsync(CancellationToken cancellationToken) =>
         Run<IReadOnlyList<Jmac.Desktop.Core.Cvs.CvSummary>>("cvs", () => [.. Cvs]);
+
+    public Task<Jmac.Desktop.Core.Cvs.CvDocument> GetCvAsync(Guid cvId, CancellationToken cancellationToken) =>
+        Run<Jmac.Desktop.Core.Cvs.CvDocument>("cv:" + cvId, () => throw new NotSupportedException("The view models never read a CV's content."));
 
     public Task<IReadOnlyList<Jmac.Desktop.Core.Cvs.CvVersion>> GetVersionsAsync(Guid cvId, CancellationToken cancellationToken) =>
         Run<IReadOnlyList<Jmac.Desktop.Core.Cvs.CvVersion>>($"versions:{cvId}", () => [.. Versions.GetValueOrDefault(cvId) ?? []]);

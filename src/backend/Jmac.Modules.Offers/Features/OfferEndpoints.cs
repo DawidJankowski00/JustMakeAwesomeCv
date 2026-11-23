@@ -46,6 +46,11 @@ internal static class OfferEndpoints
             .Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
         offers.MapPost("/{id:guid}/stage", ChangeStageAsync).WithName("ChangeOfferStage").Validate<ChangeStageRequest>().Idempotent()
             .Produces<OfferDetails>().ProducesProblem(StatusCodes.Status404NotFound);
+        offers.MapPost("/{id:guid}/notes", AppendNoteAsync).WithName("AppendOfferNote").Validate<AppendNoteRequest>().Idempotent()
+            .WithSummary("Adds a note after the offer's notes; the notes written before are never changed.")
+            .Produces<OfferDetails>().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed);
         offers.MapGet("/{id:guid}/timeline", GetTimelineAsync).WithName("GetOfferTimeline").Produces<List<TimelineEntry>>().ProducesProblem(StatusCodes.Status404NotFound);
 
         return api;
@@ -296,6 +301,35 @@ internal static class OfferEndpoints
             {
                 return error.ToProblem();
             }
+        }
+
+        var folders = await db.Folders.AsNoTracking().Where(f => f.OfferId == id).ToListAsync(cancellationToken);
+        http.Response.SetETag(offer.RowVersion);
+        return TypedResults.Ok(offer.ToDetails(folders));
+    }
+
+    private static async Task<IResult> AppendNoteAsync(
+        Guid id, AppendNoteRequest request, HttpContext http, OffersDbContext db, CancellationToken cancellationToken)
+    {
+        var offer = await db.Offers.FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+        if (offer is null)
+        {
+            return NotFound(id).ToProblem();
+        }
+
+        if (CheckPrecondition(http, db, offer) is { } precondition)
+        {
+            return precondition.ToProblem();
+        }
+
+        if (!offer.AppendNote(request.Text))
+        {
+            return Error.Conflict("notes_full", $"The offer's notes would be longer than {Offer.MaxNotesLength} characters.").ToProblem();
+        }
+
+        if (await SaveAsync(db, cancellationToken) is { } error)
+        {
+            return error.ToProblem();
         }
 
         var folders = await db.Folders.AsNoTracking().Where(f => f.OfferId == id).ToListAsync(cancellationToken);

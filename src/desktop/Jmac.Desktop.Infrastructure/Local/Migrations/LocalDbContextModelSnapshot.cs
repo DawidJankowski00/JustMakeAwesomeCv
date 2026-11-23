@@ -221,6 +221,9 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Note")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Offer")
                         .HasColumnType("TEXT");
 
