@@ -9,11 +9,15 @@ namespace Jmac.Desktop;
 public partial class App : Application
 {
     private readonly AppShell _shell;
+    private readonly TrayIcon _tray;
+    private readonly ILogger<App> _logger;
 
-    public App(AppShell shell, BackgroundSync sync, AppUpdater updater, ILogger<App> logger)
+    public App(AppShell shell, BackgroundSync sync, AppUpdater updater, TrayIcon tray, ILogger<App> logger)
     {
         InitializeComponent();
         _shell = shell;
+        _tray = tray;
+        _logger = logger;
         sync.Start(Dispatcher);
 
         // The installed app checks for a new version and downloads it in the background (it never throws).
@@ -28,18 +32,39 @@ public partial class App : Application
     /// <summary>The theme from the settings, read before the window opens.</summary>
     internal static AppTheme InitialTheme { get; set; }
 
-    protected override Window CreateWindow(IActivationState? activationState) => new(_shell)
+    protected override Window CreateWindow(IActivationState? activationState)
     {
-        Title = Texts.Get("app.title"),
-        Width = 1100,
-        Height = 720,
-        MinimumWidth = 720,
-        MinimumHeight = 520,
-    };
+        var window = new Window(_shell)
+        {
+            Title = Texts.Get("app.title"),
+            Width = 1100,
+            Height = 720,
+            MinimumWidth = 720,
+            MinimumHeight = 520,
+        };
+
+        // The tray icon once the window exists; it goes with the window.
+        window.Created += (_, _) =>
+        {
+            try
+            {
+                _tray.Start();
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                AppLog.TrayFailed(_logger, exception);
+            }
+        };
+        window.Destroying += (_, _) => _tray.Dispose();
+        return window;
+    }
 }
 
 internal static partial class AppLog
 {
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled error.")]
     public static partial void Unhandled(ILogger logger, Exception? exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The tray icon could not be shown; the app works without it.")]
+    public static partial void TrayFailed(ILogger logger, Exception exception);
 }

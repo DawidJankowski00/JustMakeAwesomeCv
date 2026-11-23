@@ -42,6 +42,11 @@
     <PackageReference Include="Velopack" />
   </ItemGroup>
 
+  <!-- The tray icon (Windows only; MIT). -->
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <PackageReference Include="H.NotifyIcon.WinUI" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Jmac.Desktop.Core\Jmac.Desktop.Core.csproj" />
     <ProjectReference Include="..\Jmac.Desktop.Infrastructure\Jmac.Desktop.Infrastructure.csproj" />

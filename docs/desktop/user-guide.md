@@ -76,6 +76,13 @@ What Claude can do:
 
 The server is installed in the `mcp` folder of the data folder, outside the app's own folder, so an update of the app never stops a conversation. A server Claude is running is replaced the next time Claude starts it.
 
+## Tray icon (Windows)
+
+While the app runs, its icon sits in the notification area of the taskbar. A click brings the window back. Its menu (right click):
+
+- **New offer from the clipboard**: copy a posting's link, or its whole text, and choose this. A link goes into the offer's link (the app looks for duplicates at once); any other text goes into the offer's text, which **Fill in** reads the fields from.
+- **Quit** closes the app.
+
 ## Keyboard shortcuts
 
 On macOS, use Cmd instead of Ctrl.

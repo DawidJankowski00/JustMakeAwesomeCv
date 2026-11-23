@@ -29,7 +29,8 @@ public sealed partial class NewOfferViewModel(
     INavigator navigator,
     IAuthService auth,
     TimeProvider time,
-    Ai.OfferAi? ai = null) : ObservableObject, IDisposable
+    Ai.OfferAi? ai = null,
+    NewOfferDraft? draft = null) : ObservableObject, IDisposable
 {
     // The API's limits (OfferFieldsValidator).
     public const int TitleMaxLength = 300;
@@ -228,6 +229,32 @@ public sealed partial class NewOfferViewModel(
         OfferText = string.Empty;
         FillMessage = null;
         CanTryServer = false;
+        if (draft?.Take() is { } text)
+        {
+            Prefill(text);
+        }
+    }
+
+    /// <summary>
+    /// Starts the form from copied text: a link becomes the offer's link (duplicates are looked up as for a typed one), any
+    /// other text the offer's text, which "Fill in" reads the fields from.
+    /// </summary>
+    public void Prefill(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var trimmed = text.Trim();
+        if (trimmed.Length == 0)
+        {
+            return;
+        }
+
+        if (trimmed.Length <= UrlMaxLength && !trimmed.Any(char.IsWhiteSpace) && OfferUrl.TryParse(trimmed, out _))
+        {
+            Url = trimmed;
+            return;
+        }
+
+        OfferText = trimmed.Length <= DescriptionMaxLength ? trimmed : trimmed[..DescriptionMaxLength];
     }
 
     /// <summary>Stops a pending duplicate check and AI reading; the form can be used again afterwards.</summary>

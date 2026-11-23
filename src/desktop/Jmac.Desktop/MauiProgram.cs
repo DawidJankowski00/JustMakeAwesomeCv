@@ -59,6 +59,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<IThemeApplier, MauiThemeApplier>();
         builder.Services.AddSingleton<IDesktopShell, MauiDesktopShell>();
         builder.Services.AddSingleton<Jmac.Desktop.Core.Files.IRecycleBin, SystemRecycleBin>();
+        // The tray icon and the new offer it starts from the clipboard.
+        builder.Services.AddSingleton<Jmac.Desktop.Core.Offers.NewOfferDraft>();
+        builder.Services.AddSingleton<TrayIcon>();
 
         builder.Services.AddTransient<SignInViewModel>();
         // One offer list for the whole app: adding an offer selects it there.
