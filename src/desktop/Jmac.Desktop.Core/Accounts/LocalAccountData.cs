@@ -26,6 +26,9 @@ public sealed class LocalAccountData(OfferSync sync, IPendingChanges queue, ISet
         var key = Key(account);
         if (await settings.GetAsync(OwnerKey, cancellationToken) != key)
         {
+            // Nobody's first: another process (the MCP server) that syncs for the previous account stops at its next sync,
+            // and none starts between the clearing and the new owner.
+            await settings.SetAsync(OwnerKey, null, cancellationToken);
             await ClearAsync(cancellationToken);
             await settings.SetAsync(OwnerKey, key, cancellationToken);
         }
@@ -34,9 +37,13 @@ public sealed class LocalAccountData(OfferSync sync, IPendingChanges queue, ISet
     /// <summary>Called when the user signs out: nothing of the account stays on this computer.</summary>
     public async Task ForgetAsync(CancellationToken cancellationToken)
     {
-        await ClearAsync(cancellationToken);
         await settings.SetAsync(OwnerKey, null, cancellationToken);
+        await ClearAsync(cancellationToken);
     }
+
+    /// <summary>Whether the local copy is this account's (another process may sync it for the account then).</summary>
+    public async Task<bool> IsOwnerAsync(Account account, CancellationToken cancellationToken) =>
+        await settings.GetAsync(OwnerKey, cancellationToken) == Key(account);
 
     /// <summary>
     /// Whether the local copy belongs to an account: false after signing out (or before the first sign-in), when the next

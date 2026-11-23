@@ -32,7 +32,16 @@ if (location.Available)
     builder.Logging.AddSerilog(Log.Logger, dispose: true);
 
     // The desktop app's data services; nothing is registered without its data, so no empty database is made in a wrong folder.
-    builder.Services.AddDesktopInfrastructure(new DesktopOptions { DataDirectory = dataDirectory });
+    // The account's server and sign-in come from the desktop app (without them the server works on the local data only).
+    var connection = SharedConnection.Read(dataDirectory);
+    var options = new DesktopOptions { DataDirectory = dataDirectory };
+    if (connection is not null)
+    {
+        options.ApiBaseUrl = connection.ApiBaseUrl;
+        options.MicrosoftSignIn = connection.SignIn();
+    }
+
+    builder.Services.AddDesktopInfrastructure(options);
 }
 
 builder.Services.AddJmacTools(location);

@@ -1,9 +1,11 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Mcp;
 using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -13,7 +15,9 @@ namespace Jmac.Mcp.IntegrationTests;
 /// <summary>The server as Claude starts it: its build output run as a process, talking MCP over stdio.</summary>
 public sealed class ServerProcessTests : IAsyncLifetime
 {
-    private static readonly string ServerDll = Path.Combine(AppContext.BaseDirectory, "Jmac.Mcp.dll");
+    /// <summary>The server's own build output (see the project file).</summary>
+    private static readonly string ServerDll = typeof(ServerProcessTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(attribute => attribute.Key == "ServerDll").Value!;
 
     private McpTestData _data = null!;
 
@@ -200,6 +204,48 @@ public sealed class ServerProcessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_change_waits_while_the_desktop_app_holds_the_computers_write_lock()
+    {
+        var offer = await _data.AddOfferAsync(".NET Developer", "Contoso", StageId.Applied, cancellationToken: Ct);
+        await _data.Services.GetRequiredService<McpSettings>().SetWritesAllowedAsync(true, Ct);
+        await using var client = await ConnectAsync(_data.DataDirectory);
+
+        // A first change while nothing holds the lock: it goes through (and the server is warmed up).
+        await CallAsync(client, "update_offer_stage", new() { ["offerId"] = offer.Id, ["stage"] = "HrContact" });
+        var pending = _data.Services.GetRequiredService<IPendingChanges>();
+        Assert.Single(await pending.GetAsync(Ct));
+
+        // This test process stands for the desktop app: it holds the lock the server's next change needs.
+        Task<JsonNode> moving;
+        await using (await _data.Services.GetRequiredService<ILocalLocks>().WriteAsync(Ct))
+        {
+            moving = CallAsync(client, "update_offer_stage", new() { ["offerId"] = offer.Id, ["stage"] = "TechnicalInterview" });
+            await Task.Delay(TimeSpan.FromSeconds(3), Ct);
+
+            Assert.False(moving.IsCompleted);
+            Assert.Single(await pending.GetAsync(Ct));
+        }
+
+        Assert.True((await moving)["changed"]!.GetValue<bool>());
+        Assert.Equal(2, (await pending.GetAsync(Ct)).Count);
+    }
+
+    [Fact]
+    public async Task Syncs_with_the_account_the_desktop_app_connects_to_and_never_signs_in_by_itself()
+    {
+        // No connection from the desktop app: the server works on the local data only.
+        Assert.Equal("NotConfigured", await FirstSyncStateAsync());
+
+        // The desktop app's server and Microsoft sign-in, and nobody in the shared sign-in cache: the server does not open a
+        // sign-in of its own, it waits for the user to sign in to the desktop app.
+        Jmac.Desktop.Infrastructure.SharedConnection.From(
+            new Uri("https://api.example.invalid/"),
+            new() { ClientId = "00000000-0000-0000-0000-000000000001", Authority = "https://contoso.ciamlogin.com/contoso.onmicrosoft.com/v2.0", Scopes = ["api://jmac/cv.readwrite"] })
+            .Save(_data.DataDirectory);
+        Assert.Equal("SignedOut", await FirstSyncStateAsync());
+    }
+
+    [Fact]
     public async Task Refuses_an_unknown_argument()
     {
         using var process = Process.Start(new ProcessStartInfo("dotnet")
@@ -216,6 +262,38 @@ public sealed class ServerProcessTests : IAsyncLifetime
         Assert.Equal(2, process.ExitCode);
         Assert.Contains("--data-dir", error, StringComparison.Ordinal);
         Assert.Empty(output);
+    }
+
+    /// <summary>Starts the server and reads its log (stderr) until its first sync with the account says how it went.</summary>
+    private async Task<string> FirstSyncStateAsync()
+    {
+        const string Marker = "Sync with the account: ";
+        using var process = Process.Start(new ProcessStartInfo("dotnet")
+        {
+            ArgumentList = { ServerDll, "--data-dir", _data.DataDirectory },
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        })!;
+        _ = process.StandardOutput.ReadToEndAsync(Ct);
+        try
+        {
+            while (await process.StandardError.ReadLineAsync(Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(60), Ct) is { } line)
+            {
+                if (line.IndexOf(Marker, StringComparison.Ordinal) is var at and >= 0)
+                {
+                    return line[(at + Marker.Length)..].Trim();
+                }
+            }
+
+            throw new InvalidOperationException("The server ended without syncing.");
+        }
+        finally
+        {
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync(Ct);
+        }
     }
 
     private static async Task<McpClient> ConnectAsync(string dataDirectory) =>

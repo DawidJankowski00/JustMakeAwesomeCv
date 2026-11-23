@@ -88,11 +88,11 @@ public sealed class WriteGuard(LocalData data, TimeProvider time) : IDisposable
 
 /// <summary>
 /// Write tools: a new offer, a stage change and a text file in an offer's folder. They need the user's permission in the
-/// desktop app; everything is saved on this computer first and reaches the account with the desktop app's sync. Nothing is
+/// desktop app; everything is saved on this computer first and reaches the account at the next sync. Nothing is
 /// ever deleted or overwritten.
 /// </summary>
 [McpServerToolType]
-public sealed class WriteTools(LocalData data, WriteGuard guard)
+public sealed class WriteTools(LocalData data, WriteGuard guard, AccountSync? sync = null)
 {
     /// <summary>The largest file Claude may save.</summary>
     public const int MaxFileBytes = 1024 * 1024;
@@ -105,7 +105,7 @@ public sealed class WriteTools(LocalData data, WriteGuard guard)
     };
 
     [McpServerTool(Name = "create_offer", Title = "Save a new offer", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Saves a new job offer for the user. When the same posting (address) is already saved, nothing is created and that offer is returned. Needs the user's permission in the desktop app; the offer reaches the user's account with the desktop app's sync.")]
+    [Description("Saves a new job offer for the user. When the same posting (address) is already saved, nothing is created and that offer is returned. Needs the user's permission in the desktop app; the offer reaches the user's account at the next sync.")]
     public async Task<CreatedOffer> CreateOfferAsync(
         [Description("The position title (at most 300 characters).")] string title,
         [Description("The employer (at most 200 characters).")] string company,
@@ -140,6 +140,7 @@ public sealed class WriteTools(LocalData data, WriteGuard guard)
                 await guard.EnsureAllowedAsync(cancellationToken);
                 var created = await data.Sync.CreateLocallyAsync(
                     new NewOffer(url?.Trim(), title, company, location, mode, description, newStage), Guid.CreateVersion7(), cancellationToken);
+                sync?.Request();
                 return new CreatedOffer(OfferItem.From(created.Summary, waitingForFollowUp: false), Created: true, SentLater);
             },
             cancellationToken);
@@ -164,13 +165,14 @@ public sealed class WriteTools(LocalData data, WriteGuard guard)
 
                 await guard.EnsureAllowedAsync(cancellationToken);
                 var updated = await data.Sync.ChangeStageLocallyAsync(offerId, newStage, cancellationToken);
+                sync?.Request();
                 return new StageChange(OfferItem.From(updated.Summary, waitingForFollowUp: false), Changed: true, offer.Summary.Stage.ToString(), SentLater);
             },
             cancellationToken);
     }
 
     [McpServerTool(Name = "save_file_to_offer_folder", Title = "Save a file in an offer's folder", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Saves a text file (a task solution, a letter, notes) in a folder of an offer. It never overwrites: a name already used gets a number. Text and Markdown files reach the user's account with the desktop app's file sync; other text files stay on this computer. Needs the user's permission in the desktop app.")]
+    [Description("Saves a text file (a task solution, a letter, notes) in a folder of an offer. It never overwrites: a name already used gets a number. Text and Markdown files reach the user's account at the next sync; other text files stay on this computer. Needs the user's permission in the desktop app.")]
     public async Task<SavedFile> SaveFileToOfferFolderAsync(
         [Description("The offer's id.")] Guid offerId,
         [Description("The folder: its name from list_offer_files, or its kind (Cv, RecruitmentTask, Correspondence, Notes, Other).")] string folder,
@@ -210,6 +212,7 @@ public sealed class WriteTools(LocalData data, WriteGuard guard)
         var directory = SafePaths.CheckFolder(target.Path, root);
         await guard.EnsureAllowedAsync(cancellationToken);
         var (path, name) = await WriteNewAsync(directory, fileName, bytes, cancellationToken);
+        sync?.Request();
         var uploaded = FileRules.IsAllowedFileName(name);
         return new SavedFile(
             OfferFileIds.For(target, new FileEntry(name, path, FileState.Waiting)),
@@ -218,11 +221,11 @@ public sealed class WriteTools(LocalData data, WriteGuard guard)
             bytes.Length,
             uploaded,
             uploaded
-                ? "Saved on this computer; the desktop app's file sync sends it to the user's account."
+                ? "Saved on this computer; the next sync sends it to the user's account."
                 : "Saved on this computer only: the account takes PDF, DOCX, ZIP, PNG, JPG, TXT, MD and EML files.");
     }
 
-    private const string SentLater = "Saved on this computer; the desktop app sends it to the user's account at its next sync.";
+    private const string SentLater = "Saved on this computer; the next sync sends it to the user's account (this server syncs while the user is signed in to the desktop app).";
 
     /// <summary>The most numbered names tried for one file ("name (100).md").</summary>
     private const int MaxNumber = 100;

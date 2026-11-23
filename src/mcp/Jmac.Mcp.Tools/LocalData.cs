@@ -47,6 +47,9 @@ public sealed class LocalData(IServiceProvider services, LocalDataLocation locat
     /// <summary>Whose the local copy is (changes are allowed only while somebody is signed in).</summary>
     public LocalAccountData Account => Get<LocalAccountData>();
 
+    /// <summary>The desktop app's sign-in (read from its shared token cache; the server never signs in by itself).</summary>
+    public IAuthService Auth => Get<IAuthService>();
+
     /// <summary>Whether the data can be used now (the call log is written only then).</summary>
     public bool Available => location.Available;
 

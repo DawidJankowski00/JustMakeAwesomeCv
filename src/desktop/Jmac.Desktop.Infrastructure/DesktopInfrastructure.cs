@@ -159,7 +159,9 @@ public static class DesktopInfrastructure
         services.AddSingleton<Jmac.Desktop.Core.Updates.IAppUpdates, Jmac.Desktop.Infrastructure.Updates.VelopackUpdates>();
         services.AddSingleton<Jmac.Desktop.Core.Updates.UpdateSettings>();
         services.AddSingleton<Jmac.Desktop.Core.Updates.AppUpdater>();
-        // One sync engine for the app: it lets one sync run at a time.
+        // One sync engine for the app: it lets one sync run at a time, here and across the processes using this data (the
+        // desktop app and the MCP server).
+        services.AddSingleton<ILocalLocks>(new FileLocks(options.DataDirectory));
         services.AddSingleton<OfferSync>();
         services.AddSingleton<LocalAccountData>();
 
