@@ -1,5 +1,6 @@
 using Jmac.Modules.Offers.Domain;
 using Jmac.Modules.Offers.Persistence;
+using Jmac.SharedKernel.Offers;
 using Jmac.SharedKernel.Urls;
 using Microsoft.EntityFrameworkCore;
 

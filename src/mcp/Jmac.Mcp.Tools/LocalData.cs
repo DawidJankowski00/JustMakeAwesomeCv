@@ -1,0 +1,53 @@
+using Jmac.Desktop.Core.Files;
+using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Settings;
+using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol;
+
+namespace Jmac.Mcp.Tools;
+
+/// <summary>Where the desktop app's data is, and whether it can be used (the app may never have run on this computer).</summary>
+public sealed class LocalDataLocation(string dataDirectory, bool available)
+{
+    public string DataDirectory { get; } = dataDirectory;
+
+    public bool Available => available && Problem is null;
+
+    /// <summary>Why the database there cannot be used (it could not be opened or updated at start).</summary>
+    public string? Problem { get; private set; }
+
+    public void Fail(string problem) => Problem = problem;
+}
+
+/// <summary>
+/// The desktop app's data for the tools. Without it (the app never ran, or another folder) every tool answers with what to
+/// do instead of failing: the server still starts, so the client lists its tools. The services are asked for only when the
+/// data is there, so nothing creates a database in a folder that has none.
+/// </summary>
+public sealed class LocalData(IServiceProvider services, LocalDataLocation location)
+{
+    public IOfferStore Offers => Get<IOfferStore>();
+
+    public IOfferFiles Files => Get<IOfferFiles>();
+
+    public SettingsService Settings => Get<SettingsService>();
+
+    public FollowUps FollowUps => Get<FollowUps>();
+
+    private T Get<T>()
+        where T : notnull
+    {
+        if (location.Problem is { } problem)
+        {
+            throw new McpException(
+                $"The desktop app's database in \"{location.DataDirectory}\" could not be opened ({problem}). Open the JustMakeAwsomeCv " +
+                "desktop app to repair it, then restart this server (in Claude, reconnect it).");
+        }
+
+        return location.Available
+            ? services.GetRequiredService<T>()
+            : throw new McpException(
+                $"The desktop app's data was not found in \"{location.DataDirectory}\". Open the JustMakeAwsomeCv desktop app on this " +
+                "computer once and sign in, or start the server with --data-dir <the app's data folder>.");
+    }
+}

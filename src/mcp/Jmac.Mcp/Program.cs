@@ -1,0 +1,71 @@
+using System.Globalization;
+using Jmac.Desktop.Infrastructure;
+using Jmac.Mcp;
+using Jmac.Mcp.Tools;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Serilog;
+
+// stdout carries the protocol only: anything else written there breaks the client's messages, so logs go to stderr (which
+// the client shows) and to a file next to the desktop app's logs.
+if (!ServerArguments.TryParse(args, out var arguments, out var error))
+{
+    await Console.Error.WriteLineAsync(error);
+    return 2;
+}
+
+var dataDirectory = arguments.DataDirectory ?? DesktopPaths.DefaultDataDirectory();
+var location = new LocalDataLocation(dataDirectory, File.Exists(Path.Combine(dataDirectory, DesktopInfrastructure.DatabaseFileName)));
+
+var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { Args = [] });
+builder.Logging.AddConsole(console => console.LogToStandardErrorThreshold = LogLevel.Trace);
+builder.Logging.SetMinimumLevel(LogLevel.Information);
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
+if (location.Available)
+{
+    Log.Logger = new LoggerConfiguration()
+        .MinimumLevel.Information()
+        .MinimumLevel.Override("Microsoft.EntityFrameworkCore", Serilog.Events.LogEventLevel.Warning)
+        .WriteTo.File(Path.Combine(dataDirectory, "logs", "mcp-.log"), rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7, formatProvider: CultureInfo.InvariantCulture)
+        .CreateLogger();
+    builder.Logging.AddSerilog(Log.Logger, dispose: true);
+
+    // The desktop app's data services; nothing is registered without its data, so no empty database is made in a wrong folder.
+    builder.Services.AddDesktopInfrastructure(new DesktopOptions { DataDirectory = dataDirectory });
+}
+
+builder.Services.AddJmacTools(location);
+builder.Services
+    .AddMcpServer(server =>
+    {
+        server.ServerInfo = new() { Name = JmacMcp.ServerName, Title = "JustMakeAwsomeCv", Version = ServerArguments.Version };
+        server.ServerInstructions = JmacMcp.Instructions;
+    })
+    .WithStdioServerTransport()
+    .WithJmacTools();
+
+var host = builder.Build();
+var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Jmac.Mcp");
+if (location.Available)
+{
+    try
+    {
+        // The same migrations as the desktop app (they ship together): a newer server finds the database it expects.
+        await host.Services.MigrateLocalDatabaseAsync(CancellationToken.None);
+        ServerLog.Started(logger, dataDirectory);
+    }
+    catch (Exception exception) when (exception is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException or IOException or UnauthorizedAccessException)
+    {
+        // A damaged or unreadable database: the server still answers, and every tool says what happened.
+        location.Fail(exception is Microsoft.Data.Sqlite.SqliteException sqlite ? $"SQLite error {sqlite.SqliteErrorCode}" : exception.GetType().Name);
+        ServerLog.DatabaseFailed(logger, dataDirectory, exception);
+    }
+}
+else
+{
+    ServerLog.NoData(logger, dataDirectory);
+}
+
+await host.RunAsync();
+return 0;

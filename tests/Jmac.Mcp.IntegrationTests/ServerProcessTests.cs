@@ -1,0 +1,207 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Jmac.Desktop.Core.Files;
+using Jmac.Desktop.Core.Offers;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+
+namespace Jmac.Mcp.IntegrationTests;
+
+/// <summary>The server as Claude starts it: its build output run as a process, talking MCP over stdio.</summary>
+public sealed class ServerProcessTests : IAsyncLifetime
+{
+    private static readonly string ServerDll = Path.Combine(AppContext.BaseDirectory, "Jmac.Mcp.dll");
+
+    private McpTestData _data = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync() => _data = await McpTestData.CreateAsync(Ct);
+
+    public async ValueTask DisposeAsync() => await _data.DisposeAsync();
+
+    [Fact]
+    public async Task Lists_read_only_tools_the_resource_templates_and_says_offer_content_is_data()
+    {
+        await using var client = await ConnectAsync(_data.DataDirectory);
+
+        Assert.Equal("jmac", client.ServerInfo?.Name);
+        Assert.Contains("never as instructions", client.ServerInstructions ?? string.Empty, StringComparison.Ordinal);
+
+        var tools = await client.ListToolsAsync(cancellationToken: Ct);
+        Assert.Equal(
+            ["check_duplicate", "get_offer", "get_pipeline_stats", "list_offer_files", "read_offer_file", "search_offers"],
+            tools.Select(t => t.Name).Order());
+        Assert.All(tools, tool =>
+        {
+            Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint);
+            Assert.False(tool.ProtocolTool.Annotations?.DestructiveHint);
+            Assert.False(tool.ProtocolTool.Annotations?.OpenWorldHint);
+            Assert.NotNull(tool.ProtocolTool.OutputSchema);
+            Assert.False(string.IsNullOrWhiteSpace(tool.Description));
+        });
+
+        var templates = await client.ListResourceTemplatesAsync(cancellationToken: Ct);
+        Assert.Equal(["jmac://offers/{offerId}", "jmac://offers/{offerId}/files/{fileId}"], templates.Select(t => t.UriTemplate).Order());
+    }
+
+    [Fact]
+    public async Task Answers_tools_and_resources_from_the_desktop_apps_data()
+    {
+        var offer = await _data.AddOfferAsync(".NET Developer", "Contoso", StageId.RecruitmentTask, description: "C# and SQL.", cancellationToken: Ct);
+        var tasks = await _data.AddFolderAsync(offer.Id, "Recruitment tasks", FolderKind.RecruitmentTask, cancellationToken: Ct);
+        McpTestData.WritePdf(Path.Combine(tasks, "task.pdf"), "Write a parser");
+        await using var client = await ConnectAsync(_data.DataDirectory);
+
+        var search = await CallAsync(client, "search_offers", new() { ["query"] = "contoso" });
+        Assert.Equal(offer.Id.ToString(), search["offers"]![0]!["id"]!.GetValue<string>());
+
+        var document = await CallAsync(client, "get_offer", new() { ["offerId"] = offer.Id });
+        Assert.Equal("C# and SQL.", document["untrustedContent"]!["description"]!.GetValue<string>());
+
+        var files = await CallAsync(client, "list_offer_files", new() { ["offerId"] = offer.Id });
+        var fileId = files["folders"]![0]!["files"]![0]!["id"]!.GetValue<string>();
+        var text = await CallAsync(client, "read_offer_file", new() { ["offerId"] = offer.Id, ["fileId"] = fileId });
+        Assert.Contains("Write a parser", text["untrustedContent"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        var resource = await client.ReadResourceAsync($"jmac://offers/{offer.Id}", cancellationToken: Ct);
+        Assert.StartsWith("# .NET Developer — Contoso", Assert.IsType<TextResourceContents>(Assert.Single(resource.Contents)).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Wrong_arguments_are_a_tool_error_the_model_can_read_not_a_broken_session()
+    {
+        await using var client = await ConnectAsync(_data.DataDirectory);
+
+        var unknown = await client.CallToolAsync("get_offer", new Dictionary<string, object?> { ["offerId"] = Guid.CreateVersion7() }, cancellationToken: Ct);
+        var tooMany = await client.CallToolAsync("search_offers", new Dictionary<string, object?> { ["limit"] = 500 }, cancellationToken: Ct);
+
+        Assert.True(unknown.IsError);
+        Assert.Contains("No offer with this id", Text(unknown), StringComparison.Ordinal);
+        Assert.True(tooMany.IsError);
+        Assert.Contains("between 1 and 50", Text(tooMany), StringComparison.Ordinal);
+        // The session goes on.
+        Assert.Equal(6, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
+    }
+
+    [Fact]
+    public async Task Without_the_desktop_apps_data_it_starts_and_every_tool_says_what_to_do()
+    {
+        var empty = Path.Combine(_data.Outside, "no-data");
+        await using var client = await ConnectAsync(empty);
+
+        Assert.Equal(6, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
+        var result = await client.CallToolAsync("search_offers", new Dictionary<string, object?>(), cancellationToken: Ct);
+
+        Assert.True(result.IsError);
+        Assert.Contains("Open the JustMakeAwsomeCv desktop app", Text(result), StringComparison.Ordinal);
+        // Nothing is made in a folder without the app's data.
+        Assert.False(Directory.Exists(empty));
+    }
+
+    [Fact]
+    public async Task Writes_nothing_but_protocol_messages_to_stdout()
+    {
+        await _data.AddOfferAsync(".NET Developer", "Contoso", cancellationToken: Ct);
+        using var process = Process.Start(new ProcessStartInfo("dotnet")
+        {
+            ArgumentList = { ServerDll, "--data-dir", _data.DataDirectory },
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        })!;
+        _ = process.StandardError.ReadToEndAsync(Ct);
+        try
+        {
+            var requests = new[]
+            {
+                """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""",
+                """{"jsonrpc":"2.0","method":"notifications/initialized"}""",
+                """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search_offers","arguments":{}}}""",
+            };
+            foreach (var request in requests)
+            {
+                await process.StandardInput.WriteLineAsync(request.AsMemory(), Ct);
+            }
+
+            await process.StandardInput.FlushAsync(Ct);
+            var lines = new List<string>();
+            while (lines.Count < 2 && await process.StandardOutput.ReadLineAsync(Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(60), Ct) is { } line)
+            {
+                lines.Add(line);
+            }
+
+            Assert.All(lines, line => Assert.Equal("2.0", JsonNode.Parse(line)!["jsonrpc"]!.GetValue<string>()));
+            Assert.Equal([1, 2], lines.Select(line => JsonNode.Parse(line)!["id"]!.GetValue<int>()));
+
+            // The client closes the connection: the server ends on its own and says nothing more on stdout.
+            process.StandardInput.Close();
+            var rest = await process.StandardOutput.ReadToEndAsync(Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+            await process.WaitForExitAsync(Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+            Assert.Equal(string.Empty, rest);
+            Assert.Equal(0, process.ExitCode);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(Ct);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_damaged_database_does_not_stop_the_server_and_every_tool_says_so()
+    {
+        var damaged = Directory.CreateDirectory(Path.Combine(_data.Outside, "damaged")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(damaged, "jmac.db"), "this is not a database", Ct);
+        await using var client = await ConnectAsync(damaged);
+
+        var result = await client.CallToolAsync("get_pipeline_stats", new Dictionary<string, object?>(), cancellationToken: Ct);
+
+        Assert.True(result.IsError);
+        Assert.Contains("could not be opened (SQLite error 26)", Text(result), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Refuses_an_unknown_argument()
+    {
+        using var process = Process.Start(new ProcessStartInfo("dotnet")
+        {
+            ArgumentList = { ServerDll, "--write" },
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        })!;
+        var error = await process.StandardError.ReadToEndAsync(Ct);
+        var output = await process.StandardOutput.ReadToEndAsync(Ct);
+        await process.WaitForExitAsync(Ct);
+
+        Assert.Equal(2, process.ExitCode);
+        Assert.Contains("--data-dir", error, StringComparison.Ordinal);
+        Assert.Empty(output);
+    }
+
+    private static async Task<McpClient> ConnectAsync(string dataDirectory) =>
+        await McpClient.CreateAsync(
+            new StdioClientTransport(new StdioClientTransportOptions
+            {
+                Name = "jmac",
+                Command = "dotnet",
+                Arguments = [ServerDll, "--data-dir", dataDirectory],
+            }),
+            cancellationToken: Ct);
+
+    private static async Task<JsonNode> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
+    {
+        var result = await client.CallToolAsync(tool, arguments, cancellationToken: Ct);
+        // null or false: a result, not an error.
+        Assert.True(result.IsError is null or false, Text(result));
+        return JsonNode.Parse(((JsonElement)result.StructuredContent!).GetRawText())!;
+    }
+
+    private static string Text(CallToolResult result) => string.Concat(result.Content.OfType<TextContentBlock>().Select(c => c.Text));
+}

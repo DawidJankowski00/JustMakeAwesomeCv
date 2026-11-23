@@ -25,7 +25,8 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
-        var dataDirectory = FileSystem.AppDataDirectory;
+        // The same folder the local MCP server reads (on Windows the one MAUI used before).
+        var dataDirectory = DesktopPaths.DefaultDataDirectory();
         var build = ReadBuildSettings();
         var options = new DesktopOptions
         {

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The server itself: the process-level tests start its build output over stdio. -->
+    <ProjectReference Include="..\..\src\mcp\Jmac.Mcp\Jmac.Mcp.csproj" />
+  </ItemGroup>
+</Project>
