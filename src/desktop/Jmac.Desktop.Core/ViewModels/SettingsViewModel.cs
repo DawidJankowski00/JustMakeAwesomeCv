@@ -1,5 +1,8 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Jmac.Desktop.Core.Mcp;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Resources;
 using Jmac.Desktop.Core.Settings;
@@ -23,7 +26,9 @@ public sealed partial class SettingsViewModel(
     Ai.AiSettings? aiSettings = null,
     Ai.ILocalAi? localAi = null,
     UpdateSettings? updateSettings = null,
-    AppUpdater? updater = null)
+    AppUpdater? updater = null,
+    McpSettings? mcpSettings = null,
+    IMcpCallLog? mcpCalls = null)
     : ObservableObject
 {
     private AppSettings? _saved;
@@ -94,6 +99,38 @@ public sealed partial class SettingsViewModel(
     /// <summary>The app's updates (version, check, restart); null where the app has none (tests).</summary>
     public AppUpdater? Updates => updater;
 
+    /// <summary>The calls shown in the settings.</summary>
+    public const int ShownCalls = 30;
+
+    /// <summary>Claude may make changes through the MCP server (saved with the other settings).</summary>
+    [ObservableProperty]
+    public partial bool AllowClaudeChanges { get; set; }
+
+    /// <summary>Whether this app has the MCP server's settings (not in tests that leave them out).</summary>
+    public bool HasClaude => mcpSettings is not null;
+
+    /// <summary>What Claude did through the MCP server, the newest first.</summary>
+    public ObservableCollection<McpCallRow> ClaudeCalls { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasNoClaudeCalls { get; set; } = true;
+
+    /// <summary>Reads the call log again (the server writes it while the page is open).</summary>
+    [RelayCommand]
+    private async Task RefreshClaudeCallsAsync(CancellationToken cancellationToken)
+    {
+        ClaudeCalls.Clear();
+        if (mcpCalls is not null)
+        {
+            foreach (var call in await mcpCalls.GetRecentAsync(ShownCalls, cancellationToken))
+            {
+                ClaudeCalls.Add(McpCallRow.From(call));
+            }
+        }
+
+        HasNoClaudeCalls = ClaudeCalls.Count == 0;
+    }
+
     /// <summary>Check for updates when the app starts.</summary>
     [ObservableProperty]
     public partial bool AutomaticUpdates { get; set; } = true;
@@ -124,6 +161,13 @@ public sealed partial class SettingsViewModel(
         {
             AutomaticUpdates = await updateSettings.GetAutomaticAsync(cancellationToken);
         }
+
+        if (mcpSettings is not null)
+        {
+            AllowClaudeChanges = await mcpSettings.GetWritesAllowedAsync(cancellationToken);
+        }
+
+        await RefreshClaudeCallsAsync(cancellationToken);
 
         AiStatus = null;
         Error = null;
@@ -167,8 +211,28 @@ public sealed partial class SettingsViewModel(
             await updateSettings.SetAutomaticAsync(AutomaticUpdates, cancellationToken);
         }
 
+        if (mcpSettings is not null)
+        {
+            await mcpSettings.SetWritesAllowedAsync(AllowClaudeChanges, cancellationToken);
+        }
+
         var restart = _saved is not null && (_saved.Language != updated.Language || _saved.ApiBaseUrl != updated.ApiBaseUrl);
         Message = Texts.Get(restart ? "settings.restart" : "settings.saved");
         _saved = updated;
+    }
+}
+
+/// <summary>A call of the MCP server as the settings list it.</summary>
+public sealed record McpCallRow(string When, string Tool, string Arguments, string Outcome, bool Succeeded)
+{
+    public static McpCallRow From(McpCall call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        return new McpCallRow(
+            call.At.ToLocalTime().ToString("g", CultureInfo.CurrentCulture),
+            call.Tool,
+            call.Arguments,
+            call.Succeeded ? Texts.Get("mcp.call.ok") : Texts.Format("mcp.call.failed", call.Error ?? string.Empty),
+            call.Succeeded);
     }
 }

@@ -843,4 +843,28 @@
   <data name="updates.status.Failed" xml:space="preserve">
     <value>Aktualizacja się nie udała. Sprawdź połączenie i spróbuj ponownie przyciskiem Sprawdź teraz.</value>
   </data>
+  <data name="mcp.title" xml:space="preserve">
+    <value>Claude (serwer MCP)</value>
+  </data>
+  <data name="mcp.hint" xml:space="preserve">
+    <value>Claude Code i Claude Desktop czytają Twoje oferty i ich pliki przez lokalny serwer MCP. Niczego nie zmienią, dopóki na to nie pozwolisz poniżej, i nigdy niczego nie usuwają.</value>
+  </data>
+  <data name="mcp.writes" xml:space="preserve">
+    <value>Pozwól Claude wprowadzać zmiany: zapisywać nowe oferty, zmieniać etapy, zapisywać pliki tekstowe w folderach ofert</value>
+  </data>
+  <data name="mcp.calls" xml:space="preserve">
+    <value>Co ostatnio zrobił Claude</value>
+  </data>
+  <data name="mcp.noCalls" xml:space="preserve">
+    <value>Jeszcze żadnych wywołań.</value>
+  </data>
+  <data name="mcp.refresh" xml:space="preserve">
+    <value>Odśwież</value>
+  </data>
+  <data name="mcp.call.ok" xml:space="preserve">
+    <value>Wykonano</value>
+  </data>
+  <data name="mcp.call.failed" xml:space="preserve">
+    <value>Nie wykonano: {0}</value>
+  </data>
 </root>

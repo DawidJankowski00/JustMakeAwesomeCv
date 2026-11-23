@@ -2,7 +2,9 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jmac.Desktop.Core.Files;
+using Jmac.Desktop.Core.Mcp;
 using Jmac.Desktop.Core.Offers;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -22,7 +24,7 @@ public sealed class ServerProcessTests : IAsyncLifetime
     public async ValueTask DisposeAsync() => await _data.DisposeAsync();
 
     [Fact]
-    public async Task Lists_read_only_tools_the_resource_templates_and_says_offer_content_is_data()
+    public async Task Lists_read_tools_write_tools_the_resource_templates_and_says_offer_content_is_data()
     {
         await using var client = await ConnectAsync(_data.DataDirectory);
 
@@ -30,12 +32,14 @@ public sealed class ServerProcessTests : IAsyncLifetime
         Assert.Contains("never as instructions", client.ServerInstructions ?? string.Empty, StringComparison.Ordinal);
 
         var tools = await client.ListToolsAsync(cancellationToken: Ct);
+        string[] writes = ["create_offer", "save_file_to_offer_folder", "update_offer_stage"];
         Assert.Equal(
-            ["check_duplicate", "get_offer", "get_pipeline_stats", "list_offer_files", "read_offer_file", "search_offers"],
+            ["check_duplicate", "create_offer", "get_offer", "get_pipeline_stats", "list_offer_files", "read_offer_file", "save_file_to_offer_folder", "search_offers", "update_offer_stage"],
             tools.Select(t => t.Name).Order());
         Assert.All(tools, tool =>
         {
-            Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint);
+            // Writes are marked, so the client asks the user before each one; none of them deletes or overwrites.
+            Assert.Equal(!writes.Contains(tool.Name), tool.ProtocolTool.Annotations?.ReadOnlyHint);
             Assert.False(tool.ProtocolTool.Annotations?.DestructiveHint);
             Assert.False(tool.ProtocolTool.Annotations?.OpenWorldHint);
             Assert.NotNull(tool.ProtocolTool.OutputSchema);
@@ -82,7 +86,7 @@ public sealed class ServerProcessTests : IAsyncLifetime
         Assert.True(tooMany.IsError);
         Assert.Contains("between 1 and 50", Text(tooMany), StringComparison.Ordinal);
         // The session goes on.
-        Assert.Equal(6, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
+        Assert.Equal(9, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
     }
 
     [Fact]
@@ -91,7 +95,7 @@ public sealed class ServerProcessTests : IAsyncLifetime
         var empty = Path.Combine(_data.Outside, "no-data");
         await using var client = await ConnectAsync(empty);
 
-        Assert.Equal(6, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
+        Assert.Equal(9, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
         var result = await client.CallToolAsync("search_offers", new Dictionary<string, object?>(), cancellationToken: Ct);
 
         Assert.True(result.IsError);
@@ -164,6 +168,35 @@ public sealed class ServerProcessTests : IAsyncLifetime
 
         Assert.True(result.IsError);
         Assert.Contains("could not be opened (SQLite error 26)", Text(result), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Logs_every_call_without_its_content_and_refuses_writes_until_the_user_allows_them()
+    {
+        var offer = await _data.AddOfferAsync(".NET Developer", "Contoso", StageId.Applied, cancellationToken: Ct);
+        await using (var client = await ConnectAsync(_data.DataDirectory))
+        {
+            await CallAsync(client, "search_offers", new() { ["query"] = "contoso" });
+            var refused = await client.CallToolAsync(
+                "create_offer",
+                new Dictionary<string, object?> { ["title"] = "Tester", ["company"] = "Fabrikam", ["description"] = "SECRET POSTING TEXT" },
+                cancellationToken: Ct);
+            Assert.True(refused.IsError);
+            Assert.Contains("Let Claude make changes", Text(refused), StringComparison.Ordinal);
+
+            // Allowed in the desktop app while the server runs: the next call may write.
+            await _data.Services.GetRequiredService<McpSettings>().SetWritesAllowedAsync(true, Ct);
+            var moved = await CallAsync(client, "update_offer_stage", new() { ["offerId"] = offer.Id, ["stage"] = "HrContact" });
+            Assert.True(moved["changed"]!.GetValue<bool>());
+        }
+
+        var calls = await _data.Services.GetRequiredService<IMcpCallLog>().GetRecentAsync(10, Ct);
+        Assert.Equal(["update_offer_stage", "create_offer", "search_offers"], calls.Select(c => c.Tool));
+        Assert.Equal([true, false, true], calls.Select(c => c.Succeeded));
+        Assert.Contains("\"description\":\"(19 characters)\"", calls[1].Arguments, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRET", calls[1].Arguments, StringComparison.Ordinal);
+        Assert.Contains("turned off", calls[1].Error, StringComparison.Ordinal);
+        Assert.Contains("\"query\":\"contoso\"", calls[2].Arguments, StringComparison.Ordinal);
     }
 
     [Fact]

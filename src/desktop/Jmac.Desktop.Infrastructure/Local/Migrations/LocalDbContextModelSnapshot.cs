@@ -59,6 +59,37 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
                     b.ToTable("Folders", (string)null);
                 });
 
+            modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalMcpCall", b =>
+                {
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Arguments")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Tool")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Sequence");
+
+                    b.ToTable("McpCalls", (string)null);
+                });
+
             modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalOffer", b =>
                 {
                     b.Property<Guid>("Id")
