@@ -891,4 +891,7 @@
   <data name="mcp.connect.failed" xml:space="preserve">
     <value>Nie udało się przygotować połączenia: {0}</value>
   </data>
+  <data name="mcp.connect.noDesktop" xml:space="preserve">
+    <value>Żadna aplikacja nie otworzyła rozszerzenia: najpierw zainstaluj Claude Desktop, potem spróbuj ponownie.</value>
+  </data>
 </root>

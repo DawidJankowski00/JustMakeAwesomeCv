@@ -50,9 +50,23 @@ public static class ClaudeConnection
 {
     public const string ServerName = "jmac";
 
-    public static string CodeCommand(string executablePath)
+    public static string CodeCommand(string executablePath) =>
+        $"claude mcp add --scope user {ServerName} -- {Quote(executablePath, OperatingSystem.IsWindows())}";
+
+    /// <summary>
+    /// The path as a terminal takes it, never expanded: in double quotes when nothing in it means anything to a shell (cmd,
+    /// PowerShell and bash read it alike), otherwise in single quotes, escaped for PowerShell on Windows and for bash or zsh
+    /// elsewhere.
+    /// </summary>
+    public static string Quote(string path, bool windows)
     {
-        ArgumentNullException.ThrowIfNull(executablePath);
-        return $"claude mcp add --scope user {ServerName} -- \"{executablePath}\"";
+        ArgumentNullException.ThrowIfNull(path);
+        var special = windows ? "\"$`'%!" : "\"$`'%!\\";
+        if (path.IndexOfAny(special.ToCharArray()) < 0)
+        {
+            return $"\"{path}\"";
+        }
+
+        return windows ? $"'{path.Replace("'", "''", StringComparison.Ordinal)}'" : $"'{path.Replace("'", "'\\''", StringComparison.Ordinal)}'";
     }
 }

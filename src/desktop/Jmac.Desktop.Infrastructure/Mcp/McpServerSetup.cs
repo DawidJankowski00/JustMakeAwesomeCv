@@ -13,27 +13,41 @@ namespace Jmac.Desktop.Infrastructure.Mcp;
 /// is running never blocks an update of the app. A running server's program is moved aside (Windows lets a running program
 /// be renamed, not replaced), so the new one is used the next time Claude starts the server.
 /// </summary>
-public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerSetup
+public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerSetup, IDisposable
 {
     public const string BundleFileName = "jmac.mcpb";
 
     /// <summary>The bundle format Claude Desktop reads (MCPB manifest version).</summary>
     public const string ManifestVersion = "0.3";
 
+    /// <summary>One install or bundle at a time in this app (the start installs in the background while the settings may open).</summary>
+    private readonly SemaphoreSlim _working = new(1, 1);
+
     public static string ExecutableName => OperatingSystem.IsWindows() ? "Jmac.Mcp.exe" : "Jmac.Mcp";
 
     public string InstallDirectory => Path.Combine(options.DataDirectory, "mcp");
 
-    public Task<McpServerInstall?> InstallAsync(CancellationToken cancellationToken) => Task.Run(Install, cancellationToken);
+    /// <summary>Puts the new server in place of the installed one (a seam for the case where that fails).</summary>
+    internal Action<string, string> PutInPlace { get; init; } = (incoming, target) => File.Move(incoming, target);
 
-    public async Task<string?> CreateBundleAsync(CancellationToken cancellationToken)
+    public void Dispose() => _working.Dispose();
+
+    public Task<McpServerInstall?> InstallAsync(CancellationToken cancellationToken) => OneAtATimeAsync(Install, cancellationToken);
+
+    public Task<string?> CreateBundleAsync(CancellationToken cancellationToken) =>
+        OneAtATimeAsync(() => Install() is { } install ? WriteBundle(install.ExecutablePath) : null, cancellationToken);
+
+    private async Task<T> OneAtATimeAsync<T>(Func<T> work, CancellationToken cancellationToken)
     {
-        if (await InstallAsync(cancellationToken) is not { } install)
+        await _working.WaitAsync(cancellationToken);
+        try
         {
-            return null;
+            return await Task.Run(work, cancellationToken);
         }
-
-        return await Task.Run(() => WriteBundle(install.ExecutablePath), cancellationToken);
+        finally
+        {
+            _working.Release();
+        }
     }
 
     /// <summary>The manifest of the Claude Desktop extension: the server and where the desktop app's data is.</summary>
@@ -76,7 +90,9 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
             return new McpServerInstall(target.FullName, UpdateWaiting: false);
         }
 
-        var incoming = target.FullName + ".new";
+        // Its own name: another copy of the app may be installing at the same moment.
+        var incoming = $"{target.FullName}.{Guid.NewGuid():N}.new";
+        var movedAside = false;
         try
         {
             source.CopyTo(incoming, overwrite: true);
@@ -90,15 +106,22 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
             {
                 // A running server cannot be replaced on Windows, but it can be renamed: it keeps running from there.
                 File.Move(target.FullName, aside, overwrite: true);
+                movedAside = true;
             }
 
-            File.Move(incoming, target.FullName);
+            PutInPlace(incoming, target.FullName);
             return new McpServerInstall(target.FullName, UpdateWaiting: false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // Held by a running server: the installed one stays until the next try.
+            // Held by a running server, or the new one could not be put in place (a virus scan holding it): the installed
+            // one stays, back in its place, until the next try.
             TryDelete(incoming);
+            if (movedAside)
+            {
+                TryMove(aside, target.FullName);
+            }
+
             target.Refresh();
             return target.Exists ? new McpServerInstall(target.FullName, UpdateWaiting: true) : null;
         }
@@ -107,23 +130,45 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
     private string WriteBundle(string executablePath)
     {
         var bundle = Path.Combine(InstallDirectory, BundleFileName);
-        var temporary = bundle + ".tmp";
-        using (var zip = ZipFile.Open(temporary, ZipArchiveMode.Create))
+
+        // Its own name, removed when anything fails: a half-written bundle never blocks the next one.
+        var temporary = $"{bundle}.{Guid.NewGuid():N}.tmp";
+        try
         {
-            var manifest = zip.CreateEntry("manifest.json");
-            using (var stream = manifest.Open())
+            using (var zip = ZipFile.Open(temporary, ZipArchiveMode.Create))
             {
-                JsonSerializer.Serialize(stream, Manifest(executablePath), ManifestJson);
+                var manifest = zip.CreateEntry("manifest.json");
+                using (var stream = manifest.Open())
+                {
+                    JsonSerializer.Serialize(stream, Manifest(executablePath), ManifestJson);
+                }
+
+                var server = zip.CreateEntryFromFile(executablePath, $"server/{ExecutableName}", CompressionLevel.Optimal);
+
+                // Executable when the bundle is unpacked on macOS (rwxr-xr-x).
+                server.ExternalAttributes = Convert.ToInt32("755", 8) << 16;
             }
 
-            var server = zip.CreateEntryFromFile(executablePath, $"server/{ExecutableName}", CompressionLevel.Optimal);
-
-            // Executable when the bundle is unpacked on macOS (rwxr-xr-x).
-            server.ExternalAttributes = Convert.ToInt32("755", 8) << 16;
+            File.Move(temporary, bundle, overwrite: true);
+            return bundle;
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            TryDelete(temporary);
+            throw;
+        }
+    }
 
-        File.Move(temporary, bundle, overwrite: true);
-        return bundle;
+    private static void TryMove(string from, string to)
+    {
+        try
+        {
+            File.Move(from, to);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Nothing more to do: the settings say the server is missing.
+        }
     }
 
     private static readonly JsonSerializerOptions ManifestJson = new() { WriteIndented = true };

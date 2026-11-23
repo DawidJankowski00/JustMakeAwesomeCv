@@ -163,6 +163,11 @@ public sealed partial class SettingsViewModel(
             await shell.OpenPathAsync(bundle);
             ClaudeStatus = Texts.Get("mcp.connect.desktopDone");
         }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // No app opens .mcpb files on this computer.
+            ClaudeStatus = Texts.Get("mcp.connect.noDesktop");
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             ClaudeStatus = Texts.Format("mcp.connect.failed", exception.Message);

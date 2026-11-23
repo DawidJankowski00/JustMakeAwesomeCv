@@ -25,7 +25,11 @@ public sealed class McpServerSetupTests : IDisposable
 
     private string Shipped => Path.Combine(AppFolder, McpServerSetup.ExecutableName);
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose()
+    {
+        _setup.Dispose();
+        Directory.Delete(_root, recursive: true);
+    }
 
     private void Ship(string content, DateTime written)
     {
@@ -46,15 +50,12 @@ public sealed class McpServerSetupTests : IDisposable
         Assert.False(installed.UpdateWaiting);
         Assert.Equal("version 1", await File.ReadAllTextAsync(installed.ExecutablePath, Ct));
 
-        // The same server again: nothing is copied (the installed file stays as it is).
+        // The same server again (the same length and time): nothing is copied, so a marked copy stays as it is.
+        await File.WriteAllTextAsync(installed.ExecutablePath, "VERSION 1", Ct);
         File.SetLastWriteTimeUtc(installed.ExecutablePath, first);
-        await File.WriteAllTextAsync(installed.ExecutablePath, "version 1", Ct);
-        File.SetLastWriteTimeUtc(installed.ExecutablePath, first);
-        var unchanged = File.GetLastWriteTimeUtc(installed.ExecutablePath);
         await _setup.InstallAsync(Ct);
-        Assert.Equal(unchanged, File.GetLastWriteTimeUtc(installed.ExecutablePath));
+        Assert.Equal("VERSION 1", await File.ReadAllTextAsync(installed.ExecutablePath, Ct));
         Assert.False(File.Exists(installed.ExecutablePath + ".old"));
-        Assert.False(File.Exists(installed.ExecutablePath + ".new"));
 
         Ship("version 2", first.AddDays(1));
         await _setup.InstallAsync(Ct);
@@ -123,6 +124,62 @@ public sealed class McpServerSetupTests : IDisposable
         var next = await _setup.InstallAsync(Ct);
         Assert.False(next!.UpdateWaiting);
         Assert.Equal("version 2", await File.ReadAllTextAsync(installed, Ct));
+    }
+
+    [Fact]
+    public async Task Installs_started_at_once_wait_for_each_other_and_all_find_the_server()
+    {
+        // Large enough that a copy takes a while (the start installs in the background while the settings open).
+        await File.WriteAllBytesAsync(Shipped, new byte[32 * 1024 * 1024], Ct);
+
+        var installs = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => _setup.InstallAsync(Ct)));
+
+        Assert.All(installs, install => Assert.False(install!.UpdateWaiting));
+        Assert.Empty(Directory.GetFiles(Path.Combine(DataFolder, "mcp"), "*.new"));
+    }
+
+    [Fact]
+    public async Task Two_copies_of_the_app_installing_at_once_never_spoil_each_others_copy()
+    {
+        await File.WriteAllBytesAsync(Shipped, new byte[32 * 1024 * 1024], Ct);
+        using var other = new McpServerSetup(new DesktopOptions { DataDirectory = DataFolder, McpServerDirectory = AppFolder });
+
+        // Each copy of the app has its own lock; they share only the folders.
+        var installs = await Task.WhenAll(_setup.InstallAsync(Ct), other.InstallAsync(Ct), _setup.InstallAsync(Ct), other.InstallAsync(Ct));
+
+        Assert.All(installs, Assert.NotNull);
+        Assert.Equal(32 * 1024 * 1024, new FileInfo(installs[0]!.ExecutablePath).Length);
+        Assert.Empty(Directory.GetFiles(Path.Combine(DataFolder, "mcp"), "*.new"));
+    }
+
+    [Fact]
+    public async Task A_new_server_that_cannot_be_put_in_place_leaves_the_installed_one_where_claude_finds_it()
+    {
+        Ship("version 1", new DateTime(2026, 11, 1, 10, 0, 0, DateTimeKind.Utc));
+        var installed = (await _setup.InstallAsync(Ct))!.ExecutablePath;
+        Ship("version 2", new DateTime(2026, 11, 2, 10, 0, 0, DateTimeKind.Utc));
+
+        // A virus scan holds the new program just as it should take the old one's place.
+        using var failing = new McpServerSetup(new DesktopOptions { DataDirectory = DataFolder, McpServerDirectory = AppFolder })
+        {
+            PutInPlace = (_, _) => throw new IOException("The file is being scanned."),
+        };
+        var waiting = await failing.InstallAsync(Ct);
+
+        Assert.True(waiting!.UpdateWaiting);
+        Assert.Equal("version 1", await File.ReadAllTextAsync(installed, Ct));
+        Assert.Empty(Directory.GetFiles(Path.Combine(DataFolder, "mcp"), "*.new"));
+    }
+
+    [Fact]
+    public async Task A_bundle_left_half_written_never_blocks_the_next_one()
+    {
+        Ship("the server", new DateTime(2026, 11, 1, 10, 0, 0, DateTimeKind.Utc));
+        Directory.CreateDirectory(Path.Combine(DataFolder, "mcp"));
+        await File.WriteAllTextAsync(Path.Combine(DataFolder, "mcp", McpServerSetup.BundleFileName + ".tmp"), "cut off", Ct);
+
+        Assert.NotNull(await _setup.CreateBundleAsync(Ct));
+        Assert.NotNull(await _setup.CreateBundleAsync(Ct));
     }
 
     [Fact]
