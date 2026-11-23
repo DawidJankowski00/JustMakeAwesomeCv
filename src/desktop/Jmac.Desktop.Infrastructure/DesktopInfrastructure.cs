@@ -163,6 +163,10 @@ public static class DesktopInfrastructure
         services.AddSingleton<OfferSync>();
         services.AddSingleton<LocalAccountData>();
 
+        // The local MCP server: its switch and call log (the server and the desktop app share them).
+        services.AddSingleton<Jmac.Desktop.Core.Mcp.McpSettings>();
+        services.AddSingleton<Jmac.Desktop.Core.Mcp.IMcpCallLog, McpCallLogStore>();
+
         return services;
 
         static void ConfigureBaseAddress(IServiceProvider provider, HttpClient client) =>

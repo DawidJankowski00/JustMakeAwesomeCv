@@ -253,7 +253,7 @@ public sealed class FileToolTests : IAsyncLifetime
     }
 
     /// <summary>A junction on Windows (no special rights needed), a symbolic link elsewhere.</summary>
-    private static void LinkFolder(string link, string target)
+    internal static void LinkFolder(string link, string target)
     {
         if (!OperatingSystem.IsWindows())
         {

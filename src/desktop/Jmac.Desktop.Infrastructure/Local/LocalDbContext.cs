@@ -36,6 +36,8 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
 
     public DbSet<LocalRefusedFile> RefusedFiles => Set<LocalRefusedFile>();
 
+    public DbSet<LocalMcpCall> McpCalls => Set<LocalMcpCall>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<LocalStage>(stage =>
@@ -115,6 +117,16 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
             file.HasKey(f => new { f.OfferId, f.RelativePath });
             file.Property(f => f.RelativePath).HasMaxLength(400);
             file.Property(f => f.Sha256).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<LocalMcpCall>(call =>
+        {
+            call.ToTable("McpCalls");
+            call.HasKey(c => c.Sequence);
+            call.Property(c => c.Sequence).ValueGeneratedOnAdd();
+            call.Property(c => c.Tool).HasMaxLength(100);
+            call.Property(c => c.Arguments).HasMaxLength(McpCallLogStore.MaxArgumentsLength);
+            call.Property(c => c.Error).HasMaxLength(McpCallLogStore.MaxErrorLength);
         });
 
         modelBuilder.Entity<LocalSetting>(setting =>

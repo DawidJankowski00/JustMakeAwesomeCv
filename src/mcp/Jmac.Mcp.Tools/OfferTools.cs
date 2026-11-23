@@ -160,7 +160,7 @@ public sealed class OfferTools(LocalData data, TimeProvider time)
 
     internal static McpException NotFound() => new("No offer with this id is saved on this computer.");
 
-    private static T Parse<T>(string value, string name)
+    internal static T Parse<T>(string value, string name)
         where T : struct, Enum =>
         Enum.TryParse<T>(value.Trim(), ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) && !int.TryParse(value, out _)
             ? parsed

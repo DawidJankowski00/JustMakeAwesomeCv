@@ -1,6 +1,9 @@
+using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Files;
+using Jmac.Desktop.Core.Mcp;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Settings;
+using Jmac.Desktop.Core.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 
@@ -33,6 +36,19 @@ public sealed class LocalData(IServiceProvider services, LocalDataLocation locat
     public SettingsService Settings => Get<SettingsService>();
 
     public FollowUps FollowUps => Get<FollowUps>();
+
+    /// <summary>Changes made here: saved on this computer and queued for the desktop app's sync.</summary>
+    public OfferSync Sync => Get<OfferSync>();
+
+    public McpSettings McpSettings => Get<McpSettings>();
+
+    public IMcpCallLog CallLog => Get<IMcpCallLog>();
+
+    /// <summary>Whose the local copy is (changes are allowed only while somebody is signed in).</summary>
+    public LocalAccountData Account => Get<LocalAccountData>();
+
+    /// <summary>Whether the data can be used now (the call log is written only then).</summary>
+    public bool Available => location.Available;
 
     private T Get<T>()
         where T : notnull

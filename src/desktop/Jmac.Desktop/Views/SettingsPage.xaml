@@ -62,6 +62,13 @@
                         <CheckBox IsChecked="{Binding AutomaticUpdates}" SemanticProperties.Description="{l:Text updates.automatic}" />
                         <Label Text="{l:Text updates.automatic}" VerticalOptions="Center" />
                     </HorizontalStackLayout>
+                    <VerticalStackLayout Spacing="4" Margin="0,8,0,0" IsVisible="{Binding HasClaude}">
+                        <Label Text="{l:Text mcp.hint}" Style="{StaticResource Muted}" FontSize="12" />
+                        <HorizontalStackLayout Spacing="4">
+                            <CheckBox IsChecked="{Binding AllowClaudeChanges}" SemanticProperties.Description="{l:Text mcp.writes}" />
+                            <Label Text="{l:Text mcp.writes}" VerticalOptions="Center" LineBreakMode="WordWrap" MaximumWidthRequest="480" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
                     <Button Text="{l:Text settings.save}" Command="{Binding SaveCommand}" HorizontalOptions="Start" Margin="0,8,0,0" />
                     <Label Text="{Binding Error}"
                            IsVisible="{Binding Error, Converter={StaticResource HasValue}}"
@@ -83,6 +90,32 @@
                         <ActivityIndicator IsRunning="{Binding Updates.IsBusy}" IsVisible="{Binding Updates.IsBusy}" HeightRequest="18" WidthRequest="18" />
                     </HorizontalStackLayout>
                     <Label Text="{Binding Updates.Status}" SemanticProperties.Description="{Binding Updates.Status}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- What Claude did through the MCP server (the server writes the log; Refresh reads it again). -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasClaude}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{l:Text mcp.title}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Label Text="{l:Text mcp.calls}" VerticalOptions="Center" />
+                        <Button Text="{l:Text mcp.refresh}" Command="{Binding RefreshClaudeCallsCommand}" Style="{StaticResource Secondary}" />
+                    </HorizontalStackLayout>
+                    <Label Text="{l:Text mcp.noCalls}" IsVisible="{Binding HasNoClaudeCalls}" Style="{StaticResource Muted}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding ClaudeCalls}" Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:McpCallRow">
+                                <VerticalStackLayout Spacing="0" SemanticProperties.Description="{Binding AccessibleName}">
+                                    <HorizontalStackLayout Spacing="8">
+                                        <Label Text="{Binding When}" Style="{StaticResource Muted}" FontSize="12" />
+                                        <Label Text="{Binding Tool}" FontAttributes="Bold" FontSize="12" />
+                                        <Label Text="{Binding Outcome}" FontSize="12" />
+                                    </HorizontalStackLayout>
+                                    <Label Text="{Binding Arguments}" Style="{StaticResource Muted}" FontSize="11" LineBreakMode="TailTruncation" MaxLines="2" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
         </VerticalStackLayout>

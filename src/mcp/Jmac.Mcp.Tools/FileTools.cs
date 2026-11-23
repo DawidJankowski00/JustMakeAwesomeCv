@@ -137,19 +137,25 @@ internal static class SafePaths
     }
 
     /// <exception cref="McpException">The path leaves the working folder or goes through a link.</exception>
-    public static string Check(string path, string workingFolder)
+    public static string Check(string path, string workingFolder) => CheckEntry(new FileInfo(Path.GetFullPath(path)), workingFolder);
+
+    /// <summary>A folder to write into: the same rule as a file to read.</summary>
+    /// <exception cref="McpException">The folder leaves the working folder or goes through a link.</exception>
+    public static string CheckFolder(string path, string workingFolder) => CheckEntry(new DirectoryInfo(Path.GetFullPath(path)), workingFolder);
+
+    private static string CheckEntry(FileSystemInfo target, string workingFolder)
     {
         // "C:\" or "/" keeps its separator: a working folder at a drive's root works too.
         var root = Path.GetFullPath(workingFolder);
         var prefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
-        var full = Path.GetFullPath(path);
+        var full = Path.TrimEndingDirectorySeparator(target.FullName);
         if (!Inside(full, prefix))
         {
             throw Refused();
         }
 
-        // The file and every folder between it and the working folder: a link could lead anywhere.
-        for (FileSystemInfo? entry = new FileInfo(full); entry is not null && Inside(entry.FullName, prefix);
+        // The entry and every folder between it and the working folder: a link could lead anywhere.
+        for (FileSystemInfo? entry = target; entry is not null && Inside(Path.TrimEndingDirectorySeparator(entry.FullName), prefix);
              entry = entry is FileInfo file ? file.Directory : ((DirectoryInfo)entry).Parent)
         {
             if (!entry.Exists || entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
@@ -164,5 +170,5 @@ internal static class SafePaths
     /// <summary>Strictly below the folder (the folder itself is not checked: it is the user's choice).</summary>
     private static bool Inside(string path, string prefix) => path.Length > prefix.Length && path.StartsWith(prefix, PathComparison);
 
-    private static McpException Refused() => new("This file is not inside the working folder, or it is reached through a link.");
+    private static McpException Refused() => new("This file or folder is not inside the working folder, or it is reached through a link.");
 }

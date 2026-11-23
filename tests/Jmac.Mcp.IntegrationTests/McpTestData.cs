@@ -1,5 +1,6 @@
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Settings;
@@ -56,6 +57,9 @@ public sealed class McpTestData : IAsyncDisposable
         // Saved, as the desktop app's settings page does: another process (the server) reads it from the database.
         var settings = data.Services.GetRequiredService<SettingsService>();
         await settings.SaveAsync((await settings.LoadAsync(cancellationToken)) with { WorkingFolder = data.WorkingFolder }, cancellationToken);
+
+        // Signed in to the desktop app, as the user normally is.
+        await data.Services.GetRequiredService<LocalAccountData>().UseAsync(new Account("ada@example.com", "Ada", SignInMethod.Development), cancellationToken);
         await data.Services.GetRequiredService<IOfferStore>().SaveStagesAsync(
         [
             new Stage(StageId.Saved, "Zapisana", "Saved", "#64748b", 1, IsActivePipeline: false, IsTerminal: false),
