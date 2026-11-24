@@ -235,8 +235,7 @@ public sealed class LocalApiHostTests(ApiFactory factory) : IClassFixture<ApiFac
             ExtraEnvironment = new Dictionary<string, string>
             {
                 ["Database__MigrateOnStartup"] = "false",
-                ["ConnectionStrings__jmacdb"] = factory.AppConnectionString,
-                ["ConnectionStrings__jmacdb-migrations"] = factory.AdminConnectionString,
+                ["ConnectionStrings__jmacdb"] = factory.DatabaseConnectionString,
                 ["ConnectionStrings__blobs"] = factory.BlobsConnectionString,
                 ["PdfRenderer__BaseUrl"] = factory.PdfRenderer.Url!,
             },
@@ -298,8 +297,7 @@ public sealed class LocalApiHostTests(ApiFactory factory) : IClassFixture<ApiFac
             new Dictionary<string, string>
             {
                 ["Database__MigrateOnStartup"] = "false",
-                ["ConnectionStrings__jmacdb"] = factory.AppConnectionString,
-                ["ConnectionStrings__jmacdb-migrations"] = factory.AdminConnectionString,
+                ["ConnectionStrings__jmacdb"] = factory.DatabaseConnectionString,
                 ["ConnectionStrings__blobs"] = factory.BlobsConnectionString,
                 ["PdfRenderer__BaseUrl"] = factory.PdfRenderer.Url!,
             });
