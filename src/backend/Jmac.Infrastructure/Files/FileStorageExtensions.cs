@@ -30,10 +30,20 @@ public static class FileStorageExtensions
         if (IsLocalStorage(builder.Configuration))
         {
             var section = builder.Configuration.GetSection(LocalStorageOptions.SectionName);
+            var rootPath = section[nameof(LocalStorageOptions.RootPath)];
+            if (string.IsNullOrWhiteSpace(rootPath))
+            {
+                var localDataDirectory = builder.Configuration["Local:DataDirectory"];
+                if (!string.IsNullOrWhiteSpace(localDataDirectory))
+                {
+                    rootPath = Path.Combine(localDataDirectory, "server", "files");
+                }
+            }
+
             var localOptions = new LocalStorageOptions
             {
                 Provider = section[nameof(LocalStorageOptions.Provider)] ?? LocalStorageOptions.LocalProviderName,
-                RootPath = section[nameof(LocalStorageOptions.RootPath)],
+                RootPath = rootPath,
                 BaseUrl = section[nameof(LocalStorageOptions.BaseUrl)],
                 SigningKeyPath = section[nameof(LocalStorageOptions.SigningKeyPath)],
             };

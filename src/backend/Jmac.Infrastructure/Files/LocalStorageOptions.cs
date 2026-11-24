@@ -25,30 +25,7 @@ public sealed class LocalStorageOptions
             return Path.GetFullPath(RootPath);
         }
 
-        string dataDir;
-        if (OperatingSystem.IsWindows())
-        {
-            dataDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Jmac.Desktop",
-                "Jmac.Desktop",
-                "Data");
-        }
-        else if (OperatingSystem.IsMacOS() || OperatingSystem.IsMacCatalyst())
-        {
-            dataDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                "Library",
-                "Application Support",
-                "com.justmakeawsomecv.desktop");
-        }
-        else
-        {
-            dataDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "JustMakeAwsomeCv");
-        }
-
+        var dataDir = Jmac.SharedKernel.Local.LocalDataPaths.DefaultDataDirectory();
         return Path.GetFullPath(Path.Combine(dataDir, "server", "files"));
     }
 
