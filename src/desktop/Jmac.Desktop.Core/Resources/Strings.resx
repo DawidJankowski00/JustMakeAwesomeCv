@@ -894,4 +894,13 @@
   <data name="mcp.connect.noDesktop" xml:space="preserve">
     <value>No app opened the extension: install Claude Desktop first, then try again.</value>
   </data>
+  <data name="tray.open" xml:space="preserve">
+    <value>Open JustMakeAwsomeCv</value>
+  </data>
+  <data name="tray.newFromClipboard" xml:space="preserve">
+    <value>New offer from the clipboard</value>
+  </data>
+  <data name="tray.quit" xml:space="preserve">
+    <value>Quit</value>
+  </data>
 </root>

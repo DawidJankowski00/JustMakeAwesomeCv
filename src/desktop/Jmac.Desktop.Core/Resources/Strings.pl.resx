@@ -894,4 +894,13 @@
   <data name="mcp.connect.noDesktop" xml:space="preserve">
     <value>Żadna aplikacja nie otworzyła rozszerzenia: najpierw zainstaluj Claude Desktop, potem spróbuj ponownie.</value>
   </data>
+  <data name="tray.open" xml:space="preserve">
+    <value>Otwórz JustMakeAwsomeCv</value>
+  </data>
+  <data name="tray.newFromClipboard" xml:space="preserve">
+    <value>Nowa oferta ze schowka</value>
+  </data>
+  <data name="tray.quit" xml:space="preserve">
+    <value>Zakończ</value>
+  </data>
 </root>
