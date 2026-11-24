@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Jmac.Api;
 using Jmac.Api.Auth;
 using Jmac.Api.Local;
+using Jmac.Api.Pdf;
 using Jmac.Api.Storage;
 using Jmac.Api.WebApp;
 using Jmac.Infrastructure.Files;
@@ -62,6 +63,8 @@ builder.AddIdentityModule();
 builder.AddOffersModule();
 builder.AddProfileModule();
 builder.AddCvModule();
+// The local edition prints PDFs with the browser installed on this computer instead of the renderer service.
+builder.AddInstalledBrowserPdf();
 builder.AddSyncModule();
 builder.AddAiModule();
 
