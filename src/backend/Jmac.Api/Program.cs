@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json.Serialization;
 using Jmac.Api;
 using Jmac.Api.Auth;
+using Jmac.Api.Storage;
 using Jmac.Infrastructure.Files;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Ai;
@@ -19,7 +20,19 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-builder.AddAzureBlobServiceClient("blobs", settings => settings.DisableHealthChecks = true);
+var localStorage = FileStorageExtensions.IsLocalStorage(builder.Configuration);
+if (localStorage)
+{
+    builder.Services.AddDataProtection();
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddSingleton<IStorageSigningKey, DataProtectionStorageSigningKey>();
+    builder.Services.AddSingleton<IStorageBaseUrl, HttpContextStorageBaseUrl>();
+}
+else
+{
+    builder.AddAzureBlobServiceClient("blobs", settings => settings.DisableHealthChecks = true);
+}
+
 builder.AddFileStorage();
 
 builder.AddIdentityModule();
@@ -123,6 +136,11 @@ api.MapProfileEndpoints();
 api.MapCvEndpoints();
 api.MapSyncEndpoints();
 api.MapAiEndpoints();
+if (localStorage)
+{
+    api.MapLocalStorageEndpoints();
+}
+
 if (developmentSignIn)
 {
     api.MapDevelopmentSignIn();

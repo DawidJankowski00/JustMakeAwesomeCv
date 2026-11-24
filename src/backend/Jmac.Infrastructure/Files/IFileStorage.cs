@@ -4,7 +4,7 @@ namespace Jmac.Infrastructure.Files;
 public sealed record StoredObject(long SizeBytes, string? ContentType);
 
 /// <summary>A pre-signed URL clients use to upload or download a single object directly.</summary>
-public sealed record SignedUrl(Uri Url, DateTimeOffset ExpiresAt);
+public sealed record SignedUrl(Uri Url, DateTimeOffset ExpiresAt, IReadOnlyDictionary<string, string>? RequiredHeaders = null);
 
 /// <summary>
 /// Object storage for user files. Clients upload and download directly with short-lived, single-object
