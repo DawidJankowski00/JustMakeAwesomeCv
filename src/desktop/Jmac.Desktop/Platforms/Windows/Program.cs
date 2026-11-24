@@ -1,3 +1,4 @@
+using Jmac.Desktop.Infrastructure.Updates;
 using Microsoft.UI.Dispatching;
 using Velopack;
 
@@ -12,8 +13,12 @@ public static class Program
     [STAThread]
     private static void Main()
     {
+        UpdateStartup.StopLocalApiIfUpdatePending();
+
         // Here, not in a library: the packaging tool checks that the app's own Main makes this call.
-        VelopackApp.Build().Run();
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => UpdateStartup.StopLocalApiBeforeUninstall())
+            .Run();
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Microsoft.UI.Xaml.Application.Start(callback =>

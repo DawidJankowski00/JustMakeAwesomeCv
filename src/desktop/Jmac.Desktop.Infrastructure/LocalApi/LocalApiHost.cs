@@ -457,6 +457,7 @@ public static class LocalApiHostExtensions
         ArgumentNullException.ThrowIfNull(options);
         services.AddSingleton(options);
         services.AddSingleton<LocalApiHost>();
+        services.AddSingleton<Updates.LocalApiUpdateStop>();
         return services;
     }
 }

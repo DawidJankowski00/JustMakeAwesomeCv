@@ -30,7 +30,7 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal(["1.2.0"], _updates.DownloadedVersions);
         Assert.True(updater.RestartCommand.CanExecute(null));
 
-        updater.RestartCommand.Execute(null);
+        await updater.RestartCommand.ExecuteAsync(null);
 
         Assert.Equal("1.2.0", _updates.Applied);
     }
@@ -104,7 +104,7 @@ public sealed class UpdateTests : IDisposable
         var updater = Updater();
         await updater.StartAsync(Ct);
 
-        updater.RestartCommand.Execute(null);
+        await updater.RestartCommand.ExecuteAsync(null);
 
         Assert.Equal(UpdateState.Failed, updater.State);
         Assert.False(updater.RestartCommand.CanExecute(null));
@@ -112,7 +112,7 @@ public sealed class UpdateTests : IDisposable
 
         _updates.ApplyError = null;
         await updater.CheckCommand.ExecuteAsync(null);
-        updater.RestartCommand.Execute(null);
+        await updater.RestartCommand.ExecuteAsync(null);
 
         Assert.Equal("1.2.0", _updates.Applied);
     }
@@ -203,7 +203,7 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal("1.1.0", updater.Version);
         Assert.Equal(0, _updates.Checks);
 
-        updater.RestartCommand.Execute(null);
+        await updater.RestartCommand.ExecuteAsync(null);
 
         Assert.Equal("1.1.0", _updates.Applied);
     }
@@ -349,6 +349,15 @@ public sealed class UpdateTests : IDisposable
             DownloadedVersions.Add(update.Version);
         }
 
-        public void ApplyAndRestart(AvailableUpdate update) => Applied = ApplyError is null ? update.Version : throw ApplyError;
+        public Task ApplyAndRestartAsync(AvailableUpdate update, CancellationToken cancellationToken)
+        {
+            if (ApplyError is not null)
+            {
+                return Task.FromException(ApplyError);
+            }
+
+            Applied = update.Version;
+            return Task.CompletedTask;
+        }
     }
 }
