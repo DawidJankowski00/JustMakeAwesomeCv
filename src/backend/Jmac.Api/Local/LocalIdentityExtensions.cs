@@ -41,10 +41,12 @@ internal static class LocalIdentityExtensions
 
         builder.Services.AddSingleton<LocalClientSecretStore>();
         builder.Services.AddSingleton<LocalTokenIssuer>();
+        builder.Services.AddSingleton<LocalOneTimeStore>();
+        builder.Services.AddSingleton<LocalClientStateStore>();
         builder.Services.AddSingleton<LocalIdentityInitializer>();
 
         builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<LocalTokenIssuer>((options, issuer) =>
+            .Configure<LocalTokenIssuer, LocalClientStateStore, TimeProvider>((options, issuer, clientState, time) =>
             {
                 options.Authority = null;
                 var parameters = options.TokenValidationParameters;
@@ -56,6 +58,48 @@ internal static class LocalIdentityExtensions
                 parameters.IssuerSigningKey = issuer.SigningKey;
                 parameters.ValidateLifetime = true;
                 parameters.NameClaimType = "name";
+                parameters.LifetimeValidator = (notBefore, expires, _, validationParameters) =>
+                {
+                    var now = time.GetUtcNow().UtcDateTime;
+                    var skew = validationParameters.ClockSkew;
+                    if (notBefore.HasValue && notBefore.Value > now.Add(skew))
+                    {
+                        return false;
+                    }
+
+                    return expires.HasValue && expires.Value.Add(skew) >= now;
+                };
+
+                var previousOnTokenValidated = options.Events?.OnTokenValidated;
+                options.Events ??= new JwtBearerEvents();
+                options.Events.OnTokenValidated = async context =>
+                {
+                    if (previousOnTokenValidated is not null)
+                    {
+                        await previousOnTokenValidated(context);
+                    }
+
+                    var cid = context.Principal?.FindFirst(LocalTokenIssuer.ClientIdClaim)?.Value;
+                    if (cid is null)
+                    {
+                        return;
+                    }
+
+                    if (!Guid.TryParse(cid, out var clientId) || !clientState.IsActive(clientId))
+                    {
+                        context.Fail("Local client token has been revoked or is unknown.");
+                        return;
+                    }
+
+                    var now = time.GetUtcNow();
+                    if (clientState.ShouldUpdateLastSeen(clientId, now))
+                    {
+                        var db = context.HttpContext.RequestServices.GetRequiredService<IdentityDbContext>();
+                        await db.LocalClients
+                            .Where(c => c.Id == clientId && c.RevokedAt == null)
+                            .ExecuteUpdateAsync(s => s.SetProperty(c => c.LastSeenAt, now), context.HttpContext.RequestAborted);
+                    }
+                };
             });
 
         return builder;
@@ -70,6 +114,8 @@ internal static class LocalIdentityExtensions
             .RequireRateLimiting(LocalNetwork.AttemptsPolicy)
             .WithName("ExchangeLocalToken")
             .WithSummary("Exchanges the local client secret for an owner access token.");
+
+        local.MapLocalClientPairingEndpoints();
     }
 
     private static async Task<Results<Ok<LocalTokenResponse>, ProblemHttpResult>> ExchangeTokenAsync(

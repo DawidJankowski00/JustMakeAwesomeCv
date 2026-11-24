@@ -24,11 +24,53 @@ public interface ILocalOriginRegistry
 /// <summary>In-memory registry of allowed origins (pairing adds and persists them).</summary>
 internal sealed class LocalOriginRegistry : ILocalOriginRegistry
 {
+    private const string ChromeExtensionPrefix = "chrome-extension://";
+    private const int ChromeExtensionIdLength = 32;
+
     private readonly ConcurrentDictionary<string, byte> _origins = new(StringComparer.OrdinalIgnoreCase);
 
-    public void Allow(string origin) => _origins[origin.TrimEnd('/')] = 0;
+    public void Allow(string origin) => _origins[origin.Trim().TrimEnd('/')] = 0;
 
-    public bool IsAllowed(string origin) => _origins.ContainsKey(origin.TrimEnd('/'));
+    public void Remove(string origin) => _origins.TryRemove(origin.Trim().TrimEnd('/'), out _);
+
+    public void Clear() => _origins.Clear();
+
+    public void ReplaceAll(IEnumerable<string> origins)
+    {
+        _origins.Clear();
+        foreach (var origin in origins.Where(o => !string.IsNullOrWhiteSpace(o)))
+        {
+            Allow(origin);
+        }
+    }
+
+    public bool IsAllowed(string origin) => _origins.ContainsKey(origin.Trim().TrimEnd('/'));
+
+    public static bool IsValidExtensionOrigin(string? origin) => TryNormalizeExtensionOrigin(origin, out _);
+
+    public static bool TryNormalizeExtensionOrigin(string? origin, out string normalized)
+    {
+        normalized = string.Empty;
+        if (string.IsNullOrWhiteSpace(origin))
+        {
+            return false;
+        }
+
+        var trimmed = origin.Trim().TrimEnd('/');
+        if (!trimmed.StartsWith(ChromeExtensionPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var id = trimmed[ChromeExtensionPrefix.Length..];
+        if (id.Length != ChromeExtensionIdLength || id.Any(ch => ch is < 'a' or > 'p'))
+        {
+            return false;
+        }
+
+        normalized = ChromeExtensionPrefix + id;
+        return true;
+    }
 }
 
 /// <summary>
@@ -52,6 +94,8 @@ internal static partial class LocalNetwork
 
     public const string VersionHeader = "X-Jmac-Version";
     public const string OwnerOnlyPolicy = "local-owner";
+    public const string PairingCorsPolicy = "local-pairing";
+    public const string PairingPath = "/api/v1/local/pair";
 
     public static readonly string[] AllowedHosts = ["127.0.0.1", "localhost"];
 
@@ -91,18 +135,29 @@ internal static partial class LocalNetwork
         // CORS only for registered origins (the API's own pages are same-origin and need none). After every other
         // configuration, so the cloud API's origin list can never apply here.
         builder.Services.AddOptions<CorsOptions>().PostConfigure<ILocalOriginRegistry>((options, registry) =>
+        {
             options.AddDefaultPolicy(policy => policy
                 .SetIsOriginAllowed(registry.IsAllowed)
                 .AllowAnyMethod()
                 .WithHeaders("Authorization", "Content-Type", "If-Match", "Idempotency-Key")
                 .WithExposedHeaders("ETag", "Location", "Retry-After")
-                .SetPreflightMaxAge(TimeSpan.FromHours(1))));
+                .SetPreflightMaxAge(TimeSpan.FromHours(1)));
+
+            // An unpaired browser extension needs to reach only the pairing endpoint before its origin is registered.
+            options.AddPolicy(PairingCorsPolicy, policy => policy
+                .SetIsOriginAllowed(LocalOriginRegistry.IsValidExtensionOrigin)
+                .WithMethods("POST")
+                .WithHeaders("Content-Type")
+                .WithExposedHeaders("Retry-After")
+                .SetPreflightMaxAge(TimeSpan.FromMinutes(10)));
+        });
 
         builder.Services.AddRateLimiter(limiter => limiter.AddPolicy<string, LocalAttemptsPolicy>(AttemptsPolicy));
 
         builder.Services.AddAuthorizationBuilder().AddPolicy(OwnerOnlyPolicy, policy => policy
             .RequireAuthenticatedUser()
-            .RequireClaim("sub", LocalTokenIssuer.OwnerSubject));
+            .RequireClaim("sub", LocalTokenIssuer.OwnerSubject)
+            .RequireAssertion(context => !context.User.HasClaim(c => c.Type == LocalTokenIssuer.ClientIdClaim)));
 
         return builder;
     }
@@ -119,7 +174,11 @@ internal static partial class LocalNetwork
                 var origin = origins.ToString();
                 var self = $"{context.Request.Scheme}://{context.Request.Host}";
                 var registry = context.RequestServices.GetRequiredService<ILocalOriginRegistry>();
-                if (!string.Equals(origin, self, StringComparison.OrdinalIgnoreCase) && !registry.IsAllowed(origin))
+                var pairingExtensionOrigin = context.Request.Path.Equals(PairingPath, StringComparison.OrdinalIgnoreCase)
+                    && LocalOriginRegistry.IsValidExtensionOrigin(origin);
+                if (!string.Equals(origin, self, StringComparison.OrdinalIgnoreCase)
+                    && !registry.IsAllowed(origin)
+                    && !pairingExtensionOrigin)
                 {
                     await TypedResults.Problem(
                         detail: "Requests from this origin are not accepted.",
