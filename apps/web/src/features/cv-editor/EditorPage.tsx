@@ -299,6 +299,7 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
       </header>
 
       <main className="layout">
+        <h1 className="sr-only">{t('editor.title')}</h1>
         <section className="editor" aria-label={t('card.personal')}>
           <StyleCard />
           <LayoutCard />
