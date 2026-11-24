@@ -22,8 +22,18 @@ public sealed class BlobFileStorage(BlobServiceClient service, TimeProvider time
 
     public void Dispose() => _keyLock.Dispose();
 
-    public Task<SignedUrl> GetUploadUrlAsync(string key, string contentType, CancellationToken cancellationToken) =>
-        SignAsync(key, BlobSasPermissions.Create | BlobSasPermissions.Write, builder => builder.ContentType = contentType, cancellationToken);
+    public async Task<SignedUrl> GetUploadUrlAsync(string key, string contentType, CancellationToken cancellationToken)
+    {
+        var signed = await SignAsync(key, BlobSasPermissions.Create | BlobSasPermissions.Write, builder => builder.ContentType = contentType, cancellationToken);
+        return signed with
+        {
+            RequiredHeaders = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["x-ms-blob-type"] = "BlockBlob",
+                ["Content-Type"] = contentType,
+            },
+        };
+    }
 
     public Task<SignedUrl> GetDownloadUrlAsync(string key, string fileName, CancellationToken cancellationToken) =>
         SignAsync(

@@ -128,11 +128,9 @@ internal static class FileEndpoints
         await db.SaveChangesAsync(cancellationToken);
 
         var url = await storage.GetUploadUrlAsync(file.BlobKey, contentType, cancellationToken);
-        return TypedResults.Ok(new UploadUrlResponse(
-            file.Id,
-            url.Url,
-            url.ExpiresAt,
-            new Dictionary<string, string>(StringComparer.Ordinal) { ["x-ms-blob-type"] = "BlockBlob", ["Content-Type"] = contentType }));
+        var headers = url.RequiredHeaders
+            ?? new Dictionary<string, string>(StringComparer.Ordinal) { ["Content-Type"] = contentType };
+        return TypedResults.Ok(new UploadUrlResponse(file.Id, url.Url, url.ExpiresAt, headers));
     }
 
     private static async Task<IResult> ConfirmAsync(
@@ -243,7 +241,7 @@ internal static class FileEndpoints
             {
                 await storage.DeleteAsync(file.BlobKey, CancellationToken.None);
             }
-            catch (Azure.RequestFailedException)
+            catch (Exception exception) when (exception is Azure.RequestFailedException or IOException or UnauthorizedAccessException)
             {
                 // Best effort; see summary.
             }

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Jmac.Api;
 using Jmac.Api.Auth;
 using Jmac.Api.Local;
+using Jmac.Api.Storage;
 using Jmac.Infrastructure.Files;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Ai;
@@ -14,13 +15,46 @@ using Jmac.Modules.Profile;
 using Jmac.Modules.Sync;
 using Jmac.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-builder.AddAzureBlobServiceClient("blobs", settings => settings.DisableHealthChecks = true);
+var localStorage = FileStorageExtensions.IsLocalStorage(builder.Configuration);
+if (localStorage)
+{
+    // In the Local environment the local identity sets up Data Protection (server/keys, the same application name);
+    // elsewhere (development, tests) local storage keeps its own key ring next to the storage root.
+    if (!builder.Environment.IsLocal())
+    {
+        var storageSection = builder.Configuration.GetSection(LocalStorageOptions.SectionName);
+        var storageRoot = new LocalStorageOptions
+        {
+            RootPath = storageSection[nameof(LocalStorageOptions.RootPath)],
+        }.ResolveRootPath();
+        var keysDirectory = new DirectoryInfo(Path.Combine(Path.GetDirectoryName(storageRoot) ?? storageRoot, "keys"));
+        keysDirectory.Create();
+
+        var dataProtection = builder.Services.AddDataProtection()
+            .SetApplicationName("JustMakeAwsomeCv.Local")
+            .PersistKeysToFileSystem(keysDirectory);
+        if (OperatingSystem.IsWindows())
+        {
+            dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: false);
+        }
+    }
+
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddSingleton<IStorageSigningKey, DataProtectionStorageSigningKey>();
+    builder.Services.AddSingleton<IStorageBaseUrl, HttpContextStorageBaseUrl>();
+}
+else
+{
+    builder.AddAzureBlobServiceClient("blobs", settings => settings.DisableHealthChecks = true);
+}
+
 builder.AddFileStorage();
 
 builder.AddIdentityModule();
@@ -140,6 +174,11 @@ api.MapAiEndpoints();
 if (localMode)
 {
     api.MapLocalIdentityEndpoints();
+}
+
+if (localStorage)
+{
+    api.MapLocalStorageEndpoints();
 }
 
 if (developmentSignIn)
