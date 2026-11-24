@@ -437,10 +437,11 @@ internal static class LocalClientPairingEndpoints
         IdentityDbContext db,
         CancellationToken cancellationToken)
     {
+        // Loaded and saved (not a bulk update), so every revoked client gets its own new row version.
         var now = time.GetUtcNow();
-        var revokedCount = await db.LocalClients
-            .Where(c => c.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.RevokedAt, now), cancellationToken);
+        var active = await db.LocalClients.Where(c => c.RevokedAt == null).ToListAsync(cancellationToken);
+        var revokedCount = active.Count(client => client.Revoke(now));
+        await db.SaveChangesAsync(cancellationToken);
 
         clientState.ClearAll();
         originRegistry.Clear();

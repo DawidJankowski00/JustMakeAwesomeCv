@@ -1,3 +1,4 @@
+using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Identity.Domain;
 using Jmac.Modules.Identity.Persistence;
 using Jmac.SharedKernel;
@@ -39,7 +40,7 @@ public sealed class UserProvisioning(
             if (now - existing.LastSeenAt > LastSeenResolution)
             {
                 await db.Users.Where(u => u.Id == userId)
-                    .ExecuteUpdateAsync(set => set.SetProperty(u => u.LastSeenAt, now), cancellationToken);
+                    .ExecuteUpdateWithNewVersionAsync(db, set => set.SetProperty(u => u.LastSeenAt, now), cancellationToken);
             }
         }
         else

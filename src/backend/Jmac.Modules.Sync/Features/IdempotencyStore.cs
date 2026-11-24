@@ -1,3 +1,4 @@
+using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Sync.Domain;
 using Jmac.Modules.Sync.Persistence;
 using Jmac.SharedKernel;
@@ -47,7 +48,8 @@ internal sealed class IdempotencyStore(SyncDbContext db, ICurrentUser currentUse
         ArgumentNullException.ThrowIfNull(response);
         await db.IdempotencyKeys
             .Where(r => r.Key == key && r.StatusCode == 0)
-            .ExecuteUpdateAsync(
+            .ExecuteUpdateWithNewVersionAsync(
+                db,
                 set => set
                     .SetProperty(r => r.StatusCode, response.StatusCode)
                     .SetProperty(r => r.Body, response.Body)

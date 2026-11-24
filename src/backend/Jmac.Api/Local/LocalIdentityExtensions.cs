@@ -1,5 +1,6 @@
 using Jmac.Api.Auth;
 using Jmac.Endpoints;
+using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Identity.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
@@ -97,7 +98,7 @@ internal static class LocalIdentityExtensions
                         var db = context.HttpContext.RequestServices.GetRequiredService<IdentityDbContext>();
                         await db.LocalClients
                             .Where(c => c.Id == clientId && c.RevokedAt == null)
-                            .ExecuteUpdateAsync(s => s.SetProperty(c => c.LastSeenAt, now), context.HttpContext.RequestAborted);
+                            .ExecuteUpdateWithNewVersionAsync(db, s => s.SetProperty(c => c.LastSeenAt, now), context.HttpContext.RequestAborted);
                     }
                 };
             });

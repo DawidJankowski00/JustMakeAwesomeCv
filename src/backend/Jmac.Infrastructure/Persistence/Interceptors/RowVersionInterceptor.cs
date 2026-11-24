@@ -99,23 +99,17 @@ public sealed class RowVersionInterceptor : SaveChangesInterceptor
             return;
         }
 
-        // Our own transaction unless the caller has one; the counter update is its first write, so it takes the
-        // database's write lock before any row of this save is written.
+        // Our own transaction unless the caller has one. Microsoft.Data.Sqlite begins transactions with
+        // BEGIN IMMEDIATE, so the write lock is taken before the counter is read: versions are unique and only grow.
         if (context.Database.CurrentTransaction is null)
         {
             _owned.AddOrUpdate(context, await context.Database.BeginTransactionAsync(cancellationToken));
         }
 
-        await using DbCommand command = context.Database.GetDbConnection().CreateCommand();
-        command.Transaction = context.Database.CurrentTransaction!.GetDbTransaction();
-        command.CommandText = string.Create(
-            CultureInfo.InvariantCulture,
-            $"UPDATE \"{CounterTable}\" SET \"Value\" = \"Value\" + {entries.Count} WHERE \"Id\" = 1 RETURNING \"Value\";");
-        var last = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
-        var next = last - entries.Count + 1;
+        var next = await RowVersions.ReserveAsync(context.Database, entries.Count, cancellationToken);
         foreach (var entry in entries)
         {
-            entry.Property(nameof(Entity.RowVersion)).CurrentValue = (ulong)next++;
+            entry.Property(nameof(Entity.RowVersion)).CurrentValue = next++;
         }
     }
 }
