@@ -48,6 +48,13 @@ public sealed record CreateOfferDto(string? Url, string Title, string Company, s
 
 public sealed record AppendNoteDto(string Text);
 
+public sealed record ReminderDto(Guid Id, Guid OfferId, DateTimeOffset DueAt, string Text, DateTimeOffset? DoneAt)
+{
+    public Reminder ToReminder() => new(Id, OfferId, DueAt, Text, DoneAt);
+}
+
+public sealed record CreateReminderDto(DateTimeOffset DueAt, string Text, Guid Id, string Source = "Desktop");
+
 public sealed record ChangeStageDto(StageId Stage, string? Note = null, string Source = "Desktop");
 
 /// <summary>The offer endpoints of the API.</summary>
@@ -67,6 +74,12 @@ public interface IOffersApi
 
     [Post("/api/v1/offers/{id}/notes")]
     Task<IApiResponse<OfferDetailsDto>> AppendNoteAsync(Guid id, [Body] AppendNoteDto request, [Header("Idempotency-Key")] string idempotencyKey, CancellationToken cancellationToken);
+
+    [Post("/api/v1/offers/{offerId}/reminders")]
+    Task<IApiResponse<ReminderDto>> CreateReminderAsync(Guid offerId, [Body] CreateReminderDto request, [Header("Idempotency-Key")] string idempotencyKey, CancellationToken cancellationToken);
+
+    [Post("/api/v1/reminders/{id}/done")]
+    Task<IApiResponse<ReminderDto>> CompleteReminderAsync(Guid id, [Header("Idempotency-Key")] string idempotencyKey, CancellationToken cancellationToken);
 
     [Post("/api/v1/offers")]
     Task<IApiResponse<OfferDetailsDto>> CreateAsync([Body] CreateOfferDto request, [Header("Idempotency-Key")] string idempotencyKey, CancellationToken cancellationToken);
@@ -129,6 +142,19 @@ internal sealed class OfferClient(IOffersApi api) : IOfferClient
             cancellationToken), cancellationToken);
     }
 
+    public Task<Reminder> CreateReminderAsync(Reminder reminder, Guid idempotencyKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(reminder);
+        return Call(async () => ReminderOf(
+            await api.CreateReminderAsync(reminder.OfferId, new CreateReminderDto(reminder.DueAt, reminder.Text, reminder.Id), idempotencyKey.ToString("D", CultureInfo.InvariantCulture), cancellationToken),
+            cancellationToken), cancellationToken);
+    }
+
+    public Task<Reminder> CompleteReminderAsync(Guid reminderId, Guid idempotencyKey, CancellationToken cancellationToken) =>
+        Call(async () => ReminderOf(
+            await api.CompleteReminderAsync(reminderId, idempotencyKey.ToString("D", CultureInfo.InvariantCulture), cancellationToken),
+            cancellationToken), cancellationToken);
+
     public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(offer);
@@ -158,6 +184,24 @@ internal sealed class OfferClient(IOffersApi api) : IOfferClient
                 ? ApiFailures.Classify(error, cancellationToken) ?? error
                 : new InvalidOperationException($"The API answered {(int?)response.StatusCode} without content."),
         };
+    }
+
+    /// <summary>The reminder from a successful answer, or the app's exception for a refused one (404: the reminder or its offer is gone).</summary>
+    private static Reminder ReminderOf(IApiResponse<ReminderDto> response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessful && response.Content is { } reminder)
+        {
+            return reminder.ToReminder();
+        }
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            throw new OfferNotFoundException();
+        }
+
+        throw response.Error is { } error
+            ? ApiFailures.Classify(error, cancellationToken) ?? error
+            : new InvalidOperationException($"The API answered {(int?)response.StatusCode} without content.");
     }
 
     /// <summary>The saved offer named by an "offer_duplicate" problem.</summary>

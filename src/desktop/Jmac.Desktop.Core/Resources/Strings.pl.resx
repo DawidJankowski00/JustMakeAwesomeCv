@@ -903,4 +903,52 @@
   <data name="tray.quit" xml:space="preserve">
     <value>Zakończ</value>
   </data>
+  <data name="followUps.notice.title" xml:space="preserve">
+    <value>Czas się przypomnieć</value>
+  </data>
+  <data name="followUps.notice.one" xml:space="preserve">
+    <value>{0} w {1}: brak wiadomości od {2} dni.</value>
+  </data>
+  <data name="followUps.notice.many" xml:space="preserve">
+    <value>{0} aplikacje bez wiadomości od {1} dni: {2}.</value>
+  </data>
+  <data name="followUps.notice.manyMore" xml:space="preserve">
+    <value>{0} aplikacji bez wiadomości od {1} dni: {2} i {3} więcej.</value>
+  </data>
+  <data name="settings.reminderNotices" xml:space="preserve">
+    <value>Przypominaj powiadomieniem systemowym, gdy aplikacja czeka na przypomnienie się firmie</value>
+  </data>
+  <data name="reminders.notice.title" xml:space="preserve">
+    <value>Przypomnienie</value>
+  </data>
+  <data name="reminders.notice.one" xml:space="preserve">
+    <value>{0} ({1} w {2})</value>
+  </data>
+  <data name="reminders.notice.many" xml:space="preserve">
+    <value>Przypomnienia na dziś ({0}): {1}.</value>
+  </data>
+  <data name="reminders.notice.manyMore" xml:space="preserve">
+    <value>Przypomnienia na dziś ({0}): {1} i {2} więcej.</value>
+  </data>
+  <data name="reminders.title" xml:space="preserve">
+    <value>Przypomnienia</value>
+  </data>
+  <data name="reminders.add" xml:space="preserve">
+    <value>Dodaj przypomnienie</value>
+  </data>
+  <data name="reminders.placeholder" xml:space="preserve">
+    <value>Co zrobić (np. oddzwonić)</value>
+  </data>
+  <data name="reminders.date" xml:space="preserve">
+    <value>Data przypomnienia</value>
+  </data>
+  <data name="reminders.markDone" xml:space="preserve">
+    <value>Zrobione</value>
+  </data>
+  <data name="reminders.done" xml:space="preserve">
+    <value>zrobione</value>
+  </data>
+  <data name="reminders.invalid" xml:space="preserve">
+    <value>Wpisz, co zrobić, najwyżej {0} znaków.</value>
+  </data>
 </root>

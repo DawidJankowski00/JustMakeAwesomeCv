@@ -58,6 +58,10 @@
                            IsSpellCheckEnabled="False"
                            SemanticProperties.Description="{l:Text settings.workingFolder}" />
 
+                    <HorizontalStackLayout Spacing="4" Margin="0,8,0,0" IsVisible="{Binding HasReminderNotices}">
+                        <CheckBox IsChecked="{Binding ReminderNotices}" SemanticProperties.Description="{l:Text settings.reminderNotices}" />
+                        <Label Text="{l:Text settings.reminderNotices}" VerticalOptions="Center" LineBreakMode="WordWrap" MaximumWidthRequest="480" />
+                    </HorizontalStackLayout>
                     <HorizontalStackLayout Spacing="4" Margin="0,8,0,0">
                         <CheckBox IsChecked="{Binding AutomaticUpdates}" SemanticProperties.Description="{l:Text updates.automatic}" />
                         <Label Text="{l:Text updates.automatic}" VerticalOptions="Center" />

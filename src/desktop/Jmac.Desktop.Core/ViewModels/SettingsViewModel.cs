@@ -30,7 +30,8 @@ public sealed partial class SettingsViewModel(
     McpSettings? mcpSettings = null,
     IMcpCallLog? mcpCalls = null,
     IMcpServerSetup? mcpServer = null,
-    IDesktopShell? shell = null)
+    IDesktopShell? shell = null,
+    Offers.FollowUpNotifier? reminderNotices = null)
     : ObservableObject
 {
     private AppSettings? _saved;
@@ -213,6 +214,12 @@ public sealed partial class SettingsViewModel(
         HasNoClaudeCalls = ClaudeCalls.Count == 0;
     }
 
+    /// <summary>A system notification when an application waits for a follow-up (saved with the other settings).</summary>
+    [ObservableProperty]
+    public partial bool ReminderNotices { get; set; } = true;
+
+    public bool HasReminderNotices => reminderNotices is not null;
+
     /// <summary>Check for updates when the app starts.</summary>
     [ObservableProperty]
     public partial bool AutomaticUpdates { get; set; } = true;
@@ -247,6 +254,11 @@ public sealed partial class SettingsViewModel(
         if (mcpSettings is not null)
         {
             AllowClaudeChanges = await mcpSettings.GetWritesAllowedAsync(cancellationToken);
+        }
+
+        if (reminderNotices is not null)
+        {
+            ReminderNotices = await reminderNotices.GetEnabledAsync(cancellationToken);
         }
 
         await RefreshClaudeCallsAsync(cancellationToken);
@@ -297,6 +309,11 @@ public sealed partial class SettingsViewModel(
         if (mcpSettings is not null)
         {
             await mcpSettings.SetWritesAllowedAsync(AllowClaudeChanges, cancellationToken);
+        }
+
+        if (reminderNotices is not null)
+        {
+            await reminderNotices.SetEnabledAsync(ReminderNotices, cancellationToken);
         }
 
         var restart = _saved is not null && (_saved.Language != updated.Language || _saved.ApiBaseUrl != updated.ApiBaseUrl);

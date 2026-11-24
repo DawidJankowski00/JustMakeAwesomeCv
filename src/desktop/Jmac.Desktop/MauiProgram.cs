@@ -62,6 +62,10 @@ public static class MauiProgram
         // The tray icon and the new offer it starts from the clipboard.
         builder.Services.AddSingleton<Jmac.Desktop.Core.Offers.NewOfferDraft>();
         builder.Services.AddSingleton<TrayIcon>();
+        // Reminders to follow up as system notifications (the app's own: the MCP server never shows any).
+        builder.Services.AddSingleton<SystemNotifications>();
+        builder.Services.AddSingleton<Jmac.Desktop.Core.Offers.ISystemNotifications>(provider => provider.GetRequiredService<SystemNotifications>());
+        builder.Services.AddSingleton<Jmac.Desktop.Core.Offers.FollowUpNotifier>();
 
         builder.Services.AddTransient<SignInViewModel>();
         // One offer list for the whole app: adding an offer selects it there.
@@ -85,6 +89,7 @@ public static class MauiProgram
 
         var app = builder.Build();
         Prepare(app.Services, options);
+        StartNotifications(app.Services);
         return app;
     }
 
@@ -131,6 +136,20 @@ public static class MauiProgram
         });
     }
 
+    /// <summary>Clicks on notifications open their offer, also the click that started the app.</summary>
+    private static void StartNotifications(IServiceProvider services)
+    {
+        try
+        {
+            services.GetRequiredService<SystemNotifications>().Start();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // The app works without notifications: the reminders stay marked in the offer list.
+            StartLog.NotificationsFailed(services.GetRequiredService<ILoggerFactory>().CreateLogger("Jmac.Desktop"), exception);
+        }
+    }
+
     private static BuildSettings ReadBuildSettings()
     {
         using var stream = typeof(MauiProgram).Assembly.GetManifestResourceStream("appsettings.json")
@@ -145,4 +164,7 @@ internal static partial class StartLog
 {
     [LoggerMessage(Level = LogLevel.Warning, Message = "The MCP server for Claude could not be installed; tried again later.")]
     public static partial void McpInstallFailed(Microsoft.Extensions.Logging.ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "System notifications could not be set up; the reminders stay in the offer list.")]
+    public static partial void NotificationsFailed(Microsoft.Extensions.Logging.ILogger logger, Exception exception);
 }

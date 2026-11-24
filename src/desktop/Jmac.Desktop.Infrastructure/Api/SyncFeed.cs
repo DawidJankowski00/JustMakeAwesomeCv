@@ -30,6 +30,7 @@ internal sealed class SyncFeed(ISyncApi api) : ISyncFeed
     public const string OfferEntity = "offer";
     public const string FolderEntity = "offerFolder";
     public const string FileEntity = "offerFile";
+    public const string ReminderEntity = "offerReminder";
 
     /// <summary>Rows per page (the API allows up to 2000).</summary>
     private const int PageSize = 500;
@@ -58,7 +59,11 @@ internal sealed class SyncFeed(ISyncApi api) : ISyncFeed
             .Where(change => change.Entity == FileEntity)
             .Select(change => new RemoteFile(change.Id, change.Deleted ? null : Read(change, JmacApiJsonContext.Default.FileDto)?.ToFile()))
             .ToList();
-        return new ChangesPage(offers, page.Token, page.HasMore) { Folders = folders, Files = files };
+        var reminders = page.Changes
+            .Where(change => change.Entity == ReminderEntity)
+            .Select(change => new RemoteReminder(change.Id, change.Deleted ? null : Read(change, JmacApiJsonContext.Default.ReminderDto).ToReminder()))
+            .ToList();
+        return new ChangesPage(offers, page.Token, page.HasMore) { Folders = folders, Files = files, Reminders = reminders };
     }
 
     private static OfferFolder Folder(ChangeDto change)

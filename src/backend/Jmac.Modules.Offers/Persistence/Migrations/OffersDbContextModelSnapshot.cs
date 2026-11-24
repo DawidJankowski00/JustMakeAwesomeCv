@@ -482,6 +482,66 @@ namespace Jmac.Modules.Offers.Persistence.Migrations
                     b.ToTable("Folders", "offers");
                 });
 
+            modelBuilder.Entity("Jmac.Modules.Offers.Domain.OfferReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<DateTimeOffset?>("DoneAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Source")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasPrecision(3)
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("OfferId", "DueAt")
+                        .HasFilter("[DeletedAt] IS NULL");
+
+                    b.HasIndex("UserId", "DueAt")
+                        .HasFilter("[DeletedAt] IS NULL AND [DoneAt] IS NULL");
+
+                    b.HasIndex("UserId", "RowVersion");
+
+                    b.ToTable("OfferReminders", "offers");
+                });
+
             modelBuilder.Entity("Jmac.Modules.Offers.Domain.OfferStageHistory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -571,6 +631,15 @@ namespace Jmac.Modules.Offers.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("Jmac.Modules.Offers.Domain.OfferReminder", b =>
+                {
+                    b.HasOne("Jmac.Modules.Offers.Domain.Offer", null)
+                        .WithMany()
+                        .HasForeignKey("OfferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Jmac.Modules.Offers.Domain.OfferStageHistory", b =>

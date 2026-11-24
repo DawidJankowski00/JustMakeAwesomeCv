@@ -364,6 +364,11 @@ internal static class OfferEndpoints
             file.MarkDeleted(now);
         }
 
+        foreach (var reminder in await db.Reminders.Where(r => r.OfferId == id).ToListAsync(cancellationToken))
+        {
+            reminder.MarkDeleted(now);
+        }
+
         if (await SaveAsync(db, cancellationToken) is { } error)
         {
             return error.ToProblem();

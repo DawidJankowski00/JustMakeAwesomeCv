@@ -23,6 +23,8 @@ public sealed class OffersDbContext(DbContextOptions<OffersDbContext> options, I
 
     public DbSet<OfferFile> Files => Set<OfferFile>();
 
+    public DbSet<OfferReminder> Reminders => Set<OfferReminder>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -118,6 +120,17 @@ public sealed class OffersDbContext(DbContextOptions<OffersDbContext> options, I
             folder.HasOne<OfferFolder>().WithMany().HasForeignKey(f => f.ParentId).OnDelete(DeleteBehavior.NoAction);
             folder.HasIndex(f => new { f.OfferId, f.SortOrder });
             folder.HasIndex(f => new { f.UserId, f.RowVersion });
+        });
+
+        modelBuilder.Entity<OfferReminder>(reminder =>
+        {
+            reminder.ToTable("OfferReminders");
+            reminder.Property(r => r.Text).HasMaxLength(OfferReminder.MaxTextLength);
+            reminder.Property(r => r.Source).HasConversion<byte>();
+            reminder.HasOne<Offer>().WithMany().HasForeignKey(r => r.OfferId).OnDelete(DeleteBehavior.Cascade);
+            reminder.HasIndex(r => new { r.OfferId, r.DueAt }).HasFilter("[DeletedAt] IS NULL");
+            reminder.HasIndex(r => new { r.UserId, r.DueAt }).HasFilter("[DeletedAt] IS NULL AND [DoneAt] IS NULL");
+            reminder.HasIndex(r => new { r.UserId, r.RowVersion });
         });
 
         base.OnModelCreating(modelBuilder);

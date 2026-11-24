@@ -43,6 +43,9 @@ public sealed class LocalData(IServiceProvider services, LocalDataLocation locat
 
     public McpSettings McpSettings => Get<McpSettings>();
 
+    /// <summary>The offers' reminders on this computer.</summary>
+    public IReminderStore Reminders => Get<IReminderStore>();
+
     public IMcpCallLog CallLog => Get<IMcpCallLog>();
 
     /// <summary>Whose the local copy is (changes are allowed only while somebody is signed in).</summary>

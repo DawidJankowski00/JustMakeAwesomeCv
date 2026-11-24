@@ -12,6 +12,7 @@ internal sealed class OffersSyncSource(OffersDbContext db) : ISyncSource
     public const string StageHistoryEntity = "offerStageHistory";
     public const string FolderEntity = "offerFolder";
     public const string FileEntity = "offerFile";
+    public const string ReminderEntity = "offerReminder";
 
     public async Task<IReadOnlyList<SyncChange>> GetChangesAsync(
         Guid userId, ulong since, ulong upTo, int limit, CancellationToken cancellationToken)
@@ -34,6 +35,10 @@ internal sealed class OffersSyncSource(OffersDbContext db) : ISyncSource
             .Where(f => f.Status == FileStatus.Available || f.DeletedAt != null)
             .OrderBy(f => f.RowVersion).Take(limit).ToListAsync(cancellationToken);
 
+        var reminders = await db.Reminders.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => r.UserId == userId && r.RowVersion > since && r.RowVersion <= upTo)
+            .OrderBy(r => r.RowVersion).Take(limit).ToListAsync(cancellationToken);
+
         return
         [
             .. offers.Select(o => new SyncChange(OfferEntity, o.Id, o.RowVersion, o.DeletedAt is not null,
@@ -44,6 +49,8 @@ internal sealed class OffersSyncSource(OffersDbContext db) : ISyncSource
                 f.DeletedAt is null ? new { f.OfferId, Folder = new FolderResponse(f.Id, f.ParentId, f.Name, f.Kind, f.SortOrder) } : null)),
             .. files.Select(f => new SyncChange(FileEntity, f.Id, f.RowVersion, f.DeletedAt is not null,
                 f.DeletedAt is null ? FileEndpoints.ToResponse(f) : null)),
+            .. reminders.Select(r => new SyncChange(ReminderEntity, r.Id, r.RowVersion, r.DeletedAt is not null,
+                r.DeletedAt is null ? ReminderEndpoints.ToResponse(r) : null)),
         ];
     }
 }

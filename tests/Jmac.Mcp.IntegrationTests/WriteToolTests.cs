@@ -51,6 +51,7 @@ public sealed class WriteToolTests : IAsyncLifetime
         await Assert.ThrowsAsync<McpException>(() => _tools.UpdateOfferStageAsync(offer.Id, "Rejected", Ct));
         var refused = await Assert.ThrowsAsync<McpException>(() => _tools.SaveFileToOfferFolderAsync(offer.Id, "Recruitment tasks", "solution.md", "# Solution", Ct));
         await Assert.ThrowsAsync<McpException>(() => _tools.AddOfferNoteAsync(offer.Id, "A note", Ct));
+        await Assert.ThrowsAsync<McpException>(() => _tools.CreateReminderAsync(offer.Id, DateTimeOffset.Now.AddDays(3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), "Call back", Ct));
 
         Assert.Contains("Let Claude make changes", refused.Message, StringComparison.Ordinal);
         Assert.Empty(await PendingAsync());
@@ -182,6 +183,31 @@ public sealed class WriteToolTests : IAsyncLifetime
         var full = await _data.AddOfferAsync("Tester", "Fabrikam", notes: new string('o', OfferSync.MaxNotesLength - 3), cancellationToken: Ct);
         var refused = await Assert.ThrowsAsync<McpException>(() => _tools.AddOfferNoteAsync(full.Id, "abc", Ct));
         Assert.Contains("nothing was added", refused.Message, StringComparison.Ordinal);
+        Assert.Single(await PendingAsync());
+    }
+
+    [Fact]
+    public async Task Adds_a_reminder_here_and_queues_it_and_get_offer_shows_it()
+    {
+        await AllowAsync();
+        var offer = await _data.AddOfferAsync(".NET Developer", "Contoso", cancellationToken: Ct);
+        var day = DateTimeOffset.Now.AddDays(3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        var added = await _tools.CreateReminderAsync(offer.Id, day, "  Send the task  ", Ct);
+
+        Assert.Equal("Send the task", added.Reminder.Text);
+        Assert.Equal(day, added.Reminder.DueAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        var change = Assert.Single(await PendingAsync());
+        Assert.Equal((PendingKind.CreateReminder, offer.Id, added.Reminder.Id), (change.Kind, change.OfferId, change.Reminder!.Id));
+        var document = await _data.Offers.GetOfferAsync(offer.Id, Ct);
+        Assert.Equal(["Send the task"], document.UntrustedContent.Reminders.Select(r => r.Text));
+
+        await Assert.ThrowsAsync<McpException>(() => _tools.CreateReminderAsync(offer.Id, "next Friday", "Call back", Ct));
+        await Assert.ThrowsAsync<McpException>(() => _tools.CreateReminderAsync(offer.Id, "2001-01-01", "Call back", Ct));
+        await Assert.ThrowsAsync<McpException>(() => _tools.CreateReminderAsync(offer.Id, DateTimeOffset.Now.AddYears(3).ToString("O", System.Globalization.CultureInfo.InvariantCulture), "Call back", Ct));
+        await Assert.ThrowsAsync<McpException>(() => _tools.CreateReminderAsync(offer.Id, day, "   ", Ct));
+        await Assert.ThrowsAsync<McpException>(() => _tools.CreateReminderAsync(offer.Id, day, new string('r', Reminder.MaxTextLength + 1), Ct));
+        await Assert.ThrowsAsync<McpException>(() => _tools.CreateReminderAsync(Guid.CreateVersion7(), day, "Call back", Ct));
         Assert.Single(await PendingAsync());
     }
 

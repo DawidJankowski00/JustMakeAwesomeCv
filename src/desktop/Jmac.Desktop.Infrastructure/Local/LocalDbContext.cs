@@ -26,6 +26,8 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
 
     public DbSet<LocalPendingChange> PendingChanges => Set<LocalPendingChange>();
 
+    public DbSet<LocalReminder> Reminders => Set<LocalReminder>();
+
     public DbSet<LocalFolder> Folders => Set<LocalFolder>();
 
     public DbSet<LocalRemoteFile> RemoteFiles => Set<LocalRemoteFile>();
@@ -63,6 +65,15 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
             offer.Property(o => o.Stage).HasConversion<string>().HasMaxLength(40);
             offer.Property(o => o.SalaryPeriod).HasConversion<string>().HasMaxLength(10);
             offer.Property(o => o.ETag).HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<LocalReminder>(reminder =>
+        {
+            reminder.ToTable("Reminders");
+            reminder.HasKey(r => r.Id);
+            reminder.Property(r => r.Text).HasMaxLength(Jmac.Desktop.Core.Offers.Reminder.MaxTextLength);
+            reminder.HasIndex(r => r.OfferId);
+            reminder.HasIndex(r => new { r.DoneAt, r.DueAt });
         });
 
         modelBuilder.Entity<LocalPendingChange>(change =>
