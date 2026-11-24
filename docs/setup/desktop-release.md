@@ -73,7 +73,7 @@ To build the Windows installer locally without GitHub Actions, run `.github/scri
 powershell -File .github/scripts/desktop-release.ps1 -Version 0.2.0
 ```
 
-The script publishes all three components with the same `-p:Version` (so the desktop app and the local API report matching versions) into `artifacts/publish/` and packs them with Velopack into `artifacts/releases/`:
+The script publishes all three components with the same `-p:Version` (so the desktop app and the local API report matching versions) into `artifacts/publish/` and packs them with Velopack into `artifacts/releases/` (`artifacts/` is git-ignored, so the build output stays outside git):
 
 - the desktop app (`Jmac.Desktop.exe`, self-contained with .NET and the Windows App SDK),
 - the local API and web app (`api/Jmac.Api.exe` + `api/wwwroot/`),

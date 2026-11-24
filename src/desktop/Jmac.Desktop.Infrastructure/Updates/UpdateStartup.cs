@@ -13,7 +13,8 @@ public static class UpdateStartup
 {
     /// <summary>
     /// If Velopack has an update ready to apply on this start, stops the local API gracefully before
-    /// <see cref="VelopackApp.Run"/> launches the updater. Best-effort: never throws.
+    /// <see cref="VelopackApp.Run"/> launches the updater. Velopack hook invocations (such as <c>--veloapp-*</c>)
+    /// return immediately when no update is pending. Best-effort: never throws.
     /// </summary>
     public static void StopLocalApiIfUpdatePending(string? dataDirectory = null, int port = LocalApiOptions.DefaultPort)
     {
