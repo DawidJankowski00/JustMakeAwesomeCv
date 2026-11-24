@@ -1,7 +1,6 @@
 using Jmac.Modules.Identity.Domain;
 using Jmac.Modules.Identity.Persistence;
 using Jmac.SharedKernel;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -61,7 +60,7 @@ public sealed class UserProvisioning(
             await db.SaveChangesAsync(cancellationToken);
             return user.Id;
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException exception) when (Jmac.Infrastructure.Persistence.DbErrors.IsUniqueViolation(exception.InnerException))
         {
             // A concurrent first request created the same user.
             db.Entry(user).State = EntityState.Detached;

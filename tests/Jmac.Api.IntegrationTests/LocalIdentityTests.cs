@@ -8,7 +8,7 @@ using Jmac.Api.Local;
 using Jmac.Modules.Identity.Features;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -391,20 +391,20 @@ public sealed class LocalIdentityTests(ApiFactory factory) : IDisposable
 
     private async Task DeleteLocalOwnerAsync()
     {
-        await using var connection = new SqlConnection(factory.AdminConnectionString);
+        await using var connection = new SqliteConnection(factory.DatabaseConnectionString);
         await connection.OpenAsync(Ct);
         await using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM users.Users WHERE ExternalSubjectId = @sub";
+        command.CommandText = "DELETE FROM \"users_Users\" WHERE \"ExternalSubjectId\" = @sub";
         command.Parameters.AddWithValue("@sub", LocalTokenIssuer.OwnerSubject);
         await command.ExecuteNonQueryAsync(Ct);
     }
 
     private async Task<int> CountLocalOwnersAsync()
     {
-        await using var connection = new SqlConnection(factory.AdminConnectionString);
+        await using var connection = new SqliteConnection(factory.DatabaseConnectionString);
         await connection.OpenAsync(Ct);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM users.Users WHERE ExternalSubjectId = @sub";
+        command.CommandText = "SELECT COUNT(*) FROM \"users_Users\" WHERE \"ExternalSubjectId\" = @sub";
         command.Parameters.AddWithValue("@sub", LocalTokenIssuer.OwnerSubject);
         return Convert.ToInt32(await command.ExecuteScalarAsync(Ct), System.Globalization.CultureInfo.InvariantCulture);
     }

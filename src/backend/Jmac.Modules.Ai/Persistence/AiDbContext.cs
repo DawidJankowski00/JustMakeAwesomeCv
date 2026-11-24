@@ -23,21 +23,18 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options, ICurrentU
 
     /// <summary>
     /// Counts one request of the current user (atomic: parallel requests never lose an increment).
-    /// Row-level security limits the statement to the user's own rows.
     /// </summary>
     public Task AddUserUsageAsync(
         Guid userId, DateOnly day, string feature, int? inputTokens, int? outputTokens, CancellationToken cancellationToken) =>
+        // Guids are stored as upper-case text by the SQLite provider; the parameter must match that form.
         Database.ExecuteSqlInterpolatedAsync(
             $"""
-            MERGE [ai].[UsageDaily] WITH (HOLDLOCK) AS target
-            USING (SELECT {userId} AS UserId, {day} AS [Day], {feature} AS Feature) AS source
-                ON target.UserId = source.UserId AND target.[Day] = source.[Day] AND target.Feature = source.Feature
-            WHEN MATCHED THEN UPDATE SET
-                Requests = target.Requests + 1,
-                InputTokens = target.InputTokens + {inputTokens ?? 0},
-                OutputTokens = target.OutputTokens + {outputTokens ?? 0}
-            WHEN NOT MATCHED THEN INSERT (UserId, [Day], Feature, Requests, InputTokens, OutputTokens)
-                VALUES (source.UserId, source.[Day], source.Feature, 1, {inputTokens ?? 0}, {outputTokens ?? 0});
+            INSERT INTO "ai_UsageDaily" ("UserId", "Day", "Feature", "Requests", "InputTokens", "OutputTokens")
+            VALUES ({userId.ToString().ToUpperInvariant()}, {day}, {feature}, 1, {inputTokens ?? 0}, {outputTokens ?? 0})
+            ON CONFLICT ("UserId", "Day", "Feature") DO UPDATE SET
+                "Requests" = "Requests" + 1,
+                "InputTokens" = "InputTokens" + excluded."InputTokens",
+                "OutputTokens" = "OutputTokens" + excluded."OutputTokens";
             """,
             cancellationToken);
 
@@ -52,15 +49,12 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options, ICurrentU
         var increment = exhausted ? 0 : 1;
         var totals = await Database.SqlQuery<int>(
             $"""
-            MERGE [ai].[ModelUsageDaily] WITH (HOLDLOCK) AS target
-            USING (SELECT {day} AS [Day], {provider} AS Provider, {model} AS Model) AS source
-                ON target.[Day] = source.[Day] AND target.Provider = source.Provider AND target.Model = source.Model
-            WHEN MATCHED THEN UPDATE SET
-                Requests = target.Requests + {increment},
-                Exhausted = CASE WHEN {exhausted} = 1 THEN 1 ELSE target.Exhausted END
-            WHEN NOT MATCHED THEN INSERT ([Day], Provider, Model, Requests, Exhausted)
-                VALUES (source.[Day], source.Provider, source.Model, {increment}, {exhausted})
-            OUTPUT inserted.Requests AS [Value];
+            INSERT INTO "ai_ModelUsageDaily" ("Day", "Provider", "Model", "Requests", "Exhausted")
+            VALUES ({day}, {provider}, {model}, {increment}, {exhausted})
+            ON CONFLICT ("Day", "Provider", "Model") DO UPDATE SET
+                "Requests" = "Requests" + {increment},
+                "Exhausted" = CASE WHEN {exhausted} = 1 THEN 1 ELSE "Exhausted" END
+            RETURNING "Requests" AS "Value";
             """).ToListAsync(cancellationToken);
         return totals.Single();
     }
@@ -76,7 +70,6 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options, ICurrentU
             extraction.Property(e => e.Provider).HasMaxLength(40);
             extraction.Property(e => e.Model).HasMaxLength(100);
             extraction.Property(e => e.PromptVersion).HasMaxLength(40);
-            extraction.Property(e => e.Output).HasColumnType("nvarchar(max)");
             extraction.HasIndex(e => new { e.UserId, e.InputHash, e.PromptVersion, e.Provider, e.Model });
         });
 
@@ -87,7 +80,6 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options, ICurrentU
             tailoring.Property(t => t.Provider).HasMaxLength(40);
             tailoring.Property(t => t.Model).HasMaxLength(100);
             tailoring.Property(t => t.PromptVersion).HasMaxLength(40);
-            tailoring.Property(t => t.Selection).HasColumnType("nvarchar(max)");
             tailoring.HasIndex(t => new { t.UserId, t.OfferId, t.InputHash, t.PromptVersion, t.Provider, t.Model });
         });
 
@@ -96,7 +88,7 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options, ICurrentU
             usage.ToTable("UsageDaily");
             usage.HasKey(u => new { u.UserId, u.Day, u.Feature });
             usage.Property(u => u.Feature).HasMaxLength(40);
-            // Read-only in the model: the counters are changed only by the MERGE statements above.
+            // Read-only in the model: the counters are changed only by the upserts above.
             usage.Property(u => u.Requests);
             usage.Property(u => u.InputTokens);
             usage.Property(u => u.OutputTokens);

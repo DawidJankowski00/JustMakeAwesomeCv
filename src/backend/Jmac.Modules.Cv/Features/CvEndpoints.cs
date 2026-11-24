@@ -10,7 +10,6 @@ using Jmac.SharedKernel.Users;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jmac.Modules.Cv.Features;
@@ -331,7 +330,7 @@ internal static class CvEndpoints
             });
             return null;
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException exception) when (Jmac.Infrastructure.Persistence.DbErrors.IsUniqueViolation(exception.InnerException))
         {
             return Error.Conflict("cv_master_conflict", "Another main CV was set at the same time. Reload and try again.");
         }

@@ -11,9 +11,7 @@ public static class DesignTime
     public static DbContextOptions<TContext> Options<TContext>(string schema)
         where TContext : DbContext =>
         new DbContextOptionsBuilder<TContext>()
-            .UseSqlServer(
-                "Server=.;Database=jmacdb_design;Integrated Security=true;TrustServerCertificate=true",
-                sql => sql.MigrationsHistoryTable("__EFMigrationsHistory", schema))
+            .UseSqlite("Data Source=jmac-design-time.db", sqlite => sqlite.MigrationsHistoryTable(DatabaseInitializer.HistoryTable(schema)))
             .Options;
 
     private sealed class AnonymousUser : ICurrentUser

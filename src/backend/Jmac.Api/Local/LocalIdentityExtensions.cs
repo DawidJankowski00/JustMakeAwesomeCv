@@ -20,6 +20,13 @@ internal static class LocalIdentityExtensions
             .Bind(builder.Configuration.GetSection(LocalOptions.SectionName));
 
         var localOptions = builder.Configuration.GetSection(LocalOptions.SectionName).Get<LocalOptions>() ?? new LocalOptions();
+
+        // The database lives in the data folder unless configured otherwise.
+        if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(Jmac.Infrastructure.Persistence.PersistenceExtensions.ConnectionName)))
+        {
+            builder.Configuration[$"ConnectionStrings:{Jmac.Infrastructure.Persistence.PersistenceExtensions.ConnectionName}"] =
+                $"Data Source={Path.Combine(localOptions.ServerDirectory, "jmac.db")}";
+        }
         var keysDirectory = new DirectoryInfo(localOptions.KeysDirectory);
         keysDirectory.Create();
 

@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jmac.Modules.Offers.Features;
@@ -434,7 +433,7 @@ internal static class OfferEndpoints
         new Dictionary<string, object?> { ["existingOfferId"] = existing.Id, ["stage"] = existing.StageId });
 
     private static bool IsUniqueViolation(DbUpdateException exception) =>
-        exception.InnerException is SqlException { Number: 2601 or 2627 };
+        Jmac.Infrastructure.Persistence.DbErrors.IsUniqueViolation(exception.InnerException);
 
     private static string EscapeLike(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)

@@ -8,251 +8,233 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Jmac.Modules.Profile.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class Initial : Migration
+    public partial class LocalBaseline : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.EnsureSchema(
-                name: "profile");
-
             migrationBuilder.CreateTable(
-                name: "Certifications",
-                schema: "profile",
+                name: "profile_Certifications",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Name = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: false),
-                    Issuer = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
-                    Date = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: true),
-                    CredentialUrl = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    ExpiresAt = table.Column<DateOnly>(type: "date", nullable: true),
-                    SortOrder = table.Column<int>(type: "int", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
-                    UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 300, nullable: false),
+                    Issuer = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true),
+                    Date = table.Column<string>(type: "TEXT", maxLength: 40, nullable: true),
+                    CredentialUrl = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    ExpiresAt = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    UpdatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    RowVersion = table.Column<long>(type: "INTEGER", nullable: false),
+                    UserId = table.Column<Guid>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Certifications", x => x.Id);
+                    table.PrimaryKey("PK_profile_Certifications", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
-                name: "Educations",
-                schema: "profile",
+                name: "profile_Educations",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Degree = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: false),
-                    School = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
-                    Start = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: true),
-                    End = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: true),
-                    Location = table.Column<string>(type: "nvarchar(400)", maxLength: 400, nullable: true),
-                    Description = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    SortOrder = table.Column<int>(type: "int", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
-                    UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    Degree = table.Column<string>(type: "TEXT", maxLength: 300, nullable: false),
+                    School = table.Column<string>(type: "TEXT", maxLength: 300, nullable: true),
+                    Start = table.Column<string>(type: "TEXT", maxLength: 40, nullable: true),
+                    End = table.Column<string>(type: "TEXT", maxLength: 40, nullable: true),
+                    Location = table.Column<string>(type: "TEXT", maxLength: 400, nullable: true),
+                    Description = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    UpdatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    RowVersion = table.Column<long>(type: "INTEGER", nullable: false),
+                    UserId = table.Column<Guid>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Educations", x => x.Id);
+                    table.PrimaryKey("PK_profile_Educations", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
-                name: "Experiences",
-                schema: "profile",
+                name: "profile_Experiences",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Role = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
-                    Company = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: false),
-                    Location = table.Column<string>(type: "nvarchar(400)", maxLength: 400, nullable: true),
-                    Start = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: true),
-                    End = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: true),
-                    StartDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    EndDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    Summary = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    Tech = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
-                    SortOrder = table.Column<int>(type: "int", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
-                    UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    Role = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
+                    Company = table.Column<string>(type: "TEXT", maxLength: 300, nullable: false),
+                    Location = table.Column<string>(type: "TEXT", maxLength: 400, nullable: true),
+                    Start = table.Column<string>(type: "TEXT", maxLength: 40, nullable: true),
+                    End = table.Column<string>(type: "TEXT", maxLength: 40, nullable: true),
+                    StartDate = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    EndDate = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    Summary = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
+                    Tech = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    UpdatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    RowVersion = table.Column<long>(type: "INTEGER", nullable: false),
+                    UserId = table.Column<Guid>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Experiences", x => x.Id);
+                    table.PrimaryKey("PK_profile_Experiences", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
-                name: "Languages",
-                schema: "profile",
+                name: "profile_Languages",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Level = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: true),
-                    SortOrder = table.Column<int>(type: "int", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
-                    UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    Level = table.Column<string>(type: "TEXT", maxLength: 40, nullable: true),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    UpdatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    RowVersion = table.Column<long>(type: "INTEGER", nullable: false),
+                    UserId = table.Column<Guid>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Languages", x => x.Id);
+                    table.PrimaryKey("PK_profile_Languages", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
-                name: "Projects",
-                schema: "profile",
+                name: "profile_Projects",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
-                    Link = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    DescriptionPl = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    DescriptionEn = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
-                    Tech = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
-                    IsPublic = table.Column<bool>(type: "bit", nullable: false),
-                    SortOrder = table.Column<int>(type: "int", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
-                    UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
+                    Link = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    DescriptionPl = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
+                    DescriptionEn = table.Column<string>(type: "TEXT", maxLength: 2000, nullable: true),
+                    Tech = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true),
+                    IsPublic = table.Column<bool>(type: "INTEGER", nullable: false),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    UpdatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    RowVersion = table.Column<long>(type: "INTEGER", nullable: false),
+                    UserId = table.Column<Guid>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Projects", x => x.Id);
+                    table.PrimaryKey("PK_profile_Projects", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
-                name: "Skills",
-                schema: "profile",
+                name: "profile_Skills",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Slug = table.Column<string>(type: "varchar(100)", unicode: false, maxLength: 100, nullable: false),
-                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Category = table.Column<string>(type: "varchar(20)", unicode: false, maxLength: 20, nullable: false),
-                    IsApproved = table.Column<bool>(type: "bit", nullable: false),
-                    CreatedByUserId = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    Slug = table.Column<string>(type: "TEXT", unicode: false, maxLength: 100, nullable: false),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    Category = table.Column<string>(type: "TEXT", unicode: false, maxLength: 20, nullable: false),
+                    IsApproved = table.Column<bool>(type: "INTEGER", nullable: false),
+                    CreatedByUserId = table.Column<Guid>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Skills", x => x.Id);
+                    table.PrimaryKey("PK_profile_Skills", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
-                name: "ExperienceBullets",
-                schema: "profile",
+                name: "profile_ExperienceBullets",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    ExperienceId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    TextPl = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
-                    TextEn = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
-                    SortOrder = table.Column<int>(type: "int", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
-                    UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    ExperienceId = table.Column<Guid>(type: "TEXT", nullable: false),
+                    TextPl = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true),
+                    TextEn = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    UpdatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    RowVersion = table.Column<long>(type: "INTEGER", nullable: false),
+                    UserId = table.Column<Guid>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ExperienceBullets", x => x.Id);
+                    table.PrimaryKey("PK_profile_ExperienceBullets", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_ExperienceBullets_Experiences_ExperienceId",
+                        name: "FK_profile_ExperienceBullets_profile_Experiences_ExperienceId",
                         column: x => x.ExperienceId,
-                        principalSchema: "profile",
-                        principalTable: "Experiences",
+                        principalTable: "profile_Experiences",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "ProjectElements",
-                schema: "profile",
+                name: "profile_ProjectElements",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    ProjectId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    TextPl = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
-                    TextEn = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
-                    Kind = table.Column<byte>(type: "tinyint", nullable: false),
-                    SortOrder = table.Column<int>(type: "int", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
-                    UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    ProjectId = table.Column<Guid>(type: "TEXT", nullable: false),
+                    TextPl = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true),
+                    TextEn = table.Column<string>(type: "TEXT", maxLength: 1000, nullable: true),
+                    Kind = table.Column<byte>(type: "INTEGER", nullable: false),
+                    SortOrder = table.Column<int>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    UpdatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    RowVersion = table.Column<long>(type: "INTEGER", nullable: false),
+                    UserId = table.Column<Guid>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ProjectElements", x => x.Id);
+                    table.PrimaryKey("PK_profile_ProjectElements", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_ProjectElements_Projects_ProjectId",
+                        name: "FK_profile_ProjectElements_profile_Projects_ProjectId",
                         column: x => x.ProjectId,
-                        principalSchema: "profile",
-                        principalTable: "Projects",
+                        principalTable: "profile_Projects",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "SkillAliases",
-                schema: "profile",
+                name: "profile_SkillAliases",
                 columns: table => new
                 {
-                    Alias = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    SkillId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
+                    Alias = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    SkillId = table.Column<Guid>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_SkillAliases", x => x.Alias);
+                    table.PrimaryKey("PK_profile_SkillAliases", x => x.Alias);
                     table.ForeignKey(
-                        name: "FK_SkillAliases_Skills_SkillId",
+                        name: "FK_profile_SkillAliases_profile_Skills_SkillId",
                         column: x => x.SkillId,
-                        principalSchema: "profile",
-                        principalTable: "Skills",
+                        principalTable: "profile_Skills",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "UserSkills",
-                schema: "profile",
+                name: "profile_UserSkills",
                 columns: table => new
                 {
-                    Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    SkillId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Level = table.Column<byte>(type: "tinyint", nullable: true),
-                    YearsOfExperience = table.Column<decimal>(type: "decimal(4,1)", precision: 4, scale: 1, nullable: true),
-                    LastUsedYear = table.Column<short>(type: "smallint", nullable: true),
-                    IsHighlighted = table.Column<bool>(type: "bit", nullable: false),
-                    Note = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", precision: 3, nullable: false),
-                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
-                    UserId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
+                    Id = table.Column<Guid>(type: "TEXT", nullable: false),
+                    SkillId = table.Column<Guid>(type: "TEXT", nullable: false),
+                    Level = table.Column<byte>(type: "INTEGER", nullable: true),
+                    YearsOfExperience = table.Column<double>(type: "REAL", precision: 4, scale: 1, nullable: true),
+                    LastUsedYear = table.Column<short>(type: "INTEGER", nullable: true),
+                    IsHighlighted = table.Column<bool>(type: "INTEGER", nullable: false),
+                    Note = table.Column<string>(type: "TEXT", maxLength: 300, nullable: true),
+                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    UpdatedAt = table.Column<long>(type: "INTEGER", nullable: false),
+                    RowVersion = table.Column<long>(type: "INTEGER", nullable: false),
+                    UserId = table.Column<Guid>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_UserSkills", x => x.Id);
+                    table.PrimaryKey("PK_profile_UserSkills", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_UserSkills_Skills_SkillId",
+                        name: "FK_profile_UserSkills_profile_Skills_SkillId",
                         column: x => x.SkillId,
-                        principalSchema: "profile",
-                        principalTable: "Skills",
+                        principalTable: "profile_Skills",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.InsertData(
-                schema: "profile",
-                table: "Skills",
+                table: "profile_Skills",
                 columns: new[] { "Id", "Category", "CreatedByUserId", "IsApproved", "Name", "Slug" },
                 values: new object[,]
                 {
@@ -470,8 +452,7 @@ namespace Jmac.Modules.Profile.Persistence.Migrations
                 });
 
             migrationBuilder.InsertData(
-                schema: "profile",
-                table: "SkillAliases",
+                table: "profile_SkillAliases",
                 columns: new[] { "Alias", "SkillId" },
                 values: new object[,]
                 {
@@ -779,88 +760,74 @@ namespace Jmac.Modules.Profile.Persistence.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Certifications_UserId",
-                schema: "profile",
-                table: "Certifications",
+                name: "IX_profile_Certifications_UserId",
+                table: "profile_Certifications",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Educations_UserId",
-                schema: "profile",
-                table: "Educations",
+                name: "IX_profile_Educations_UserId",
+                table: "profile_Educations",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ExperienceBullets_ExperienceId_SortOrder",
-                schema: "profile",
-                table: "ExperienceBullets",
+                name: "IX_profile_ExperienceBullets_ExperienceId_SortOrder",
+                table: "profile_ExperienceBullets",
                 columns: new[] { "ExperienceId", "SortOrder" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_ExperienceBullets_UserId",
-                schema: "profile",
-                table: "ExperienceBullets",
+                name: "IX_profile_ExperienceBullets_UserId",
+                table: "profile_ExperienceBullets",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Experiences_UserId",
-                schema: "profile",
-                table: "Experiences",
+                name: "IX_profile_Experiences_UserId",
+                table: "profile_Experiences",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Languages_UserId",
-                schema: "profile",
-                table: "Languages",
+                name: "IX_profile_Languages_UserId",
+                table: "profile_Languages",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ProjectElements_ProjectId_SortOrder",
-                schema: "profile",
-                table: "ProjectElements",
+                name: "IX_profile_ProjectElements_ProjectId_SortOrder",
+                table: "profile_ProjectElements",
                 columns: new[] { "ProjectId", "SortOrder" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_ProjectElements_UserId",
-                schema: "profile",
-                table: "ProjectElements",
+                name: "IX_profile_ProjectElements_UserId",
+                table: "profile_ProjectElements",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Projects_UserId",
-                schema: "profile",
-                table: "Projects",
+                name: "IX_profile_Projects_UserId",
+                table: "profile_Projects",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_SkillAliases_SkillId",
-                schema: "profile",
-                table: "SkillAliases",
+                name: "IX_profile_SkillAliases_SkillId",
+                table: "profile_SkillAliases",
                 column: "SkillId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Skills_Slug",
-                schema: "profile",
-                table: "Skills",
+                name: "IX_profile_Skills_Slug",
+                table: "profile_Skills",
                 column: "Slug",
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_UserSkills_SkillId",
-                schema: "profile",
-                table: "UserSkills",
+                name: "IX_profile_UserSkills_SkillId",
+                table: "profile_UserSkills",
                 column: "SkillId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_UserSkills_UserId",
-                schema: "profile",
-                table: "UserSkills",
+                name: "IX_profile_UserSkills_UserId",
+                table: "profile_UserSkills",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_UserSkills_UserId_SkillId",
-                schema: "profile",
-                table: "UserSkills",
+                name: "IX_profile_UserSkills_UserId_SkillId",
+                table: "profile_UserSkills",
                 columns: new[] { "UserId", "SkillId" },
                 unique: true);
         }
@@ -869,44 +836,34 @@ namespace Jmac.Modules.Profile.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "Certifications",
-                schema: "profile");
+                name: "profile_Certifications");
 
             migrationBuilder.DropTable(
-                name: "Educations",
-                schema: "profile");
+                name: "profile_Educations");
 
             migrationBuilder.DropTable(
-                name: "ExperienceBullets",
-                schema: "profile");
+                name: "profile_ExperienceBullets");
 
             migrationBuilder.DropTable(
-                name: "Languages",
-                schema: "profile");
+                name: "profile_Languages");
 
             migrationBuilder.DropTable(
-                name: "ProjectElements",
-                schema: "profile");
+                name: "profile_ProjectElements");
 
             migrationBuilder.DropTable(
-                name: "SkillAliases",
-                schema: "profile");
+                name: "profile_SkillAliases");
 
             migrationBuilder.DropTable(
-                name: "UserSkills",
-                schema: "profile");
+                name: "profile_UserSkills");
 
             migrationBuilder.DropTable(
-                name: "Experiences",
-                schema: "profile");
+                name: "profile_Experiences");
 
             migrationBuilder.DropTable(
-                name: "Projects",
-                schema: "profile");
+                name: "profile_Projects");
 
             migrationBuilder.DropTable(
-                name: "Skills",
-                schema: "profile");
+                name: "profile_Skills");
         }
     }
 }

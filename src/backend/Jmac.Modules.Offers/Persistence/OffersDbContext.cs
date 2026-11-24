@@ -39,7 +39,7 @@ public sealed class OffersDbContext(DbContextOptions<OffersDbContext> options, I
             file.Property(f => f.UploadedFrom).HasConversion<byte>();
             file.HasOne<Offer>().WithMany().HasForeignKey(f => f.OfferId).OnDelete(DeleteBehavior.Cascade);
             file.HasOne<OfferFolder>().WithMany().HasForeignKey(f => f.FolderId).OnDelete(DeleteBehavior.NoAction);
-            file.HasIndex(f => new { f.OfferId, f.FolderId }).HasFilter("[DeletedAt] IS NULL");
+            file.HasIndex(f => new { f.OfferId, f.FolderId }).HasFilter("\"DeletedAt\" IS NULL");
             file.HasIndex(f => new { f.UserId, f.Sha256 });
             file.HasIndex(f => new { f.UserId, f.RowVersion });
         });
@@ -77,22 +77,19 @@ public sealed class OffersDbContext(DbContextOptions<OffersDbContext> options, I
             offer.Property(o => o.SalaryMax).HasPrecision(12, 2);
             offer.Property(o => o.SalaryCurrency).HasMaxLength(3).IsUnicode(false);
             offer.Property(o => o.SalaryPeriod).HasConversion<byte>();
-            offer.Property(o => o.DescriptionText).HasColumnType("nvarchar(max)");
-            offer.Property(o => o.DescriptionMarkdown).HasColumnType("nvarchar(max)");
             offer.Property(o => o.StageId).HasConversion<byte>();
             offer.Property(o => o.CvLanguage).HasMaxLength(2).IsUnicode(false);
-            offer.Property(o => o.Notes).HasColumnType("nvarchar(max)");
 
             offer.HasOne<ApplicationStage>().WithMany().HasForeignKey(o => o.StageId).OnDelete(DeleteBehavior.Restrict);
 
             // Hard duplicate rules (ADR-0007): one live offer per normalized URL and per portal posting ID.
             offer.HasIndex(o => new { o.UserId, o.UrlHash })
                 .IsUnique()
-                .HasFilter("[DeletedAt] IS NULL AND [UrlHash] IS NOT NULL")
+                .HasFilter("\"DeletedAt\" IS NULL AND \"UrlHash\" IS NOT NULL")
                 .HasDatabaseName("UX_Offers_User_UrlHash");
             offer.HasIndex(o => new { o.UserId, o.Source, o.SourceExternalId })
                 .IsUnique()
-                .HasFilter("[DeletedAt] IS NULL AND [SourceExternalId] IS NOT NULL")
+                .HasFilter("\"DeletedAt\" IS NULL AND \"SourceExternalId\" IS NOT NULL")
                 .HasDatabaseName("UX_Offers_User_Source_ExternalId");
             offer.HasIndex(o => new { o.UserId, o.StageId, o.UpdatedAt });
             offer.HasIndex(o => new { o.UserId, o.AppliedAt });
@@ -128,8 +125,8 @@ public sealed class OffersDbContext(DbContextOptions<OffersDbContext> options, I
             reminder.Property(r => r.Text).HasMaxLength(OfferReminder.MaxTextLength);
             reminder.Property(r => r.Source).HasConversion<byte>();
             reminder.HasOne<Offer>().WithMany().HasForeignKey(r => r.OfferId).OnDelete(DeleteBehavior.Cascade);
-            reminder.HasIndex(r => new { r.OfferId, r.DueAt }).HasFilter("[DeletedAt] IS NULL");
-            reminder.HasIndex(r => new { r.UserId, r.DueAt }).HasFilter("[DeletedAt] IS NULL AND [DoneAt] IS NULL");
+            reminder.HasIndex(r => new { r.OfferId, r.DueAt }).HasFilter("\"DeletedAt\" IS NULL");
+            reminder.HasIndex(r => new { r.UserId, r.DueAt }).HasFilter("\"DeletedAt\" IS NULL AND \"DoneAt\" IS NULL");
             reminder.HasIndex(r => new { r.UserId, r.RowVersion });
         });
 

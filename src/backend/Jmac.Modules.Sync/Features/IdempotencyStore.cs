@@ -3,7 +3,6 @@ using Jmac.Modules.Sync.Persistence;
 using Jmac.SharedKernel;
 using Jmac.SharedKernel.Contracts;
 using Jmac.SharedKernel.Users;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jmac.Modules.Sync.Features;
@@ -35,7 +34,7 @@ internal sealed class IdempotencyStore(SyncDbContext db, ICurrentUser currentUse
             await db.SaveChangesAsync(cancellationToken);
             return null;
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException exception) when (Jmac.Infrastructure.Persistence.DbErrors.IsUniqueViolation(exception.InnerException))
         {
             db.ChangeTracker.Clear();
             var existing = await db.IdempotencyKeys.AsNoTracking().FirstAsync(r => r.Key == key, cancellationToken);
