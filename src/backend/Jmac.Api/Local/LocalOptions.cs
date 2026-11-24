@@ -22,6 +22,8 @@ public sealed class LocalOptions
 
     public string TokenSigningKeyPath => Path.Combine(ServerDirectory, "token-signing.key");
 
+    public string GeminiKeyPath => Path.Combine(ServerDirectory, "gemini-api.key");
+
     public string KeyInitLockPath => Path.Combine(ServerDirectory, "keys.lock");
 
     internal static string DefaultDataDirectory()

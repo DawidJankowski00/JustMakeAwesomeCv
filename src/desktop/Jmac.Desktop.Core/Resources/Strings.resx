@@ -780,6 +780,57 @@
   <data name="ai.privacy" xml:space="preserve">
     <value>With Claude Code, the offer's text is processed by Anthropic under the terms of your own Claude account. It runs without tools, in an empty folder; no contact data or photo is sent.</value>
   </data>
+  <data name="ai.gemini.label" xml:space="preserve">
+    <value>Gemini API key</value>
+  </data>
+  <data name="ai.gemini.placeholder" xml:space="preserve">
+    <value>Paste your Gemini API key</value>
+  </data>
+  <data name="ai.gemini.save" xml:space="preserve">
+    <value>Save key</value>
+  </data>
+  <data name="ai.gemini.test" xml:space="preserve">
+    <value>Test</value>
+  </data>
+  <data name="ai.gemini.remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="ai.gemini.set" xml:space="preserve">
+    <value>A Gemini API key is saved on this computer.</value>
+  </data>
+  <data name="ai.gemini.notSet" xml:space="preserve">
+    <value>No Gemini API key is configured.</value>
+  </data>
+  <data name="ai.gemini.saved" xml:space="preserve">
+    <value>Gemini API key saved.</value>
+  </data>
+  <data name="ai.gemini.removed" xml:space="preserve">
+    <value>Gemini API key removed.</value>
+  </data>
+  <data name="ai.gemini.testing" xml:space="preserve">
+    <value>Testing Gemini API key…</value>
+  </data>
+  <data name="ai.gemini.invalid" xml:space="preserve">
+    <value>The Gemini API key is invalid.</value>
+  </data>
+  <data name="ai.gemini.unavailable" xml:space="preserve">
+    <value>Could not reach the local API.</value>
+  </data>
+  <data name="ai.gemini.test.Ok" xml:space="preserve">
+    <value>Gemini API key works.</value>
+  </data>
+  <data name="ai.gemini.test.NotConfigured" xml:space="preserve">
+    <value>Enter or save a Gemini API key first.</value>
+  </data>
+  <data name="ai.gemini.test.InvalidKey" xml:space="preserve">
+    <value>Gemini rejected this API key.</value>
+  </data>
+  <data name="ai.gemini.test.RateLimited" xml:space="preserve">
+    <value>Gemini rate-limited the test request; try again shortly.</value>
+  </data>
+  <data name="ai.gemini.test.Unavailable" xml:space="preserve">
+    <value>Could not reach Gemini right now.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Offers</value>
   </data>

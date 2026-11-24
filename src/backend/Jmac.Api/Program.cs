@@ -97,6 +97,7 @@ if (localMode)
 {
     builder.AddLocalIdentity();
     builder.AddLocalNetwork();
+    builder.AddLocalAiSettings();
 }
 
 var developmentSignIn = DevelopmentSignIn.IsEnabled(builder);
@@ -188,6 +189,7 @@ if (localMode)
 {
     api.MapLocalIdentityEndpoints();
     api.MapLocalNetworkEndpoints();
+    api.MapLocalAiSettingsEndpoints();
 }
 
 if (localStorage)

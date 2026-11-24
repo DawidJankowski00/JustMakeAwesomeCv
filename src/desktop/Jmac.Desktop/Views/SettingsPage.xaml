@@ -47,6 +47,25 @@
                            SemanticProperties.Description="{Binding AiStatus}" />
                     <Label Text="{l:Text ai.privacy}" Style="{StaticResource Muted}" FontSize="12" />
 
+                    <VerticalStackLayout Spacing="8" Margin="0,8,0,0" IsVisible="{Binding HasGeminiKeySettings}">
+                        <Label Text="{l:Text ai.gemini.label}" />
+                        <Entry Text="{Binding GeminiKeyInput}"
+                               IsPassword="True"
+                               IsSpellCheckEnabled="False"
+                               Placeholder="{l:Text ai.gemini.placeholder}"
+                               SemanticProperties.Description="{l:Text ai.gemini.label}" />
+                        <HorizontalStackLayout Spacing="8">
+                            <Button Text="{l:Text ai.gemini.save}" Command="{Binding SaveGeminiKeyCommand}" Style="{StaticResource Secondary}" />
+                            <Button Text="{l:Text ai.gemini.test}" Command="{Binding TestGeminiKeyCommand}" Style="{StaticResource Secondary}" />
+                            <Button Text="{l:Text ai.gemini.remove}" Command="{Binding RemoveGeminiKeyCommand}" Style="{StaticResource Secondary}" IsVisible="{Binding GeminiKeyConfigured}" />
+                            <ActivityIndicator IsRunning="{Binding IsGeminiKeyBusy}" IsVisible="{Binding IsGeminiKeyBusy}" HeightRequest="18" WidthRequest="18" />
+                        </HorizontalStackLayout>
+                        <Label Text="{Binding GeminiKeyStatus}"
+                               IsVisible="{Binding GeminiKeyStatus, Converter={StaticResource HasValue}}"
+                               Style="{StaticResource Muted}"
+                               SemanticProperties.Description="{Binding GeminiKeyStatus}" />
+                    </VerticalStackLayout>
+
                     <Label Text="{l:Text settings.web}" Margin="0,8,0,0" />
                     <Entry Text="{Binding WebAddress}"
                            Keyboard="Url"

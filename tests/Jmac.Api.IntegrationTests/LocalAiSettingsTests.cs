@@ -1,0 +1,322 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using Jmac.Api.Auth;
+using Jmac.Api.IntegrationTests.Infrastructure;
+using Jmac.Api.Local;
+using Jmac.Modules.Ai.Features;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Logging;
+
+namespace Jmac.Api.IntegrationTests;
+
+/// <summary>
+/// Verifies the local Gemini API key store and endpoints: Data Protection storage, hot key reload without restart,
+/// absence from logs and responses, restart persistence, unreadable-file recovery, and local daily quota setting.
+/// </summary>
+public sealed class LocalAiSettingsTests(ApiFactory factory) : IDisposable
+{
+    private const string SettingsUri = "/api/v1/local/settings/ai";
+    private const string TestKeyUri = "/api/v1/local/settings/ai/test";
+    private const string TokenUri = "/api/v1/local/token";
+    private const string ExtractUri = "/api/v1/ai/extract-offer";
+    private const string UsageUri = "/api/v1/ai/usage";
+
+    private readonly string _dataDirectory = Directory.CreateTempSubdirectory("jmac-local-ai-").FullName;
+    private readonly List<LocalAiHost> _hosts = [];
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static object SampleOfferOutput() => new
+    {
+        title = ".NET Developer",
+        company = "Acme",
+        location = "Warszawa",
+        workMode = "Hybrid",
+        seniority = "Senior",
+        contractTypes = new[] { "B2B" },
+        salary = new { min = 18000, max = 24000, currency = "PLN", period = "Month", isGross = false },
+        requiredSkills = new[] { "C#" },
+        niceToHaveSkills = Array.Empty<string>(),
+        responsibilities = new[] { "Build APIs" },
+        language = "EN",
+    };
+
+    public void Dispose()
+    {
+        foreach (var host in _hosts)
+        {
+            host.Dispose();
+        }
+
+        try
+        {
+            Directory.Delete(_dataDirectory, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Best-effort cleanup.
+        }
+    }
+
+    private LocalAiHost StartHost(LogCapture? logCapture = null, int? dailyQuotaOverride = null)
+    {
+        var host = new LocalAiHost(factory, _dataDirectory, logCapture, dailyQuotaOverride);
+        _hosts.Add(host);
+        return host;
+    }
+
+    private async Task<HttpClient> CreateAuthorizedClientAsync(LocalAiHost host)
+    {
+        var client = host.CreateClient();
+        var secret = Convert.ToBase64String(
+            LocalClientSecretStore.UnprotectBytes(await File.ReadAllBytesAsync(Path.Combine(_dataDirectory, "server", "local-client.key"), Ct)));
+        var tokenResponse = await client.PostJsonAsync(TokenUri, new LocalTokenRequest(secret));
+        tokenResponse.EnsureSuccessStatusCode();
+        var token = (await tokenResponse.ReadJsonAsync<LocalTokenResponse>()).AccessToken;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    [Fact]
+    public async Task Endpoints_require_authentication()
+    {
+        var host = StartHost();
+        using var client = host.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(new Uri(SettingsUri, UriKind.Relative), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest("some-key"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostJsonAsync(TestKeyUri, new TestLocalAiKeyRequest("some-key"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Without_key_ai_answers_not_configured_and_uses_high_local_daily_quota()
+    {
+        var host = StartHost();
+        using var client = await CreateAuthorizedClientAsync(host);
+
+        var settingsResponse = await client.GetAsync(new Uri(SettingsUri, UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.OK, settingsResponse.StatusCode);
+        var settings = await settingsResponse.ReadJsonAsync<LocalAiSettingsResponse>();
+        Assert.False(settings.Configured);
+        Assert.Equal(1000, settings.DailyRequestQuota);
+
+        var extractResponse = await client.PostJsonAsync(ExtractUri, new ExtractOfferRequest($"Senior .NET {GeminiFake.NewMarker()}"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, extractResponse.StatusCode);
+        Assert.Equal("ai_not_configured", (await extractResponse.ReadProblemAsync()).Code);
+
+        var usage = await (await client.GetAsync(new Uri(UsageUri, UriKind.Relative), Ct)).ReadJsonAsync<AiUsageResponse>();
+        Assert.Equal(1000, usage.Limit);
+        Assert.All(usage.Features, feature =>
+        {
+            Assert.False(feature.Available);
+            Assert.Equal("ai_not_configured", feature.Reason);
+        });
+    }
+
+    [Fact]
+    public async Task Key_never_appears_in_logs_or_responses_and_is_not_stored_in_clear_text()
+    {
+        const string SecretKey = "AIzaSy-very-secret-key-never-log-or-echo-774411";
+        var logCapture = new LogCapture();
+        var host = StartHost(logCapture);
+        using var client = await CreateAuthorizedClientAsync(host);
+
+        var marker = GeminiFake.NewMarker();
+        factory.Gemini.Answer(marker, SampleOfferOutput());
+        factory.Gemini.Answer("Reply with OK.", new { ok = true });
+
+        var putResponse = await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(SecretKey));
+        var putBody = await putResponse.Content.ReadAsStringAsync(Ct);
+        Assert.Equal(HttpStatusCode.OK, putResponse.StatusCode);
+        Assert.DoesNotContain(SecretKey, putBody, StringComparison.Ordinal);
+
+        var getResponse = await client.GetAsync(new Uri(SettingsUri, UriKind.Relative), Ct);
+        var getBody = await getResponse.Content.ReadAsStringAsync(Ct);
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+        Assert.DoesNotContain(SecretKey, getBody, StringComparison.Ordinal);
+
+        var testResponse = await client.PostJsonAsync(TestKeyUri, new TestLocalAiKeyRequest(SecretKey));
+        var testBody = await testResponse.Content.ReadAsStringAsync(Ct);
+        Assert.Equal(HttpStatusCode.OK, testResponse.StatusCode);
+        Assert.DoesNotContain(SecretKey, testBody, StringComparison.Ordinal);
+
+        var extractResponse = await client.PostJsonAsync(ExtractUri, new ExtractOfferRequest($"Offer {marker}"));
+        var extractBody = await extractResponse.Content.ReadAsStringAsync(Ct);
+        Assert.Equal(HttpStatusCode.OK, extractResponse.StatusCode);
+        Assert.DoesNotContain(SecretKey, extractBody, StringComparison.Ordinal);
+
+        var deleteResponse = await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(null));
+        var deleteBody = await deleteResponse.Content.ReadAsStringAsync(Ct);
+        Assert.Equal(HttpStatusCode.OK, deleteResponse.StatusCode);
+        Assert.DoesNotContain(SecretKey, deleteBody, StringComparison.Ordinal);
+
+        // Re-save to inspect the file on disk: must not contain the plaintext key bytes.
+        await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(SecretKey));
+        var keyFile = Path.Combine(_dataDirectory, "server", "gemini-api.key");
+        Assert.True(File.Exists(keyFile));
+        var diskText = Encoding.UTF8.GetString(await File.ReadAllBytesAsync(keyFile, Ct));
+        Assert.DoesNotContain(SecretKey, diskText, StringComparison.Ordinal);
+
+        // Check every captured log line across the entire run.
+        Assert.NotEmpty(logCapture.Lines);
+        Assert.DoesNotContain(logCapture.Lines, line => line.Contains(SecretKey, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Changing_key_updates_wiremock_calls_without_restart_and_survives_restart()
+    {
+        const string FirstKey = "gemini-key-first-version-111";
+        const string SecondKey = "gemini-key-second-version-222";
+
+        var firstHost = StartHost();
+        using (var client = await CreateAuthorizedClientAsync(firstHost))
+        {
+            var put1 = await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(FirstKey));
+            Assert.Equal(HttpStatusCode.OK, put1.StatusCode);
+
+            var marker1 = GeminiFake.NewMarker();
+            factory.Gemini.Answer(marker1, SampleOfferOutput());
+            var extract1 = await client.PostJsonAsync(ExtractUri, new ExtractOfferRequest($"Offer {marker1}"));
+            Assert.Equal(HttpStatusCode.OK, extract1.StatusCode);
+            Assert.Equal(FirstKey, Assert.Single(factory.Gemini.Calls(marker1)).ApiKey);
+
+            // Change the key on the same running host — next Gemini call must use SecondKey immediately.
+            var put2 = await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(SecondKey));
+            Assert.Equal(HttpStatusCode.OK, put2.StatusCode);
+
+            var marker2 = GeminiFake.NewMarker();
+            factory.Gemini.Answer(marker2, SampleOfferOutput());
+            var extract2 = await client.PostJsonAsync(ExtractUri, new ExtractOfferRequest($"Offer {marker2}"));
+            Assert.Equal(HttpStatusCode.OK, extract2.StatusCode);
+            Assert.Equal(SecondKey, Assert.Single(factory.Gemini.Calls(marker2)).ApiKey);
+        }
+
+        // Restart the API against the same data directory: SecondKey must still be loaded and used.
+        await firstHost.DisposeAsync();
+        var secondHost = StartHost();
+        using (var client = await CreateAuthorizedClientAsync(secondHost))
+        {
+            var status = await (await client.GetAsync(new Uri(SettingsUri, UriKind.Relative), Ct)).ReadJsonAsync<LocalAiSettingsResponse>();
+            Assert.True(status.Configured);
+
+            var marker3 = GeminiFake.NewMarker();
+            factory.Gemini.Answer(marker3, SampleOfferOutput());
+            var extract3 = await client.PostJsonAsync(ExtractUri, new ExtractOfferRequest($"Offer {marker3}"));
+            Assert.Equal(HttpStatusCode.OK, extract3.StatusCode);
+            Assert.Equal(SecondKey, Assert.Single(factory.Gemini.Calls(marker3)).ApiKey);
+
+            // Removing the key makes AI immediately return ai_not_configured without restart.
+            var remove = await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(null));
+            Assert.Equal(HttpStatusCode.OK, remove.StatusCode);
+            Assert.False((await remove.ReadJsonAsync<LocalAiSettingsResponse>()).Configured);
+
+            var extract4 = await client.PostJsonAsync(ExtractUri, new ExtractOfferRequest($"Offer {GeminiFake.NewMarker()}"));
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, extract4.StatusCode);
+            Assert.Equal("ai_not_configured", (await extract4.ReadProblemAsync()).Code);
+        }
+    }
+
+    [Fact]
+    public async Task Test_endpoint_reports_not_configured_ok_and_invalid_key()
+    {
+        var host = StartHost();
+        using var client = await CreateAuthorizedClientAsync(host);
+
+        var none = await (await client.PostJsonAsync(TestKeyUri, new TestLocalAiKeyRequest(null))).ReadJsonAsync<TestLocalAiKeyResponse>();
+        Assert.False(none.Ok);
+        Assert.Equal("not_configured", none.Status);
+
+        factory.Gemini.Answer("Reply with OK.", new { ok = true });
+        var ok = await (await client.PostJsonAsync(TestKeyUri, new TestLocalAiKeyRequest("valid-candidate-key"))).ReadJsonAsync<TestLocalAiKeyResponse>();
+        Assert.True(ok.Ok);
+        Assert.Equal("ok", ok.Status);
+
+        factory.Gemini.Reject("Reply with OK.", 403);
+        var bad = await (await client.PostJsonAsync(TestKeyUri, new TestLocalAiKeyRequest("bad-candidate-key"))).ReadJsonAsync<TestLocalAiKeyResponse>();
+        Assert.False(bad.Ok);
+        Assert.Equal("invalid_key", bad.Status);
+    }
+
+    [Fact]
+    public async Task Unreadable_gemini_key_file_is_moved_aside_without_breaking_startup()
+    {
+        var serverDir = Path.Combine(_dataDirectory, "server");
+        Directory.CreateDirectory(serverDir);
+        await File.WriteAllBytesAsync(Path.Combine(serverDir, "gemini-api.key"), [0xDE, 0xAD, 0xBE, 0xEF], Ct);
+
+        var host = StartHost();
+        using var client = await CreateAuthorizedClientAsync(host);
+
+        var settings = await (await client.GetAsync(new Uri(SettingsUri, UriKind.Relative), Ct)).ReadJsonAsync<LocalAiSettingsResponse>();
+        Assert.False(settings.Configured);
+        Assert.Single(Directory.GetFiles(serverDir, "gemini-api.key.unreadable-*"));
+    }
+
+    private sealed class LocalAiHost(
+        ApiFactory shared,
+        string dataDirectory,
+        LogCapture? logCapture,
+        int? dailyQuotaOverride)
+        : WebApplicationFactory<Program>
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment(LocalEnvironment.EnvironmentName);
+            builder.UseSetting("Local:DataDirectory", dataDirectory);
+            builder.UseSetting("Database:MigrateOnStartup", "false");
+            builder.UseSetting("ConnectionStrings:jmacdb", shared.AppConnectionString);
+            builder.UseSetting("ConnectionStrings:jmacdb-migrations", shared.AdminConnectionString);
+            builder.UseSetting("ConnectionStrings:blobs", shared.BlobsConnectionString);
+            builder.UseSetting("PdfRenderer:BaseUrl", shared.PdfRenderer.Url);
+            builder.UseSetting("Ai:Gemini:ApiKey", string.Empty);
+            builder.UseSetting("Ai:Gemini:BaseUrl", shared.Gemini.Url);
+            builder.UseSetting("Ai:Extraction:Provider", "Gemini");
+            builder.UseSetting("Ai:Extraction:Model", GeminiFake.Model);
+            builder.UseSetting("Ai:Tailoring:Provider", "Gemini");
+            builder.UseSetting("Ai:Tailoring:Model", GeminiFake.TailoringModel);
+            if (dailyQuotaOverride is { } quota)
+            {
+                builder.UseSetting("Ai:UserDailyRequestQuota", quota.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            if (logCapture is not null)
+            {
+                builder.ConfigureLogging(logging =>
+                {
+                    logging.SetMinimumLevel(LogLevel.Trace);
+                    logging.AddProvider(logCapture);
+                });
+            }
+        }
+    }
+
+    private sealed class LogCapture : ILoggerProvider
+    {
+        private readonly ConcurrentQueue<string> _lines = new();
+
+        public IReadOnlyCollection<string> Lines => _lines;
+
+        public ILogger CreateLogger(string categoryName) => new CaptureLogger(categoryName, _lines);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class CaptureLogger(string category, ConcurrentQueue<string> lines) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                var message = formatter(state, exception);
+                lines.Enqueue($"{logLevel} [{category}] {message} {exception}");
+            }
+        }
+    }
+}

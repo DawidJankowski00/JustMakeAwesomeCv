@@ -60,6 +60,10 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ExtractionDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ExtractionPromptDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ValidateExtractionDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.LocalAiSettingsDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.UpdateLocalAiSettingsDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.TestLocalAiKeyDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.TestLocalAiKeyResultDto))]
 internal sealed partial class JmacApiJsonContext : JsonSerializerContext;
 
 internal static class JmacApiSettings
@@ -162,6 +166,11 @@ public static class DesktopInfrastructure
             .ConfigureHttpClient(ConfigureBaseAddress)
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
+        services.AddRefitGeneratedClient<Jmac.Desktop.Infrastructure.Ai.ILocalAiSettingsApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddTransient<Jmac.Desktop.Core.Ai.IGeminiKeyClient, Jmac.Desktop.Infrastructure.Ai.LocalAiSettingsClient>();
         services.AddSingleton<Jmac.Desktop.Core.Ai.AiSettings>();
         services.AddSingleton<Jmac.Desktop.Infrastructure.Ai.ICliRunner, Jmac.Desktop.Infrastructure.Ai.ProcessCliRunner>();
         services.AddTransient<Jmac.Desktop.Infrastructure.Ai.ServerOfferReader>();

@@ -780,6 +780,57 @@
   <data name="ai.privacy" xml:space="preserve">
     <value>Przy Claude Code treść oferty przetwarza Anthropic na warunkach Twojego konta Claude. Działa bez narzędzi, w pustym folderze; dane kontaktowe ani zdjęcie nie są wysyłane.</value>
   </data>
+  <data name="ai.gemini.label" xml:space="preserve">
+    <value>Klucz API Gemini</value>
+  </data>
+  <data name="ai.gemini.placeholder" xml:space="preserve">
+    <value>Wklej swój klucz API Gemini</value>
+  </data>
+  <data name="ai.gemini.save" xml:space="preserve">
+    <value>Zapisz klucz</value>
+  </data>
+  <data name="ai.gemini.test" xml:space="preserve">
+    <value>Testuj</value>
+  </data>
+  <data name="ai.gemini.remove" xml:space="preserve">
+    <value>Usuń</value>
+  </data>
+  <data name="ai.gemini.set" xml:space="preserve">
+    <value>Klucz API Gemini jest zapisany na tym komputerze.</value>
+  </data>
+  <data name="ai.gemini.notSet" xml:space="preserve">
+    <value>Nie ustawiono klucza API Gemini.</value>
+  </data>
+  <data name="ai.gemini.saved" xml:space="preserve">
+    <value>Zapisano klucz API Gemini.</value>
+  </data>
+  <data name="ai.gemini.removed" xml:space="preserve">
+    <value>Usunięto klucz API Gemini.</value>
+  </data>
+  <data name="ai.gemini.testing" xml:space="preserve">
+    <value>Sprawdzanie klucza API Gemini…</value>
+  </data>
+  <data name="ai.gemini.invalid" xml:space="preserve">
+    <value>Klucz API Gemini jest nieprawidłowy.</value>
+  </data>
+  <data name="ai.gemini.unavailable" xml:space="preserve">
+    <value>Nie udało się połączyć z lokalnym API.</value>
+  </data>
+  <data name="ai.gemini.test.Ok" xml:space="preserve">
+    <value>Klucz API Gemini działa.</value>
+  </data>
+  <data name="ai.gemini.test.NotConfigured" xml:space="preserve">
+    <value>Najpierw wpisz lub zapisz klucz API Gemini.</value>
+  </data>
+  <data name="ai.gemini.test.InvalidKey" xml:space="preserve">
+    <value>Gemini odrzuciło ten klucz API.</value>
+  </data>
+  <data name="ai.gemini.test.RateLimited" xml:space="preserve">
+    <value>Gemini ograniczyło liczbę zapytań; spróbuj za chwilę.</value>
+  </data>
+  <data name="ai.gemini.test.Unavailable" xml:space="preserve">
+    <value>Nie udało się teraz połączyć z Gemini.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Oferty</value>
   </data>
