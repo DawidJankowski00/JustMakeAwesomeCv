@@ -1161,4 +1161,46 @@
   <data name="local.backup.PreMigration" xml:space="preserve">
     <value>Before upgrade</value>
   </data>
+  <data name="local.extension.install" xml:space="preserve">
+    <value>Install the extension</value>
+  </data>
+  <data name="local.extension.stepsTitle" xml:space="preserve">
+    <value>How to install in Chrome or Edge (developer mode)</value>
+  </data>
+  <data name="local.extension.steps" xml:space="preserve">
+    <value>1. Open chrome://extensions in Chrome (or edge://extensions in Edge).
+2. Turn on Developer mode (top right).
+3. Click "Load unpacked" and choose the extension folder below.
+4. Click "Connect the browser extension" above and enter the 8-character code in the extension popup.</value>
+  </data>
+  <data name="local.extension.folderLabel" xml:space="preserve">
+    <value>Extension folder (kept up to date automatically):</value>
+  </data>
+  <data name="local.extension.openFolder" xml:space="preserve">
+    <value>Open extension folder</value>
+  </data>
+  <data name="local.extension.copyFolder" xml:space="preserve">
+    <value>Copy folder path</value>
+  </data>
+  <data name="local.extension.copyUrl" xml:space="preserve">
+    <value>Copy chrome://extensions</value>
+  </data>
+  <data name="local.extension.folderCopied" xml:space="preserve">
+    <value>Extension folder path copied.</value>
+  </data>
+  <data name="local.extension.urlCopied" xml:space="preserve">
+    <value>Copied chrome://extensions — paste it into Chrome's address bar.</value>
+  </data>
+  <data name="local.extension.missing" xml:space="preserve">
+    <value>The unpacked extension files are not bundled in this development build.</value>
+  </data>
+  <data name="local.extension.check" xml:space="preserve">
+    <value>Check connection</value>
+  </data>
+  <data name="local.extension.paired" xml:space="preserve">
+    <value>Extension connected ({0}).</value>
+  </data>
+  <data name="local.extension.notPaired" xml:space="preserve">
+    <value>Not paired yet. Load the extension and enter the pairing code.</value>
+  </data>
 </root>

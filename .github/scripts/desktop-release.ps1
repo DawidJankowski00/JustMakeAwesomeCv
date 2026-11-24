@@ -124,6 +124,15 @@ try {
         '--output', (Join-Path $PublishDir 'mcp')
     )
 
+    # 4. Unpacked browser extension (local-edition flavour, copied into <data>/extension by the desktop app)
+    Invoke-Checked 'pnpm' @('turbo', 'run', 'build:local', '--filter=@jmac/extension')
+    $extensionOut = Join-Path $repoRoot 'apps\extension\.output\chrome-mv3-local-edition'
+    $extensionDest = Join-Path $PublishDir 'extension'
+    if (-not (Test-Path (Join-Path $extensionOut 'manifest.json'))) {
+        throw "Local extension build did not produce manifest.json in $extensionOut"
+    }
+    Copy-Item $extensionOut $extensionDest -Recurse -Force
+
     if (-not $SkipPack) {
         $iconPath = Join-Path $PublishDir 'appicon.ico'
         $packArgs = @(
@@ -158,8 +167,9 @@ try {
     Write-Host ''
     Write-Host "=== Release $Version sizes ===" -ForegroundColor Green
     Write-Host ("  publish/ (total): {0}" -f (Format-SizeMb (Get-DirBytes $PublishDir)))
-    Write-Host ("  publish/api/:     {0}" -f (Format-SizeMb (Get-DirBytes (Join-Path $PublishDir 'api'))))
-    Write-Host ("  publish/mcp/:     {0}" -f (Format-SizeMb (Get-DirBytes (Join-Path $PublishDir 'mcp'))))
+    Write-Host ("  publish/api/:       {0}" -f (Format-SizeMb (Get-DirBytes (Join-Path $PublishDir 'api'))))
+    Write-Host ("  publish/mcp/:       {0}" -f (Format-SizeMb (Get-DirBytes (Join-Path $PublishDir 'mcp'))))
+    Write-Host ("  publish/extension/: {0}" -f (Format-SizeMb (Get-DirBytes (Join-Path $PublishDir 'extension'))))
 
     if (-not $SkipPack) {
         $files = @(

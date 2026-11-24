@@ -15,6 +15,7 @@ public sealed class LocalSettingsViewModelTests : IDisposable
     private readonly FakeLocalDataManager _data = new();
     private readonly FakeWindowsAutoStart _autoStart = new();
     private readonly FakeConfirmation _confirm = new();
+    private readonly FakeExtensionSetup _extension = new();
     private readonly ManualTimeProvider _time = new(new DateTimeOffset(2026, 11, 24, 22, 0, 0, TimeSpan.Zero));
 
     public void Dispose() => _culture.Dispose();
@@ -31,6 +32,7 @@ public sealed class LocalSettingsViewModelTests : IDisposable
         autoStart: _autoStart,
         confirmation: _confirm,
         portSettings: new LocalPortSettings(_store),
+        extensionSetup: _extension,
         time: _time);
 
     [Fact]
@@ -172,6 +174,47 @@ public sealed class LocalSettingsViewModelTests : IDisposable
 
         Assert.Contains("47899", model.Error, StringComparison.Ordinal);
         Assert.Equal("47855", model.LocalPort);
+    }
+
+    [Fact]
+    public async Task Install_extension_exposes_folder_instructions_and_pairing_check()
+    {
+        var now = _time.GetUtcNow();
+        // Only a browser client is connected at first: extension must still report not paired.
+        _admin.Clients.Add(new LocalClientItem(Guid.CreateVersion7(), LocalClientKind.Browser, "Edge", null, now, now, null));
+        using var model = CreateModel();
+        await model.LoadCommand.ExecuteAsync(null);
+
+        Assert.False(model.ShowExtensionInstructions);
+        Assert.True(model.HasExtensionFolder);
+        Assert.Equal("C:/data/extension", model.ExtensionFolderPath);
+        Assert.False(model.ExtensionPaired);
+
+        await model.ToggleExtensionInstructionsCommand.ExecuteAsync(null);
+        Assert.True(model.ShowExtensionInstructions);
+        Assert.False(model.ExtensionPaired);
+        Assert.Contains("Not paired", model.ExtensionPairStatus, StringComparison.OrdinalIgnoreCase);
+
+        await model.OpenExtensionFolderCommand.ExecuteAsync(null);
+        await model.CopyExtensionFolderCommand.ExecuteAsync(null);
+        await model.CopyChromeExtensionsUrlCommand.ExecuteAsync(null);
+        Assert.Contains("path:C:/data/extension", _shell.Calls);
+        Assert.Contains("copy:C:/data/extension", _shell.Calls);
+        Assert.Contains("copy:chrome://extensions", _shell.Calls);
+
+        // Now an extension pairs and the user clicks "Check connection".
+        _admin.Clients.Add(new LocalClientItem(Guid.CreateVersion7(), LocalClientKind.Extension, "Chrome", "chrome-extension://abcdefghijklmnopabcdefghijklmnop", now, now, null));
+        await model.CheckExtensionPairedCommand.ExecuteAsync(null);
+
+        Assert.True(model.ExtensionPaired);
+        Assert.Contains("1", model.ExtensionPairStatus, StringComparison.Ordinal);
+    }
+
+    private sealed class FakeExtensionSetup : IExtensionSetup
+    {
+        public ExtensionInstall? NextInstall { get; set; } = new("C:/data/extension", "0.1.0", Updated: true);
+
+        public Task<ExtensionInstall?> InstallAsync(CancellationToken cancellationToken) => Task.FromResult(NextInstall);
     }
 
     private sealed class FakeLocalAdminClient : ILocalAdminClient

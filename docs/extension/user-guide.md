@@ -3,10 +3,21 @@
 The extension saves the job offer you have open to your JustMakeAwsomeCv account, with one click. It works in Chrome
 (and other Chromium browsers) on JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn.
 
-## Install and sign in
+## Install and connect (local edition)
 
-1. Install the extension from the Chrome Web Store and pin it to the toolbar.
-2. Open the extension's popup and choose **Sign in**. Use the same account as in the web app and the desktop app.
+The desktop app ships the unpacked browser extension and keeps it up to date in `<data folder>\extension` (on Windows:
+`%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data\extension`). Because the extension is installed in Chrome's developer mode
+directly from that folder, it never needs a Chrome Web Store account and stays in sync when the desktop app updates.
+
+1. In the desktop app, open **Settings → Web app and browser extension** and click **Install the extension**.
+2. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge) — you can use **Copy chrome://extensions** in Settings.
+3. Turn on **Developer mode** in the top-right corner.
+4. Click **Load unpacked** and select the `<data folder>\extension` folder shown in Settings (use **Copy folder path** to paste it directly). Pin the extension to the toolbar.
+5. In the desktop app Settings, click **Connect the browser extension** to generate an 8-character pairing code (valid for 5 minutes).
+6. Open the extension popup, enter the code (and port if you changed it from `47820`), and connect. Click **Check connection** in Settings to verify that the extension is paired.
+
+After a desktop app update, the files in `<data folder>\extension` are updated automatically; click the reload icon on the
+extension card in `chrome://extensions` if Chrome is already open.
 
 ## Save an offer
 

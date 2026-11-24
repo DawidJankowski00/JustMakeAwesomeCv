@@ -1161,4 +1161,46 @@
   <data name="local.backup.PreMigration" xml:space="preserve">
     <value>Przed aktualizacją</value>
   </data>
+  <data name="local.extension.install" xml:space="preserve">
+    <value>Zainstaluj rozszerzenie</value>
+  </data>
+  <data name="local.extension.stepsTitle" xml:space="preserve">
+    <value>Jak zainstalować w Chrome lub Edge (tryb dewelopera)</value>
+  </data>
+  <data name="local.extension.steps" xml:space="preserve">
+    <value>1. Otwórz chrome://extensions w Chrome (lub edge://extensions w Edge).
+2. Włącz Tryb dewelopera (prawy górny róg).
+3. Kliknij „Załaduj rozpakowane” i wybierz folder rozszerzenia poniżej.
+4. Kliknij „Połącz rozszerzenie przeglądarki” powyżej i wpisz 8-znakowy kod w okienku rozszerzenia.</value>
+  </data>
+  <data name="local.extension.folderLabel" xml:space="preserve">
+    <value>Folder rozszerzenia (aktualizowany automatycznie):</value>
+  </data>
+  <data name="local.extension.openFolder" xml:space="preserve">
+    <value>Otwórz folder rozszerzenia</value>
+  </data>
+  <data name="local.extension.copyFolder" xml:space="preserve">
+    <value>Kopiuj ścieżkę folderu</value>
+  </data>
+  <data name="local.extension.copyUrl" xml:space="preserve">
+    <value>Kopiuj chrome://extensions</value>
+  </data>
+  <data name="local.extension.folderCopied" xml:space="preserve">
+    <value>Skopiowano ścieżkę folderu rozszerzenia.</value>
+  </data>
+  <data name="local.extension.urlCopied" xml:space="preserve">
+    <value>Skopiowano chrome://extensions — wklej adres w pasku przeglądarki Chrome.</value>
+  </data>
+  <data name="local.extension.missing" xml:space="preserve">
+    <value>Rozpakowane pliki rozszerzenia nie są dołączone w tej wersji deweloperskiej.</value>
+  </data>
+  <data name="local.extension.check" xml:space="preserve">
+    <value>Sprawdź połączenie</value>
+  </data>
+  <data name="local.extension.paired" xml:space="preserve">
+    <value>Rozszerzenie połączone ({0}).</value>
+  </data>
+  <data name="local.extension.notPaired" xml:space="preserve">
+    <value>Jeszcze nie sparowano. Załaduj rozszerzenie i wpisz kod parowania.</value>
+  </data>
 </root>

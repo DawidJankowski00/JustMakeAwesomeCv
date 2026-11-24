@@ -120,15 +120,61 @@
             <Border Style="{StaticResource Card}" IsVisible="{Binding HasLocalAdmin}">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="{l:Text local.webApp.title}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
-                    <HorizontalStackLayout Spacing="8">
+                    <FlexLayout Wrap="Wrap" JustifyContent="Start" AlignItems="Center">
                         <Button Text="{l:Text local.webApp.open}"
                                 Command="{Binding OpenWebAppCommand}"
+                                Margin="0,0,8,8"
                                 SemanticProperties.Description="{l:Text local.webApp.open}" />
                         <Button Text="{l:Text local.pairing.connect}"
                                 Command="{Binding GeneratePairingCodeCommand}"
                                 Style="{StaticResource Secondary}"
+                                Margin="0,0,8,8"
                                 SemanticProperties.Description="{l:Text local.pairing.connect}" />
-                    </HorizontalStackLayout>
+                        <Button Text="{l:Text local.extension.install}"
+                                Command="{Binding ToggleExtensionInstructionsCommand}"
+                                Style="{StaticResource Secondary}"
+                                Margin="0,0,8,8"
+                                SemanticProperties.Description="{l:Text local.extension.install}" />
+                    </FlexLayout>
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowExtensionInstructions}" Margin="0,4,0,4">
+                        <Label Text="{l:Text local.extension.stepsTitle}" FontAttributes="Bold" />
+                        <Label Text="{l:Text local.extension.steps}" LineBreakMode="WordWrap" FontSize="13" />
+                        <VerticalStackLayout Spacing="4" IsVisible="{Binding HasExtensionFolder}">
+                            <Label Text="{l:Text local.extension.folderLabel}" Style="{StaticResource Muted}" FontSize="12" />
+                            <Label Text="{Binding ExtensionFolderPath}" FontSize="12" LineBreakMode="CharacterWrap" />
+                            <FlexLayout Wrap="Wrap" JustifyContent="Start" AlignItems="Center">
+                                <Button Text="{l:Text local.extension.openFolder}"
+                                        Command="{Binding OpenExtensionFolderCommand}"
+                                        Style="{StaticResource Secondary}"
+                                        Margin="0,0,8,8"
+                                        SemanticProperties.Description="{l:Text local.extension.openFolder}" />
+                                <Button Text="{l:Text local.extension.copyFolder}"
+                                        Command="{Binding CopyExtensionFolderCommand}"
+                                        Style="{StaticResource Secondary}"
+                                        Margin="0,0,8,8"
+                                        SemanticProperties.Description="{l:Text local.extension.copyFolder}" />
+                                <Button Text="{l:Text local.extension.copyUrl}"
+                                        Command="{Binding CopyChromeExtensionsUrlCommand}"
+                                        Style="{StaticResource Secondary}"
+                                        Margin="0,0,8,8"
+                                        SemanticProperties.Description="{l:Text local.extension.copyUrl}" />
+                                <Button Text="{l:Text local.extension.check}"
+                                        Command="{Binding CheckExtensionPairedCommand}"
+                                        Style="{StaticResource Secondary}"
+                                        Margin="0,0,8,8"
+                                        SemanticProperties.Description="{l:Text local.extension.check}" />
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                        <Label Text="{l:Text local.extension.missing}" IsVisible="{Binding HasNoExtensionFolder}" Style="{StaticResource Muted}" />
+                        <Label Text="{Binding ExtensionPairStatus}"
+                               IsVisible="{Binding ExtensionPairStatus, Converter={StaticResource HasValue}}"
+                               Style="{StaticResource Muted}"
+                               SemanticProperties.Description="{Binding ExtensionPairStatus}" />
+                        <Label Text="{Binding ExtensionStatus}"
+                               IsVisible="{Binding ExtensionStatus, Converter={StaticResource HasValue}}"
+                               Style="{StaticResource Muted}"
+                               SemanticProperties.Description="{Binding ExtensionStatus}" />
+                    </VerticalStackLayout>
                     <HorizontalStackLayout Spacing="10" IsVisible="{Binding HasPairingCode}">
                         <Label Text="{Binding PairingCode}"
                                FontAttributes="Bold"

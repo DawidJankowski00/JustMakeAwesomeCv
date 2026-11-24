@@ -149,7 +149,7 @@ public static class MauiProgram
             // The app works without it; the server then works on the local data only.
         }
 
-        // The MCP server that came with this version replaces the installed one (in the background: it may be large).
+        // The MCP server and unpacked browser extension that came with this version replace the installed copies in the background.
         _ = Task.Run(async () =>
         {
             try
@@ -160,6 +160,15 @@ public static class MauiProgram
             {
                 // Tried again when the settings page opens, and at the next start; the log says what happened.
                 StartLog.McpInstallFailed(services.GetRequiredService<ILoggerFactory>().CreateLogger("Jmac.Desktop"), exception);
+            }
+
+            try
+            {
+                await services.GetRequiredService<Jmac.Desktop.Core.Local.IExtensionSetup>().InstallAsync(CancellationToken.None);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                StartLog.ExtensionInstallFailed(services.GetRequiredService<ILoggerFactory>().CreateLogger("Jmac.Desktop"), exception);
             }
         });
     }
@@ -192,6 +201,9 @@ internal static partial class StartLog
 {
     [LoggerMessage(Level = LogLevel.Warning, Message = "The MCP server for Claude could not be installed; tried again later.")]
     public static partial void McpInstallFailed(Microsoft.Extensions.Logging.ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The browser extension folder could not be updated; tried again later.")]
+    public static partial void ExtensionInstallFailed(Microsoft.Extensions.Logging.ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "System notifications could not be set up; the reminders stay in the offer list.")]
     public static partial void NotificationsFailed(Microsoft.Extensions.Logging.ILogger logger, Exception exception);
