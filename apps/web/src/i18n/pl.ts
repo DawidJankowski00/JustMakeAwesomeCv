@@ -33,6 +33,13 @@ export const pl: Translation = {
   'signin.unavailable':
     'Konta nie są jeszcze dostępne w tej wersji. Nadal możesz utworzyć CV w trybie gościa.',
   'signin.failed': 'Logowanie nie powiodło się. Sprawdź, czy API działa, i spróbuj ponownie.',
+  'signin.local.title': 'Otwórz aplikację webową z aplikacji desktopowej',
+  'signin.local.body':
+    'Ta aplikacja webowa łączy się z lokalną aplikacją desktopową JustMakeAwsomeCv. Użyj opcji „Otwórz aplikację webową” w aplikacji desktopowej lub w zasobniku, aby zalogować się automatycznie.',
+  'signin.local.expired':
+    'Sesja przeglądarki wygasła lub została wylogowana. Otwórz ponownie aplikację webową z aplikacji desktopowej, aby się połączyć.',
+  'signin.local.ticketFailed':
+    'Ten link logowania wygasł lub został już użyty. Otwórz ponownie aplikację webową z aplikacji desktopowej.',
   'signin.guest': 'Kontynuuj bez konta',
   'cvs.title': 'Moje CV',
   'cvs.new': 'Nowe CV',

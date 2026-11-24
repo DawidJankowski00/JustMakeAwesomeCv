@@ -18,7 +18,9 @@ const localEdition = 'local-edition';
 
 export default defineConfig(({ mode }) => ({
   define:
-    mode === localEdition ? { 'import.meta.env.VITE_AUTH_MODE': JSON.stringify('local') } : {},
+    mode === localEdition || mode === 'local'
+      ? { 'import.meta.env.VITE_AUTH_MODE': JSON.stringify('local') }
+      : {},
   plugins: [
     react(),
     tailwindcss(),
