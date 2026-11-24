@@ -241,7 +241,7 @@ internal static class FileEndpoints
             {
                 await storage.DeleteAsync(file.BlobKey, CancellationToken.None);
             }
-            catch (Exception exception) when (exception is Azure.RequestFailedException or IOException)
+            catch (Exception exception) when (exception is Azure.RequestFailedException or IOException or UnauthorizedAccessException)
             {
                 // Best effort; see summary.
             }

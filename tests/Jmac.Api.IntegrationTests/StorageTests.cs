@@ -297,6 +297,58 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
         Assert.Empty(Directory.GetFiles(root, "*", SearchOption.AllDirectories));
     }
 
+    [Fact]
+    public async Task Corrupted_storage_signing_key_is_moved_aside_and_regenerated()
+    {
+        var root = CreateTempStorageRoot();
+        var serverDir = Path.GetDirectoryName(root)!;
+        var signingKeyPath = Path.Combine(serverDir, "storage-signing.key");
+        var keysDir = Path.Combine(serverDir, "keys");
+        Uri oldDownloadUrl;
+        Guid fileId;
+        var subject = $"storage-recover-{Guid.NewGuid():N}";
+
+        using (var firstHost = CreateLocalStorageHost(root))
+        {
+            using var firstClient = firstHost.CreateClient();
+            firstClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(subject));
+            using var firstAnon = firstHost.CreateClient();
+
+            var offer = await CreateOfferAsync(firstClient);
+            var upload = await RequestUploadAsync(firstClient, offer.Id, offer.Folders[0].Id, "cv.pdf", Pdf);
+            Assert.Equal(HttpStatusCode.Created, (await PutToSignedUrlAsync(firstAnon, upload, Pdf)).StatusCode);
+            (await firstClient.PostJsonAsync<object?>($"/api/v1/files/{upload.FileId}/confirm", null)).EnsureSuccessStatusCode();
+            fileId = upload.FileId;
+            oldDownloadUrl = (await firstClient.GetJsonAsync<DownloadUrlResponse>($"/api/v1/files/{fileId}/download-url")).Url;
+        }
+
+        Assert.True(File.Exists(signingKeyPath));
+        Assert.NotEmpty(Directory.GetFiles(keysDir, "key-*.xml"));
+
+        // Corrupt storage-signing.key (simulates backup restored on another Windows profile).
+        await File.WriteAllBytesAsync(signingKeyPath, [0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02], Ct);
+
+        using var restartedHost = CreateLocalStorageHost(root);
+        using var client = restartedHost.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.For(subject));
+        using var anonymous = restartedHost.CreateClient();
+
+        // A new signed upload/download round trip succeeds and moves the unreadable key aside.
+        var offer2 = await CreateOfferAsync(client);
+        var upload2 = await RequestUploadAsync(client, offer2.Id, offer2.Folders[0].Id, "recovered.pdf", Pdf);
+        Assert.NotEmpty(Directory.GetFiles(serverDir, "storage-signing.key.unreadable-*"));
+        Assert.Equal(HttpStatusCode.Created, (await PutToSignedUrlAsync(anonymous, upload2, Pdf)).StatusCode);
+        (await client.PostJsonAsync<object?>($"/api/v1/files/{upload2.FileId}/confirm", null)).EnsureSuccessStatusCode();
+
+        var download2 = await client.GetJsonAsync<DownloadUrlResponse>($"/api/v1/files/{upload2.FileId}/download-url");
+        var downloaded = await anonymous.GetAsync(download2.Url, Ct);
+        Assert.Equal(HttpStatusCode.OK, downloaded.StatusCode);
+        Assert.Equal(Pdf, await downloaded.Content.ReadAsByteArrayAsync(Ct));
+
+        // URL signed by the previous key is rejected.
+        Assert.Equal(HttpStatusCode.Forbidden, (await anonymous.GetAsync(oldDownloadUrl, Ct)).StatusCode);
+    }
+
     private string CreateTempStorageRoot()
     {
         var parent = Path.Combine(Path.GetTempPath(), $"jmac-storage-test-{Guid.NewGuid():N}");

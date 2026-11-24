@@ -14,6 +14,7 @@ using Jmac.Modules.Profile;
 using Jmac.Modules.Sync;
 using Jmac.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,7 +24,22 @@ builder.AddServiceDefaults();
 var localStorage = FileStorageExtensions.IsLocalStorage(builder.Configuration);
 if (localStorage)
 {
-    builder.Services.AddDataProtection();
+    var storageSection = builder.Configuration.GetSection(LocalStorageOptions.SectionName);
+    var storageRoot = new LocalStorageOptions
+    {
+        RootPath = storageSection[nameof(LocalStorageOptions.RootPath)],
+    }.ResolveRootPath();
+    var keysDirectory = new DirectoryInfo(Path.Combine(Path.GetDirectoryName(storageRoot) ?? storageRoot, "keys"));
+    keysDirectory.Create();
+
+    var dataProtection = builder.Services.AddDataProtection()
+        .SetApplicationName("JustMakeAwsomeCv.Local")
+        .PersistKeysToFileSystem(keysDirectory);
+    if (OperatingSystem.IsWindows())
+    {
+        dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: false);
+    }
+
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddSingleton<IStorageSigningKey, DataProtectionStorageSigningKey>();
     builder.Services.AddSingleton<IStorageBaseUrl, HttpContextStorageBaseUrl>();
