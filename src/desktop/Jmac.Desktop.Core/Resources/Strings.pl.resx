@@ -1141,7 +1141,7 @@
     <value>Przywrócić kopię zapasową?</value>
   </data>
   <data name="local.data.restoreConfirm" xml:space="preserve">
-    <value>Przywrócenie {0} zatrzyma lokalny serwer i zastąpi bieżącą bazę danych tą kopią. Kontynuować?</value>
+    <value>Przywrócenie {0} najpierw zapisze kopię bieżącej bazy, zatrzyma lokalny serwer, podmieni bazę danych i ponownie zsynchronizuje kopię lokalną. Kontynuować?</value>
   </data>
   <data name="local.data.restoreAccept" xml:space="preserve">
     <value>Przywróć</value>

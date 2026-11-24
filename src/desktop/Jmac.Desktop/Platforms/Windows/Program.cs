@@ -1,3 +1,4 @@
+using Jmac.Desktop.Infrastructure.Updates;
 using Microsoft.UI.Dispatching;
 using Velopack;
 
@@ -13,9 +14,12 @@ public static class Program
     private static void Main(string[] args)
     {
         Jmac.Desktop.App.StartMinimized = args.Any(arg => string.Equals(arg, Jmac.Desktop.Infrastructure.LocalApi.WindowsAutoStart.MinimizedArgument, StringComparison.OrdinalIgnoreCase));
+        UpdateStartup.StopLocalApiIfUpdatePending();
 
         // Here, not in a library: the packaging tool checks that the app's own Main makes this call.
-        VelopackApp.Build().Run();
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => UpdateStartup.StopLocalApiBeforeUninstall())
+            .Run();
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Microsoft.UI.Xaml.Application.Start(callback =>

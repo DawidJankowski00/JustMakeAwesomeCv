@@ -1141,7 +1141,7 @@
     <value>Restore backup?</value>
   </data>
   <data name="local.data.restoreConfirm" xml:space="preserve">
-    <value>Restoring {0} stops the local server and replaces the current database with that backup. Continue?</value>
+    <value>Restoring {0} saves a backup of the current database first, stops the local server, replaces the database and re-syncs your local copy. Continue?</value>
   </data>
   <data name="local.data.restoreAccept" xml:space="preserve">
     <value>Restore</value>

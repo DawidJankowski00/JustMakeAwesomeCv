@@ -1,14 +1,23 @@
 using System.Text;
+using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Local;
+using Jmac.Desktop.Core.Sync;
+using Jmac.Desktop.Core.Users;
 
 namespace Jmac.Desktop.Infrastructure.LocalApi;
 
 /// <summary>
 /// Manages the local data folder and performs offline SQLite backup restore:
-/// stops the local API, validates the backup file, atomically replaces <c>server/jmac.db</c> (removing stale
-/// WAL/SHM sidecars), and restarts the local API.
+/// takes a best-effort safety backup of the current database, stops the local API, validates the chosen backup file,
+/// atomically replaces <c>server/jmac.db</c> (removing stale WAL/SHM sidecars), restarts the local API, and resets
+/// the shared desktop/MCP offline copy and sync position so both clients re-sync cleanly from the restored database.
 /// </summary>
-public sealed class LocalDataManager(DesktopOptions options, ILocalApi localApi) : ILocalDataManager
+public sealed class LocalDataManager(
+    DesktopOptions options,
+    ILocalApi localApi,
+    ILocalAdminClient? localAdmin = null,
+    LocalAccountData? accountData = null,
+    OfferSync? sync = null) : ILocalDataManager
 {
     private static readonly byte[] SqliteHeader = Encoding.ASCII.GetBytes("SQLite format 3\0");
 
@@ -18,6 +27,19 @@ public sealed class LocalDataManager(DesktopOptions options, ILocalApi localApi)
     {
         var backupPath = ResolveBackupPath(backupFileName);
         ValidateSqliteHeader(backupPath);
+
+        // Best-effort safety backup of the current database before replacing it so the restore itself can be undone.
+        if (localAdmin is not null)
+        {
+            try
+            {
+                _ = await localAdmin.CreateBackupAsync(cancellationToken);
+            }
+            catch (Exception exception) when (exception is ApiUnavailableException or ApiRejectedException or SessionExpiredException)
+            {
+                // Still allow restore when the current database is damaged or unreachable.
+            }
+        }
 
         var serverDir = Path.Combine(options.DataDirectory, "server");
         var dbPath = Path.Combine(serverDir, "jmac.db");
@@ -41,7 +63,23 @@ public sealed class LocalDataManager(DesktopOptions options, ILocalApi localApi)
             throw;
         }
 
-        return await localApi.StartAsync(cancellationToken);
+        var started = await localApi.StartAsync(cancellationToken);
+        if (started.Ready)
+        {
+            // Reset the shared desktop/MCP offline copy and sync cursor so neither client stays ahead of the
+            // restored server's sync_Version counter, then re-sync from scratch.
+            if (accountData is not null)
+            {
+                await accountData.ResetLocalCopyAsync(cancellationToken);
+            }
+
+            if (sync is not null)
+            {
+                _ = await sync.SyncAsync(cancellationToken);
+            }
+        }
+
+        return started;
     }
 
     private string ResolveBackupPath(string backupFileName)

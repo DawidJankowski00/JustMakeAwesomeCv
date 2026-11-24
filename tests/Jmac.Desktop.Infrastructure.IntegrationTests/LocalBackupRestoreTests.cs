@@ -67,25 +67,34 @@ public sealed class LocalBackupRestoreTests : IDisposable
             Assert.NotEmpty(backup.FileName);
             Assert.Contains(await admin.ListBackupsAsync(Ct), b => b.FileName == backup.FileName);
 
-            // 2. Create a second offer after the backup.
+            // 2. Create a second offer after the backup and sync so the desktop/MCP copy reaches version T > V0.
             var after = await offers.CreateAsync(
                 new NewOffer(null, "After Backup Role", "Beta Corp", null, WorkMode.Remote, null, StageId.Applied),
                 Guid.CreateVersion7(),
                 Ct);
 
+            var store = app.GetRequiredService<IOfferStore>();
             Assert.Equal(SyncOutcome.Synced, (await sync.SyncAsync(Ct)).Outcome);
-            var feedBeforeRestore = await app.GetRequiredService<ISyncFeed>().GetChangesAsync(null, Ct);
-            Assert.Contains(feedBeforeRestore.Offers, o => o.Id == before.Summary.Id);
-            Assert.Contains(feedBeforeRestore.Offers, o => o.Id == after.Summary.Id);
+            var localBeforeRestore = await store.GetOffersAsync(Ct);
+            Assert.Contains(localBeforeRestore, o => o.Id == before.Summary.Id);
+            Assert.Contains(localBeforeRestore, o => o.Id == after.Summary.Id);
 
-            // 3. Restore the backup: stops the API, replaces server/jmac.db, restarts the API.
+            // 3. Restore the backup: saves a safety backup, stops API, replaces server/jmac.db, restarts API, resets offline copy & sync cursor.
             var restored = await data.RestoreBackupAsync(backup.FileName, Ct);
             Assert.True(restored.Ready, restored.Message);
 
-            // 4. Verify the API serves the restored database (before-backup offer present, after-backup offer gone).
-            var feedAfterRestore = await app.GetRequiredService<ISyncFeed>().GetChangesAsync(null, Ct);
-            Assert.Contains(feedAfterRestore.Offers, o => o.Id == before.Summary.Id);
-            Assert.DoesNotContain(feedAfterRestore.Offers, o => o.Id == after.Summary.Id);
+            // 4. Create a new offer on the restored server (its version V0 + 1 <= old token T) and sync again.
+            var afterRestore = await offers.CreateAsync(
+                new NewOffer(null, "Post-Restore Role", "Gamma Corp", null, WorkMode.Remote, null, StageId.Applied),
+                Guid.CreateVersion7(),
+                Ct);
+            Assert.Equal(SyncOutcome.Synced, (await sync.SyncAsync(Ct)).Outcome);
+
+            // Desktop/MCP SQLite store must match the server: before + afterRestore present, post-backup offer gone.
+            var localAfterRestore = await store.GetOffersAsync(Ct);
+            Assert.Contains(localAfterRestore, o => o.Id == before.Summary.Id);
+            Assert.Contains(localAfterRestore, o => o.Id == afterRestore.Summary.Id);
+            Assert.DoesNotContain(localAfterRestore, o => o.Id == after.Summary.Id);
 
             // 5. Path traversal and non-SQLite files are refused.
             await Assert.ThrowsAsync<ArgumentException>(() => data.RestoreBackupAsync("../jmac.db", Ct));
