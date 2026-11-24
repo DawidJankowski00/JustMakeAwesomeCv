@@ -15,6 +15,10 @@ public sealed record DevTokenRequestDto(string Email, string? Name);
 
 public sealed record DevTokenDto(string AccessToken, DateTimeOffset ExpiresAt);
 
+public sealed record LocalTokenRequestDto(string Secret);
+
+public sealed record LocalTokenDto(string AccessToken, DateTimeOffset ExpiresAt);
+
 /// <summary>The API for a signed-in user (the access token is added by <see cref="AccessTokenHandler"/>).</summary>
 public interface IJmacApi
 {
@@ -27,6 +31,13 @@ public interface IDevelopmentSignInApi
 {
     [Post("/api/v1/dev/token")]
     Task<DevTokenDto> GetTokenAsync([Body] DevTokenRequestDto request, CancellationToken cancellationToken);
+}
+
+/// <summary>The local edition's token exchange (<c>Local</c> environment), called with the local client secret.</summary>
+public interface ILocalSignInApi
+{
+    [Post("/api/v1/local/token")]
+    Task<LocalTokenDto> GetTokenAsync([Body] LocalTokenRequestDto request, CancellationToken cancellationToken);
 }
 
 /// <summary>The API address in use; set at start-up from the user's settings, before the first call.</summary>

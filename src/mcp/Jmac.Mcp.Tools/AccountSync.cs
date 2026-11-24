@@ -100,7 +100,7 @@ public sealed partial class AccountSync(LocalData data, TimeProvider time, ILogg
         try
         {
             var auth = data.Auth;
-            if (!auth.Methods.Microsoft)
+            if (!auth.Methods.Local && !auth.Methods.Microsoft)
             {
                 return AccountSyncState.NotConfigured;
             }

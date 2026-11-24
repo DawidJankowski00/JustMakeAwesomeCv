@@ -25,6 +25,8 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(MeDto))]
 [JsonSerializable(typeof(DevTokenRequestDto))]
 [JsonSerializable(typeof(DevTokenDto))]
+[JsonSerializable(typeof(LocalTokenRequestDto))]
+[JsonSerializable(typeof(LocalTokenDto))]
 [JsonSerializable(typeof(List<StageDto>))]
 [JsonSerializable(typeof(PageDto<OfferSummary>))]
 [JsonSerializable(typeof(OfferDetailsDto))]
