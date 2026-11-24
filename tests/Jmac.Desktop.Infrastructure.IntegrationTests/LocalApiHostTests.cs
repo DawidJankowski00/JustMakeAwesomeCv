@@ -279,6 +279,98 @@ public sealed class LocalApiHostTests(ApiFactory factory) : IClassFixture<ApiFac
         Assert.False(IsProcessAlive(childPid));
     }
 
+    [Fact]
+    public async Task Closing_job_object_terminates_real_local_api_and_frees_port()
+    {
+        Assert.SkipWhen(!OperatingSystem.IsWindows(), "Windows Job Objects are only available on Windows.");
+
+        var port = FreePort();
+        var dataDir = Path.Combine(_tempDir, "job-object-api-data");
+        Directory.CreateDirectory(dataDir);
+        var logPath = Path.Combine(dataDir, "server", "logs", "api.log");
+
+        var launcher = new SystemLocalApiProcessLauncher();
+        var spec = new LocalApiLaunchSpec(
+            ApiDll,
+            dataDir,
+            port,
+            logPath,
+            new Dictionary<string, string>
+            {
+                ["Database__MigrateOnStartup"] = "false",
+                ["ConnectionStrings__jmacdb"] = factory.AppConnectionString,
+                ["ConnectionStrings__jmacdb-migrations"] = factory.AdminConnectionString,
+                ["ConnectionStrings__blobs"] = factory.BlobsConnectionString,
+                ["PdfRenderer__BaseUrl"] = factory.PdfRenderer.Url!,
+            });
+
+        var process = launcher.Start(spec);
+        var childPid = process.Id;
+        try
+        {
+            using var probe = new HttpLocalApiProbe();
+            var baseAddress = new Uri($"http://127.0.0.1:{port}/");
+            await WaitUntilAsync(() => probe.IsReadyAsync(baseAddress, Ct).GetAwaiter().GetResult(), TimeSpan.FromSeconds(45));
+            Assert.True(IsProcessAlive(childPid));
+
+            // Dispose only the wrapper (closing the Windows Job Object handle) without KillTree or /local/shutdown.
+            await process.DisposeAsync();
+
+            var exited = await WaitUntilConditionAsync(() => !IsProcessAlive(childPid), TimeSpan.FromSeconds(5));
+            Assert.True(exited, $"Child API process (PID {childPid}) stayed alive after the Windows Job Object closed.");
+
+            var portFreed = await WaitUntilConditionAsync(() => TryBindPort(port), TimeSpan.FromSeconds(5));
+            Assert.True(portFreed, $"Port {port} was still held after the Windows Job Object closed.");
+        }
+        finally
+        {
+            if (IsProcessAlive(childPid))
+            {
+                try
+                {
+                    using var orphan = Process.GetProcessById(childPid);
+                    orphan.Kill(entireProcessTree: true);
+                    orphan.WaitForExit(3000);
+                }
+                catch (ArgumentException)
+                {
+                    // Already exited.
+                }
+            }
+        }
+    }
+
+    private static bool TryBindPort(int port)
+    {
+        try
+        {
+            using var listener = new TcpListener(IPAddress.Loopback, port);
+            listener.Start();
+            listener.Stop();
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+    }
+
+    private static async Task<bool> WaitUntilConditionAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        var deadline = Stopwatch.StartNew();
+        while (deadline.Elapsed < timeout)
+        {
+            if (condition())
+            {
+                return true;
+            }
+
+            await Task.Delay(50, Ct);
+        }
+
+        return condition();
+    }
+
     private static int FreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);

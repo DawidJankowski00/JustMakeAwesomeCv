@@ -24,7 +24,11 @@ public enum LocalApiFailureKind
     LaunchFailed,
 }
 
-/// <summary>Snapshot of the local API host state for the UI (always includes the log path for troubleshooting).</summary>
+/// <summary>
+/// Snapshot of the local API host state for the UI (always includes the log path for troubleshooting).
+/// When <paramref name="ReusedExisting"/> is true, the host attached to an already-running API of the same version
+/// that is owned externally (it is neither watched for crashes nor stopped by <see cref="LocalApiHost.StopAsync"/>).
+/// </summary>
 public sealed record LocalApiStatus(
     LocalApiState State,
     Uri BaseAddress,

@@ -423,8 +423,9 @@ public sealed class LocalApiHost : IAsyncDisposable
     }
 
     private static bool IsSameVersion(string? runningVersion, string? expectedVersion) =>
-        string.IsNullOrWhiteSpace(expectedVersion)
-        || string.Equals(runningVersion, expectedVersion, StringComparison.OrdinalIgnoreCase);
+        !string.IsNullOrWhiteSpace(runningVersion)
+        && (string.IsNullOrWhiteSpace(expectedVersion)
+            || string.Equals(runningVersion, expectedVersion, StringComparison.OrdinalIgnoreCase));
 
     private void ResetLifetime()
     {

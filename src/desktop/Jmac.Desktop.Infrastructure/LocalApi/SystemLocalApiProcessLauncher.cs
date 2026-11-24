@@ -12,6 +12,8 @@ namespace Jmac.Desktop.Infrastructure.LocalApi;
 /// </summary>
 internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
 {
+    private const long MaxLogBytes = 5 * 1024 * 1024;
+
     public ILocalApiProcess Start(LocalApiLaunchSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
@@ -21,6 +23,8 @@ internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
         {
             Directory.CreateDirectory(logDirectory);
         }
+
+        RotateLogIfOversized(spec.LogPath);
 
         var isDll = spec.ExecutablePath.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
         var info = new ProcessStartInfo(isDll ? "dotnet" : spec.ExecutablePath)
@@ -64,7 +68,11 @@ internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
                 throw new InvalidOperationException($"Could not start '{spec.ExecutablePath}'.");
             }
 
-            job?.TryAssignProcess(process.Handle);
+            if (OperatingSystem.IsWindows() && (job is null || !job.TryAssignProcess(process.Handle)))
+            {
+                logWriter.WriteLine($"{DateTimeOffset.UtcNow:O} [WARN] Could not assign the local API process (PID {process.Id}) to a Windows Job Object.");
+            }
+
             return new SystemLocalApiProcess(process, logWriter, job);
         }
         catch
@@ -73,6 +81,27 @@ internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
             job?.Dispose();
             logWriter.Dispose();
             throw;
+        }
+    }
+
+    private static void RotateLogIfOversized(string logPath)
+    {
+        try
+        {
+            var info = new FileInfo(logPath);
+            if (!info.Exists || info.Length < MaxLogBytes)
+            {
+                return;
+            }
+
+            var rotated = Path.Combine(
+                Path.GetDirectoryName(logPath) ?? string.Empty,
+                $"{Path.GetFileNameWithoutExtension(logPath)}.previous{Path.GetExtension(logPath)}");
+            File.Move(logPath, rotated, overwrite: true);
+        }
+        catch (IOException)
+        {
+            // Log file may still be held by an exiting instance; keep appending.
         }
     }
 
