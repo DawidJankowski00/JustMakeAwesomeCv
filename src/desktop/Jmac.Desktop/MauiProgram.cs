@@ -69,6 +69,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<INetworkStatus, MauiNetworkStatus>();
         builder.Services.AddSingleton<IThemeApplier, MauiThemeApplier>();
         builder.Services.AddSingleton<IDesktopShell, MauiDesktopShell>();
+        builder.Services.AddSingleton<Jmac.Desktop.Core.Local.IUserConfirmation, MauiUserConfirmation>();
         builder.Services.AddSingleton<Jmac.Desktop.Core.Files.IRecycleBin, SystemRecycleBin>();
         // The tray icon and the new offer it starts from the clipboard.
         builder.Services.AddSingleton<Jmac.Desktop.Core.Offers.NewOfferDraft>();
@@ -114,17 +115,25 @@ public static class MauiProgram
     /// </summary>
     private static void Prepare(IServiceProvider services, DesktopOptions options)
     {
-        var settings = Task.Run(async () =>
+        var (settings, savedPort) = Task.Run(async () =>
         {
             await services.MigrateLocalDatabaseAsync(CancellationToken.None);
-            return await services.GetRequiredService<SettingsService>().LoadAsync(CancellationToken.None);
+            var loaded = await services.GetRequiredService<SettingsService>().LoadAsync(CancellationToken.None);
+            var port = await services.GetRequiredService<Jmac.Desktop.Core.Local.LocalPortSettings>().GetPortAsync(options.LocalApiPort, CancellationToken.None);
+            return (loaded, port);
         }).GetAwaiter().GetResult();
 
         var culture = settings.Culture(CultureInfo.CurrentUICulture);
         CultureInfo.DefaultThreadCurrentUICulture = culture;
         CultureInfo.CurrentUICulture = culture;
+        var effectiveLocalUrl = new Uri($"http://127.0.0.1:{savedPort.ToString(CultureInfo.InvariantCulture)}/");
+        if (options.LocalEdition)
+        {
+            services.GetRequiredService<Jmac.Desktop.Infrastructure.LocalApi.LocalApiHost>().SetInitialPort(savedPort);
+        }
+
         // The local edition ignores a server address saved by an earlier build.
-        services.GetRequiredService<ApiEndpoint>().BaseUrl = options.LocalEdition ? options.ApiBaseUrl : settings.ApiBaseUrl;
+        services.GetRequiredService<ApiEndpoint>().BaseUrl = options.LocalEdition ? effectiveLocalUrl : settings.ApiBaseUrl;
         App.InitialTheme = settings.Theme;
 
         try
@@ -132,7 +141,7 @@ public static class MauiProgram
             // The local MCP server uses the same account and server.
             // The local edition points it at the local API, without a Microsoft registration.
             (options.LocalEdition
-                ? SharedConnection.From(options.ApiBaseUrl, new MicrosoftSignInOptions())
+                ? SharedConnection.From(effectiveLocalUrl, new MicrosoftSignInOptions())
                 : SharedConnection.From(settings.ApiBaseUrl, options.MicrosoftSignIn)).Save(options.DataDirectory);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

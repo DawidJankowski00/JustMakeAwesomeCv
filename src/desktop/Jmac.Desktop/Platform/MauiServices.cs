@@ -67,6 +67,17 @@ internal sealed class MauiDesktopShell : IDesktopShell
     public Task CopyAsync(string text) => Clipboard.Default.SetTextAsync(text);
 }
 
+/// <summary>Shows a modal confirmation dialog on the active MAUI window.</summary>
+internal sealed class MauiUserConfirmation : Jmac.Desktop.Core.Local.IUserConfirmation
+{
+    public Task<bool> ConfirmAsync(string title, string message, string accept, string cancel) =>
+        MainThread.InvokeOnMainThreadAsync(async () =>
+        {
+            var page = Application.Current?.Windows is { Count: > 0 } windows ? windows[0].Page : null;
+            return page is not null && await page.DisplayAlertAsync(title, message, accept, cancel);
+        });
+}
+
 /// <summary>
 /// Deleted offer files go to the recycle bin (Windows) or the Trash (macOS), never deleted for good. It runs during
 /// the sync in the background: no dialog is ever shown; a failure (a file in use) is an IOException and the sync

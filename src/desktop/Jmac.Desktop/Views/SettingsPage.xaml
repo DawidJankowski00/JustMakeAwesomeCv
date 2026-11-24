@@ -67,16 +67,29 @@
                                SemanticProperties.Description="{Binding GeminiKeyStatus}" />
                     </VerticalStackLayout>
 
-                    <Label Text="{l:Text settings.web}" Margin="0,8,0,0" />
+                    <Label Text="{l:Text settings.web}" Margin="0,8,0,0" IsVisible="{Binding CanChangeServer}" />
                     <Entry Text="{Binding WebAddress}"
+                           IsVisible="{Binding CanChangeServer}"
                            Keyboard="Url"
                            IsSpellCheckEnabled="False"
                            SemanticProperties.Description="{l:Text settings.web}" />
+
+                    <Label Text="{l:Text settings.localPort}" Margin="0,8,0,0" IsVisible="{Binding IsLocalEdition}" />
+                    <Entry Text="{Binding LocalPort}"
+                           IsVisible="{Binding IsLocalEdition}"
+                           Keyboard="Numeric"
+                           IsSpellCheckEnabled="False"
+                           SemanticProperties.Description="{l:Text settings.localPort}" />
 
                     <Label Text="{l:Text settings.workingFolder}" Margin="0,8,0,0" />
                     <Entry Text="{Binding WorkingFolder}"
                            IsSpellCheckEnabled="False"
                            SemanticProperties.Description="{l:Text settings.workingFolder}" />
+
+                    <HorizontalStackLayout Spacing="4" Margin="0,8,0,0" IsVisible="{Binding HasAutoStart}">
+                        <CheckBox IsChecked="{Binding StartWithWindows}" SemanticProperties.Description="{l:Text settings.startWithWindows}" />
+                        <Label Text="{l:Text settings.startWithWindows}" VerticalOptions="Center" LineBreakMode="WordWrap" MaximumWidthRequest="480" />
+                    </HorizontalStackLayout>
 
                     <HorizontalStackLayout Spacing="4" Margin="0,8,0,0" IsVisible="{Binding HasReminderNotices}">
                         <CheckBox IsChecked="{Binding ReminderNotices}" SemanticProperties.Description="{l:Text settings.reminderNotices}" />
@@ -100,6 +113,107 @@
                     <Label Text="{Binding Message}"
                            IsVisible="{Binding Message, Converter={StaticResource HasValue}}"
                            Style="{StaticResource Muted}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Local edition: web app, browser extension pairing and connected clients. -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasLocalAdmin}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{l:Text local.webApp.title}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="{l:Text local.webApp.open}"
+                                Command="{Binding OpenWebAppCommand}"
+                                SemanticProperties.Description="{l:Text local.webApp.open}" />
+                        <Button Text="{l:Text local.pairing.connect}"
+                                Command="{Binding GeneratePairingCodeCommand}"
+                                Style="{StaticResource Secondary}"
+                                SemanticProperties.Description="{l:Text local.pairing.connect}" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="10" IsVisible="{Binding HasPairingCode}">
+                        <Label Text="{Binding PairingCode}"
+                               FontAttributes="Bold"
+                               FontSize="18"
+                               VerticalOptions="Center"
+                               SemanticProperties.Description="{Binding PairingCode}" />
+                        <Button Text="{l:Text local.pairing.copy}"
+                                Command="{Binding CopyPairingCodeCommand}"
+                                Style="{StaticResource Secondary}"
+                                SemanticProperties.Description="{l:Text local.pairing.copy}" />
+                    </HorizontalStackLayout>
+                    <Label Text="{Binding PairingCodeCountdown}"
+                           IsVisible="{Binding PairingCodeCountdown, Converter={StaticResource HasValue}}"
+                           Style="{StaticResource Muted}"
+                           SemanticProperties.Description="{Binding PairingCodeCountdown}" />
+                    <Label Text="{Binding WebAppStatus}"
+                           IsVisible="{Binding WebAppStatus, Converter={StaticResource HasValue}}"
+                           Style="{StaticResource Muted}"
+                           SemanticProperties.Description="{Binding WebAppStatus}" />
+
+                    <HorizontalStackLayout Spacing="8" Margin="0,8,0,0">
+                        <Label Text="{l:Text local.clients.title}" FontAttributes="Bold" VerticalOptions="Center" />
+                        <Button Text="{l:Text local.clients.signOutEverywhere}"
+                                Command="{Binding SignOutEverywhereCommand}"
+                                Style="{StaticResource Secondary}"
+                                SemanticProperties.Description="{l:Text local.clients.signOutEverywhere}" />
+                    </HorizontalStackLayout>
+                    <Label Text="{l:Text local.clients.empty}" IsVisible="{Binding HasNoConnectedClients}" Style="{StaticResource Muted}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding ConnectedClients}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LocalClientRow">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" SemanticProperties.Description="{Binding AccessibleName}">
+                                    <VerticalStackLayout Grid.Column="0" Spacing="0" VerticalOptions="Center">
+                                        <HorizontalStackLayout Spacing="6">
+                                            <Label Text="{Binding Kind}" FontAttributes="Bold" FontSize="13" />
+                                            <Label Text="{Binding Label}" FontSize="13" LineBreakMode="TailTruncation" />
+                                        </HorizontalStackLayout>
+                                        <Label Text="{Binding LastSeen}" Style="{StaticResource Muted}" FontSize="11" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1"
+                                            Text="{l:Text local.clients.disconnect}"
+                                            Style="{StaticResource Secondary}"
+                                            Command="{Binding DisconnectClientCommand, Source={RelativeSource AncestorType={x:Type vm:SettingsViewModel}}, x:DataType=vm:SettingsViewModel}"
+                                            CommandParameter="{Binding .}"
+                                            SemanticProperties.Description="{l:Text local.clients.disconnect}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding ClientsStatus}"
+                           IsVisible="{Binding ClientsStatus, Converter={StaticResource HasValue}}"
+                           Style="{StaticResource Muted}"
+                           SemanticProperties.Description="{Binding ClientsStatus}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Local edition: data folder and SQLite backups / restore. -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasLocalData}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{l:Text local.data.title}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="{Binding DataFolderPath}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="CharacterWrap" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="{l:Text local.data.openFolder}"
+                                Command="{Binding OpenDataFolderCommand}"
+                                Style="{StaticResource Secondary}"
+                                SemanticProperties.Description="{l:Text local.data.openFolder}" />
+                        <Button Text="{l:Text local.data.backupNow}"
+                                Command="{Binding CreateBackupCommand}"
+                                Style="{StaticResource Secondary}"
+                                SemanticProperties.Description="{l:Text local.data.backupNow}" />
+                        <ActivityIndicator IsRunning="{Binding IsDataBusy}" IsVisible="{Binding IsDataBusy}" HeightRequest="18" WidthRequest="18" />
+                    </HorizontalStackLayout>
+                    <Label Text="{l:Text local.data.noBackups}" IsVisible="{Binding HasNoBackups}" Style="{StaticResource Muted}" />
+                    <Picker ItemsSource="{Binding Backups}"
+                            SelectedItem="{Binding SelectedBackup}"
+                            SemanticProperties.Description="{l:Text local.data.restore}" />
+                    <Button Text="{l:Text local.data.restore}"
+                            Command="{Binding RestoreBackupCommand}"
+                            Style="{StaticResource Secondary}"
+                            HorizontalOptions="Start"
+                            SemanticProperties.Description="{l:Text local.data.restore}" />
+                    <Label Text="{Binding DataStatus}"
+                           IsVisible="{Binding DataStatus, Converter={StaticResource HasValue}}"
+                           Style="{StaticResource Muted}"
+                           SemanticProperties.Description="{Binding DataStatus}" />
                 </VerticalStackLayout>
             </Border>
 

@@ -1,4 +1,5 @@
 using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Local;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Resources;
@@ -6,8 +7,8 @@ using Jmac.Desktop.Core.Resources;
 namespace Jmac.Desktop.Platform;
 
 /// <summary>
-/// The tray icon (Windows): a click brings the window back, and its menu starts a new offer from the clipboard (a copied
-/// link, or a copied offer text to fill the form from) or quits the app. Other systems have none.
+/// The tray icon (Windows): a click brings the window back, and its menu opens the local web app (local edition),
+/// starts a new offer from the clipboard, or quits the app. Other systems have none.
 /// </summary>
 public sealed class TrayIcon(IServiceProvider services) : IDisposable
 {
@@ -26,6 +27,11 @@ public sealed class TrayIcon(IServiceProvider services) : IDisposable
 
         var menu = new Microsoft.UI.Xaml.Controls.MenuFlyout();
         menu.Items.Add(Item("tray.open", ShowWindow));
+        if (services.GetService<ILocalApi>() is { Enabled: true })
+        {
+            menu.Items.Add(Item("tray.openWebApp", () => _ = OpenWebAppAsync()));
+        }
+
         menu.Items.Add(Item("tray.newFromClipboard", () => _ = NewOfferFromClipboardAsync()));
         menu.Items.Add(new Microsoft.UI.Xaml.Controls.MenuFlyoutSeparator());
         menu.Items.Add(Item("tray.quit", () => Application.Current?.Quit()));
@@ -71,7 +77,7 @@ public sealed class TrayIcon(IServiceProvider services) : IDisposable
         return item;
     }
 
-    /// <summary>The app's window in front, restored when it was minimized.</summary>
+    /// <summary>The app's window in front, restored when it was minimized or hidden in the tray.</summary>
     private static void ShowWindow()
     {
         if ((Application.Current?.Windows is { Count: > 0 } windows ? windows[0] : null)?.Handler?.PlatformView is not Microsoft.UI.Xaml.Window window)
@@ -79,12 +85,36 @@ public sealed class TrayIcon(IServiceProvider services) : IDisposable
             return;
         }
 
+        window.AppWindow.Show();
         if (window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized } presenter)
         {
             presenter.Restore();
         }
 
         window.Activate();
+    }
+
+    /// <summary>Requests a one-time ticket from the local API and opens the web app in the default browser.</summary>
+    private async Task OpenWebAppAsync()
+    {
+        var localApi = services.GetService<ILocalApi>();
+        var admin = services.GetService<ILocalAdminClient>();
+        var shell = services.GetService<IDesktopShell>();
+        if (localApi is not { Enabled: true } || admin is null || shell is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var ticket = await admin.CreateBrowserTicketAsync(CancellationToken.None);
+            await shell.OpenAsync(LocalWebAppUrl.ForTicket(localApi.BaseAddress, ticket.Ticket));
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Fall back to opening the local web app without a ticket if the API is not ready yet.
+            await shell.OpenAsync(localApi.BaseAddress);
+        }
     }
 
     /// <summary>A new offer started from the clipboard's text (signed in only: the form needs the account).</summary>

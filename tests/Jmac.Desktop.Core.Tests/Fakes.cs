@@ -543,9 +543,17 @@ internal sealed class FakeLocalApi : Jmac.Desktop.Core.Local.ILocalApi
 
     public string LogPath => "C:/data/server/logs/api.log";
 
+    public int Port { get; set; } = Jmac.Desktop.Core.Local.LocalPortSettings.DefaultPort;
+
+    public Uri BaseAddress => new($"http://127.0.0.1:{Port}/");
+
     public Queue<Jmac.Desktop.Core.Local.LocalApiStart> Results { get; } = new();
 
+    public Jmac.Desktop.Core.Local.LocalApiStart? NextPortChangeResult { get; set; }
+
     public int Starts { get; private set; }
+
+    public List<int> PortChanges { get; } = [];
 
     public Task<Jmac.Desktop.Core.Local.LocalApiStart> StartAsync(CancellationToken cancellationToken)
     {
@@ -554,6 +562,18 @@ internal sealed class FakeLocalApi : Jmac.Desktop.Core.Local.ILocalApi
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task<Jmac.Desktop.Core.Local.LocalApiStart> ChangePortAsync(int port, CancellationToken cancellationToken)
+    {
+        PortChanges.Add(port);
+        if (NextPortChangeResult is { Ready: false } failed)
+        {
+            return Task.FromResult(failed);
+        }
+
+        Port = port;
+        return Task.FromResult(new Jmac.Desktop.Core.Local.LocalApiStart(true));
+    }
 }
 
 internal sealed class FakeNetwork : INetworkStatus

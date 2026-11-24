@@ -33,13 +33,33 @@ public sealed partial class SettingsViewModel(
     IDesktopShell? shell = null,
     Offers.FollowUpNotifier? reminderNotices = null,
     Ai.IGeminiKeyClient? geminiKey = null,
-    Local.ILocalApi? localApi = null)
-    : ObservableObject
+    Local.ILocalApi? localApi = null,
+    Local.ILocalAdminClient? localAdmin = null,
+    Local.ILocalDataManager? localData = null,
+    Local.IWindowsAutoStart? autoStart = null,
+    Local.IUserConfirmation? confirmation = null,
+    Local.LocalPortSettings? portSettings = null,
+    TimeProvider? time = null)
+    : ObservableObject, IDisposable
 {
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
     private AppSettings? _saved;
+    private int _savedPort = Local.LocalPortSettings.DefaultPort;
+    private CancellationTokenSource? _pairingTimerCts;
 
     /// <summary>The local edition talks only to its own API: no server address to change.</summary>
     public bool CanChangeServer => localApi is not { Enabled: true };
+
+    /// <summary>Whether this app runs in the local edition (embedded API, web app, pairing, backups).</summary>
+    public bool IsLocalEdition => localApi is { Enabled: true };
+
+    public bool HasLocalAdmin => IsLocalEdition && localAdmin is not null;
+
+    public bool HasLocalData => IsLocalEdition && localData is not null;
+
+    public bool HasAutoStart => autoStart is { Supported: true };
+
+    public string DataFolderPath => localData?.DataDirectory ?? string.Empty;
 
     public IReadOnlyList<Choice<AppTheme>> Themes { get; } =
         [.. Enum.GetValues<AppTheme>().Select(theme => new Choice<AppTheme>(theme, Texts.Get($"theme.{theme}")))];
@@ -366,6 +386,340 @@ public sealed partial class SettingsViewModel(
     [ObservableProperty]
     public partial bool AutomaticUpdates { get; set; } = true;
 
+    /// <summary>Start the desktop app minimized to the tray when signing in to Windows.</summary>
+    [ObservableProperty]
+    public partial bool StartWithWindows { get; set; }
+
+    /// <summary>Loopback port of the local API (1024–65535; changing restarts the local API).</summary>
+    [ObservableProperty]
+    public partial string LocalPort { get; set; } = Local.LocalPortSettings.DefaultPort.ToString(CultureInfo.InvariantCulture);
+
+    [ObservableProperty]
+    public partial string? WebAppStatus { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPairingCode))]
+    [NotifyCanExecuteChangedFor(nameof(CopyPairingCodeCommand))]
+    public partial string? PairingCode { get; set; }
+
+    public bool HasPairingCode => !string.IsNullOrEmpty(PairingCode);
+
+    [ObservableProperty]
+    public partial string? PairingCodeCountdown { get; set; }
+
+    public ObservableCollection<LocalClientRow> ConnectedClients { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasNoConnectedClients { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string? ClientsStatus { get; set; }
+
+    public ObservableCollection<LocalBackupRow> Backups { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RestoreBackupCommand))]
+    public partial LocalBackupRow? SelectedBackup { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasNoBackups { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string? DataStatus { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateBackupCommand), nameof(RestoreBackupCommand))]
+    public partial bool IsDataBusy { get; set; }
+
+    [RelayCommand]
+    private async Task OpenWebAppAsync(CancellationToken cancellationToken)
+    {
+        if (localApi is not { Enabled: true } || localAdmin is null || shell is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var ticket = await localAdmin.CreateBrowserTicketAsync(cancellationToken);
+            var url = Local.LocalWebAppUrl.ForTicket(localApi.BaseAddress, ticket.Ticket);
+            await shell.OpenAsync(url);
+            WebAppStatus = Texts.Get("local.webApp.opened");
+        }
+        catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.ApiRejectedException or Users.SessionExpiredException)
+        {
+            WebAppStatus = Texts.Get("local.webApp.failed");
+        }
+    }
+
+    [RelayCommand]
+    private async Task GeneratePairingCodeAsync(CancellationToken cancellationToken)
+    {
+        if (localAdmin is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var pairing = await localAdmin.CreatePairingCodeAsync(cancellationToken);
+            PairingCode = Local.LocalWebAppUrl.FormatPairingCode(pairing.Code);
+            WebAppStatus = null;
+            StartPairingCountdown(pairing.ExpiresAt);
+        }
+        catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.ApiRejectedException or Users.SessionExpiredException)
+        {
+            WebAppStatus = Texts.Get("local.pairing.failed");
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasPairingCode))]
+    private async Task CopyPairingCodeAsync()
+    {
+        if (string.IsNullOrEmpty(PairingCode) || shell is null)
+        {
+            return;
+        }
+
+        await shell.CopyAsync(PairingCode);
+        WebAppStatus = Texts.Get("local.pairing.copied");
+    }
+
+    [RelayCommand]
+    private async Task RefreshClientsAsync(CancellationToken cancellationToken)
+    {
+        ConnectedClients.Clear();
+        if (localAdmin is not null)
+        {
+            try
+            {
+                var clients = await localAdmin.ListClientsAsync(cancellationToken);
+                foreach (var client in clients.Where(c => c.RevokedAt is null))
+                {
+                    ConnectedClients.Add(LocalClientRow.From(client));
+                }
+            }
+            catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.ApiRejectedException or Users.SessionExpiredException)
+            {
+                ClientsStatus = Texts.Get("local.clients.failed");
+            }
+        }
+
+        HasNoConnectedClients = ConnectedClients.Count == 0;
+    }
+
+    [RelayCommand]
+    private async Task DisconnectClientAsync(LocalClientRow? row, CancellationToken cancellationToken)
+    {
+        if (row is null || localAdmin is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await localAdmin.RevokeClientAsync(row.Id, cancellationToken);
+            ConnectedClients.Remove(row);
+            HasNoConnectedClients = ConnectedClients.Count == 0;
+            ClientsStatus = Texts.Get("local.clients.disconnected");
+        }
+        catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.ApiRejectedException or Users.SessionExpiredException)
+        {
+            ClientsStatus = Texts.Get("local.clients.failed");
+        }
+    }
+
+    [RelayCommand]
+    private async Task SignOutEverywhereAsync(CancellationToken cancellationToken)
+    {
+        if (localAdmin is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var revoked = await localAdmin.SignOutEverywhereAsync(cancellationToken);
+            ConnectedClients.Clear();
+            HasNoConnectedClients = true;
+            ClientsStatus = Texts.Format("local.clients.signedOutEverywhere", revoked);
+        }
+        catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.ApiRejectedException or Users.SessionExpiredException)
+        {
+            ClientsStatus = Texts.Get("local.clients.failed");
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenDataFolderAsync()
+    {
+        if (localData is null || shell is null)
+        {
+            return;
+        }
+
+        await shell.OpenPathAsync(localData.DataDirectory);
+    }
+
+    [RelayCommand]
+    private async Task RefreshBackupsAsync(CancellationToken cancellationToken)
+    {
+        var previousSelection = SelectedBackup?.FileName;
+        Backups.Clear();
+        if (localAdmin is not null)
+        {
+            try
+            {
+                var backups = await localAdmin.ListBackupsAsync(cancellationToken);
+                foreach (var backup in backups)
+                {
+                    Backups.Add(LocalBackupRow.From(backup));
+                }
+            }
+            catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.ApiRejectedException or Users.SessionExpiredException)
+            {
+                DataStatus = Texts.Get("local.data.backupFailed");
+            }
+        }
+
+        HasNoBackups = Backups.Count == 0;
+        SelectedBackup = Backups.FirstOrDefault(b => b.FileName == previousSelection) ?? Backups.FirstOrDefault();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRunDataAction))]
+    private async Task CreateBackupAsync(CancellationToken cancellationToken)
+    {
+        if (localAdmin is null)
+        {
+            return;
+        }
+
+        IsDataBusy = true;
+        try
+        {
+            var created = await localAdmin.CreateBackupAsync(cancellationToken);
+            await RefreshBackupsAsync(cancellationToken);
+            DataStatus = Texts.Format("local.data.backupCreated", created.FileName);
+        }
+        catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.ApiRejectedException or Users.SessionExpiredException)
+        {
+            DataStatus = Texts.Get("local.data.backupFailed");
+        }
+        finally
+        {
+            IsDataBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRestoreBackup))]
+    private async Task RestoreBackupAsync(CancellationToken cancellationToken)
+    {
+        if (localData is null || SelectedBackup is null || confirmation is null)
+        {
+            return;
+        }
+
+        var fileName = SelectedBackup.FileName;
+        var confirmed = await confirmation.ConfirmAsync(
+            Texts.Get("local.data.restoreTitle"),
+            Texts.Format("local.data.restoreConfirm", fileName),
+            Texts.Get("local.data.restoreAccept"),
+            Texts.Get("local.data.restoreCancel"));
+        if (!confirmed)
+        {
+            return;
+        }
+
+        IsDataBusy = true;
+        try
+        {
+            var result = await localData.RestoreBackupAsync(fileName, cancellationToken);
+            DataStatus = result.Ready
+                ? Texts.Format("local.data.restored", fileName)
+                : Texts.Format("local.data.restoreFailed", result.Message ?? string.Empty);
+            if (result.Ready)
+            {
+                await RefreshBackupsAsync(cancellationToken);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            DataStatus = Texts.Format("local.data.restoreFailed", exception.Message);
+        }
+        finally
+        {
+            IsDataBusy = false;
+        }
+    }
+
+    private bool CanRunDataAction() => !IsDataBusy;
+
+    private bool CanRestoreBackup() => !IsDataBusy && SelectedBackup is not null;
+
+    public void Dispose()
+    {
+        StopPairingCountdown();
+    }
+
+    internal void UpdatePairingCountdown(DateTimeOffset expiresAt)
+    {
+        var remaining = expiresAt - _time.GetUtcNow();
+        if (remaining <= TimeSpan.Zero)
+        {
+            PairingCode = null;
+            PairingCodeCountdown = Texts.Get("local.pairing.expired");
+            StopPairingCountdown();
+            return;
+        }
+
+        var rounded = TimeSpan.FromSeconds(Math.Ceiling(remaining.TotalSeconds));
+        PairingCodeCountdown = Texts.Format("local.pairing.countdown", $"{(int)rounded.TotalMinutes}:{rounded.Seconds:D2}");
+    }
+
+    private void StartPairingCountdown(DateTimeOffset expiresAt)
+    {
+        StopPairingCountdown();
+        UpdatePairingCountdown(expiresAt);
+        if (PairingCode is null)
+        {
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _pairingTimerCts = cts;
+        _ = RunPairingCountdownAsync(expiresAt, cts.Token);
+    }
+
+    private async Task RunPairingCountdownAsync(DateTimeOffset expiresAt, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), _time);
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                UpdatePairingCountdown(expiresAt);
+                if (PairingCode is null)
+                {
+                    break;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Replaced by a newer code or the page closed.
+        }
+    }
+
+    private void StopPairingCountdown()
+    {
+        var cts = Interlocked.Exchange(ref _pairingTimerCts, null);
+        if (cts is not null)
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+    }
+
     [ObservableProperty]
     public partial string? Error { get; set; }
 
@@ -403,11 +757,27 @@ public sealed partial class SettingsViewModel(
             ReminderNotices = await reminderNotices.GetEnabledAsync(cancellationToken);
         }
 
+        if (autoStart is { Supported: true })
+        {
+            StartWithWindows = autoStart.IsEnabled();
+        }
+
+        if (localApi is { Enabled: true })
+        {
+            _savedPort = localApi.Port;
+            LocalPort = _savedPort.ToString(CultureInfo.InvariantCulture);
+            await RefreshClientsAsync(cancellationToken);
+            await RefreshBackupsAsync(cancellationToken);
+        }
+
         await RefreshClaudeCallsAsync(cancellationToken);
         await LoadClaudeServerAsync(cancellationToken);
         await LoadGeminiKeyAsync(cancellationToken);
 
         AiStatus = null;
+        WebAppStatus = null;
+        ClientsStatus = null;
+        DataStatus = null;
         Error = null;
         Message = null;
     }
@@ -431,6 +801,13 @@ public sealed partial class SettingsViewModel(
         if (!SettingsService.IsApiAddress(WebAddress, out var web))
         {
             Error = Texts.Get("error.webAddress");
+            return;
+        }
+
+        var nextPort = _savedPort;
+        if (localApi is { Enabled: true } && !Local.LocalPortSettings.TryParsePort(LocalPort, out nextPort))
+        {
+            Error = Texts.Get("error.localPort");
             return;
         }
 
@@ -459,9 +836,89 @@ public sealed partial class SettingsViewModel(
             await reminderNotices.SetEnabledAsync(ReminderNotices, cancellationToken);
         }
 
-        var restart = _saved is not null && (_saved.Language != updated.Language || _saved.ApiBaseUrl != updated.ApiBaseUrl);
-        Message = Texts.Get(restart ? "settings.restart" : "settings.saved");
+        if (autoStart is { Supported: true })
+        {
+            autoStart.SetEnabled(StartWithWindows);
+        }
+
+        var portChanged = false;
+        if (localApi is { Enabled: true } && nextPort != _savedPort)
+        {
+            var switched = await localApi.ChangePortAsync(nextPort, cancellationToken);
+            if (!switched.Ready)
+            {
+                Error = Texts.Format("settings.portFailed", nextPort, switched.Message ?? string.Empty);
+                LocalPort = _savedPort.ToString(CultureInfo.InvariantCulture);
+                return;
+            }
+
+            if (portSettings is not null)
+            {
+                await portSettings.SetPortAsync(nextPort, cancellationToken);
+            }
+
+            _savedPort = nextPort;
+            ApiAddress = localApi.BaseAddress.AbsoluteUri;
+            WebAddress = localApi.BaseAddress.AbsoluteUri;
+            portChanged = true;
+        }
+
+        var restart = _saved is not null && (_saved.Language != updated.Language || (CanChangeServer && _saved.ApiBaseUrl != updated.ApiBaseUrl));
+        if (portChanged)
+        {
+            Message = Texts.Format("settings.portChanged", _savedPort);
+        }
+        else
+        {
+            Message = Texts.Get(restart ? "settings.restart" : "settings.saved");
+        }
+
         _saved = updated;
+    }
+}
+
+/// <summary>A paired browser or extension shown in local edition settings.</summary>
+public sealed record LocalClientRow(Guid Id, string Kind, string Label, string LastSeen)
+{
+    public string AccessibleName => $"{Kind}, {Label}, {LastSeen}";
+
+    public static LocalClientRow From(Local.LocalClientItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var kind = Texts.Get($"local.client.{item.Kind}");
+        var label = kind;
+        if (!string.IsNullOrWhiteSpace(item.Name))
+        {
+            label = item.Name;
+        }
+        else if (!string.IsNullOrWhiteSpace(item.Origin))
+        {
+            label = item.Origin;
+        }
+
+        var lastSeen = item.LastSeenAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+        return new LocalClientRow(item.Id, kind, label, lastSeen);
+    }
+}
+
+/// <summary>One SQLite backup selectable in local edition settings.</summary>
+public sealed record LocalBackupRow(string FileName, string Kind, string CreatedAt, string Size)
+{
+    public string Display => $"{CreatedAt} · {Kind} · {Size} ({FileName})";
+
+    public string AccessibleName => $"{Kind}, {CreatedAt}, {Size}, {FileName}";
+
+    public override string ToString() => Display;
+
+    public static LocalBackupRow From(Local.LocalBackupItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var kind = Texts.Get($"local.backup.{item.Kind}");
+        var created = item.CreatedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+        var size = item.SizeBytes >= 1024 * 1024
+            ? $"{item.SizeBytes / (1024.0 * 1024.0):0.0} MB"
+            : $"{Math.Max(1, item.SizeBytes / 1024.0):0} KB";
+        return new LocalBackupRow(item.FileName, kind, created, size);
     }
 }
 

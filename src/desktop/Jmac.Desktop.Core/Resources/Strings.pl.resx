@@ -1041,4 +1041,124 @@
   <data name="firstRun.nameRequired" xml:space="preserve">
     <value>Wpisz imię i nazwisko (najwyżej {0} znaków).</value>
   </data>
+  <data name="tray.openWebApp" xml:space="preserve">
+    <value>Otwórz aplikację webową</value>
+  </data>
+  <data name="settings.startWithWindows" xml:space="preserve">
+    <value>Uruchamiaj z systemem Windows (zminimalizowane w zasobniku)</value>
+  </data>
+  <data name="settings.localPort" xml:space="preserve">
+    <value>Port lokalnego serwera</value>
+  </data>
+  <data name="error.localPort" xml:space="preserve">
+    <value>Podaj numer portu od 1024 do 65535.</value>
+  </data>
+  <data name="settings.portFailed" xml:space="preserve">
+    <value>Nie udało się uruchomić lokalnego serwera na porcie {0}: {1}</value>
+  </data>
+  <data name="settings.portChanged" xml:space="preserve">
+    <value>Zapisano. Lokalny serwer nasłuchuje teraz na porcie {0}.</value>
+  </data>
+  <data name="local.webApp.title" xml:space="preserve">
+    <value>Aplikacja webowa i rozszerzenie przeglądarki</value>
+  </data>
+  <data name="local.webApp.open" xml:space="preserve">
+    <value>Otwórz aplikację webową</value>
+  </data>
+  <data name="local.webApp.opened" xml:space="preserve">
+    <value>Otwarto w przeglądarce.</value>
+  </data>
+  <data name="local.webApp.failed" xml:space="preserve">
+    <value>Nie udało się teraz otworzyć aplikacji webowej.</value>
+  </data>
+  <data name="local.pairing.connect" xml:space="preserve">
+    <value>Połącz rozszerzenie przeglądarki</value>
+  </data>
+  <data name="local.pairing.copy" xml:space="preserve">
+    <value>Kopiuj kod</value>
+  </data>
+  <data name="local.pairing.copied" xml:space="preserve">
+    <value>Skopiowano kod parowania.</value>
+  </data>
+  <data name="local.pairing.countdown" xml:space="preserve">
+    <value>Ważny jeszcze {0}</value>
+  </data>
+  <data name="local.pairing.expired" xml:space="preserve">
+    <value>Kod parowania wygasł. Wygeneruj nowy.</value>
+  </data>
+  <data name="local.pairing.failed" xml:space="preserve">
+    <value>Nie udało się utworzyć kodu parowania.</value>
+  </data>
+  <data name="local.clients.title" xml:space="preserve">
+    <value>Połączone przeglądarki i rozszerzenia</value>
+  </data>
+  <data name="local.clients.empty" xml:space="preserve">
+    <value>Brak połączonych przeglądarek i rozszerzeń.</value>
+  </data>
+  <data name="local.clients.disconnect" xml:space="preserve">
+    <value>Rozłącz</value>
+  </data>
+  <data name="local.clients.signOutEverywhere" xml:space="preserve">
+    <value>Wyloguj wszędzie</value>
+  </data>
+  <data name="local.clients.disconnected" xml:space="preserve">
+    <value>Rozłączono.</value>
+  </data>
+  <data name="local.clients.signedOutEverywhere" xml:space="preserve">
+    <value>Wylogowano wszędzie (unieważniono: {0}).</value>
+  </data>
+  <data name="local.clients.failed" xml:space="preserve">
+    <value>Nie udało się zaktualizować połączonych klientów.</value>
+  </data>
+  <data name="local.client.Browser" xml:space="preserve">
+    <value>Przeglądarka</value>
+  </data>
+  <data name="local.client.Extension" xml:space="preserve">
+    <value>Rozszerzenie</value>
+  </data>
+  <data name="local.data.title" xml:space="preserve">
+    <value>Folder danych i kopie zapasowe</value>
+  </data>
+  <data name="local.data.openFolder" xml:space="preserve">
+    <value>Otwórz folder danych</value>
+  </data>
+  <data name="local.data.backupNow" xml:space="preserve">
+    <value>Utwórz kopię teraz</value>
+  </data>
+  <data name="local.data.restore" xml:space="preserve">
+    <value>Przywróć wybraną kopię</value>
+  </data>
+  <data name="local.data.noBackups" xml:space="preserve">
+    <value>Nie znaleziono jeszcze żadnych kopii zapasowych.</value>
+  </data>
+  <data name="local.data.backupCreated" xml:space="preserve">
+    <value>Utworzono kopię: {0}</value>
+  </data>
+  <data name="local.data.backupFailed" xml:space="preserve">
+    <value>Nie udało się teraz utworzyć kopii zapasowej.</value>
+  </data>
+  <data name="local.data.restoreTitle" xml:space="preserve">
+    <value>Przywrócić kopię zapasową?</value>
+  </data>
+  <data name="local.data.restoreConfirm" xml:space="preserve">
+    <value>Przywrócenie {0} zatrzyma lokalny serwer i zastąpi bieżącą bazę danych tą kopią. Kontynuować?</value>
+  </data>
+  <data name="local.data.restoreAccept" xml:space="preserve">
+    <value>Przywróć</value>
+  </data>
+  <data name="local.data.restoreCancel" xml:space="preserve">
+    <value>Anuluj</value>
+  </data>
+  <data name="local.data.restored" xml:space="preserve">
+    <value>Przywrócono bazę danych z kopii {0}.</value>
+  </data>
+  <data name="local.data.restoreFailed" xml:space="preserve">
+    <value>Nie udało się przywrócić kopii: {0}</value>
+  </data>
+  <data name="local.backup.Daily" xml:space="preserve">
+    <value>Dzienna</value>
+  </data>
+  <data name="local.backup.PreMigration" xml:space="preserve">
+    <value>Przed aktualizacją</value>
+  </data>
 </root>
