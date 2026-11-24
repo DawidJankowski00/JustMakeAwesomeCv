@@ -59,18 +59,20 @@ public sealed partial class LocalApiUpdateStop
 
         try
         {
-            var live = await probe.CheckLiveAsync(_options.BaseAddress, cancellationToken);
+            var baseAddress = _host?.BaseAddress ?? _options.BaseAddress;
+            var port = _host?.Port ?? _options.Port;
+            var live = await probe.CheckLiveAsync(baseAddress, cancellationToken);
             if (!live.Reachable)
             {
                 return true;
             }
 
-            _ = await probe.RequestShutdownAsync(_options.BaseAddress, _options.DataDirectory, cancellationToken);
+            _ = await probe.RequestShutdownAsync(baseAddress, _options.DataDirectory, cancellationToken);
 
             var deadline = _time.GetUtcNow() + _options.ShutdownTimeout;
             while (true)
             {
-                var check = await probe.CheckLiveAsync(_options.BaseAddress, cancellationToken);
+                var check = await probe.CheckLiveAsync(baseAddress, cancellationToken);
                 if (!check.Reachable)
                 {
                     return true;
@@ -79,7 +81,7 @@ public sealed partial class LocalApiUpdateStop
                 var remaining = deadline - _time.GetUtcNow();
                 if (remaining <= TimeSpan.Zero)
                 {
-                    Log.ShutdownTimedOut(_logger, _options.Port);
+                    Log.ShutdownTimedOut(_logger, port);
                     return false;
                 }
 

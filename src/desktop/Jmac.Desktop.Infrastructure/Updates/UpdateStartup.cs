@@ -16,7 +16,7 @@ public static class UpdateStartup
     /// <see cref="VelopackApp.Run"/> launches the updater. Velopack hook invocations (such as <c>--veloapp-*</c>)
     /// return immediately when no update is pending. Best-effort: never throws.
     /// </summary>
-    public static void StopLocalApiIfUpdatePending(string? dataDirectory = null, int port = LocalApiOptions.DefaultPort)
+    public static void StopLocalApiIfUpdatePending(string? dataDirectory = null, int? port = null)
     {
         try
         {
@@ -32,7 +32,7 @@ public static class UpdateStartup
     }
 
     /// <summary>Stops the local API gracefully during Velopack's uninstall hook. Best-effort: never throws.</summary>
-    public static void StopLocalApiBeforeUninstall(string? dataDirectory = null, int port = LocalApiOptions.DefaultPort)
+    public static void StopLocalApiBeforeUninstall(string? dataDirectory = null, int? port = null)
     {
         try
         {
@@ -74,12 +74,30 @@ public static class UpdateStartup
         return true;
     }
 
-    private static LocalApiUpdateStop CreateStop(string? dataDirectory, int port) =>
-        new(
+    private static LocalApiUpdateStop CreateStop(string? dataDirectory, int? port)
+    {
+        var effectiveDir = dataDirectory;
+        if (string.IsNullOrWhiteSpace(effectiveDir))
+        {
+            var envDir = Environment.GetEnvironmentVariable("JMAC_DATA_DIR");
+            effectiveDir = string.IsNullOrWhiteSpace(envDir) ? DesktopPaths.DefaultDataDirectory() : envDir;
+        }
+
+        var effectivePort = port ?? ResolveConfiguredPort(effectiveDir);
+        return new LocalApiUpdateStop(
             new LocalApiOptions
             {
-                DataDirectory = string.IsNullOrWhiteSpace(dataDirectory) ? DesktopPaths.DefaultDataDirectory() : dataDirectory,
-                Port = port,
+                DataDirectory = effectiveDir,
+                Port = effectivePort,
             },
             NullLogger<LocalApiUpdateStop>.Instance);
+    }
+
+    private static int ResolveConfiguredPort(string dataDirectory)
+    {
+        var connection = SharedConnection.Read(dataDirectory);
+        return connection?.ApiBaseUrl is { IsLoopback: true, Port: >= 1024 and <= 65535 } uri
+            ? uri.Port
+            : LocalApiOptions.DefaultPort;
+    }
 }

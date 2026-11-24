@@ -17,6 +17,7 @@ public sealed class LocalApiHost : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    private int _port;
     private CancellationTokenSource _lifetime = new();
     private ILocalApiProcess? _process;
     private LocalApiStatus _status;
@@ -56,12 +57,60 @@ public sealed class LocalApiHost : IAsyncDisposable
         }
 
         _time = time ?? TimeProvider.System;
-        _status = new LocalApiStatus(LocalApiState.Stopped, _options.BaseAddress, _options.LogPath);
+        _port = _options.Port;
+        _status = new LocalApiStatus(LocalApiState.Stopped, BaseAddress, _options.LogPath);
     }
+
+    public int Port => Volatile.Read(ref _port);
+
+    public Uri BaseAddress => new($"http://127.0.0.1:{Port}/");
 
     public LocalApiStatus Status => Volatile.Read(ref _status);
 
     public event EventHandler<LocalApiStatus>? StatusChanged;
+
+    /// <summary>Applies a persisted port before the first <see cref="StartAsync"/> call.</summary>
+    public void SetInitialPort(int port)
+    {
+        if (port is <= 0 or > 65535)
+        {
+            throw new ArgumentOutOfRangeException(nameof(port), "Port must be between 1 and 65535.");
+        }
+
+        Volatile.Write(ref _port, port);
+        if (Status.State == LocalApiState.Stopped)
+        {
+            SetStatus(new LocalApiStatus(LocalApiState.Stopped, BaseAddress, _options.LogPath));
+        }
+    }
+
+    /// <summary>Stops the local API on its current port and starts it on <paramref name="newPort"/>; rolls back if starting fails.</summary>
+    public async Task<LocalApiStatus> ChangePortAsync(int newPort, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) == 1, this);
+        if (newPort is <= 0 or > 65535)
+        {
+            throw new ArgumentOutOfRangeException(nameof(newPort), "Port must be between 1 and 65535.");
+        }
+
+        var previousPort = Port;
+        if (newPort == previousPort && Status.State == LocalApiState.Ready)
+        {
+            return Status;
+        }
+
+        await StopAsync(cancellationToken);
+        Volatile.Write(ref _port, newPort);
+        var started = await StartAsync(cancellationToken);
+        if (started.State == LocalApiState.Ready)
+        {
+            return started;
+        }
+
+        Volatile.Write(ref _port, previousPort);
+        _ = await StartAsync(CancellationToken.None);
+        return started;
+    }
 
     /// <summary>
     /// Ensures the local API is running and ready on <see cref="LocalApiOptions.BaseAddress"/>.
@@ -82,17 +131,17 @@ public sealed class LocalApiHost : IAsyncDisposable
             Volatile.Write(ref _stopping, 0);
             _consecutiveCrashes = 0;
             ResetLifetime();
-            SetStatus(new LocalApiStatus(LocalApiState.Starting, _options.BaseAddress, _options.LogPath));
+            SetStatus(new LocalApiStatus(LocalApiState.Starting, BaseAddress, _options.LogPath));
 
             // 1. Single-instance check: reuse an already-running API of the same version, or ask an older one to stop.
-            var existing = await _probe.CheckLiveAsync(_options.BaseAddress, cancellationToken);
+            var existing = await _probe.CheckLiveAsync(BaseAddress, cancellationToken);
             if (existing.Reachable)
             {
                 if (IsSameVersion(existing.Version, _options.ExpectedVersion))
                 {
                     if (await WaitForReadyAsync(process: null, cancellationToken))
                     {
-                        var reused = new LocalApiStatus(LocalApiState.Ready, _options.BaseAddress, _options.LogPath, ReusedExisting: true);
+                        var reused = new LocalApiStatus(LocalApiState.Ready, BaseAddress, _options.LogPath, ReusedExisting: true);
                         SetStatus(reused);
                         return reused;
                     }
@@ -105,7 +154,7 @@ public sealed class LocalApiHost : IAsyncDisposable
                 {
                     return Fail(
                         LocalApiFailureKind.OlderInstanceRefusedShutdown,
-                        $"Another version of the local API ({existing.Version ?? "unknown"}) is still using port {_options.Port}.");
+                        $"Another version of the local API ({existing.Version ?? "unknown"}) is still using port {Port}.");
                 }
             }
 
@@ -136,7 +185,7 @@ public sealed class LocalApiHost : IAsyncDisposable
         try
         {
             await StopOwnedProcessCoreAsync(cancellationToken);
-            SetStatus(new LocalApiStatus(LocalApiState.Stopped, _options.BaseAddress, _options.LogPath));
+            SetStatus(new LocalApiStatus(LocalApiState.Stopped, BaseAddress, _options.LogPath));
         }
         finally
         {
@@ -158,7 +207,7 @@ public sealed class LocalApiHost : IAsyncDisposable
         try
         {
             await StopOwnedProcessCoreAsync(CancellationToken.None);
-            SetStatus(new LocalApiStatus(LocalApiState.Stopped, _options.BaseAddress, _options.LogPath));
+            SetStatus(new LocalApiStatus(LocalApiState.Stopped, BaseAddress, _options.LogPath));
         }
         finally
         {
@@ -187,7 +236,7 @@ public sealed class LocalApiHost : IAsyncDisposable
             var spec = new LocalApiLaunchSpec(
                 executable,
                 _options.DataDirectory,
-                _options.Port,
+                Port,
                 _options.LogPath,
                 _options.ExtraEnvironment);
             process = _launcher.Start(spec);
@@ -210,11 +259,11 @@ public sealed class LocalApiHost : IAsyncDisposable
                 var earlyCode = process.ExitCode;
                 await process.DisposeAsync();
                 return earlyCode == LocalApiOptions.PortInUseExitCode
-                    ? Fail(LocalApiFailureKind.PortInUse, $"Port {_options.Port} is already used by another program.")
+                    ? Fail(LocalApiFailureKind.PortInUse, $"Port {Port} is already used by another program.")
                     : Fail(LocalApiFailureKind.LaunchFailed, $"The local API exited immediately with code {earlyCode}.");
             }
 
-            var status = new LocalApiStatus(LocalApiState.Ready, _options.BaseAddress, _options.LogPath, ReusedExisting: false);
+            var status = new LocalApiStatus(LocalApiState.Ready, BaseAddress, _options.LogPath, ReusedExisting: false);
             SetStatus(status);
             return status;
         }
@@ -225,7 +274,7 @@ public sealed class LocalApiHost : IAsyncDisposable
             var exitCode = process.ExitCode;
             await process.DisposeAsync();
             return exitCode == LocalApiOptions.PortInUseExitCode
-                ? Fail(LocalApiFailureKind.PortInUse, $"Port {_options.Port} is already used by another program.")
+                ? Fail(LocalApiFailureKind.PortInUse, $"Port {Port} is already used by another program.")
                 : Fail(LocalApiFailureKind.LaunchFailed, $"The local API exited with code {exitCode} before becoming ready.");
         }
 
@@ -244,7 +293,7 @@ public sealed class LocalApiHost : IAsyncDisposable
                 return false;
             }
 
-            if (await _probe.IsReadyAsync(_options.BaseAddress, cancellationToken))
+            if (await _probe.IsReadyAsync(BaseAddress, cancellationToken))
             {
                 return true;
             }
@@ -262,11 +311,11 @@ public sealed class LocalApiHost : IAsyncDisposable
 
     private async Task<bool> StopExistingInstanceAsync(CancellationToken cancellationToken)
     {
-        _ = await _probe.RequestShutdownAsync(_options.BaseAddress, _options.DataDirectory, cancellationToken);
+        _ = await _probe.RequestShutdownAsync(BaseAddress, _options.DataDirectory, cancellationToken);
         var deadline = _time.GetUtcNow() + _options.ShutdownTimeout;
         while (true)
         {
-            var probe = await _probe.CheckLiveAsync(_options.BaseAddress, cancellationToken);
+            var probe = await _probe.CheckLiveAsync(BaseAddress, cancellationToken);
             if (!probe.Reachable)
             {
                 return true;
@@ -300,7 +349,7 @@ public sealed class LocalApiHost : IAsyncDisposable
                 using var shutdownTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 shutdownTimeout.CancelAfter(_options.ShutdownTimeout);
 
-                _ = await _probe.RequestShutdownAsync(_options.BaseAddress, _options.DataDirectory, shutdownTimeout.Token);
+                _ = await _probe.RequestShutdownAsync(BaseAddress, _options.DataDirectory, shutdownTimeout.Token);
 
                 try
                 {
@@ -356,7 +405,7 @@ public sealed class LocalApiHost : IAsyncDisposable
 
                 if (exitCode == LocalApiOptions.PortInUseExitCode)
                 {
-                    Fail(LocalApiFailureKind.PortInUse, $"Port {_options.Port} is already used by another program.");
+                    Fail(LocalApiFailureKind.PortInUse, $"Port {Port} is already used by another program.");
                     return;
                 }
 
@@ -378,7 +427,7 @@ public sealed class LocalApiHost : IAsyncDisposable
 
                     SetStatus(new LocalApiStatus(
                         LocalApiState.Restarting,
-                        _options.BaseAddress,
+                        BaseAddress,
                         _options.LogPath,
                         Message: $"Restarting the local API (attempt {_consecutiveCrashes} of {_options.MaxCrashRestarts})."));
 
@@ -436,7 +485,7 @@ public sealed class LocalApiHost : IAsyncDisposable
 
     private LocalApiStatus Fail(LocalApiFailureKind kind, string message)
     {
-        var status = new LocalApiStatus(LocalApiState.Failed, _options.BaseAddress, _options.LogPath, kind, message);
+        var status = new LocalApiStatus(LocalApiState.Failed, BaseAddress, _options.LogPath, kind, message);
         SetStatus(status);
         return status;
     }

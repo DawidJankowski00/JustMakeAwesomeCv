@@ -35,6 +35,9 @@ public partial class App : Application
     /// <summary>The theme from the settings, read before the window opens.</summary>
     internal static AppTheme InitialTheme { get; set; }
 
+    /// <summary>True when launched with <c>--minimized</c> (Start with Windows): starts hidden in the tray.</summary>
+    internal static bool StartMinimized { get; set; }
+
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var window = new Window(_shell)
@@ -57,6 +60,13 @@ public partial class App : Application
             {
                 AppLog.TrayFailed(_logger, exception);
             }
+
+#if WINDOWS
+            if (StartMinimized && window.Handler?.PlatformView is Microsoft.UI.Xaml.Window winUiWindow)
+            {
+                winUiWindow.AppWindow.Hide();
+            }
+#endif
         };
         window.Destroying += (_, _) =>
         {

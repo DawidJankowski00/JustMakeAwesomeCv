@@ -65,6 +65,13 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.UpdateLocalAiSettingsDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.TestLocalAiKeyDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.TestLocalAiKeyResultDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.LocalTicketDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.LocalPairingCodeDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.LocalClientDto))]
+[JsonSerializable(typeof(IReadOnlyList<Jmac.Desktop.Infrastructure.LocalApi.LocalClientDto>))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.SignOutEverywhereDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.LocalBackupDto))]
+[JsonSerializable(typeof(IReadOnlyList<Jmac.Desktop.Infrastructure.LocalApi.LocalBackupDto>))]
 internal sealed partial class JmacApiJsonContext : JsonSerializerContext;
 
 internal static class JmacApiSettings
@@ -93,6 +100,7 @@ public static class DesktopInfrastructure
             db.UseSqlite($"Data Source={Path.Combine(options.DataDirectory, DatabaseFileName)}"));
         services.AddSingleton<ISettingsStore, SqliteSettingsStore>();
         services.AddSingleton(provider => new SettingsService(provider.GetRequiredService<ISettingsStore>(), options.ApiBaseUrl, options.DefaultWorkingFolder, options.WebBaseUrl));
+        services.AddSingleton<Jmac.Desktop.Core.Local.LocalPortSettings>();
 
         services.AddSingleton(new ApiEndpoint(options.ApiBaseUrl));
         if (options.LocalEdition)
@@ -104,11 +112,14 @@ public static class DesktopInfrastructure
                 ExecutablePath = options.LocalApiExecutable,
             });
             services.AddSingleton<Jmac.Desktop.Core.Local.ILocalApi, LocalApi.LocalApiService>();
+            services.AddSingleton<Jmac.Desktop.Core.Local.ILocalDataManager, LocalApi.LocalDataManager>();
         }
         else
         {
             services.AddSingleton<Jmac.Desktop.Core.Local.ILocalApi, LocalApi.NoLocalApi>();
         }
+
+        services.AddSingleton<Jmac.Desktop.Core.Local.IWindowsAutoStart, LocalApi.WindowsAutoStart>();
 
         services.AddSingleton<AuthService>();
         services.AddSingleton<IAuthService>(provider => provider.GetRequiredService<AuthService>());
@@ -120,6 +131,11 @@ public static class DesktopInfrastructure
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
         services.AddTransient<IUserClient, UserClient>();
+        services.AddRefitGeneratedClient<LocalApi.ILocalAdminApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddTransient<Jmac.Desktop.Core.Local.ILocalAdminClient, LocalApi.LocalAdminClient>();
 
         services.AddRefitGeneratedClient<IOffersApi>(JmacApiSettings.Refit)
             .ConfigureHttpClient(ConfigureBaseAddress)

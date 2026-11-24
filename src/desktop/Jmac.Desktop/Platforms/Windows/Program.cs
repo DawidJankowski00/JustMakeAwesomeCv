@@ -11,8 +11,9 @@ namespace Jmac.Desktop.WinUI;
 public static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        Jmac.Desktop.App.StartMinimized = args.Any(arg => string.Equals(arg, Jmac.Desktop.Infrastructure.LocalApi.WindowsAutoStart.MinimizedArgument, StringComparison.OrdinalIgnoreCase));
         UpdateStartup.StopLocalApiIfUpdatePending();
 
         // Here, not in a library: the packaging tool checks that the app's own Main makes this call.

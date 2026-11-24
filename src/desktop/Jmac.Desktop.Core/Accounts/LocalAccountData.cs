@@ -41,6 +41,12 @@ public sealed class LocalAccountData(OfferSync sync, IPendingChanges queue, ISet
         await ClearAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Clears the offline copy, pending changes, cached PDFs and sync position while keeping the signed-in account
+    /// (for example after restoring an older server database backup, so the next sync starts from version 0).
+    /// </summary>
+    public Task ResetLocalCopyAsync(CancellationToken cancellationToken) => ClearAsync(cancellationToken);
+
     /// <summary>Whether the local copy is this account's (another process may sync it for the account then).</summary>
     public async Task<bool> IsOwnerAsync(Account account, CancellationToken cancellationToken) =>
         await settings.GetAsync(OwnerKey, cancellationToken) == Key(account);

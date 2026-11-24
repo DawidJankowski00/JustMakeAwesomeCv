@@ -1041,4 +1041,124 @@
   <data name="firstRun.nameRequired" xml:space="preserve">
     <value>Type your name (at most {0} characters).</value>
   </data>
+  <data name="tray.openWebApp" xml:space="preserve">
+    <value>Open web app</value>
+  </data>
+  <data name="settings.startWithWindows" xml:space="preserve">
+    <value>Start with Windows (minimized to the tray)</value>
+  </data>
+  <data name="settings.localPort" xml:space="preserve">
+    <value>Local server port</value>
+  </data>
+  <data name="error.localPort" xml:space="preserve">
+    <value>Enter a port number between 1024 and 65535.</value>
+  </data>
+  <data name="settings.portFailed" xml:space="preserve">
+    <value>Could not start the local server on port {0}: {1}</value>
+  </data>
+  <data name="settings.portChanged" xml:space="preserve">
+    <value>Saved. The local server now listens on port {0}.</value>
+  </data>
+  <data name="local.webApp.title" xml:space="preserve">
+    <value>Web app and browser extension</value>
+  </data>
+  <data name="local.webApp.open" xml:space="preserve">
+    <value>Open web app</value>
+  </data>
+  <data name="local.webApp.opened" xml:space="preserve">
+    <value>Opened in your browser.</value>
+  </data>
+  <data name="local.webApp.failed" xml:space="preserve">
+    <value>Could not open the web app right now.</value>
+  </data>
+  <data name="local.pairing.connect" xml:space="preserve">
+    <value>Connect the browser extension</value>
+  </data>
+  <data name="local.pairing.copy" xml:space="preserve">
+    <value>Copy code</value>
+  </data>
+  <data name="local.pairing.copied" xml:space="preserve">
+    <value>Pairing code copied.</value>
+  </data>
+  <data name="local.pairing.countdown" xml:space="preserve">
+    <value>Valid for {0}</value>
+  </data>
+  <data name="local.pairing.expired" xml:space="preserve">
+    <value>The pairing code expired. Generate a new one.</value>
+  </data>
+  <data name="local.pairing.failed" xml:space="preserve">
+    <value>Could not create a pairing code.</value>
+  </data>
+  <data name="local.clients.title" xml:space="preserve">
+    <value>Connected browsers and extensions</value>
+  </data>
+  <data name="local.clients.empty" xml:space="preserve">
+    <value>No browsers or extensions connected yet.</value>
+  </data>
+  <data name="local.clients.disconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="local.clients.signOutEverywhere" xml:space="preserve">
+    <value>Sign out everywhere</value>
+  </data>
+  <data name="local.clients.disconnected" xml:space="preserve">
+    <value>Disconnected.</value>
+  </data>
+  <data name="local.clients.signedOutEverywhere" xml:space="preserve">
+    <value>Signed out everywhere (revoked: {0}).</value>
+  </data>
+  <data name="local.clients.failed" xml:space="preserve">
+    <value>Could not update connected clients.</value>
+  </data>
+  <data name="local.client.Browser" xml:space="preserve">
+    <value>Browser</value>
+  </data>
+  <data name="local.client.Extension" xml:space="preserve">
+    <value>Extension</value>
+  </data>
+  <data name="local.data.title" xml:space="preserve">
+    <value>Data folder and backups</value>
+  </data>
+  <data name="local.data.openFolder" xml:space="preserve">
+    <value>Open data folder</value>
+  </data>
+  <data name="local.data.backupNow" xml:space="preserve">
+    <value>Back up now</value>
+  </data>
+  <data name="local.data.restore" xml:space="preserve">
+    <value>Restore selected backup</value>
+  </data>
+  <data name="local.data.noBackups" xml:space="preserve">
+    <value>No backups found yet.</value>
+  </data>
+  <data name="local.data.backupCreated" xml:space="preserve">
+    <value>Backup created: {0}</value>
+  </data>
+  <data name="local.data.backupFailed" xml:space="preserve">
+    <value>Could not create a backup right now.</value>
+  </data>
+  <data name="local.data.restoreTitle" xml:space="preserve">
+    <value>Restore backup?</value>
+  </data>
+  <data name="local.data.restoreConfirm" xml:space="preserve">
+    <value>Restoring {0} saves a backup of the current database first, stops the local server, replaces the database and re-syncs your local copy. Continue?</value>
+  </data>
+  <data name="local.data.restoreAccept" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="local.data.restoreCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="local.data.restored" xml:space="preserve">
+    <value>Database restored from {0}.</value>
+  </data>
+  <data name="local.data.restoreFailed" xml:space="preserve">
+    <value>Could not restore the backup: {0}</value>
+  </data>
+  <data name="local.backup.Daily" xml:space="preserve">
+    <value>Daily</value>
+  </data>
+  <data name="local.backup.PreMigration" xml:space="preserve">
+    <value>Before upgrade</value>
+  </data>
 </root>
