@@ -144,6 +144,7 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 if (localMode && !generatingDocument)
 {
     await app.Services.GetRequiredService<LocalIdentityInitializer>().InitializeAsync(CancellationToken.None);
+    await app.Services.GetRequiredService<DatabaseBackupService>().EnsureDailyBackupAsync(CancellationToken.None);
 }
 
 app.UseSecurityHeaders();
@@ -192,6 +193,7 @@ if (localMode)
     api.MapLocalIdentityEndpoints();
     api.MapLocalNetworkEndpoints();
     api.MapLocalAiSettingsEndpoints();
+    api.MapLocalBackupEndpoints();
 }
 
 if (localStorage)

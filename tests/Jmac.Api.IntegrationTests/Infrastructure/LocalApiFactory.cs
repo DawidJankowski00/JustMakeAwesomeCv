@@ -1,6 +1,9 @@
 using Jmac.Api.Local;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Jmac.Api.IntegrationTests.Infrastructure;
 
@@ -8,7 +11,11 @@ namespace Jmac.Api.IntegrationTests.Infrastructure;
 /// Boots the real API in the <c>Local</c> environment without any Entra or test-token overrides,
 /// sharing only the container database and storage already migrated by <see cref="ApiFactory"/>.
 /// </summary>
-internal sealed class LocalApiFactory(ApiFactory shared, string dataDirectory, IReadOnlyDictionary<string, string>? settings = null)
+internal sealed class LocalApiFactory(
+    ApiFactory shared,
+    string dataDirectory,
+    IReadOnlyDictionary<string, string>? settings = null,
+    TimeProvider? timeProvider = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -22,6 +29,15 @@ internal sealed class LocalApiFactory(ApiFactory shared, string dataDirectory, I
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {
             builder.UseSetting(key, value);
+        }
+
+        if (timeProvider is not null)
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton(timeProvider);
+            });
         }
     }
 }

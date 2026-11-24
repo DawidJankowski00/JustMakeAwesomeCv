@@ -1,5 +1,4 @@
 using Jmac.Infrastructure.Persistence.Interceptors;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -16,6 +15,7 @@ public sealed record ModuleDbContextRegistration(Type ContextType);
 public sealed partial class DatabaseInitializer(
     IServiceProvider services,
     IEnumerable<ModuleDbContextRegistration> registrations,
+    DatabaseBackupService backupService,
     ILogger<DatabaseInitializer> logger)
 {
     /// <summary>The migrations history table of a module (the tables of all modules share one file).</summary>
@@ -33,10 +33,23 @@ public sealed partial class DatabaseInitializer(
         }
 
         var first = contexts[0];
-        if (new SqliteConnectionStringBuilder(first.Database.GetConnectionString()).DataSource is { Length: > 0 } file
-            && Path.GetDirectoryName(Path.GetFullPath(file)) is { Length: > 0 } folder)
+        var databasePath = backupService.GetDatabasePath();
+        if (databasePath is not null && Path.GetDirectoryName(databasePath) is { Length: > 0 } folder)
         {
             Directory.CreateDirectory(folder);
+        }
+
+        var hadExistingDatabase = databasePath is not null
+            && File.Exists(databasePath)
+            && new FileInfo(databasePath).Length > 0;
+
+        if (hadExistingDatabase)
+        {
+            var firstPending = await FindFirstPendingMigrationAsync(contexts, cancellationToken);
+            if (firstPending is not null)
+            {
+                await backupService.CreatePreMigrationBackupAsync(firstPending, cancellationToken);
+            }
         }
 
         // The counter belongs to no module: every module's saves raise it (see RowVersionInterceptor).
@@ -52,6 +65,21 @@ public sealed partial class DatabaseInitializer(
             LogMigrating(context.GetType().Name);
             await context.Database.MigrateAsync(cancellationToken);
         }
+    }
+
+    private static async Task<string?> FindFirstPendingMigrationAsync(List<DbContext> contexts, CancellationToken cancellationToken)
+    {
+        foreach (var context in contexts)
+        {
+            var pending = await context.Database.GetPendingMigrationsAsync(cancellationToken);
+            var first = pending.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(first))
+            {
+                return first;
+            }
+        }
+
+        return null;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Applying migrations for {Context}")]
