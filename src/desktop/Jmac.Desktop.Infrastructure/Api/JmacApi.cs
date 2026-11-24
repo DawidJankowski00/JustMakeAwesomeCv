@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Users;
+using Jmac.Desktop.Infrastructure.Auth;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
 using Refit;
@@ -51,12 +52,37 @@ internal sealed class AccessTokenHandler(IAuthService auth) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (await auth.GetAccessTokenAsync(cancellationToken) is { } token)
+        var token = await auth.GetAccessTokenAsync(cancellationToken);
+        if (token is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        return await base.SendAsync(request, cancellationToken);
+        var canRetryLocal = token is not null
+            && auth.Current?.Method == SignInMethod.Local
+            && auth is AuthService;
+        if (canRetryLocal && request.Content is not null)
+        {
+            await request.Content.LoadIntoBufferAsync(cancellationToken);
+        }
+
+        var response = await base.SendAsync(request, cancellationToken);
+
+        // When the local API rotates its signing key, a cached local token gets 401 even though the
+        // client secret on disk is still valid: invalidate the rejected token and retry once.
+        if (canRetryLocal && response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            ((AuthService)auth).InvalidateLocalToken(token!);
+            var refreshed = await auth.GetAccessTokenAsync(cancellationToken);
+            if (refreshed is not null && !string.Equals(refreshed, token, StringComparison.Ordinal))
+            {
+                response.Dispose();
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", refreshed);
+                return await base.SendAsync(request, cancellationToken);
+            }
+        }
+
+        return response;
     }
 }
 

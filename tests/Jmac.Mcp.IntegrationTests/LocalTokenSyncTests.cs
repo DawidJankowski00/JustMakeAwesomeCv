@@ -1,5 +1,7 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -8,6 +10,7 @@ using Jmac.Api.IntegrationTests.Infrastructure;
 using Jmac.Api.Local;
 using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Mcp;
+using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Infrastructure;
 using Jmac.Mcp.Tools;
 using Microsoft.AspNetCore.Hosting;
@@ -162,6 +165,84 @@ public sealed class LocalTokenSyncTests(ApiFactory factory) : IClassFixture<ApiF
                 }
             }
         }
+    }
+
+    [Fact]
+    public async Task Sync_recovers_automatically_after_local_api_rotates_signing_key()
+    {
+        var tempDir = Directory.CreateTempSubdirectory("jmac-mcp-local-rotate-").FullName;
+        var port = FreePort();
+        try
+        {
+            await using var firstApi = new KestrelLocalApiFactory(factory, tempDir);
+            firstApi.UseKestrel(port);
+            firstApi.StartServer();
+
+            await using var data = await McpTestData.CreateAsync(
+                options =>
+                {
+                    options.DataDirectory = tempDir;
+                    options.ApiBaseUrl = firstApi.ClientOptions.BaseAddress;
+                },
+                null,
+                Ct);
+
+            await data.Services.GetRequiredService<LocalAccountData>().UseAsync(LocalOwner, Ct);
+            var sync = data.Services.GetRequiredService<AccountSync>();
+            var auth = data.Services.GetRequiredService<IAuthService>();
+
+            Assert.Equal(AccountSyncState.Synced, await sync.RunOnceAsync(Ct));
+            var oldToken = await auth.GetAccessTokenAsync(Ct);
+            Assert.False(string.IsNullOrEmpty(oldToken));
+
+            // Restart the local API on the same port with a rotated signing key (same data directory and client secret).
+            await firstApi.DisposeAsync();
+            var signingKeyPath = Path.Combine(tempDir, "server", "token-signing.key");
+            Assert.True(File.Exists(signingKeyPath));
+            File.Delete(signingKeyPath);
+
+            await using var rotatedApi = new KestrelLocalApiFactory(factory, tempDir);
+            rotatedApi.UseKestrel(port);
+            rotatedApi.StartServer();
+
+            // Positive control: the previously cached token is genuinely rejected by the restarted API.
+            using (var probe = new HttpClient { BaseAddress = rotatedApi.ClientOptions.BaseAddress })
+            {
+                probe.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", oldToken);
+                using var rejected = await probe.GetAsync(new Uri("/api/v1/me", UriKind.Relative), Ct);
+                Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
+            }
+
+            // Without restarting the MCP services or signing out, sync and API calls recover automatically.
+            Assert.Equal(AccountSyncState.Synced, await sync.RunOnceAsync(Ct));
+            var refreshedToken = await auth.GetAccessTokenAsync(Ct);
+            Assert.False(string.IsNullOrEmpty(refreshedToken));
+            Assert.NotEqual(oldToken, refreshedToken);
+
+            var currentUser = await data.Services.GetRequiredService<IUserClient>().GetCurrentUserAsync(Ct);
+            Assert.NotEqual(Guid.Empty, currentUser.Id);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                try
+                {
+                    Directory.Delete(tempDir, recursive: true);
+                }
+                catch (IOException)
+                {
+                    // Best-effort cleanup.
+                }
+            }
+        }
+    }
+
+    private static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
     private static string ReadLocalSecretBase64(string dataDirectory)

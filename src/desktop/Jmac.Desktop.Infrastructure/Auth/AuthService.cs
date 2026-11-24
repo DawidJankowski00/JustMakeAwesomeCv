@@ -40,6 +40,7 @@ internal sealed class AuthService(DesktopOptions options, IHttpClientFactory htt
 
     public async Task<bool> RestoreAsync(CancellationToken cancellationToken)
     {
+        // In the local edition, the presence of server/local-client.key takes precedence over Microsoft sign-in.
         if (_localTokens.HasClientKey)
         {
             try
@@ -163,6 +164,8 @@ internal sealed class AuthService(DesktopOptions options, IHttpClientFactory htt
         _msalAccount = null;
         Current = null;
     }
+
+    internal void InvalidateLocalToken(string rejectedToken) => _localTokens.Invalidate(rejectedToken);
 
     public async Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken)
     {
