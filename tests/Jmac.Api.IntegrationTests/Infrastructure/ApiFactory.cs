@@ -55,6 +55,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Connection as the API's low-privilege login.</summary>
     public string AppConnectionString { get; private set; } = string.Empty;
 
+    /// <summary>Connection string of the Azurite emulator.</summary>
+    public string BlobsConnectionString => _azurite.GetConnectionString();
+
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(StartSqlAsync(), _azurite.StartAsync());

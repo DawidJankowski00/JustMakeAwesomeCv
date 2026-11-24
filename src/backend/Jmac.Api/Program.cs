@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json.Serialization;
 using Jmac.Api;
 using Jmac.Api.Auth;
+using Jmac.Api.Local;
 using Jmac.Infrastructure.Files;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Ai;
@@ -34,11 +35,12 @@ builder.Services.AddHealthChecks()
 
 // The build writes the OpenAPI document by starting the app without configuration (GetDocument.Insider).
 var generatingDocument = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+var localMode = builder.Environment.IsLocal();
 
 var authOptions = builder.Services.AddOptions<AuthOptions>()
     .Bind(builder.Configuration.GetSection(AuthOptions.SectionName))
     .ValidateDataAnnotations();
-if (!generatingDocument)
+if (!generatingDocument && !localMode)
 {
     authOptions.ValidateOnStart();
 }
@@ -47,12 +49,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         var auth = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions();
-        options.Authority = auth.Authority;
-        options.Audience = auth.Audience;
+        options.Authority = localMode ? null : auth.Authority;
+        options.Audience = localMode && string.IsNullOrWhiteSpace(auth.Audience)
+            ? LocalTokenIssuer.DefaultAudience
+            : auth.Audience;
         options.MapInboundClaims = false;
         options.TokenValidationParameters.NameClaimType = "name";
     });
 builder.Services.AddAuthorization();
+
+if (localMode)
+{
+    builder.AddLocalIdentity();
+}
 
 var developmentSignIn = DevelopmentSignIn.IsEnabled(builder);
 if (developmentSignIn)
@@ -93,11 +102,16 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync(CancellationToken.None);
 }
 
+if (localMode && !generatingDocument)
+{
+    await app.Services.GetRequiredService<LocalIdentityInitializer>().InitializeAsync(CancellationToken.None);
+}
+
 app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-if (!app.Environment.IsDevelopment())
+if (!app.Environment.IsDevelopment() && !localMode)
 {
     app.UseHsts();
 }
@@ -123,6 +137,11 @@ api.MapProfileEndpoints();
 api.MapCvEndpoints();
 api.MapSyncEndpoints();
 api.MapAiEndpoints();
+if (localMode)
+{
+    api.MapLocalIdentityEndpoints();
+}
+
 if (developmentSignIn)
 {
     api.MapDevelopmentSignIn();
