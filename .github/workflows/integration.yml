@@ -1,9 +1,9 @@
 name: Integration tests
 
+# Pull requests only: a merge to main was tested as the pull request's merge commit (run by hand when needed).
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,7 +17,34 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  # Which parts the pull request changes: the jobs below run only for theirs (Actions minutes are limited in a private
+  # repository). A manual run, or a change of the workflows or shared configuration, runs everything.
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      integration: ${{ steps.areas.outputs.integration }}
+      account: ${{ steps.areas.outputs.account }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The merge commit and the base it merges into.
+          fetch-depth: 2
+
+      - id: areas
+        name: Find the changed areas
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            node .github/scripts/changed-areas.mjs HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+          else
+            node .github/scripts/changed-areas.mjs >> "$GITHUB_OUTPUT"
+          fi
+
   integration:
+    needs: changes
+    if: needs.changes.outputs.integration == 'true'
     name: Integration tests (Testcontainers)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -64,6 +91,8 @@ jobs:
           path: test-results
 
   account-e2e:
+    needs: changes
+    if: needs.changes.outputs.account == 'true'
     name: Signed-in browser tests (API, SQL Server, Azurite)
     runs-on: ubuntu-latest
     timeout-minutes: 30

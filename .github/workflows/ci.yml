@@ -1,9 +1,9 @@
 name: CI
 
+# Pull requests only: a merge to main was tested as the pull request's merge commit (run by hand when needed).
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,7 +18,38 @@ env:
   TURBO_TELEMETRY_DISABLED: 1
 
 jobs:
+  # Which parts the pull request changes: the jobs below run only for theirs (Actions minutes are limited in a private
+  # repository). A manual run, or a change of the workflows or shared configuration, runs everything.
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      dotnet: ${{ steps.areas.outputs.dotnet }}
+      desktop: ${{ steps.areas.outputs.desktop }}
+      web: ${{ steps.areas.outputs.web }}
+      browser: ${{ steps.areas.outputs.browser }}
+      extension: ${{ steps.areas.outputs.extension }}
+      infra: ${{ steps.areas.outputs.infra }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The merge commit and the base it merges into.
+          fetch-depth: 2
+
+      - id: areas
+        name: Find the changed areas
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            node .github/scripts/changed-areas.mjs HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+          else
+            node .github/scripts/changed-areas.mjs >> "$GITHUB_OUTPUT"
+          fi
+
   dotnet:
+    needs: changes
+    if: needs.changes.outputs.dotnet == 'true'
     name: .NET build and unit tests
     runs-on: ubuntu-latest
     steps:
@@ -57,6 +88,8 @@ jobs:
 
   # The MAUI app needs the MAUI workload and Windows (WinUI); its libraries and tests run in the job above.
   desktop:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
     name: Desktop app (Windows build)
     runs-on: windows-latest
     steps:
@@ -76,6 +109,8 @@ jobs:
         run: dotnet format src/desktop/Jmac.Desktop.slnx --verify-no-changes --no-restore
 
   infra:
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
     name: Bicep build and lint
     runs-on: ubuntu-latest
     steps:
@@ -88,6 +123,8 @@ jobs:
           az bicep lint --file infra/main.bicep
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     name: Web lint, tests and build
     runs-on: ubuntu-latest
     steps:
@@ -110,6 +147,8 @@ jobs:
         run: pnpm turbo run typecheck lint test build
 
   extension:
+    needs: changes
+    if: needs.changes.outputs.extension == 'true'
     name: Extension E2E (Chromium with the extension loaded)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -144,6 +183,8 @@ jobs:
             apps/extension/test-results
 
   browser:
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
     name: Browser tests (editor E2E, accessibility, visual regression)
     # The visual references were captured with Chrome on Windows; font rendering differs between systems.
     runs-on: windows-latest
