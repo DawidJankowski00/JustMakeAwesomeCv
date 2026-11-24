@@ -55,6 +55,25 @@ public sealed class SyncRowVersionTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_transaction_takes_the_write_lock_when_it_begins()
+    {
+        // Versions are unique only if the counter is read under the write lock: EF transactions on SQLite must
+        // begin with BEGIN IMMEDIATE, before their first write.
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<OffersDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+
+        await using var other = new SqliteConnection(factory.DatabaseConnectionString);
+        await other.OpenAsync(Ct);
+        await using var write = other.CreateCommand();
+        write.CommandText = "BEGIN IMMEDIATE;";
+        write.CommandTimeout = 1;
+        var busy = await Assert.ThrowsAsync<SqliteException>(() => write.ExecuteNonQueryAsync(Ct));
+
+        Assert.Equal(5, busy.SqliteErrorCode); // SQLITE_BUSY
+    }
+
+    [Fact]
     public async Task A_row_written_while_the_feed_is_paged_appears_on_a_later_page()
     {
         var client = factory.CreateClientForNewUser();
