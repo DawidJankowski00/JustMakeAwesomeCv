@@ -65,22 +65,40 @@ The packages are not signed:
 
 The macOS app is not sandboxed, because Velopack's updater replaces the app bundle and does not support the App Sandbox. A Mac App Store build would need the sandbox and the Store's own updates instead.
 
+## Building a Windows release locally
+
+To build the Windows installer locally without GitHub Actions, run `.github/scripts/desktop-release.ps1` from PowerShell:
+
+```powershell
+powershell -File .github/scripts/desktop-release.ps1 -Version 0.2.0
+```
+
+The script publishes all three components with the same `-p:Version` (so the desktop app and the local API report matching versions) into `artifacts/publish/` and packs them with Velopack into `artifacts/releases/`:
+
+- the desktop app (`Jmac.Desktop.exe`, self-contained with .NET and the Windows App SDK),
+- the local API and web app (`api/Jmac.Api.exe` + `api/wwwroot/`),
+- the MCP server (`mcp/Jmac.Mcp.exe`, which the desktop app copies into the user's data folder on start).
+
+If `artifacts/releases/` already contains the previous version, `vpk pack` also produces a small delta package (`JustMakeAwsomeCv-<version>-delta.nupkg`).
+
+## Data folder, updates and uninstall
+
+Velopack installs the application under `%LocalAppData%\JustMakeAwsomeCv` and replaces only that folder during updates. User data — the desktop SQLite database, the local API database (`server/jmac.db`), uploaded files (`server/files/`), keys, backups, logs and the installed MCP server — lives separately in `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data`.
+
+- **Updates:** clicking **Restart now** (or restarting the app when an update is pending) stops the local API gracefully before Velopack swaps the version folder, then starts the new version. User data is never touched.
+- **Uninstall:** running **Uninstall** from Windows Settings (or `%LocalAppData%\JustMakeAwsomeCv\Update.exe uninstall`) stops the local API and removes only the installation folder (`%LocalAppData%\JustMakeAwsomeCv`). **The data folder (`%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data`) is kept**, so reinstalling or upgrading later preserves all offers, CVs, files and settings. Delete that folder manually only if you want to erase all local data.
+
 ## Trying an update locally (Windows)
 
-To check the update path before a release:
+To check the update path before a release (back up `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data` first if you have real data there):
 
 ```powershell
 $feed = "$env:TEMP\jmac-feed"
 Remove-Item $feed -Recurse -Force -ErrorAction SilentlyContinue   # a fresh feed: vpk reads what is already there
-# 1. An update address for this test build: the local folder (put it back afterwards).
-#    In src/desktop/Jmac.Desktop/appsettings.json add: "updateUrl": "<the $feed path, with forward slashes>"
-dotnet tool restore
 foreach ($v in "0.1.0", "0.1.1") {
-  dotnet publish src/desktop/Jmac.Desktop/Jmac.Desktop.csproj -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained -p:WindowsAppSDKSelfContained=true -p:ApplicationDisplayVersion=$v -o "$env:TEMP\jmac-publish-$v"
-  dotnet vpk pack -u JustMakeAwsomeCv -v $v -p "$env:TEMP\jmac-publish-$v" -e Jmac.Desktop.exe -r win-x64 -o $feed
+  powershell -File .github/scripts/desktop-release.ps1 -Version $v -OutputDir $feed -PublishDir "$env:TEMP\jmac-publish-$v" -UpdateUrl $feed
   if ($v -eq "0.1.0") { Copy-Item "$feed\JustMakeAwsomeCv-win-Setup.exe" "$env:TEMP\jmac-setup-0.1.0.exe" }
 }
-git checkout src/desktop/Jmac.Desktop/appsettings.json
 ```
 
-Run `jmac-setup-0.1.0.exe`. The app starts as 0.1.0, downloads 0.1.1 from the folder (the banner appears after you sign in), and runs 0.1.1 after a restart. Velopack's own log is `%LocalAppData%\velopack\velopack_JustMakeAwsomeCv.log`. Uninstall the test with `%LocalAppData%\JustMakeAwsomeCv\Update.exe uninstall`.
+Run `jmac-setup-0.1.0.exe`. The app starts as 0.1.0, downloads 0.1.1 from the local feed folder, stops the local API when applying the update, and runs 0.1.1 after the restart. Velopack's own log is `%LocalAppData%\velopack\velopack_JustMakeAwsomeCv.log`. Uninstall the test with `%LocalAppData%\JustMakeAwsomeCv\Update.exe uninstall` (the data folder is kept).

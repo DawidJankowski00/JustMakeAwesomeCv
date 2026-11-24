@@ -33,8 +33,8 @@ public interface IAppUpdates
     /// <summary>Downloads the update (a delta from this version when the source has one); progress in percent.</summary>
     Task DownloadAsync(AvailableUpdate update, IProgress<int>? progress, CancellationToken cancellationToken);
 
-    /// <summary>Closes the app, applies the downloaded update and starts the new version.</summary>
-    void ApplyAndRestart(AvailableUpdate update);
+    /// <summary>Stops background helpers, closes the app, applies the downloaded update and starts the new version.</summary>
+    Task ApplyAndRestartAsync(AvailableUpdate update, CancellationToken cancellationToken);
 }
 
 /// <summary>The update settings of this computer.</summary>
@@ -174,9 +174,9 @@ public sealed partial class AppUpdater(IAppUpdates updates, UpdateSettings setti
 
     private bool CanCheck() => State is UpdateState.Idle or UpdateState.UpToDate or UpdateState.Failed;
 
-    /// <summary>Applies the downloaded update now: the app closes and the new version starts.</summary>
+    /// <summary>Applies the downloaded update now: stops the local API, closes the app and starts the new version.</summary>
     [RelayCommand(CanExecute = nameof(IsReady))]
-    private void Restart()
+    private async Task RestartAsync(CancellationToken cancellationToken)
     {
         if (_ready is null)
         {
@@ -185,7 +185,7 @@ public sealed partial class AppUpdater(IAppUpdates updates, UpdateSettings setti
 
         try
         {
-            updates.ApplyAndRestart(_ready);
+            await updates.ApplyAndRestartAsync(_ready, cancellationToken);
         }
         catch (Exception)
         {
