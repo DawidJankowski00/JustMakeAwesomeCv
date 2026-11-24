@@ -349,6 +349,39 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await anonymous.GetAsync(oldDownloadUrl, Ct)).StatusCode);
     }
 
+    [Fact]
+    public async Task Signed_urls_use_local_port_instead_of_request_host_header()
+    {
+        var root = CreateTempStorageRoot();
+        using var local = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Storage:Provider", LocalStorageOptions.LocalProviderName);
+            builder.UseSetting("Storage:RootPath", root);
+            builder.UseSetting("Storage:EnsureContainer", "false");
+            builder.UseSetting("Database:MigrateOnStartup", "false");
+            builder.UseSetting("Local:Port", "47999");
+        });
+        using var client = CreateAuthenticatedClient(local);
+        var offer = await CreateOfferAsync(client);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/offers/{offer.Id}/files/upload-url")
+        {
+            Content = new StringContent(
+                System.Text.Json.JsonSerializer.Serialize(
+                    new RequestUploadRequest(offer.Folders[0].Id, "cv.pdf", Pdf.Length, Convert.ToHexStringLower(SHA256.HashData(Pdf))),
+                    System.Text.Json.JsonSerializerOptions.Web),
+                Encoding.UTF8,
+                "application/json"),
+        };
+        request.Headers.Host = "evil.example:1234";
+
+        var response = await client.SendAsync(request, Ct);
+        response.EnsureSuccessStatusCode();
+        var upload = await response.ReadJsonAsync<UploadUrlResponse>();
+
+        Assert.StartsWith("http://127.0.0.1:47999/api/v1/storage/", upload.UploadUrl.AbsoluteUri, StringComparison.Ordinal);
+    }
+
     private string CreateTempStorageRoot()
     {
         var parent = Path.Combine(Path.GetTempPath(), $"jmac-storage-test-{Guid.NewGuid():N}");
