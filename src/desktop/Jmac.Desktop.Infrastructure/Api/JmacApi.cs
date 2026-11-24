@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Users;
+using Jmac.Desktop.Infrastructure.Auth;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
 using Refit;
@@ -14,6 +15,10 @@ public sealed record MeDto(Guid Id, string? Email, string? DisplayName, string P
 public sealed record DevTokenRequestDto(string Email, string? Name);
 
 public sealed record DevTokenDto(string AccessToken, DateTimeOffset ExpiresAt);
+
+public sealed record LocalTokenRequestDto(string Secret);
+
+public sealed record LocalTokenDto(string AccessToken, DateTimeOffset ExpiresAt);
 
 /// <summary>The API for a signed-in user (the access token is added by <see cref="AccessTokenHandler"/>).</summary>
 public interface IJmacApi
@@ -29,6 +34,13 @@ public interface IDevelopmentSignInApi
     Task<DevTokenDto> GetTokenAsync([Body] DevTokenRequestDto request, CancellationToken cancellationToken);
 }
 
+/// <summary>The local edition's token exchange (<c>Local</c> environment), called with the local client secret.</summary>
+public interface ILocalSignInApi
+{
+    [Post("/api/v1/local/token")]
+    Task<LocalTokenDto> GetTokenAsync([Body] LocalTokenRequestDto request, CancellationToken cancellationToken);
+}
+
 /// <summary>The API address in use; set at start-up from the user's settings, before the first call.</summary>
 public sealed class ApiEndpoint(Uri baseUrl)
 {
@@ -40,12 +52,37 @@ internal sealed class AccessTokenHandler(IAuthService auth) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (await auth.GetAccessTokenAsync(cancellationToken) is { } token)
+        var token = await auth.GetAccessTokenAsync(cancellationToken);
+        if (token is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        return await base.SendAsync(request, cancellationToken);
+        var canRetryLocal = token is not null
+            && auth.Current?.Method == SignInMethod.Local
+            && auth is AuthService;
+        if (canRetryLocal && request.Content is not null)
+        {
+            await request.Content.LoadIntoBufferAsync(cancellationToken);
+        }
+
+        var response = await base.SendAsync(request, cancellationToken);
+
+        // When the local API rotates its signing key, a cached local token gets 401 even though the
+        // client secret on disk is still valid: invalidate the rejected token and retry once.
+        if (canRetryLocal && response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            ((AuthService)auth).InvalidateLocalToken(token!);
+            var refreshed = await auth.GetAccessTokenAsync(cancellationToken);
+            if (refreshed is not null && !string.Equals(refreshed, token, StringComparison.Ordinal))
+            {
+                response.Dispose();
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", refreshed);
+                return await base.SendAsync(request, cancellationToken);
+            }
+        }
+
+        return response;
     }
 }
 

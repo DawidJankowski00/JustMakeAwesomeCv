@@ -1,5 +1,6 @@
 using System.Net;
 using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Infrastructure.Api;
 using Microsoft.Identity.Client;
 using Microsoft.Identity.Client.Extensions.Msal;
@@ -20,11 +21,13 @@ internal sealed class AuthService(DesktopOptions options, IHttpClientFactory htt
     public const string AnonymousClient = "jmac-api-anonymous";
 
     private readonly SemaphoreSlim _msalLock = new(1, 1);
+    private readonly LocalTokenProvider _localTokens = new(options, http, time);
+    private readonly bool _microsoftConfigured = options.MicrosoftSignIn.IsConfigured && HasEncryptedCache;
     private IPublicClientApplication? _msal;
     private IAccount? _msalAccount;
     private DevTokenDto? _developmentToken;
 
-    public SignInMethods Methods { get; } = new(options.MicrosoftSignIn.IsConfigured && HasEncryptedCache, options.DevelopmentSignIn);
+    public SignInMethods Methods => new(_microsoftConfigured, options.DevelopmentSignIn, _localTokens.HasClientKey);
 
     /// <summary>
     /// Whether the system encrypts the sign-in cache here: DPAPI on Windows, the Keychain on macOS. Elsewhere (Linux, where
@@ -37,6 +40,27 @@ internal sealed class AuthService(DesktopOptions options, IHttpClientFactory htt
 
     public async Task<bool> RestoreAsync(CancellationToken cancellationToken)
     {
+        // In the local edition, the presence of server/local-client.key takes precedence over Microsoft sign-in.
+        if (_localTokens.HasClientKey)
+        {
+            try
+            {
+                if (await _localTokens.AcquireTokenAsync(cancellationToken) is not null)
+                {
+                    Current = LocalTokenProvider.LocalAccount;
+                    return true;
+                }
+
+                return false;
+            }
+            catch (ApiUnavailableException)
+            {
+                // Local API is not up yet: the local owner is still known so offline work and retries continue.
+                Current = LocalTokenProvider.LocalAccount;
+                return true;
+            }
+        }
+
         if (!Methods.Microsoft)
         {
             return false;
@@ -131,6 +155,7 @@ internal sealed class AuthService(DesktopOptions options, IHttpClientFactory htt
     public async Task SignOutAsync(CancellationToken cancellationToken)
     {
         _developmentToken = null;
+        _localTokens.Clear();
         if (Methods.Microsoft && _msalAccount is { } account)
         {
             await (await MsalAsync()).RemoveAsync(account);
@@ -140,10 +165,14 @@ internal sealed class AuthService(DesktopOptions options, IHttpClientFactory htt
         Current = null;
     }
 
+    internal void InvalidateLocalToken(string rejectedToken) => _localTokens.Invalidate(rejectedToken);
+
     public async Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken)
     {
         switch (Current?.Method)
         {
+            case SignInMethod.Local:
+                return await _localTokens.AcquireTokenAsync(cancellationToken);
             case SignInMethod.Development:
                 // A minute of margin, so a request does not leave with a token that expires on the way.
                 return _developmentToken is { } token && token.ExpiresAt > time.GetUtcNow().AddMinutes(1) ? token.AccessToken : null;
@@ -163,7 +192,11 @@ internal sealed class AuthService(DesktopOptions options, IHttpClientFactory htt
         }
     }
 
-    public void Dispose() => _msalLock.Dispose();
+    public void Dispose()
+    {
+        _msalLock.Dispose();
+        _localTokens.Dispose();
+    }
 
     private Account Remember(AuthenticationResult result)
     {

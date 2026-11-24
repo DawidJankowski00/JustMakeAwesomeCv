@@ -117,10 +117,10 @@ public sealed class AccountTools(LocalData data)
     private async Task<T> FromAccountAsync<T>(Func<Task<T>> read, CancellationToken cancellationToken)
     {
         var auth = data.Auth;
-        if (!auth.Methods.Microsoft)
+        if (!auth.Methods.Local && !auth.Methods.Microsoft)
         {
             throw new McpException(
-                "The profile and the CVs are kept in the user's account, and this computer's desktop app has no Microsoft sign-in " +
+                "The profile and the CVs are kept in the user's account, and this computer's desktop app has no local or Microsoft sign-in " +
                 "the server could use. The offers and their files are available.");
         }
 
