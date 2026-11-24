@@ -138,6 +138,8 @@ export const messageSchema = z.discriminatedUnion('type', [
     type: z.literal('signIn'),
     email: z.email().max(254).optional(),
     name: z.string().max(200).optional(),
+    code: z.string().trim().min(1).max(32).optional(),
+    port: z.number().int().min(1).max(65_535).optional(),
   }),
   z.object({ type: z.literal('signOut') }),
   z.object({ type: z.literal('queue') }),
@@ -184,11 +186,13 @@ export interface Account {
 }
 
 export interface AccountState {
-  mode: 'development' | 'entra';
+  mode: 'development' | 'entra' | 'local';
   /** The signed-in user, or null. */
   user: Account | null;
   /** The last user, kept after the session ended so the form can be prefilled. */
   lastEmail: string | null;
+  /** True in `local` mode when the paired token was rejected (401) and needs a fresh pairing code. */
+  disconnected?: boolean;
 }
 
 export type SaveResult =

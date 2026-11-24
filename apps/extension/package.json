@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",
+    "build:local": "wxt build --mode local-edition",
     "zip": "wxt zip",
     "prepare:types": "wxt prepare",
     "typecheck": "wxt prepare && tsc --noEmit",

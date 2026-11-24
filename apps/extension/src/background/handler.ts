@@ -112,6 +112,8 @@ export function handleMessage(raw: unknown, sender: Sender): Promise<unknown> | 
         signInAs({
           ...(message.email ? { email: message.email } : {}),
           ...(message.name ? { name: message.name } : {}),
+          ...(message.code ? { code: message.code } : {}),
+          ...(message.port !== undefined ? { port: message.port } : {}),
         }),
       );
     case 'signOut':
@@ -138,7 +140,12 @@ async function clearSignedInData(): Promise<void> {
  * Signs in; another account than the one the stored data belongs to starts clean, so it never sends
  * or sees the previous user's offers. Waiting offers of the same user are sent right away.
  */
-async function signInAs(input: { email?: string; name?: string }): Promise<SignInResult> {
+async function signInAs(input: {
+  email?: string;
+  name?: string;
+  code?: string;
+  port?: number;
+}): Promise<SignInResult> {
   const previous = await accountEmail();
   await clearStatuses();
   const result = await signIn(input);
