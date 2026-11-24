@@ -31,7 +31,8 @@ public sealed partial class SettingsViewModel(
     IMcpCallLog? mcpCalls = null,
     IMcpServerSetup? mcpServer = null,
     IDesktopShell? shell = null,
-    Offers.FollowUpNotifier? reminderNotices = null)
+    Offers.FollowUpNotifier? reminderNotices = null,
+    Ai.IGeminiKeyClient? geminiKey = null)
     : ObservableObject
 {
     private AppSettings? _saved;
@@ -98,6 +99,143 @@ public sealed partial class SettingsViewModel(
     }
 
     private bool CanTest() => !IsTesting && localAi is not null;
+
+    /// <summary>Whether the connected API supports local Gemini key management.</summary>
+    [ObservableProperty]
+    public partial bool HasGeminiKeySettings { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveGeminiKeyCommand))]
+    public partial bool GeminiKeyConfigured { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveGeminiKeyCommand))]
+    public partial string GeminiKeyInput { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string? GeminiKeyStatus { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveGeminiKeyCommand), nameof(TestGeminiKeyCommand), nameof(RemoveGeminiKeyCommand))]
+    public partial bool IsGeminiKeyBusy { get; set; }
+
+    [RelayCommand(CanExecute = nameof(CanSaveGeminiKey))]
+    private async Task SaveGeminiKeyAsync(CancellationToken cancellationToken)
+    {
+        if (geminiKey is null || string.IsNullOrWhiteSpace(GeminiKeyInput))
+        {
+            return;
+        }
+
+        IsGeminiKeyBusy = true;
+        try
+        {
+            var status = await geminiKey.SaveAsync(GeminiKeyInput.Trim(), cancellationToken);
+            GeminiKeyInput = string.Empty;
+            GeminiKeyConfigured = status.Configured;
+            GeminiKeyStatus = Texts.Get(status.Configured ? "ai.gemini.saved" : "ai.gemini.notSet");
+        }
+        catch (Users.ApiRejectedException)
+        {
+            GeminiKeyStatus = Texts.Get("ai.gemini.invalid");
+        }
+        catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException)
+        {
+            GeminiKeyStatus = Texts.Get("ai.gemini.unavailable");
+        }
+        finally
+        {
+            IsGeminiKeyBusy = false;
+        }
+    }
+
+    private bool CanSaveGeminiKey() => !IsGeminiKeyBusy && geminiKey is not null && !string.IsNullOrWhiteSpace(GeminiKeyInput);
+
+    [RelayCommand(CanExecute = nameof(CanTestGeminiKey))]
+    private async Task TestGeminiKeyAsync(CancellationToken cancellationToken)
+    {
+        if (geminiKey is null)
+        {
+            return;
+        }
+
+        IsGeminiKeyBusy = true;
+        GeminiKeyStatus = Texts.Get("ai.gemini.testing");
+        try
+        {
+            var candidate = string.IsNullOrWhiteSpace(GeminiKeyInput) ? null : GeminiKeyInput.Trim();
+            var result = await geminiKey.TestAsync(candidate, cancellationToken);
+            GeminiKeyStatus = Texts.Get($"ai.gemini.test.{result.State}");
+        }
+        catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException or Users.ApiRejectedException)
+        {
+            GeminiKeyStatus = Texts.Get("ai.gemini.unavailable");
+        }
+        finally
+        {
+            IsGeminiKeyBusy = false;
+        }
+    }
+
+    private bool CanTestGeminiKey() => !IsGeminiKeyBusy && geminiKey is not null;
+
+    [RelayCommand(CanExecute = nameof(CanRemoveGeminiKey))]
+    private async Task RemoveGeminiKeyAsync(CancellationToken cancellationToken)
+    {
+        if (geminiKey is null)
+        {
+            return;
+        }
+
+        IsGeminiKeyBusy = true;
+        try
+        {
+            var status = await geminiKey.SaveAsync(null, cancellationToken);
+            GeminiKeyInput = string.Empty;
+            GeminiKeyConfigured = status.Configured;
+            GeminiKeyStatus = Texts.Get("ai.gemini.removed");
+        }
+        catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException or Users.ApiRejectedException)
+        {
+            GeminiKeyStatus = Texts.Get("ai.gemini.unavailable");
+        }
+        finally
+        {
+            IsGeminiKeyBusy = false;
+        }
+    }
+
+    private bool CanRemoveGeminiKey() => !IsGeminiKeyBusy && geminiKey is not null && GeminiKeyConfigured;
+
+    private async Task LoadGeminiKeyAsync(CancellationToken cancellationToken)
+    {
+        if (geminiKey is null)
+        {
+            HasGeminiKeySettings = false;
+            return;
+        }
+
+        try
+        {
+            var status = await geminiKey.GetAsync(cancellationToken);
+            HasGeminiKeySettings = status.Available;
+            GeminiKeyConfigured = status.Configured;
+            GeminiKeyInput = string.Empty;
+            if (!status.Available)
+            {
+                GeminiKeyStatus = null;
+            }
+            else
+            {
+                GeminiKeyStatus = Texts.Get(status.Configured ? "ai.gemini.set" : "ai.gemini.notSet");
+            }
+        }
+        catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException or Users.ApiRejectedException)
+        {
+            HasGeminiKeySettings = false;
+            GeminiKeyStatus = null;
+        }
+    }
 
     /// <summary>The app's updates (version, check, restart); null where the app has none (tests).</summary>
     public AppUpdater? Updates => updater;
@@ -263,6 +401,7 @@ public sealed partial class SettingsViewModel(
 
         await RefreshClaudeCallsAsync(cancellationToken);
         await LoadClaudeServerAsync(cancellationToken);
+        await LoadGeminiKeyAsync(cancellationToken);
 
         AiStatus = null;
         Error = null;

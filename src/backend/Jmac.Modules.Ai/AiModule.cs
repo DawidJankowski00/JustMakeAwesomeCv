@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -33,7 +34,9 @@ public static class AiModule
             .ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<AiOptions>, AiOptionsValidator>();
 
+        builder.Services.TryAddSingleton<IGeminiApiKeyProvider, OptionsGeminiApiKeyProvider>();
         builder.Services.AddSingleton<AiChatClients>();
+        builder.Services.AddSingleton<IGeminiKeyTester>(services => services.GetRequiredService<AiChatClients>());
         builder.Services.AddSingleton<AiQuotaGate>();
         builder.Services.AddSingleton<AiUserLocks>();
         builder.Services.AddSingleton<AiQuotaClock>();

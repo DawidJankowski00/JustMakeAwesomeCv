@@ -22,6 +22,13 @@ public sealed class AiOptions
     [Required]
     public string QuotaTimeZone { get; set; } = "America/Los_Angeles";
 
+    /// <summary>
+    /// Optional per-user daily AI request quota override (used by the local edition with a high default).
+    /// When null, the user's database quota column applies.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int? UserDailyRequestQuota { get; set; }
+
     [ValidateObjectMembers]
     public GeminiOptions Gemini { get; set; } = new();
 

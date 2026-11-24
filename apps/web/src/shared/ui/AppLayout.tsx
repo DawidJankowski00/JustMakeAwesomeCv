@@ -51,6 +51,13 @@ export function AppLayout() {
             >
               {t('nav.stats')}
             </Link>
+            <Link
+              to="/settings"
+              className={navLink}
+              activeProps={{ 'aria-current': 'page', className: 'bg-slate-100' }}
+            >
+              {t('nav.settings')}
+            </Link>
           </nav>
           <select
             aria-label={t('landing.language')}
