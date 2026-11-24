@@ -112,6 +112,33 @@ public sealed class InstalledBrowserPdfTests(ApiFactory factory) : IAsyncDisposa
         Assert.Empty(tracker.LogEntries);
     }
 
+    [Fact]
+    public async Task Refuses_every_request_of_the_page_itself_that_leaves_the_web_app()
+    {
+        SkipWithoutBrowser();
+        using var tracker = WireMockServer.Start();
+        // A render page that tries to reach the network itself (an IP address, so only the interception can stop it).
+        var pages = Directory.CreateTempSubdirectory("jmac-leaky-page-").FullName;
+        _folders.Add(pages);
+        await File.WriteAllTextAsync(
+            Path.Combine(pages, "render.html"),
+            $$"""
+            <!doctype html><body><p>CV</p><script>
+            window.jmacRenderDocument = async () => {
+              try { await fetch('{{tracker.Url}}/fetch'); } catch { }
+              await new Promise(done => { const image = new Image(); image.onload = image.onerror = done; image.src = '{{tracker.Url}}/image.png'; });
+              return 1;
+            };
+            </script></body>
+            """,
+            Ct);
+
+        var result = await Renderer(pages).RenderAsync("{}", Ct);
+
+        Assert.True(result.IsSuccess, result.IsSuccess ? null : result.Error.Code);
+        Assert.Empty(tracker.LogEntries);
+    }
+
     [Theory]
     [InlineData("{\"experience\": \"not a list\"}")]
     [InlineData("[1, 2]")]
