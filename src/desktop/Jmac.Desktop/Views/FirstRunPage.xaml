@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:l="clr-namespace:Jmac.Desktop.Platform"
+             xmlns:views="clr-namespace:Jmac.Desktop.Views"
+             xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             x:Class="Jmac.Desktop.Views.FirstRunPage"
+             x:DataType="vm:FirstRunViewModel"
+             Shell.NavBarIsVisible="False"
+             Title="{l:Text firstRun.title}">
+    <ContentPage.Resources>
+        <views:HasValueConverter x:Key="HasValue" />
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout MaximumWidthRequest="460" Spacing="16" VerticalOptions="Center">
+            <Label Text="{l:Text firstRun.title}" Style="{StaticResource Heading}" />
+            <Label Text="{l:Text firstRun.intro}" Style="{StaticResource Muted}" />
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{l:Text firstRun.name}" />
+                    <Entry Text="{Binding Name}" MaxLength="200" SemanticProperties.Description="{l:Text firstRun.name}" />
+
+                    <Label Text="{l:Text firstRun.email}" />
+                    <Entry Text="{Binding Email}" Keyboard="Email" IsSpellCheckEnabled="False" SemanticProperties.Description="{l:Text firstRun.email}" />
+
+                    <Label Text="{l:Text firstRun.language}" />
+                    <Picker ItemsSource="{Binding Languages}"
+                            SelectedItem="{Binding Language}"
+                            SemanticProperties.Description="{l:Text firstRun.language}" />
+
+                    <Button Text="{l:Text firstRun.save}" Command="{Binding SaveCommand}" Margin="0,8,0,0" />
+                </VerticalStackLayout>
+            </Border>
+
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="20" WidthRequest="20" />
+
+            <Label Text="{Binding Error}"
+                   IsVisible="{Binding Error, Converter={StaticResource HasValue}}"
+                   Style="{StaticResource Error}"
+                   SemanticProperties.Description="{Binding Error}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

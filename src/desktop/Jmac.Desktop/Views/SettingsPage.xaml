@@ -27,8 +27,9 @@
                             SelectedItem="{Binding Language}"
                             SemanticProperties.Description="{l:Text settings.language}" />
 
-                    <Label Text="{l:Text settings.api}" Margin="0,8,0,0" />
+                    <Label Text="{l:Text settings.api}" Margin="0,8,0,0" IsVisible="{Binding CanChangeServer}" />
                     <Entry Text="{Binding ApiAddress}"
+                           IsVisible="{Binding CanChangeServer}"
                            Keyboard="Url"
                            IsSpellCheckEnabled="False"
                            SemanticProperties.Description="{l:Text settings.api}" />

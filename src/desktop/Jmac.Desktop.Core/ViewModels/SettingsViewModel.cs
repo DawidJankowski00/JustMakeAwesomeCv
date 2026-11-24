@@ -32,10 +32,14 @@ public sealed partial class SettingsViewModel(
     IMcpServerSetup? mcpServer = null,
     IDesktopShell? shell = null,
     Offers.FollowUpNotifier? reminderNotices = null,
-    Ai.IGeminiKeyClient? geminiKey = null)
+    Ai.IGeminiKeyClient? geminiKey = null,
+    Local.ILocalApi? localApi = null)
     : ObservableObject
 {
     private AppSettings? _saved;
+
+    /// <summary>The local edition talks only to its own API: no server address to change.</summary>
+    public bool CanChangeServer => localApi is not { Enabled: true };
 
     public IReadOnlyList<Choice<AppTheme>> Themes { get; } =
         [.. Enum.GetValues<AppTheme>().Select(theme => new Choice<AppTheme>(theme, Texts.Get($"theme.{theme}")))];

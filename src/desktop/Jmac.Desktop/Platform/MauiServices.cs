@@ -13,6 +13,8 @@ internal sealed class ShellNavigator(IServiceProvider services) : INavigator
 
     public Task ShowSignInAsync() => GoToAsync("//signin");
 
+    public Task ShowFirstRunAsync() => GoToAsync("//firstrun");
+
     public Task ShowMainAsync() => GoToAsync("//offers");
 
     public Task ShowNewOfferAsync() => GoToAsync(NewOfferRoute);
@@ -37,11 +39,6 @@ internal sealed class ShellNavigator(IServiceProvider services) : INavigator
     });
 
     private static Task GoToAsync(string route) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.GoToAsync(route));
-
-    public Task ShowFirstRunAsync()
-    {
-        throw new NotImplementedException();
-    }
 }
 
 internal sealed class MauiNetworkStatus : INetworkStatus

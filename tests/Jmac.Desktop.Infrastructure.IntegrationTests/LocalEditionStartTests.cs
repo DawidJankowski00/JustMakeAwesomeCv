@@ -1,0 +1,130 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Local;
+using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Platform;
+using Jmac.Desktop.Core.Sync;
+using Jmac.Desktop.Core.Users;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Jmac.Desktop.Infrastructure.IntegrationTests;
+
+/// <summary>
+/// The local edition end to end through the app's own services: they start the real API on 127.0.0.1, sign in with
+/// this computer's key (no form), save the first-run profile and sync an offer; stopping leaves no API behind.
+/// </summary>
+public sealed class LocalEditionStartTests : IDisposable
+{
+    private static readonly string ApiDll = typeof(LocalEditionStartTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(attribute => attribute.Key == "ApiDll").Value!;
+
+    private readonly string _folder = Directory.CreateTempSubdirectory("jmac-local-edition-").FullName;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task App_services_start_the_api_sign_in_locally_and_sync_an_offer()
+    {
+        var port = FreePort();
+        var address = new Uri($"http://127.0.0.1:{port}/");
+        var services = new ServiceCollection().AddDesktopInfrastructure(new DesktopOptions
+        {
+            DataDirectory = _folder,
+            DefaultWorkingFolder = Path.Combine(_folder, "work"),
+            ApiBaseUrl = address,
+            LocalEdition = true,
+            LocalApiPort = port,
+            LocalApiExecutable = ApiDll,
+        });
+        services.AddSingleton<INetworkStatus, SwitchableNetwork>();
+        await using var app = services.BuildServiceProvider();
+        await app.MigrateLocalDatabaseAsync(Ct);
+        var localApi = app.GetRequiredService<ILocalApi>();
+        var auth = app.GetRequiredService<IAuthService>();
+        var users = app.GetRequiredService<IUserClient>();
+        int? apiPid = null;
+        try
+        {
+            var started = await localApi.StartAsync(Ct);
+            Assert.True(started.Ready, started.Message);
+            apiPid = ListeningProcess(port);
+
+            // No sign-in form: the key the API wrote into the data folder is enough.
+            Assert.True(await auth.RestoreAsync(Ct));
+            Assert.Equal(SignInMethod.Local, auth.Current?.Method);
+            Assert.False(auth.Methods.Microsoft);
+
+            await users.UpdateOwnerAsync(new OwnerProfile("Ada Lovelace", "ada@example.com", "en"), Ct);
+            var me = await users.GetCurrentUserAsync(Ct);
+            Assert.Equal(("Ada Lovelace", "ada@example.com", "en"), (me.DisplayName, me.Email, me.PreferredLanguage));
+
+            var offer = await app.GetRequiredService<IOfferClient>().CreateAsync(
+                new NewOffer(null, "Local Engineer", "On This Computer", null, WorkMode.Remote, null, StageId.Applied), Guid.CreateVersion7(), Ct);
+            var sync = await app.GetRequiredService<OfferSync>().SyncAsync(Ct);
+            Assert.Equal(SyncOutcome.Synced, sync.Outcome);
+            Assert.Contains(await app.GetRequiredService<IOfferStore>().GetOffersAsync(Ct), o => o.Id == offer.Summary.Id);
+        }
+        finally
+        {
+            await localApi.StopAsync(CancellationToken.None);
+        }
+
+        Assert.NotNull(apiPid);
+        Assert.False(IsAlive(apiPid.Value), $"The local API (PID {apiPid}) is still running after the app stopped it.");
+    }
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        try
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+        catch (IOException)
+        {
+            // A log file may still be closing.
+        }
+    }
+
+    private static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    /// <summary>The process that holds the API's port (the API this test's services started).</summary>
+    private static int? ListeningProcess(int port)
+    {
+        using var netstat = Process.Start(new ProcessStartInfo("netstat", "-ano -p tcp") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
+        var output = netstat.StandardOutput.ReadToEnd();
+        netstat.WaitForExit();
+        foreach (var line in output.Split('\n'))
+        {
+            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 5 && parts[1] == $"127.0.0.1:{port}" && parts[3] == "LISTENING" && int.TryParse(parts[4], out var pid))
+            {
+                return pid;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsAlive(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return !process.WaitForExit(TimeSpan.FromSeconds(5));
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+}

@@ -552,6 +552,8 @@ internal sealed class FakeLocalApi : Jmac.Desktop.Core.Local.ILocalApi
         Starts++;
         return Task.FromResult(Results.Count > 0 ? Results.Dequeue() : new Jmac.Desktop.Core.Local.LocalApiStart(true));
     }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 internal sealed class FakeNetwork : INetworkStatus

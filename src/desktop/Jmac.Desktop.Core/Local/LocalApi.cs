@@ -16,4 +16,7 @@ public interface ILocalApi
 
     /// <summary>Starts the API (or attaches to a running one) and waits until it is ready; never throws for start-up failures.</summary>
     Task<LocalApiStart> StartAsync(CancellationToken cancellationToken);
+
+    /// <summary>Stops the API this app started (when the app closes); an API it only attached to keeps running.</summary>
+    Task StopAsync(CancellationToken cancellationToken);
 }

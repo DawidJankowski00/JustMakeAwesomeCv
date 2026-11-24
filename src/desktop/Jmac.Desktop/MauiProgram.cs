@@ -15,7 +15,10 @@ namespace Jmac.Desktop;
 
 /// <summary>The build's settings (embedded appsettings.json).</summary>
 /// <param name="UpdateUrl">Where the installed app looks for new versions (set by the release build); null: no updates.</param>
-internal sealed record BuildSettings(Uri ApiBaseUrl, MicrosoftSignInOptions? MicrosoftSignIn, Uri? WebBaseUrl = null, string? UpdateUrl = null);
+/// <param name="LocalEdition">The app starts its own API on 127.0.0.1 and signs in with this computer's key.</param>
+/// <param name="LocalApiPort">The local API's port (default 47820).</param>
+internal sealed record BuildSettings(
+    Uri ApiBaseUrl, MicrosoftSignInOptions? MicrosoftSignIn, Uri? WebBaseUrl = null, string? UpdateUrl = null, bool LocalEdition = false, int? LocalApiPort = null);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(BuildSettings))]
@@ -28,11 +31,18 @@ public static class MauiProgram
         // The same folder the local MCP server reads (on Windows the one MAUI used before).
         var dataDirectory = DesktopPaths.DefaultDataDirectory();
         var build = ReadBuildSettings();
+        var localPort = build.LocalApiPort ?? Jmac.Desktop.Infrastructure.LocalApi.LocalApiOptions.DefaultPort;
+        var localUrl = new Uri($"http://127.0.0.1:{localPort.ToString(CultureInfo.InvariantCulture)}/");
         var options = new DesktopOptions
         {
             DataDirectory = dataDirectory,
-            ApiBaseUrl = build.ApiBaseUrl,
-            WebBaseUrl = build.WebBaseUrl,
+            // The local edition talks to its own API, which also serves the web app.
+            ApiBaseUrl = build.LocalEdition ? localUrl : build.ApiBaseUrl,
+            WebBaseUrl = build.LocalEdition ? localUrl : build.WebBaseUrl,
+            LocalEdition = build.LocalEdition,
+            LocalApiPort = localPort,
+            // Development: a built Jmac.Api.dll instead of the api/ folder of the installed app.
+            LocalApiExecutable = Environment.GetEnvironmentVariable("JMAC_LOCAL_API_EXE"),
             UpdateUrl = build.UpdateUrl,
             MicrosoftSignIn = build.MicrosoftSignIn ?? new MicrosoftSignInOptions(),
 #if DEBUG
@@ -67,6 +77,10 @@ public static class MauiProgram
         builder.Services.AddSingleton<Jmac.Desktop.Core.Offers.ISystemNotifications>(provider => provider.GetRequiredService<SystemNotifications>());
         builder.Services.AddSingleton<Jmac.Desktop.Core.Offers.FollowUpNotifier>();
 
+        builder.Services.AddTransient<StartupViewModel>();
+        builder.Services.AddTransient<StartupPage>();
+        builder.Services.AddTransient<FirstRunViewModel>();
+        builder.Services.AddTransient<FirstRunPage>();
         builder.Services.AddTransient<SignInViewModel>();
         // One offer list for the whole app: adding an offer selects it there.
         builder.Services.AddSingleton<OffersViewModel>();
@@ -108,13 +122,17 @@ public static class MauiProgram
         var culture = settings.Culture(CultureInfo.CurrentUICulture);
         CultureInfo.DefaultThreadCurrentUICulture = culture;
         CultureInfo.CurrentUICulture = culture;
-        services.GetRequiredService<ApiEndpoint>().BaseUrl = settings.ApiBaseUrl;
+        // The local edition ignores a server address saved by an earlier build.
+        services.GetRequiredService<ApiEndpoint>().BaseUrl = options.LocalEdition ? options.ApiBaseUrl : settings.ApiBaseUrl;
         App.InitialTheme = settings.Theme;
 
         try
         {
             // The local MCP server uses the same account and server.
-            SharedConnection.From(settings.ApiBaseUrl, options.MicrosoftSignIn).Save(options.DataDirectory);
+            // The local edition points it at the local API, without a Microsoft registration.
+            (options.LocalEdition
+                ? SharedConnection.From(options.ApiBaseUrl, new MicrosoftSignInOptions())
+                : SharedConnection.From(settings.ApiBaseUrl, options.MicrosoftSignIn)).Save(options.DataDirectory);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
