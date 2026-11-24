@@ -139,6 +139,13 @@ jobs:
           -p:Version=${{ needs.version.outputs.version }}
           --output artifacts/publish/mcp
 
+      # The unpacked browser extension (local-edition flavour): the desktop app copies it into <data>/extension.
+      - name: Build the local browser extension
+        shell: bash
+        run: |
+          pnpm turbo run build:local --filter=@jmac/extension
+          cp -R apps/extension/.output/chrome-mv3-local-edition artifacts/publish/extension
+
       # The previous release lets vpk make a delta package (a small update instead of the whole app).
       - name: Download the previous release
         if: github.ref_type == 'tag'

@@ -138,3 +138,12 @@ public interface IUserConfirmation
 {
     Task<bool> ConfirmAsync(string title, string message, string accept, string cancel);
 }
+
+/// <summary>Result of installing or updating the unpacked browser extension in the user's data folder.</summary>
+public sealed record ExtensionInstall(string DirectoryPath, string? Version, bool Updated);
+
+/// <summary>Copies the bundled unpacked local-edition browser extension into <c>&lt;data&gt;/extension</c> and keeps it current.</summary>
+public interface IExtensionSetup
+{
+    Task<ExtensionInstall?> InstallAsync(CancellationToken cancellationToken);
+}

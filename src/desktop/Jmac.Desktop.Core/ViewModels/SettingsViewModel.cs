@@ -39,6 +39,7 @@ public sealed partial class SettingsViewModel(
     Local.IWindowsAutoStart? autoStart = null,
     Local.IUserConfirmation? confirmation = null,
     Local.LocalPortSettings? portSettings = null,
+    Local.IExtensionSetup? extensionSetup = null,
     TimeProvider? time = null)
     : ObservableObject, IDisposable
 {
@@ -415,6 +416,28 @@ public sealed partial class SettingsViewModel(
     [ObservableProperty]
     public partial string? ClientsStatus { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasExtensionFolder), nameof(HasNoExtensionFolder))]
+    [NotifyCanExecuteChangedFor(nameof(OpenExtensionFolderCommand), nameof(CopyExtensionFolderCommand))]
+    public partial string? ExtensionFolderPath { get; set; }
+
+    public bool HasExtensionFolder => !string.IsNullOrEmpty(ExtensionFolderPath);
+
+    public bool HasNoExtensionFolder => ShowExtensionInstructions && string.IsNullOrEmpty(ExtensionFolderPath);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoExtensionFolder))]
+    public partial bool ShowExtensionInstructions { get; set; }
+
+    [ObservableProperty]
+    public partial bool ExtensionPaired { get; set; }
+
+    [ObservableProperty]
+    public partial string? ExtensionPairStatus { get; set; }
+
+    [ObservableProperty]
+    public partial string? ExtensionStatus { get; set; }
+
     public ObservableCollection<LocalBackupRow> Backups { get; } = [];
 
     [ObservableProperty]
@@ -486,6 +509,88 @@ public sealed partial class SettingsViewModel(
     }
 
     [RelayCommand]
+    private async Task ToggleExtensionInstructionsAsync(CancellationToken cancellationToken)
+    {
+        ShowExtensionInstructions = !ShowExtensionInstructions;
+        if (ShowExtensionInstructions)
+        {
+            await LoadExtensionFolderAsync(cancellationToken);
+            await CheckExtensionPairedAsync(cancellationToken);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasExtensionFolder))]
+    private async Task OpenExtensionFolderAsync()
+    {
+        if (string.IsNullOrEmpty(ExtensionFolderPath) || shell is null)
+        {
+            return;
+        }
+
+        await shell.OpenPathAsync(ExtensionFolderPath);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasExtensionFolder))]
+    private async Task CopyExtensionFolderAsync()
+    {
+        if (string.IsNullOrEmpty(ExtensionFolderPath) || shell is null)
+        {
+            return;
+        }
+
+        await shell.CopyAsync(ExtensionFolderPath);
+        ExtensionStatus = Texts.Get("local.extension.folderCopied");
+    }
+
+    [RelayCommand]
+    private async Task CopyChromeExtensionsUrlAsync()
+    {
+        if (shell is null)
+        {
+            return;
+        }
+
+        await shell.CopyAsync("chrome://extensions");
+        ExtensionStatus = Texts.Get("local.extension.urlCopied");
+    }
+
+    [RelayCommand]
+    private async Task CheckExtensionPairedAsync(CancellationToken cancellationToken)
+    {
+        await RefreshClientsAsync(cancellationToken);
+        UpdateExtensionPairStatus();
+    }
+
+    private async Task LoadExtensionFolderAsync(CancellationToken cancellationToken)
+    {
+        if (extensionSetup is null)
+        {
+            ExtensionFolderPath = null;
+            return;
+        }
+
+        try
+        {
+            var installed = await extensionSetup.InstallAsync(cancellationToken);
+            ExtensionFolderPath = installed?.DirectoryPath;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ExtensionFolderPath = null;
+            ExtensionStatus = exception.Message;
+        }
+    }
+
+    private void UpdateExtensionPairStatus()
+    {
+        var count = ConnectedClients.Count(c => c.ClientKind == Local.LocalClientKind.Extension);
+        ExtensionPaired = count > 0;
+        ExtensionPairStatus = count > 0
+            ? Texts.Format("local.extension.paired", count)
+            : Texts.Get("local.extension.notPaired");
+    }
+
+    [RelayCommand]
     private async Task RefreshClientsAsync(CancellationToken cancellationToken)
     {
         ConnectedClients.Clear();
@@ -506,6 +611,7 @@ public sealed partial class SettingsViewModel(
         }
 
         HasNoConnectedClients = ConnectedClients.Count == 0;
+        UpdateExtensionPairStatus();
     }
 
     [RelayCommand]
@@ -521,6 +627,7 @@ public sealed partial class SettingsViewModel(
             await localAdmin.RevokeClientAsync(row.Id, cancellationToken);
             ConnectedClients.Remove(row);
             HasNoConnectedClients = ConnectedClients.Count == 0;
+            UpdateExtensionPairStatus();
             ClientsStatus = Texts.Get("local.clients.disconnected");
         }
         catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.ApiRejectedException or Users.SessionExpiredException)
@@ -542,6 +649,7 @@ public sealed partial class SettingsViewModel(
             var revoked = await localAdmin.SignOutEverywhereAsync(cancellationToken);
             ConnectedClients.Clear();
             HasNoConnectedClients = true;
+            UpdateExtensionPairStatus();
             ClientsStatus = Texts.Format("local.clients.signedOutEverywhere", revoked);
         }
         catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.ApiRejectedException or Users.SessionExpiredException)
@@ -768,6 +876,7 @@ public sealed partial class SettingsViewModel(
             LocalPort = _savedPort.ToString(CultureInfo.InvariantCulture);
             await RefreshClientsAsync(cancellationToken);
             await RefreshBackupsAsync(cancellationToken);
+            await LoadExtensionFolderAsync(cancellationToken);
         }
 
         await RefreshClaudeCallsAsync(cancellationToken);
@@ -777,6 +886,7 @@ public sealed partial class SettingsViewModel(
         AiStatus = null;
         WebAppStatus = null;
         ClientsStatus = null;
+        ExtensionStatus = null;
         DataStatus = null;
         Error = null;
         Message = null;
@@ -878,7 +988,7 @@ public sealed partial class SettingsViewModel(
 }
 
 /// <summary>A paired browser or extension shown in local edition settings.</summary>
-public sealed record LocalClientRow(Guid Id, string Kind, string Label, string LastSeen)
+public sealed record LocalClientRow(Guid Id, Local.LocalClientKind ClientKind, string Kind, string Label, string LastSeen)
 {
     public string AccessibleName => $"{Kind}, {Label}, {LastSeen}";
 
@@ -897,7 +1007,7 @@ public sealed record LocalClientRow(Guid Id, string Kind, string Label, string L
         }
 
         var lastSeen = item.LastSeenAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
-        return new LocalClientRow(item.Id, kind, label, lastSeen);
+        return new LocalClientRow(item.Id, item.Kind, kind, label, lastSeen);
     }
 }
 

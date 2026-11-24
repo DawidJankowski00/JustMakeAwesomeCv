@@ -120,6 +120,7 @@ public static class DesktopInfrastructure
         }
 
         services.AddSingleton<Jmac.Desktop.Core.Local.IWindowsAutoStart, LocalApi.WindowsAutoStart>();
+        services.AddSingleton<Jmac.Desktop.Core.Local.IExtensionSetup, LocalApi.ExtensionSetup>();
 
         services.AddSingleton<AuthService>();
         services.AddSingleton<IAuthService>(provider => provider.GetRequiredService<AuthService>());

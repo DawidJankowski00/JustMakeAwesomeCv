@@ -42,6 +42,9 @@ public sealed class DesktopOptions
     /// <summary>Where the app's own files hold the MCP server for Claude (the installed app has it; a development build does not).</summary>
     public string McpServerDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "mcp");
 
+    /// <summary>Where the app's own files hold the unpacked local-edition browser extension (bundled in release builds).</summary>
+    public string ExtensionDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "extension");
+
     /// <summary>Names the copy from this computer when a file was changed here and elsewhere.</summary>
     public string ComputerName { get; set; } = Environment.MachineName;
 }
