@@ -1,100 +1,90 @@
 # JustMakeAwsomeCv web app — user guide
 
-The web app builds CVs and keeps your job search in one place: job offers with their recruitment stages and files, the
-profile library your CVs are built from, CVs tailored to an offer by AI, and statistics. It works in any current
-browser, in English or Polish.
+The web app builds CVs and keeps your job search in one place: job offers with their recruitment stages and files, the profile library your CVs are built from, AI-tailored CVs, and statistics. In the local edition, the web app is served directly by your [desktop app](../desktop/user-guide.md) at `http://127.0.0.1:47820` (no cloud account required). It works in any modern browser, in English or Polish, and everything except the optional AI features works offline.
 
-## Without an account (guest mode)
+## Opening and signing in
 
-Open the app and choose **Continue without an account**, or **Guest editor** in the menu.
+1. Make sure the **JustMakeAwsomeCv desktop app** is running (it stays in the system tray when you close its window).
+2. Click **Open web app** in the desktop app (**Settings → Web app and browser extension**) or in the Windows tray icon menu.
+3. Your browser opens with a one-time sign-in link (valid for 60 seconds) and signs you in automatically. Your browser session stays active for 30 days.
 
-- The editor has 41 templates and a live A4 preview. Fill in the sections on the left. The preview follows as you type.
-- Your CV is kept in this browser only. Nothing is sent to a server, and the editor works offline once it has loaded.
-- **Export JSON** saves the CV as a file you can import later, here or in CVMaker. **Import JSON** opens one.
-- **Download PDF** opens the browser's print dialog. Choose **Save as PDF** as the printer.
+If you open `http://127.0.0.1:47820` directly without an active session, the sign-in page reminds you to use **Open web app** from the desktop app, or lets you continue in guest mode.
 
-## Sign in
+### Guest mode (without signing in)
 
-Choose **Sign in** and sign in with your Microsoft, Google or e-mail account. It is the same account as in the desktop
-app and the browser extension.
+Choose **Continue without an account**, or **Guest editor** in the navigation bar:
 
-If you made CVs as a guest in this browser, **My CVs** offers to move them to your account (**Move to my account**).
-They then appear on every device.
+- The editor has 41 templates and a live A4 preview. Fill in the sections on the left; the preview updates as you type.
+- Guest CVs are kept in this browser's storage only and work offline once loaded.
+- **Export JSON** saves the CV as a CVMaker-compatible file. **Import JSON** opens one.
+- **Download PDF** opens the browser's print dialog (choose **Save as PDF** as the printer).
+
+If you created guest CVs before connecting to the desktop app, **My CVs** offers **Move to my account** to copy them into your local database.
 
 ## CVs
 
-**My CVs** lists the CVs in your account.
+**My CVs** lists the CVs stored in your local database (`server/jmac.db`).
 
-- **New CV** opens the editor. **Save** keeps a new version each time. Changes you have not saved yet are kept in the
-  browser and restored if the tab closes.
-- **Versions** shows every saved version: who made it (you, the AI, an import or a restore), a preview, and **Restore
-  this version**. A restore makes a new version, so nothing is lost.
-- **Main CVs:** choose one main CV in Polish and one in English (**Make main**). They are the starting point for CVs
-  tailored to offers, and the desktop app can put them into an offer's folder.
-- If the same CV was changed in another window or on another device, saving asks whether to keep yours as a new version
-  or load the latest one.
+- **New CV** opens the editor. **Save** records a new version each time. Unsaved changes are kept in the browser and restored if the tab closes.
+- **Versions** shows every saved version: who created it (you, AI, an import or a restore), a preview, a **PDF** download (rendered locally by your installed Microsoft Edge or Google Chrome), and **Restore this version** (which creates a new version so nothing is lost).
+- **Main CVs:** pick one main CV in Polish and one in English (**Make main**). They serve as the default base for AI tailoring and can be copied into an offer's `CV` folder from the desktop app.
+- If the same CV was changed in another tab or window, saving asks whether to save yours as a new version or load the latest one.
 
 ## Profile library
 
-**Profile** holds the facts your CVs are built from: skills (from a catalogue of technologies), positions with separate
-bullets, projects with their elements, certificates, education and languages. AI only ever chooses from these facts.
+**Profile** holds the facts your CVs are built from: skills (from a technology catalogue), positions with separate bullets, projects with their elements, certificates, education and languages. AI only ever selects from these facts.
 
-To start quickly, the import reads a CV saved from CVMaker (or exported from the editor) as JSON and adds its positions,
-projects, skills, certificates, education and languages to the library; personal data and the photo are not imported.
-**Replace the current library** clears the library first; CVs made earlier keep their own copy.
+To get started quickly, **Import** reads a CVMaker JSON file (or one exported from the editor) and adds its positions, projects, skills, certificates, education and languages to the library; personal details and the photo are not imported. **Replace the current library** clears the library first without affecting existing CVs.
 
 ## Offers
 
 **Offers** shows your job offers as a **Table** or a **Board** (columns by recruitment stage).
 
-- **Add an offer:** **New offer** (or Ctrl+N), or paste a job link anywhere on the page (Ctrl+V). While you type, the app
-  warns if the offer is already saved, or if a similar position at the same company is.
-- **Fill in from the offer text:** paste the whole text of the offer. AI reads the position, company, location, salary
-  and skills, and fills in the fields you left empty. Check them before saving.
-- **Search, filter and sort** by stage, portal, work mode, last change, application date, company or position.
-- **Change the stage** from the table, by dragging a card on the board, or on the offer's page (with an optional note).
-  On the board you can also move a card with the keyboard: focus its handle, press Space, move it with the arrow keys
-  and press Space again.
-- **The offer's page** shows its details, the **Timeline** of stage changes, and its **Files**: drop files or choose
-  **Add files** (PDF, DOCX, ZIP, PNG, JPG, TXT, MD and EML, up to 25 MB each), group them in folders, preview, download or
-  delete them. Files added in the desktop app appear here too, and the other way round.
+- **Add an offer:** click **New offer** (or press `Ctrl+N`), paste a job link anywhere on the page (`Ctrl+V`), or save directly from job portals using the [browser extension](../extension/user-guide.md). While you type, the app warns if the offer or a similar position at the same company is already saved.
+- **Fill in from the offer text:** paste the posting text and let AI extract the title, company, location, salary and skills into empty fields. Review before saving.
+- **Search, filter and sort** by stage, portal, work mode, last change, application date, company or position (search is insensitive to Polish diacritics).
+- **Change the stage** from the table, by dragging a card on the board, or on the offer's page (with an optional note). On the board, you can also use the keyboard: focus a card's handle, press `Space`, move with arrow keys, and press `Space` again.
+- **The offer's page** shows its details, the **Timeline** of stage changes, and its **Files**: drag and drop or click **Add files** (PDF, DOCX, ZIP, PNG, JPG, TXT, MD and EML, up to 25 MB each), group them in folders, preview, download or delete them. Files sync with the offer's folder in the desktop app.
 
 ## Tailor a CV to an offer
 
 On an offer's page choose **Tailor CV**.
 
-1. Choose the base CV (by default your main CV in the offer's language) and the CV language.
-2. **Propose a tailored CV.** AI chooses positions, bullets, projects, skills and certificates from your profile
-   library, and writes a short headline and summary. It never adds facts that are not in your profile; the server
-   checks every proposal.
+1. Pick the base CV (defaults to your main CV in the offer's language) and the CV language.
+2. Click **Propose a tailored CV.** AI chooses positions, bullets, projects, skills and certificates from your profile library and writes a short headline and summary. It never adds facts outside your profile; the local server validates every proposal.
 3. Review the result:
-   - the **match** with the offer: skills you have, required skills you do not have, and nice-to-haves you do not have;
-   - **Check these sentences:** any sentence that names a technology your profile does not have;
-   - **Changes:** for each section, the base CV next to the tailored one. Keep either.
-4. **Save as a new CV.** The base CV does not change.
+   - **Match with the offer:** skills you have, required skills missing from your profile, and missing nice-to-haves;
+   - **Check these sentences:** any sentence mentioning a technology not present in your profile;
+   - **Changes:** side-by-side comparison per section against the base CV — keep either version.
+4. Click **Save as a new CV.** The base CV remains unchanged.
 
-AI has a daily limit shared by all users. When it is used up, the app says when AI is available again; everything else
-keeps working.
+## Settings (AI — Gemini API key)
+
+Open **Settings** in the navigation bar to configure your own free-tier Gemini API key (from [Google AI Studio](https://aistudio.google.com/apikey)):
+
+- Paste your key into **Gemini API key**, click **Save key**, and click **Test** to verify it works.
+- Click **Remove** to delete the key.
+- The page also displays your configured daily AI request limit.
+
+The key is shared with the desktop app, stored encrypted on your computer (DPAPI on Windows / Keychain on macOS), and never displayed again after saving. Without a key, all non-AI features continue to work normally.
 
 ## Statistics
 
-**Statistics** shows your recruitment funnel (how many applications reached each stage), offers by their current stage,
-the response rate, and the average time spent in each stage.
+**Statistics** shows your recruitment funnel (how many applications reached each stage), offers by current stage, response rate, and average time spent in each stage.
 
-## Your data
+## Your data and privacy
 
-- Your offers, files, profile and CVs are visible only to you. The server checks the account on every request, and the
-  database checks it again.
-- Offer text and files are kept as data: the app never runs them or shows them as a web page.
-- Offer text sent to AI is processed by the AI service (Google Gemini) to fill in the form or tailor a CV.
-- Signing out removes the sign-in from this browser. CVs made in guest mode stay in this browser until you clear its
-  site data.
+- **Everything stays on this computer.** The local server listens only on `127.0.0.1` (unreachable from the network), uses bearer tokens (no cookies) and blocks requests from other websites.
+- Offer text and uploaded files are treated strictly as untrusted data — never executed or rendered as HTML.
+- Only the text you explicitly submit to AI (offer extraction or CV tailoring) is sent to Google Gemini using your own API key.
+- **Sign out** clears this browser's session token. To revoke all browser and extension sessions at once, use **Sign out everywhere** in the desktop app (**Settings → Web app and browser extension**).
+- Guest CVs remain in this browser's local storage until you move them or clear site data.
 
 ## Keyboard
 
-| Keys          | Where       | Action                         |
-| ------------- | ----------- | ------------------------------ |
-| Ctrl+N        | Offers      | New offer                      |
-| Ctrl+V        | Offers      | Add an offer from a job link   |
-| Space, arrows | Offer board | Pick up, move and drop a card  |
-| Escape        | Offer board | Cancel moving a card           |
+| Keys | Where | Action |
+| --- | --- | --- |
+| `Ctrl+N` | Offers | New offer |
+| `Ctrl+V` | Offers | Add an offer from a job link |
+| `Space`, arrow keys | Offer board | Pick up, move and drop a card |
+| `Escape` | Offer board | Cancel moving a card |
