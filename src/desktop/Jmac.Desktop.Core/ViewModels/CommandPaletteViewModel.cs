@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Resources;
+using Jmac.SharedKernel.Text;
 
 namespace Jmac.Desktop.Core.ViewModels;
 
@@ -55,9 +56,7 @@ public sealed partial class CommandPaletteViewModel(OffersViewModel offers, INav
     private void Refresh()
     {
         var term = Query.Trim();
-        var compare = CultureInfo.CurrentCulture.CompareInfo;
-        bool Matches(string? text) =>
-            term.Length == 0 || (text is not null && compare.IndexOf(text, term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
+        bool Matches(string? text) => term.Length == 0 || SearchText.Contains(text, term);
 
         var entries = new List<PaletteItem>();
         entries.AddRange(Commands().Where(c => Matches(c.Title)));

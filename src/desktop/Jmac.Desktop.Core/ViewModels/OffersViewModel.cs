@@ -10,6 +10,7 @@ using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Resources;
 using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
+using Jmac.SharedKernel.Text;
 
 namespace Jmac.Desktop.Core.ViewModels;
 
@@ -581,9 +582,8 @@ public sealed partial class OffersViewModel(
 
     private void ApplyFilter()
     {
-        var compare = CultureInfo.CurrentCulture.CompareInfo;
-        bool Contains(string? text, string term) =>
-            text is not null && compare.IndexOf(text, term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+        // The same rule as the API's search: lower case without diacritics, whatever the system language.
+        static bool Contains(string? text, string term) => SearchText.Contains(text, term);
 
         var term = Search.Trim();
         var matches = _all.Where(o =>

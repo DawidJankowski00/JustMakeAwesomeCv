@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Jmac.Endpoints;
+using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Profile.Domain;
 using Jmac.Modules.Profile.Persistence;
 using Jmac.SharedKernel;
@@ -68,17 +69,17 @@ internal static class ProfileEndpoints
         }
 
         var key = Skill.ToAliasKey(q);
-        var prefix = $"{key.Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal).Replace("_", "[_]", StringComparison.Ordinal)}%";
+        var prefix = SqlSearch.PrefixPattern(key);
         var matches = await (from alias in db.SkillAliases.AsNoTracking()
                              join skill in visible on alias.SkillId equals skill.Id
-                             where EF.Functions.Like(alias.Alias, prefix)
+                             where EF.Functions.Like(SqlSearch.Fold(alias.Alias), prefix, SqlSearch.Escape)
                              select new { skill, Exact = alias.Alias == key })
             .ToListAsync(cancellationToken);
 
         // Private skills have no alias rows; match them by name.
-        var namePrefix = $"{q.Trim().Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal).Replace("_", "[_]", StringComparison.Ordinal)}%";
+        var namePrefix = SqlSearch.PrefixPattern(q.Trim());
         var own = await db.Skills.AsNoTracking()
-            .Where(s => !s.IsApproved && s.CreatedByUserId == userId && EF.Functions.Like(s.Name, namePrefix))
+            .Where(s => !s.IsApproved && s.CreatedByUserId == userId && EF.Functions.Like(SqlSearch.Fold(s.Name), namePrefix, SqlSearch.Escape))
             .Take(take)
             .ToListAsync(cancellationToken);
         matches.AddRange(own.Select(s => new { skill = s, Exact = string.Equals(Skill.ToAliasKey(s.Name), key, StringComparison.Ordinal) }));
