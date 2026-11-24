@@ -12,6 +12,7 @@ TestResults/
 # JS
 node_modules/
 dist/
+dist-local/
 .output/
 .wxt/
 .turbo/
