@@ -172,12 +172,17 @@ public sealed class SyncRowVersionTests(ApiFactory factory)
         var db = scope.ServiceProvider.GetRequiredService<OffersDbContext>();
         var folders = db.Folders.IgnoreQueryFilters().Where(f => f.OfferId == offer.Id);
         var one = await folders.OrderBy(f => f.SortOrder).FirstAsync(Ct);
-        var counter = await CommittedCounterAsync();
 
-        var none = await folders.Where(f => f.Id == Guid.Empty)
-            .ExecuteUpdateWithNewVersionAsync(db, set => set.SetProperty(f => f.Name, "None"), Ct);
-        Assert.Equal(0, none);
-        Assert.Equal(counter, await CommittedCounterAsync());
+        // Inside one transaction (it holds the write lock), so writers of other tests cannot move the counter.
+        await using (var transaction = await db.Database.BeginTransactionAsync(Ct))
+        {
+            var counter = await CounterInTransactionAsync(db);
+            var none = await folders.Where(f => f.Id == Guid.Empty)
+                .ExecuteUpdateWithNewVersionAsync(db, set => set.SetProperty(f => f.Name, "None"), Ct);
+            Assert.Equal(0, none);
+            Assert.Equal(counter, await CounterInTransactionAsync(db));
+            await transaction.CommitAsync(Ct);
+        }
 
         var changed = await folders.Where(f => f.Id == one.Id)
             .ExecuteUpdateWithNewVersionAsync(db, set => set.SetProperty(f => f.Name, "Renamed"), Ct);
@@ -190,6 +195,9 @@ public sealed class SyncRowVersionTests(ApiFactory factory)
             folders.ExecuteUpdateWithNewVersionAsync(db, set => set.SetProperty(f => f.Name, "All"), Ct));
         Assert.DoesNotContain(await folders.AsNoTracking().ToListAsync(Ct), f => f.Name == "All");
     }
+
+    private static async Task<long> CounterInTransactionAsync(OffersDbContext db) =>
+        await db.Database.SqlQueryRaw<long>("SELECT \"Value\" FROM \"sync_Version\" WHERE \"Id\" = 1").SingleAsync(Ct);
 
     private async Task<ulong> CommittedCounterAsync() =>
         (ulong)await ScalarAsync("SELECT \"Value\" FROM \"sync_Version\" WHERE \"Id\" = 1", null);
