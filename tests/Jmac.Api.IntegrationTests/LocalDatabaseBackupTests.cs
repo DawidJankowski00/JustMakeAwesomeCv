@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -8,6 +9,7 @@ using Jmac.Api.Local;
 using Jmac.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -49,7 +51,11 @@ public sealed class LocalDatabaseBackupTests(ApiFactory factory) : IDisposable
         }
     }
 
-    private LocalApiFactory Host(bool migrateOnStartup = true, TimeProvider? timeProvider = null, IReadOnlyDictionary<string, string>? extraSettings = null)
+    private LocalApiFactory Host(
+        bool migrateOnStartup = true,
+        TimeProvider? timeProvider = null,
+        IReadOnlyDictionary<string, string>? extraSettings = null,
+        ILoggerProvider? loggerProvider = null)
     {
         var settings = new Dictionary<string, string>
         {
@@ -64,7 +70,7 @@ public sealed class LocalDatabaseBackupTests(ApiFactory factory) : IDisposable
             }
         }
 
-        var host = new LocalApiFactory(factory, _dataDirectory, settings, timeProvider);
+        var host = new LocalApiFactory(factory, _dataDirectory, settings, timeProvider, loggerProvider);
         _hosts.Add(host);
         return host;
     }
@@ -256,6 +262,60 @@ public sealed class LocalDatabaseBackupTests(ApiFactory factory) : IDisposable
         cmd.CommandText = """SELECT COUNT(*) FROM "users_Users" WHERE "ExternalSubjectId" = @sub;""";
         cmd.Parameters.AddWithValue("@sub", LocalTokenIssuer.OwnerSubject);
         Assert.Equal(1L, Convert.ToInt64(await cmd.ExecuteScalarAsync(Ct), CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task Failed_daily_backup_at_startup_logs_warning_and_still_starts_the_api()
+    {
+        // First start migrates the database normally.
+        using (var firstHost = Host(migrateOnStartup: true))
+        {
+            using var firstClient = firstHost.CreateClient();
+            Assert.Equal(HttpStatusCode.OK, (await firstClient.GetAsync(new Uri("/health/ready", UriKind.Relative), Ct)).StatusCode);
+        }
+
+        // Point Database:BackupsDirectory at a regular file so the optional daily backup fails at the next startup.
+        var blockedPath = Path.Combine(ServerDirectory, "blocked-backups-target");
+        await File.WriteAllTextAsync(blockedPath, "not-a-directory", Ct);
+
+        using var logs = new CapturingLoggerProvider();
+        var secondHost = Host(
+            migrateOnStartup: true,
+            extraSettings: new Dictionary<string, string> { [DatabaseBackupService.BackupsDirectoryKey] = blockedPath },
+            loggerProvider: logs);
+        using var client = secondHost.CreateClient();
+
+        var ready = await client.GetAsync(new Uri("/health/ready", UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
+        Assert.Contains(
+            logs.Entries,
+            entry => entry.Level == LogLevel.Warning && entry.Message.Contains("Daily SQLite database backup failed at startup", StringComparison.Ordinal));
+    }
+
+    private sealed class CapturingLoggerProvider : ILoggerProvider
+    {
+        public ConcurrentQueue<(LogLevel Level, string Message)> Entries { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => new CapturingLogger(Entries);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class CapturingLogger(ConcurrentQueue<(LogLevel Level, string Message)> entries) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter) =>
+                entries.Enqueue((logLevel, formatter(state, exception)));
+        }
     }
 
     private sealed class AdjustableTimeProvider(DateTimeOffset initialUtc) : TimeProvider

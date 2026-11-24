@@ -4,8 +4,21 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Jmac.Api.Local;
 
-internal static class LocalDatabaseBackups
+internal static partial class LocalDatabaseBackups
 {
+    public static async Task TryEnsureDailyBackupAtStartupAsync(this WebApplication app, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        try
+        {
+            await app.Services.GetRequiredService<DatabaseBackupService>().EnsureDailyBackupAsync(cancellationToken);
+        }
+        catch (DatabaseBackupException ex)
+        {
+            LogDailyStartupBackupFailed(app.Logger, ex);
+        }
+    }
+
     public static void MapLocalBackupEndpoints(this RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
@@ -19,7 +32,7 @@ internal static class LocalDatabaseBackups
 
         backups.MapPost(string.Empty, CreateBackupAsync)
             .WithName("CreateLocalDatabaseBackup")
-            .WithSummary("Creates an on-demand SQLite database backup immediately.");
+            .WithSummary("Creates an on-demand SQLite database backup immediately (shares the 7-backup daily retention).");
     }
 
     private static Ok<IReadOnlyList<DatabaseBackupInfo>> ListBackups(DatabaseBackupService backupService) =>
@@ -42,4 +55,9 @@ internal static class LocalDatabaseBackups
                 extensions: new Dictionary<string, object?> { [ErrorResults.CodeExtension] = "database_backup_failed" });
         }
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Daily SQLite database backup failed at startup; the API will continue starting without a fresh backup.")]
+    private static partial void LogDailyStartupBackupFailed(ILogger logger, Exception exception);
 }

@@ -144,7 +144,7 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 if (localMode && !generatingDocument)
 {
     await app.Services.GetRequiredService<LocalIdentityInitializer>().InitializeAsync(CancellationToken.None);
-    await app.Services.GetRequiredService<DatabaseBackupService>().EnsureDailyBackupAsync(CancellationToken.None);
+    await app.TryEnsureDailyBackupAtStartupAsync(CancellationToken.None);
 }
 
 app.UseSecurityHeaders();

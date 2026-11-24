@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace Jmac.Api.IntegrationTests.Infrastructure;
 
@@ -15,7 +16,8 @@ internal sealed class LocalApiFactory(
     ApiFactory shared,
     string dataDirectory,
     IReadOnlyDictionary<string, string>? settings = null,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    ILoggerProvider? loggerProvider = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -38,6 +40,11 @@ internal sealed class LocalApiFactory(
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton(timeProvider);
             });
+        }
+
+        if (loggerProvider is not null)
+        {
+            builder.ConfigureLogging(logging => logging.AddProvider(loggerProvider));
         }
     }
 }
