@@ -17,7 +17,7 @@ public sealed record LocalTokenResponse(string AccessToken, DateTimeOffset Expir
 /// <c>server/token-signing.key</c> and protected by the Data Protection key ring in <c>server/keys</c>.
 /// Tokens remain valid across API restarts.
 /// </summary>
-internal sealed class LocalTokenIssuer
+internal sealed partial class LocalTokenIssuer
 {
     public const string Issuer = "http://127.0.0.1/local";
     public const string DefaultAudience = "api://jmac-local";
@@ -33,12 +33,13 @@ internal sealed class LocalTokenIssuer
         IDataProtectionProvider dataProtection,
         IOptions<LocalOptions> localOptions,
         IOptions<AuthOptions> authOptions,
-        TimeProvider time)
+        TimeProvider time,
+        ILogger<LocalTokenIssuer> logger)
     {
         _time = time;
         var configuredAudience = authOptions.Value.Audience;
         Audience = string.IsNullOrWhiteSpace(configuredAudience) ? DefaultAudience : configuredAudience;
-        SigningKey = new SymmetricSecurityKey(LoadOrCreateSigningKey(dataProtection, localOptions.Value));
+        SigningKey = new SymmetricSecurityKey(LoadOrCreateSigningKey(dataProtection, localOptions.Value, time, logger));
     }
 
     public string Audience { get; }
@@ -74,7 +75,11 @@ internal sealed class LocalTokenIssuer
         return new LocalTokenResponse(new JsonWebTokenHandler().CreateToken(descriptor), expiresAt);
     }
 
-    private static byte[] LoadOrCreateSigningKey(IDataProtectionProvider dataProtection, LocalOptions options)
+    private static byte[] LoadOrCreateSigningKey(
+        IDataProtectionProvider dataProtection,
+        LocalOptions options,
+        TimeProvider time,
+        ILogger<LocalTokenIssuer> logger)
     {
         Directory.CreateDirectory(options.KeysDirectory);
         var protector = dataProtection.CreateProtector(KeyProtectorPurpose);
@@ -82,7 +87,14 @@ internal sealed class LocalTokenIssuer
         using var fileLock = LocalFileLock.Acquire(options.KeyInitLockPath);
         if (File.Exists(options.TokenSigningKeyPath))
         {
-            return protector.Unprotect(File.ReadAllBytes(options.TokenSigningKeyPath));
+            var existing = TryLoadExistingKey(protector, options.TokenSigningKeyPath);
+            if (existing is not null)
+            {
+                return existing;
+            }
+
+            var backupFile = LocalClientSecretStore.MoveUnreadableAside(options.TokenSigningKeyPath, time.GetUtcNow());
+            LogUnreadableSigningKey(logger, backupFile);
         }
 
         var rawKey = RandomNumberGenerator.GetBytes(SigningKeyByteLength);
@@ -90,4 +102,22 @@ internal sealed class LocalTokenIssuer
         LocalClientSecretStore.WriteAtomically(options.TokenSigningKeyPath, protectedKey);
         return rawKey;
     }
+
+    private static byte[]? TryLoadExistingKey(IDataProtector protector, string path)
+    {
+        try
+        {
+            var raw = protector.Unprotect(File.ReadAllBytes(path));
+            return raw.Length == SigningKeyByteLength ? raw : null;
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Local token signing key file could not be decrypted or had an invalid length; moved aside to {BackupFile} and generated a new key.")]
+    private static partial void LogUnreadableSigningKey(ILogger logger, string backupFile);
 }

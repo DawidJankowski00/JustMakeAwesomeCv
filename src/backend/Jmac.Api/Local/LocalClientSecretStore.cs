@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
 
@@ -7,7 +8,10 @@ namespace Jmac.Api.Local;
 /// Manages the 32-byte local client secret stored in <c>server/local-client.key</c> (DPAPI CurrentUser on Windows)
 /// that the desktop app and MCP server exchange for local access tokens.
 /// </summary>
-internal sealed class LocalClientSecretStore(IOptions<LocalOptions> options)
+internal sealed partial class LocalClientSecretStore(
+    IOptions<LocalOptions> options,
+    TimeProvider time,
+    ILogger<LocalClientSecretStore> logger)
 {
     public const int SecretByteLength = 32;
 
@@ -57,6 +61,19 @@ internal sealed class LocalClientSecretStore(IOptions<LocalOptions> options)
         return raw;
     }
 
+    internal static string MoveUnreadableAside(string filePath, DateTimeOffset utcNow)
+    {
+        var stamp = utcNow.UtcDateTime.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+        var backupPath = $"{filePath}.unreadable-{stamp}Z";
+        if (File.Exists(backupPath))
+        {
+            backupPath = $"{filePath}.unreadable-{stamp}Z-{Guid.NewGuid():N}";
+        }
+
+        File.Move(filePath, backupPath, overwrite: false);
+        return Path.GetFileName(backupPath);
+    }
+
     private byte[] GetOrCreateSecret()
     {
         if (_cachedSecret is { } cached)
@@ -74,12 +91,18 @@ internal sealed class LocalClientSecretStore(IOptions<LocalOptions> options)
             Directory.CreateDirectory(_options.ServerDirectory);
             using var fileLock = LocalFileLock.Acquire(_options.KeyInitLockPath);
 
-            byte[] secret;
+            byte[]? secret = null;
             if (File.Exists(_options.ClientKeyPath))
             {
-                secret = UnprotectBytes(File.ReadAllBytes(_options.ClientKeyPath));
+                secret = TryLoadExistingSecret(_options.ClientKeyPath);
+                if (secret is null)
+                {
+                    var backupFile = MoveUnreadableAside(_options.ClientKeyPath, time.GetUtcNow());
+                    LogUnreadableClientKey(logger, backupFile);
+                }
             }
-            else
+
+            if (secret is null)
             {
                 secret = RandomNumberGenerator.GetBytes(SecretByteLength);
                 var protectedBytes = ProtectBytes(secret);
@@ -88,6 +111,19 @@ internal sealed class LocalClientSecretStore(IOptions<LocalOptions> options)
 
             _cachedSecret = secret;
             return secret;
+        }
+    }
+
+    private static byte[]? TryLoadExistingSecret(string path)
+    {
+        try
+        {
+            var raw = UnprotectBytes(File.ReadAllBytes(path));
+            return raw.Length == SecretByteLength ? raw : null;
+        }
+        catch (CryptographicException)
+        {
+            return null;
         }
     }
 
@@ -116,6 +152,11 @@ internal sealed class LocalClientSecretStore(IOptions<LocalOptions> options)
             throw;
         }
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Local client key file could not be decrypted or had an invalid length; moved aside to {BackupFile} and generated a new key.")]
+    private static partial void LogUnreadableClientKey(ILogger logger, string backupFile);
 }
 
 /// <summary>Short-lived cross-process file lock used to serialize first-start key generation.</summary>

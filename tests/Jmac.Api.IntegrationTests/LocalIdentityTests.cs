@@ -9,6 +9,7 @@ using Jmac.Modules.Identity.Features;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -175,8 +176,15 @@ public sealed class LocalIdentityTests(ApiFactory factory) : IDisposable
         tokenResponse.EnsureSuccessStatusCode();
         var tokenFromA = (await tokenResponse.ReadJsonAsync<LocalTokenResponse>()).AccessToken;
 
-        // 1. Token from another local installation (different signing key) must be rejected.
+        // Positive control: host B accepts a token issued by itself.
         using var clientB = hostB.CreateClient();
+        var tokenResponseB = await clientB.PostJsonAsync(LocalTokenUri, new LocalTokenRequest(ReadSecretBase64(dataDirB)));
+        tokenResponseB.EnsureSuccessStatusCode();
+        var tokenFromB = (await tokenResponseB.ReadJsonAsync<LocalTokenResponse>()).AccessToken;
+        clientB.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenFromB);
+        Assert.Equal(HttpStatusCode.OK, (await clientB.GetAsync(new Uri("/api/v1/me", UriKind.Relative), Ct)).StatusCode);
+
+        // 1. Token from another local installation (different signing key) must be rejected.
         clientB.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenFromA);
         Assert.Equal(HttpStatusCode.Unauthorized, (await clientB.GetAsync(new Uri("/api/v1/me", UriKind.Relative), Ct)).StatusCode);
 
@@ -195,6 +203,137 @@ public sealed class LocalIdentityTests(ApiFactory factory) : IDisposable
         var forgedToken = new JsonWebTokenHandler().CreateToken(forgedDescriptor);
         clientB.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", forgedToken);
         Assert.Equal(HttpStatusCode.Unauthorized, (await clientB.GetAsync(new Uri("/api/v1/me", UriKind.Relative), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Expired_token_is_refused_with_401()
+    {
+        var dataDir = CreateTempDataDir();
+        using var local = CreateLocalHost(dataDir);
+        using var client = local.CreateClient();
+        var issuer = local.Services.GetRequiredService<LocalTokenIssuer>();
+
+        var past = DateTime.UtcNow.AddHours(-1);
+        var expiredDescriptor = new SecurityTokenDescriptor
+        {
+            Issuer = LocalTokenIssuer.Issuer,
+            Audience = issuer.Audience,
+            Subject = new ClaimsIdentity([new Claim("sub", LocalTokenIssuer.OwnerSubject), new Claim("oid", LocalTokenIssuer.OwnerSubject)]),
+            IssuedAt = past.AddHours(-12),
+            NotBefore = past.AddHours(-12),
+            Expires = past,
+            SigningCredentials = new SigningCredentials(issuer.SigningKey, SecurityAlgorithms.HmacSha256),
+        };
+        var expiredToken = new JsonWebTokenHandler().CreateToken(expiredDescriptor);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", expiredToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(new Uri("/api/v1/me", UriKind.Relative), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Corrupted_client_key_is_moved_aside_and_regenerated_on_start()
+    {
+        var dataDir = CreateTempDataDir();
+        var serverDir = Path.Combine(dataDir, "server");
+        var clientKeyPath = Path.Combine(serverDir, "local-client.key");
+        string oldSecret;
+
+        using (var firstHost = CreateLocalHost(dataDir))
+        {
+            using var firstClient = firstHost.CreateClient();
+            oldSecret = ReadSecretBase64(dataDir);
+        }
+
+        // Corrupt server/local-client.key (simulates backup restored on another Windows profile).
+        await File.WriteAllBytesAsync(clientKeyPath, [0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02], Ct);
+
+        using var restartedHost = CreateLocalHost(dataDir);
+        using var restartedClient = restartedHost.CreateClient();
+
+        Assert.NotEmpty(Directory.GetFiles(serverDir, "local-client.key.unreadable-*"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await restartedClient.PostJsonAsync(LocalTokenUri, new LocalTokenRequest(oldSecret))).StatusCode);
+
+        var newSecret = ReadSecretBase64(dataDir);
+        Assert.NotEqual(oldSecret, newSecret);
+        var tokenResponse = await restartedClient.PostJsonAsync(LocalTokenUri, new LocalTokenRequest(newSecret));
+        tokenResponse.EnsureSuccessStatusCode();
+        var token = (await tokenResponse.ReadJsonAsync<LocalTokenResponse>()).AccessToken;
+
+        restartedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await restartedClient.GetAsync(new Uri("/api/v1/me", UriKind.Relative), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Corrupted_token_signing_key_is_moved_aside_and_regenerated_on_start()
+    {
+        var dataDir = CreateTempDataDir();
+        var serverDir = Path.Combine(dataDir, "server");
+        var signingKeyPath = Path.Combine(serverDir, "token-signing.key");
+        string oldToken;
+
+        using (var firstHost = CreateLocalHost(dataDir))
+        {
+            using var firstClient = firstHost.CreateClient();
+            var tokenResp = await firstClient.PostJsonAsync(LocalTokenUri, new LocalTokenRequest(ReadSecretBase64(dataDir)));
+            tokenResp.EnsureSuccessStatusCode();
+            oldToken = (await tokenResp.ReadJsonAsync<LocalTokenResponse>()).AccessToken;
+        }
+
+        await File.WriteAllBytesAsync(signingKeyPath, [0xBA, 0xAD, 0xF0, 0x0D, 0x99], Ct);
+
+        using var restartedHost = CreateLocalHost(dataDir);
+        using var restartedClient = restartedHost.CreateClient();
+
+        Assert.NotEmpty(Directory.GetFiles(serverDir, "token-signing.key.unreadable-*"));
+
+        // Old token signed with the previous key must be rejected.
+        restartedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", oldToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await restartedClient.GetAsync(new Uri("/api/v1/me", UriKind.Relative), Ct)).StatusCode);
+
+        // Exchanging the client secret issues a new token that works.
+        var newTokenResp = await restartedClient.PostJsonAsync(LocalTokenUri, new LocalTokenRequest(ReadSecretBase64(dataDir)));
+        newTokenResp.EnsureSuccessStatusCode();
+        var newToken = (await newTokenResp.ReadJsonAsync<LocalTokenResponse>()).AccessToken;
+        restartedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", newToken);
+        Assert.Equal(HttpStatusCode.OK, (await restartedClient.GetAsync(new Uri("/api/v1/me", UriKind.Relative), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Missing_data_protection_key_ring_regenerates_signing_key_on_start()
+    {
+        var dataDir = CreateTempDataDir();
+        var serverDir = Path.Combine(dataDir, "server");
+        var keysDir = Path.Combine(serverDir, "keys");
+        string oldToken;
+
+        using (var firstHost = CreateLocalHost(dataDir))
+        {
+            using var firstClient = firstHost.CreateClient();
+            var tokenResp = await firstClient.PostJsonAsync(LocalTokenUri, new LocalTokenRequest(ReadSecretBase64(dataDir)));
+            tokenResp.EnsureSuccessStatusCode();
+            oldToken = (await tokenResp.ReadJsonAsync<LocalTokenResponse>()).AccessToken;
+        }
+
+        // Delete all Data Protection key ring files while leaving token-signing.key intact.
+        foreach (var xml in Directory.GetFiles(keysDir, "*.xml"))
+        {
+            File.Delete(xml);
+        }
+
+        using var restartedHost = CreateLocalHost(dataDir);
+        using var restartedClient = restartedHost.CreateClient();
+
+        Assert.NotEmpty(Directory.GetFiles(keysDir, "key-*.xml"));
+        Assert.NotEmpty(Directory.GetFiles(serverDir, "token-signing.key.unreadable-*"));
+
+        restartedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", oldToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await restartedClient.GetAsync(new Uri("/api/v1/me", UriKind.Relative), Ct)).StatusCode);
+
+        var newTokenResp = await restartedClient.PostJsonAsync(LocalTokenUri, new LocalTokenRequest(ReadSecretBase64(dataDir)));
+        newTokenResp.EnsureSuccessStatusCode();
+        var newToken = (await newTokenResp.ReadJsonAsync<LocalTokenResponse>()).AccessToken;
+        restartedClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", newToken);
+        Assert.Equal(HttpStatusCode.OK, (await restartedClient.GetAsync(new Uri("/api/v1/me", UriKind.Relative), Ct)).StatusCode);
     }
 
     [Fact]
