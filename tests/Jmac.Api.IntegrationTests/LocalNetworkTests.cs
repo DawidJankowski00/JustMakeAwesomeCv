@@ -1,8 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text;
 using System.Security.Claims;
+using System.Text;
 using Jmac.Api.Auth;
 using Jmac.Api.IntegrationTests.Infrastructure;
 using Jmac.Api.Local;
