@@ -1002,4 +1002,43 @@
   <data name="reminders.invalid" xml:space="preserve">
     <value>Wpisz, co zrobić, najwyżej {0} znaków.</value>
   </data>
+  <data name="startup.title" xml:space="preserve">
+    <value>Uruchamianie</value>
+  </data>
+  <data name="startup.starting" xml:space="preserve">
+    <value>Uruchamianie JustMakeAwsomeCv…</value>
+  </data>
+  <data name="startup.failed" xml:space="preserve">
+    <value>Aplikacja nie mogła uruchomić swojego lokalnego serwera. {0}</value>
+  </data>
+  <data name="startup.signInFailed" xml:space="preserve">
+    <value>Lokalny serwer odrzucił klucz tego komputera. Spróbuj ponownie; jeśli to się powtarza, otwórz log.</value>
+  </data>
+  <data name="startup.retry" xml:space="preserve">
+    <value>Spróbuj ponownie</value>
+  </data>
+  <data name="startup.openLog" xml:space="preserve">
+    <value>Otwórz log</value>
+  </data>
+  <data name="firstRun.title" xml:space="preserve">
+    <value>Witaj</value>
+  </data>
+  <data name="firstRun.intro" xml:space="preserve">
+    <value>Wszystko zostaje na tym komputerze. Podaj, jak podpisywać Twoje CV; możesz to później zmienić w ustawieniach.</value>
+  </data>
+  <data name="firstRun.name" xml:space="preserve">
+    <value>Imię i nazwisko</value>
+  </data>
+  <data name="firstRun.email" xml:space="preserve">
+    <value>E-mail do CV (opcjonalnie)</value>
+  </data>
+  <data name="firstRun.language" xml:space="preserve">
+    <value>Język</value>
+  </data>
+  <data name="firstRun.save" xml:space="preserve">
+    <value>Zaczynamy</value>
+  </data>
+  <data name="firstRun.nameRequired" xml:space="preserve">
+    <value>Wpisz imię i nazwisko (najwyżej {0} znaków).</value>
+  </data>
 </root>

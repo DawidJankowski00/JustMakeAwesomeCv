@@ -1002,4 +1002,43 @@
   <data name="reminders.invalid" xml:space="preserve">
     <value>Write what to do, in at most {0} characters.</value>
   </data>
+  <data name="startup.title" xml:space="preserve">
+    <value>Starting</value>
+  </data>
+  <data name="startup.starting" xml:space="preserve">
+    <value>Starting JustMakeAwsomeCv…</value>
+  </data>
+  <data name="startup.failed" xml:space="preserve">
+    <value>The app could not start its local server. {0}</value>
+  </data>
+  <data name="startup.signInFailed" xml:space="preserve">
+    <value>The local server refused this computer's key. Try again; if it keeps failing, open the log.</value>
+  </data>
+  <data name="startup.retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="startup.openLog" xml:space="preserve">
+    <value>Open the log</value>
+  </data>
+  <data name="firstRun.title" xml:space="preserve">
+    <value>Welcome</value>
+  </data>
+  <data name="firstRun.intro" xml:space="preserve">
+    <value>Everything stays on this computer. Tell us how to sign your CVs; you can change it later in the settings.</value>
+  </data>
+  <data name="firstRun.name" xml:space="preserve">
+    <value>Your name</value>
+  </data>
+  <data name="firstRun.email" xml:space="preserve">
+    <value>E-mail for the CVs (optional)</value>
+  </data>
+  <data name="firstRun.language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="firstRun.save" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="firstRun.nameRequired" xml:space="preserve">
+    <value>Type your name (at most {0} characters).</value>
+  </data>
 </root>
