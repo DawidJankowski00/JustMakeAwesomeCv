@@ -40,4 +40,16 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Jmac.Api.IntegrationTests" />
   </ItemGroup>
+
+  <!--
+    The local edition serves the web app itself: `dotnet publish -p:IncludeWebApp=true` builds the web app in its
+    local-edition mode and publishes it into wwwroot next to the API (kept out of the single-file bundle).
+  -->
+  <Target Name="IncludeLocalWebApp" BeforeTargets="ComputeResolvedFilesToPublishList" Condition="'$(IncludeWebApp)' == 'true'">
+    <Exec Command="pnpm turbo run build:local --filter=@jmac/web" WorkingDirectory="$(MSBuildProjectDirectory)/../../.." />
+    <ItemGroup>
+      <_LocalWebAppFile Include="$(MSBuildProjectDirectory)/../../../apps/web/dist-local/**/*" />
+      <ResolvedFileToPublish Include="@(_LocalWebAppFile)" RelativePath="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
 </Project>

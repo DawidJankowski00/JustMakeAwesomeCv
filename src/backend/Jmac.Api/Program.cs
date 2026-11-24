@@ -4,6 +4,7 @@ using Jmac.Api;
 using Jmac.Api.Auth;
 using Jmac.Api.Local;
 using Jmac.Api.Storage;
+using Jmac.Api.WebApp;
 using Jmac.Infrastructure.Files;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Ai;
@@ -145,6 +146,9 @@ app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+// The local edition serves the web app from the API's own origin (nothing happens without a built web app).
+app.UseWebApp();
+
 if (!app.Environment.IsDevelopment() && !localMode)
 {
     app.UseHsts();
@@ -185,5 +189,7 @@ if (developmentSignIn)
 {
     api.MapDevelopmentSignIn();
 }
+
+app.MapWebAppFallback();
 
 await app.RunAsync();
