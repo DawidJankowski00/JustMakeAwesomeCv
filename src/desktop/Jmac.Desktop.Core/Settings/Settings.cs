@@ -56,6 +56,13 @@ public sealed class SettingsService(ISettingsStore store, Uri defaultApiBaseUrl,
     private const string LanguageKey = "app.language";
     private const string ApiBaseUrlKey = "api.baseUrl";
     private const string WorkingFolderKey = "files.workingFolder";
+    private const string FirstRunDoneKey = "local.firstRunDone";
+
+    /// <summary>Whether the local edition's first-run page was saved on this computer.</summary>
+    public async Task<bool> IsFirstRunDoneAsync(CancellationToken cancellationToken) =>
+        await store.GetAsync(FirstRunDoneKey, cancellationToken) == "true";
+
+    public Task MarkFirstRunDoneAsync(CancellationToken cancellationToken) => store.SetAsync(FirstRunDoneKey, "true", cancellationToken);
 
     /// <summary>The folder of the offer folders (used by the file sync without a restart).</summary>
     public async Task<string> GetWorkingFolderAsync(CancellationToken cancellationToken) =>

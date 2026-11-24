@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Infrastructure.Api;
+using Jmac.SharedKernel.Local;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
 using Refit;
@@ -17,14 +18,14 @@ namespace Jmac.Desktop.Infrastructure.Auth;
 internal sealed class LocalTokenProvider(DesktopOptions options, IHttpClientFactory http, TimeProvider time) : IDisposable
 {
     public const string OwnerSubject = "local|owner";
-    public const int SecretByteLength = 32;
+    public const int SecretByteLength = LocalClientSecret.ByteLength;
 
     public static readonly Account LocalAccount = new(null, OwnerSubject, SignInMethod.Local);
 
     private readonly SemaphoreSlim _lock = new(1, 1);
     private LocalTokenDto? _token;
 
-    public string ClientKeyPath => Path.Combine(options.DataDirectory, "server", "local-client.key");
+    public string ClientKeyPath => LocalDataPaths.ClientKeyPath(options.DataDirectory);
 
     public bool HasClientKey => File.Exists(ClientKeyPath);
 
@@ -67,7 +68,7 @@ internal sealed class LocalTokenProvider(DesktopOptions options, IHttpClientFact
                 return cached!.AccessToken;
             }
 
-            var secretBase64 = TryReadSecretBase64(ClientKeyPath);
+            var secretBase64 = LocalClientSecret.TryReadBase64(ClientKeyPath);
             if (secretBase64 is null)
             {
                 Volatile.Write(ref _token, null);
@@ -101,24 +102,4 @@ internal sealed class LocalTokenProvider(DesktopOptions options, IHttpClientFact
     private bool IsFresh(LocalTokenDto? token) =>
         token is not null && token.ExpiresAt > time.GetUtcNow().AddMinutes(1);
 
-    private static string? TryReadSecretBase64(string path)
-    {
-        try
-        {
-            if (!File.Exists(path))
-            {
-                return null;
-            }
-
-            var stored = File.ReadAllBytes(path);
-            var raw = OperatingSystem.IsWindows()
-                ? ProtectedData.Unprotect(stored, optionalEntropy: null, DataProtectionScope.CurrentUser)
-                : stored;
-            return raw.Length == SecretByteLength ? Convert.ToBase64String(raw) : null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
-        {
-            return null;
-        }
-    }
 }

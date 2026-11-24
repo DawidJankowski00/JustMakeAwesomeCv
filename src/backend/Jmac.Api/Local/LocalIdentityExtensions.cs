@@ -117,6 +117,7 @@ internal static class LocalIdentityExtensions
             .WithSummary("Exchanges the local client secret for an owner access token.");
 
         local.MapLocalClientPairingEndpoints();
+        local.MapLocalOwnerEndpoints();
     }
 
     private static async Task<Results<Ok<LocalTokenResponse>, ProblemHttpResult>> ExchangeTokenAsync(

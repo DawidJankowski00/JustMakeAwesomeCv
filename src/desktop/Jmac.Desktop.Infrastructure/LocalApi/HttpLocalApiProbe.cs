@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Jmac.Desktop.Infrastructure.Api;
+using Jmac.SharedKernel.Local;
 
 namespace Jmac.Desktop.Infrastructure.LocalApi;
 
@@ -9,7 +10,6 @@ namespace Jmac.Desktop.Infrastructure.LocalApi;
 internal sealed class HttpLocalApiProbe : ILocalApiProbe, IDisposable
 {
     public const string VersionHeader = "X-Jmac-Version";
-    private const int SecretByteLength = 32;
 
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(3) };
 
@@ -51,7 +51,7 @@ internal sealed class HttpLocalApiProbe : ILocalApiProbe, IDisposable
 
     public async Task<bool> RequestShutdownAsync(Uri baseAddress, string dataDirectory, CancellationToken cancellationToken)
     {
-        var secretBase64 = TryReadSecretBase64(Path.Combine(dataDirectory, "server", "local-client.key"));
+        var secretBase64 = LocalClientSecret.TryReadBase64(LocalDataPaths.ClientKeyPath(dataDirectory));
         if (secretBase64 is null)
         {
             return false;
@@ -91,24 +91,4 @@ internal sealed class HttpLocalApiProbe : ILocalApiProbe, IDisposable
 
     public void Dispose() => _http.Dispose();
 
-    private static string? TryReadSecretBase64(string path)
-    {
-        try
-        {
-            if (!File.Exists(path))
-            {
-                return null;
-            }
-
-            var stored = File.ReadAllBytes(path);
-            var raw = OperatingSystem.IsWindows()
-                ? ProtectedData.Unprotect(stored, optionalEntropy: null, DataProtectionScope.CurrentUser)
-                : stored;
-            return raw.Length == SecretByteLength ? Convert.ToBase64String(raw) : null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
-        {
-            return null;
-        }
-    }
 }

@@ -12,10 +12,13 @@ public partial class App : Application
     private readonly TrayIcon _tray;
     private readonly ILogger<App> _logger;
 
-    public App(AppShell shell, BackgroundSync sync, AppUpdater updater, TrayIcon tray, ILogger<App> logger)
+    private readonly Jmac.Desktop.Core.Local.ILocalApi _localApi;
+
+    public App(AppShell shell, BackgroundSync sync, AppUpdater updater, TrayIcon tray, Jmac.Desktop.Core.Local.ILocalApi localApi, ILogger<App> logger)
     {
         InitializeComponent();
         _shell = shell;
+        _localApi = localApi;
         _tray = tray;
         _logger = logger;
         sync.Start(Dispatcher);
@@ -55,7 +58,21 @@ public partial class App : Application
                 AppLog.TrayFailed(_logger, exception);
             }
         };
-        window.Destroying += (_, _) => _tray.Dispose();
+        window.Destroying += (_, _) =>
+        {
+            _tray.Dispose();
+
+            // The API this app started stops with it (asked first, ended after a few seconds); the Job Object ends it anyway
+            // if the app is killed.
+            try
+            {
+                Task.Run(() => _localApi.StopAsync(CancellationToken.None)).Wait(TimeSpan.FromSeconds(7));
+            }
+            catch (AggregateException exception)
+            {
+                AppLog.StopFailed(_logger, exception);
+            }
+        };
         return window;
     }
 }
@@ -64,6 +81,9 @@ internal static partial class AppLog
 {
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled error.")]
     public static partial void Unhandled(ILogger logger, Exception? exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The local API could not be stopped cleanly.")]
+    public static partial void StopFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The tray icon could not be shown; the app works without it.")]
     public static partial void TrayFailed(ILogger logger, Exception exception);

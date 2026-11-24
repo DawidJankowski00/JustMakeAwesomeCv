@@ -18,6 +18,8 @@ public sealed record DevTokenDto(string AccessToken, DateTimeOffset ExpiresAt);
 
 public sealed record LocalTokenRequestDto(string Secret);
 
+public sealed record UpdateOwnerDto(string DisplayName, string? Email, string PreferredLanguage);
+
 public sealed record LocalTokenDto(string AccessToken, DateTimeOffset ExpiresAt);
 
 /// <summary>The API for a signed-in user (the access token is added by <see cref="AccessTokenHandler"/>).</summary>
@@ -25,6 +27,9 @@ public interface IJmacApi
 {
     [Get("/api/v1/me")]
     Task<MeDto> GetMeAsync(CancellationToken cancellationToken);
+
+    [Put("/api/v1/local/owner")]
+    Task UpdateOwnerAsync([Body] UpdateOwnerDto request, CancellationToken cancellationToken);
 }
 
 /// <summary>The local API's development sign-in (Development environment only), called without a token.</summary>
@@ -95,6 +100,19 @@ internal sealed class UserClient(IJmacApi api) : IUserClient
         {
             var me = await api.GetMeAsync(cancellationToken);
             return new CurrentUser(me.Id, me.Email, me.DisplayName, me.PreferredLanguage, me.AiDailyRequestQuota);
+        }
+        catch (Exception failure) when (ApiFailures.Classify(failure, cancellationToken) is { } classified)
+        {
+            throw classified;
+        }
+    }
+
+    public async Task UpdateOwnerAsync(OwnerProfile profile, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        try
+        {
+            await api.UpdateOwnerAsync(new UpdateOwnerDto(profile.DisplayName, profile.Email, profile.PreferredLanguage), cancellationToken);
         }
         catch (Exception failure) when (ApiFailures.Classify(failure, cancellationToken) is { } classified)
         {

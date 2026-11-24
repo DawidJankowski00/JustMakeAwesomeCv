@@ -26,6 +26,7 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(DevTokenRequestDto))]
 [JsonSerializable(typeof(DevTokenDto))]
 [JsonSerializable(typeof(LocalTokenRequestDto))]
+[JsonSerializable(typeof(UpdateOwnerDto))]
 [JsonSerializable(typeof(LocalTokenDto))]
 [JsonSerializable(typeof(List<StageDto>))]
 [JsonSerializable(typeof(PageDto<OfferSummary>))]
@@ -94,6 +95,21 @@ public static class DesktopInfrastructure
         services.AddSingleton(provider => new SettingsService(provider.GetRequiredService<ISettingsStore>(), options.ApiBaseUrl, options.DefaultWorkingFolder, options.WebBaseUrl));
 
         services.AddSingleton(new ApiEndpoint(options.ApiBaseUrl));
+        if (options.LocalEdition)
+        {
+            LocalApi.LocalApiHostExtensions.AddLocalApiHost(services, new LocalApi.LocalApiOptions
+            {
+                DataDirectory = options.DataDirectory,
+                Port = options.LocalApiPort,
+                ExecutablePath = options.LocalApiExecutable,
+            });
+            services.AddSingleton<Jmac.Desktop.Core.Local.ILocalApi, LocalApi.LocalApiService>();
+        }
+        else
+        {
+            services.AddSingleton<Jmac.Desktop.Core.Local.ILocalApi, LocalApi.NoLocalApi>();
+        }
+
         services.AddSingleton<AuthService>();
         services.AddSingleton<IAuthService>(provider => provider.GetRequiredService<AuthService>());
         services.AddTransient<AccessTokenHandler>();

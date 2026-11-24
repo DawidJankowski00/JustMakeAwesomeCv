@@ -73,6 +73,12 @@ internal sealed class FakeNavigator : INavigator
         return Task.CompletedTask;
     }
 
+    public Task ShowFirstRunAsync()
+    {
+        Visits.Add("first-run");
+        return Task.CompletedTask;
+    }
+
     public Task ShowNewOfferAsync()
     {
         Visits.Add("new-offer");
@@ -514,6 +520,40 @@ internal sealed class FakeUsers : IUserClient
 
     public Task<CurrentUser> GetCurrentUserAsync(CancellationToken cancellationToken) =>
         Failure is { } failure ? Task.FromException<CurrentUser>(failure) : Task.FromResult(User);
+
+    public List<OwnerProfile> SavedOwners { get; } = [];
+
+    public Exception? SaveFailure { get; set; }
+
+    public Task UpdateOwnerAsync(OwnerProfile profile, CancellationToken cancellationToken)
+    {
+        if (SaveFailure is { } failure)
+        {
+            return Task.FromException(failure);
+        }
+
+        SavedOwners.Add(profile);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeLocalApi : Jmac.Desktop.Core.Local.ILocalApi
+{
+    public bool Enabled { get; set; } = true;
+
+    public string LogPath => "C:/data/server/logs/api.log";
+
+    public Queue<Jmac.Desktop.Core.Local.LocalApiStart> Results { get; } = new();
+
+    public int Starts { get; private set; }
+
+    public Task<Jmac.Desktop.Core.Local.LocalApiStart> StartAsync(CancellationToken cancellationToken)
+    {
+        Starts++;
+        return Task.FromResult(Results.Count > 0 ? Results.Dequeue() : new Jmac.Desktop.Core.Local.LocalApiStart(true));
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 internal sealed class FakeNetwork : INetworkStatus

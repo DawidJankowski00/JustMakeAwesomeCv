@@ -7,6 +7,20 @@
        Title="{l:Text app.title}"
        FlyoutBehavior="Locked">
 
+    <!-- The first page: starts the local API and restores the sign-in; no side navigation there. -->
+    <ShellContent Route="startup"
+                  Title="{l:Text startup.title}"
+                  FlyoutItemIsVisible="False"
+                  Shell.FlyoutBehavior="Disabled"
+                  ContentTemplate="{DataTemplate views:StartupPage}" />
+
+    <!-- The local edition's first start: name, e-mail and language. -->
+    <ShellContent Route="firstrun"
+                  Title="{l:Text firstRun.title}"
+                  FlyoutItemIsVisible="False"
+                  Shell.FlyoutBehavior="Disabled"
+                  ContentTemplate="{DataTemplate views:FirstRunPage}" />
+
     <!-- Shown until the user is signed in; no side navigation there. -->
     <ShellContent Route="signin"
                   Title="{l:Text signIn.title}"

@@ -37,6 +37,14 @@ public sealed class User : Entity
     public DateTimeOffset LastSeenAt { get; private set; }
 
     public void ChangePreferredLanguage(string language) => PreferredLanguage = Languages.Normalize(language);
+
+    /// <summary>The name and e-mail the user typed (the local edition's first-run page); an empty e-mail clears it.</summary>
+    public void ChangeProfile(string displayName, string? email)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+        DisplayName = displayName.Trim();
+        Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+    }
 }
 
 /// <summary>Languages supported by the UI and CV content.</summary>

@@ -22,7 +22,8 @@ internal sealed class AuthService(DesktopOptions options, IHttpClientFactory htt
 
     private readonly SemaphoreSlim _msalLock = new(1, 1);
     private readonly LocalTokenProvider _localTokens = new(options, http, time);
-    private readonly bool _microsoftConfigured = options.MicrosoftSignIn.IsConfigured && HasEncryptedCache;
+    // The local edition signs in with this computer's key only.
+    private readonly bool _microsoftConfigured = !options.LocalEdition && options.MicrosoftSignIn.IsConfigured && HasEncryptedCache;
     private IPublicClientApplication? _msal;
     private IAccount? _msalAccount;
     private DevTokenDto? _developmentToken;

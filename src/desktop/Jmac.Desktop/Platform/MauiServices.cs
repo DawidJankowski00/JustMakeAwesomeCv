@@ -13,6 +13,8 @@ internal sealed class ShellNavigator(IServiceProvider services) : INavigator
 
     public Task ShowSignInAsync() => GoToAsync("//signin");
 
+    public Task ShowFirstRunAsync() => GoToAsync("//firstrun");
+
     public Task ShowMainAsync() => GoToAsync("//offers");
 
     public Task ShowNewOfferAsync() => GoToAsync(NewOfferRoute);

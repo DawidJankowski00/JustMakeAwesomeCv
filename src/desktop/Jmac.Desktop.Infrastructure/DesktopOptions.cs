@@ -14,6 +14,18 @@ public sealed class DesktopOptions
     /// <summary>Offer the local API's development sign-in (debug builds against a local API).</summary>
     public bool DevelopmentSignIn { get; set; }
 
+    /// <summary>
+    /// The local edition: the app starts its own API on <c>127.0.0.1</c> (<see cref="LocalApiPort"/>), signs in with this
+    /// computer's key and offers no server address or Microsoft sign-in.
+    /// </summary>
+    public bool LocalEdition { get; set; }
+
+    /// <summary>The local API's port (local edition).</summary>
+    public int LocalApiPort { get; set; } = LocalApi.LocalApiOptions.DefaultPort;
+
+    /// <summary>The local API to start instead of <c>api/Jmac.Api.exe</c> next to the app (development: a built <c>Jmac.Api.dll</c>).</summary>
+    public string? LocalApiExecutable { get; set; }
+
     /// <summary>The web app until the user picks another address in the settings (null: the API's address).</summary>
     public Uri? WebBaseUrl { get; set; }
 

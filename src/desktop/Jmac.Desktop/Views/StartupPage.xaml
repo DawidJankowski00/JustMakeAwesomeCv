@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:l="clr-namespace:Jmac.Desktop.Platform"
+             xmlns:views="clr-namespace:Jmac.Desktop.Views"
+             xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             x:Class="Jmac.Desktop.Views.StartupPage"
+             x:DataType="vm:StartupViewModel"
+             Shell.NavBarIsVisible="False"
+             Title="{l:Text startup.title}">
+    <ContentPage.Resources>
+        <views:HasValueConverter x:Key="HasValue" />
+    </ContentPage.Resources>
+
+    <VerticalStackLayout MaximumWidthRequest="520" Spacing="20" VerticalOptions="Center">
+        <Label Text="{l:Text app.title}" Style="{StaticResource Heading}" />
+
+        <HorizontalStackLayout Spacing="10" IsVisible="{Binding IsStarting}">
+            <ActivityIndicator IsRunning="{Binding IsStarting}" HeightRequest="20" WidthRequest="20" />
+            <Label Text="{l:Text startup.starting}" VerticalOptions="Center" />
+        </HorizontalStackLayout>
+
+        <Border Style="{StaticResource Card}" IsVisible="{Binding HasError}">
+            <VerticalStackLayout Spacing="12">
+                <!-- Read out by screen readers as soon as it appears. -->
+                <Label Text="{Binding Error}" Style="{StaticResource Error}" SemanticProperties.Description="{Binding Error}" />
+                <HorizontalStackLayout Spacing="12">
+                    <Button Text="{l:Text startup.retry}" Command="{Binding StartCommand}" />
+                    <Button Text="{l:Text startup.openLog}"
+                            Command="{Binding OpenLogCommand}"
+                            IsVisible="{Binding CanOpenLog}"
+                            Style="{StaticResource Secondary}" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+    </VerticalStackLayout>
+</ContentPage>
