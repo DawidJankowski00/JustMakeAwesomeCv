@@ -122,7 +122,8 @@ internal sealed partial class InstalledBrowserPdfRenderer(
             await StopBrowserAsync();
             return Unavailable();
         }
-        catch (Exception failure) when (failure is DevToolsException or IOException or Win32Exception or System.Net.WebSockets.WebSocketException or InvalidOperationException)
+        // FormatException covers a damaged DevToolsActivePort file (UriFormatException derives from it).
+        catch (Exception failure) when (failure is DevToolsException or IOException or Win32Exception or System.Net.WebSockets.WebSocketException or InvalidOperationException or FormatException)
         {
             LogFailed(logger, failure);
             await StopBrowserAsync();
@@ -377,11 +378,17 @@ internal sealed partial class InstalledBrowserPdfRenderer(
         }
     }
 
-    private async Task StopBrowserAsync()
+    private async Task StopBrowserAsync(bool onlyWhenIdle = false)
     {
         await _start.WaitAsync();
         try
         {
+            // Checked again under the start lock: a document that began after the timer fired keeps its browser.
+            if (onlyWhenIdle && (Volatile.Read(ref _active) > 0 || Volatile.Read(ref _disposed) == 1))
+            {
+                return;
+            }
+
             if (_browser is not null)
             {
                 await _browser.DisposeAsync();
@@ -398,16 +405,35 @@ internal sealed partial class InstalledBrowserPdfRenderer(
     {
         lock (_idleLock)
         {
-            _idle ??= new Timer(_ =>
+            if (Volatile.Read(ref _disposed) == 1)
             {
-                if (Volatile.Read(ref _active) == 0)
-                {
-                    StopBrowserAsync().GetAwaiter().GetResult();
-                }
-            });
+                return;
+            }
+
+            _idle ??= new Timer(_ => StopIdleBrowser());
             _idle.Change(TimeSpan.FromSeconds(Math.Max(1, _options.IdleSeconds)), Timeout.InfiniteTimeSpan);
         }
     }
+
+    /// <summary>The idle timer's work: nothing may escape a timer callback (it would end the process).</summary>
+    private void StopIdleBrowser()
+    {
+        try
+        {
+            StopBrowserAsync(onlyWhenIdle: true).GetAwaiter().GetResult();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The renderer is being disposed; it stops the browser itself.
+        }
+        catch (Exception failure) when (failure is DevToolsException or IOException or Win32Exception or InvalidOperationException)
+        {
+            LogIdleStopFailed(logger, failure);
+        }
+    }
+
+    /// <summary>True while a browser process is running (tests).</summary>
+    internal bool BrowserRunning => _browser is { IsAlive: true };
 
     private static Error Unavailable() =>
         Error.Unavailable("pdf_unavailable", "The PDF could not be made right now. Try again in a minute.", TimeSpan.FromSeconds(30));
@@ -429,9 +455,10 @@ internal sealed partial class InstalledBrowserPdfRenderer(
             _idle = null;
         }
 
-        if (_browser is not null)
+        if (_browser is { } browser)
         {
-            await _browser.DisposeAsync();
+            _browser = null;
+            await browser.DisposeAsync();
         }
 
         _slots.Dispose();
@@ -452,6 +479,9 @@ internal sealed partial class InstalledBrowserPdfRenderer(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The CV document cannot be printed: {Reason}.")]
     private static partial void LogInvalid(ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Closing the idle PDF browser failed.")]
+    private static partial void LogIdleStopFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The browser was gone; starting it again.")]
     private static partial void LogRestart(ILogger logger);

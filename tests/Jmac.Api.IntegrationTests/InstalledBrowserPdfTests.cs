@@ -181,6 +181,37 @@ public sealed class InstalledBrowserPdfTests(ApiFactory factory) : IAsyncDisposa
     }
 
     [Fact]
+    public async Task An_idle_browser_is_closed_and_the_next_document_starts_a_new_one()
+    {
+        SkipWithoutBrowser();
+        var renderer = Renderer(new InstalledBrowserPdfOptions { PagesPath = Pages, RenderTimeoutSeconds = 60, IdleSeconds = 1 });
+
+        Assert.True((await renderer.RenderAsync(Sample().ToJsonString(), Ct)).IsSuccess);
+        var clock = Stopwatch.StartNew();
+        while (renderer.BrowserRunning && clock.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            await Task.Delay(100, Ct);
+        }
+
+        Assert.False(renderer.BrowserRunning, "The browser was still running after the idle time.");
+        Assert.True((await renderer.RenderAsync(Sample().ToJsonString(), Ct)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Disposing_while_the_idle_timer_waits_leaves_nothing_running_and_throws_nothing()
+    {
+        SkipWithoutBrowser();
+        var renderer = Renderer(new InstalledBrowserPdfOptions { PagesPath = Pages, RenderTimeoutSeconds = 60, IdleSeconds = 1 });
+        Assert.True((await renderer.RenderAsync(Sample().ToJsonString(), Ct)).IsSuccess);
+
+        await renderer.DisposeAsync();
+        // Past the idle time: a timer callback after the dispose would end the test process if it threw.
+        await Task.Delay(TimeSpan.FromSeconds(2.5), Ct);
+
+        Assert.False(renderer.BrowserRunning);
+    }
+
+    [Fact]
     public async Task Without_a_browser_the_pdf_is_unavailable()
     {
         Assert.SkipWhen(Pages is null, "Build the web app first.");
