@@ -28,6 +28,7 @@ public abstract class ModuleDbContext(DbContextOptions options, ICurrentUser cur
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        SqlSearch.Map(modelBuilder);
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(type => type.BaseType is null))
         {

@@ -1,5 +1,6 @@
 using Jmac.Endpoints;
 using Jmac.Infrastructure.Files;
+using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Offers.Domain;
 using Jmac.Modules.Offers.Persistence;
 using Jmac.SharedKernel;
@@ -99,13 +100,14 @@ internal static class OfferEndpoints
 
         if (!string.IsNullOrWhiteSpace(q))
         {
-            var pattern = $"%{EscapeLike(q.Trim())}%";
+            // Lower case without diacritics on both sides ("lodz" finds "Łódź"); % and _ in the query are literal.
+            var pattern = SqlSearch.ContainsPattern(q.Trim());
             query = query.Where(o =>
-                EF.Functions.Like(o.Title, pattern, "\\")
-                || EF.Functions.Like(o.Company, pattern, "\\")
-                || EF.Functions.Like(o.SourceUrl!, pattern, "\\")
-                || EF.Functions.Like(o.DescriptionText!, pattern, "\\")
-                || EF.Functions.Like(o.Notes!, pattern, "\\"));
+                EF.Functions.Like(SqlSearch.Fold(o.Title), pattern, SqlSearch.Escape)
+                || EF.Functions.Like(SqlSearch.Fold(o.Company), pattern, SqlSearch.Escape)
+                || EF.Functions.Like(SqlSearch.Fold(o.SourceUrl), pattern, SqlSearch.Escape)
+                || EF.Functions.Like(SqlSearch.Fold(o.DescriptionText), pattern, SqlSearch.Escape)
+                || EF.Functions.Like(SqlSearch.Fold(o.Notes), pattern, SqlSearch.Escape));
         }
 
         var descending = !string.Equals(dir, "asc", StringComparison.OrdinalIgnoreCase);
@@ -434,10 +436,4 @@ internal static class OfferEndpoints
 
     private static bool IsUniqueViolation(DbUpdateException exception) =>
         Jmac.Infrastructure.Persistence.DbErrors.IsUniqueViolation(exception.InnerException);
-
-    private static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("%", "\\%", StringComparison.Ordinal)
-            .Replace("_", "\\_", StringComparison.Ordinal)
-            .Replace("[", "\\[", StringComparison.Ordinal);
 }

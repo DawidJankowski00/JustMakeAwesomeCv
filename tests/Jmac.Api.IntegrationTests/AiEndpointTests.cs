@@ -314,6 +314,22 @@ public sealed class AiEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Parallel_requests_of_one_user_are_counted_exactly()
+    {
+        var marker = GeminiFake.NewMarker();
+        Gemini.Answer(marker, Output());
+        var client = factory.CreateClientForNewUser();
+
+        // As many as the per-user rate limit lets through at once; different texts, so none is answered from the cache.
+        var responses = await Task.WhenAll(Enumerable.Range(0, Jmac.Modules.Ai.AiModule.RequestsPerMinutePerUser)
+            .Select(i => client.PostJsonAsync(Extract, new ExtractOfferRequest($"Offer {marker} number {i}"))));
+        var usage = await client.GetJsonAsync<AiUsageResponse>("/api/v1/ai/usage");
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.Equal(Jmac.Modules.Ai.AiModule.RequestsPerMinutePerUser, usage.Used);
+    }
+
+    [Fact]
     public async Task Shows_todays_usage_and_quota()
     {
         var marker = GeminiFake.NewMarker();

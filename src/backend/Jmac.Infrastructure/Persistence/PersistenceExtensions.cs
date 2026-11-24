@@ -27,6 +27,7 @@ public static class PersistenceExtensions
         builder.Services.TryAddSingleton<AuditInterceptor>();
         builder.Services.TryAddSingleton<RowVersionInterceptor>();
         builder.Services.TryAddSingleton<SqlitePragmaInterceptor>();
+        builder.Services.TryAddSingleton<SqliteFunctionsInterceptor>();
         builder.Services.TryAddSingleton<DatabaseBackupService>();
         builder.Services.TryAddSingleton<DatabaseInitializer>();
         return builder;
@@ -56,7 +57,8 @@ public static class PersistenceExtensions
             options.AddInterceptors(
                 services.GetRequiredService<AuditInterceptor>(),
                 services.GetRequiredService<RowVersionInterceptor>(),
-                services.GetRequiredService<SqlitePragmaInterceptor>());
+                services.GetRequiredService<SqlitePragmaInterceptor>(),
+                services.GetRequiredService<SqliteFunctionsInterceptor>());
         });
 
         return builder;
