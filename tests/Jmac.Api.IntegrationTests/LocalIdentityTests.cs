@@ -408,22 +408,4 @@ public sealed class LocalIdentityTests(ApiFactory factory) : IDisposable
         command.Parameters.AddWithValue("@sub", LocalTokenIssuer.OwnerSubject);
         return Convert.ToInt32(await command.ExecuteScalarAsync(Ct), System.Globalization.CultureInfo.InvariantCulture);
     }
-
-    /// <summary>
-    /// Boots the real API in the <c>Local</c> environment without any Entra or test-token overrides,
-    /// sharing only the container database and storage already migrated by <see cref="ApiFactory"/>.
-    /// </summary>
-    private sealed class LocalApiFactory(ApiFactory shared, string dataDirectory) : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment(LocalEnvironment.EnvironmentName);
-            builder.UseSetting("Local:DataDirectory", dataDirectory);
-            builder.UseSetting("Database:MigrateOnStartup", "false");
-            builder.UseSetting("ConnectionStrings:jmacdb", shared.AppConnectionString);
-            builder.UseSetting("ConnectionStrings:jmacdb-migrations", shared.AdminConnectionString);
-            builder.UseSetting("ConnectionStrings:blobs", shared.BlobsConnectionString);
-            builder.UseSetting("PdfRenderer:BaseUrl", shared.PdfRenderer.Url);
-        }
-    }
 }

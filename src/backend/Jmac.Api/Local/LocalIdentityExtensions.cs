@@ -60,6 +60,7 @@ internal static class LocalIdentityExtensions
 
         local.MapPost("/token", ExchangeTokenAsync)
             .AllowAnonymous()
+            .RequireRateLimiting(LocalNetwork.AttemptsPolicy)
             .WithName("ExchangeLocalToken")
             .WithSummary("Exchanges the local client secret for an owner access token.");
     }
