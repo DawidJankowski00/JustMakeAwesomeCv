@@ -14,7 +14,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Jmac.Api.IntegrationTests;
 
-/// <summary>The local API's network rules (plan 06 §3.3, AGENTS.md rule 10) on the in-process host.</summary>
+/// <summary>The local API's network rules (loopback, host names, origins, attempts, shutdown) on the in-process host.</summary>
 public sealed class LocalNetworkTests(ApiFactory factory) : IDisposable
 {
     private const string TokenUri = "/api/v1/local/token";

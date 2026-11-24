@@ -32,7 +32,7 @@ internal sealed class LocalOriginRegistry : ILocalOriginRegistry
 }
 
 /// <summary>
-/// The local edition's network surface (plan 06 §3.3, AGENTS.md rule 10): Kestrel on 127.0.0.1 only, requests only
+/// The local edition's network surface: Kestrel on 127.0.0.1 only, requests only
 /// for the host names 127.0.0.1 and localhost (DNS rebinding), cross-origin requests only from registered origins,
 /// a limit on the anonymous sign-in endpoints, a shutdown endpoint for the desktop app and the version in the
 /// liveness answer.
@@ -159,20 +159,27 @@ internal static partial class LocalNetwork
     public static async Task RunLocalAsync(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+        // Like RunAsync: the host (and every disposable singleton) is disposed on every way out.
         try
         {
-            await app.StartAsync();
-        }
-        catch (IOException exception) when (exception.InnerException is AddressInUseException)
-        {
-            var port = GetPort(app.Configuration);
-            LogPortInUse(app.Logger, port, PortKey);
-            Environment.ExitCode = PortInUseExitCode;
-            await app.DisposeAsync();
-            return;
-        }
+            try
+            {
+                await app.StartAsync();
+            }
+            catch (IOException exception) when (exception.InnerException is AddressInUseException)
+            {
+                var port = GetPort(app.Configuration);
+                LogPortInUse(app.Logger, port, PortKey);
+                Environment.ExitCode = PortInUseExitCode;
+                return;
+            }
 
-        await app.WaitForShutdownAsync();
+            await app.WaitForShutdownAsync();
+        }
+        finally
+        {
+            await app.DisposeAsync();
+        }
     }
 
     private static string Version =>

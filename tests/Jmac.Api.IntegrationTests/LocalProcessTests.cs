@@ -64,7 +64,8 @@ public sealed class LocalProcessTests(ApiFactory factory) : IDisposable
         };
         info.ArgumentList.Add(ApiDll);
         info.Environment["ASPNETCORE_ENVIRONMENT"] = LocalEnvironment.EnvironmentName;
-        info.Environment["ASPNETCORE_URLS"] = string.Empty;
+        // Asks for every address on purpose: the local edition must still listen on loopback only.
+        info.Environment["ASPNETCORE_URLS"] = $"http://0.0.0.0:{port}";
         info.Environment["Local__DataDirectory"] = _dataDirectory;
         info.Environment["Local__Port"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
         info.Environment["Database__MigrateOnStartup"] = "false";
