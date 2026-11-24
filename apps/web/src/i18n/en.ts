@@ -31,6 +31,13 @@ export const en = {
   'signin.unavailable':
     'Accounts are not available in this version yet. You can still create a CV in guest mode.',
   'signin.failed': 'Sign-in failed. Check that the API is running and try again.',
+  'signin.local.title': 'Open the web app from the desktop app',
+  'signin.local.body':
+    'This web app connects to your local JustMakeAwsomeCv desktop app. Use "Open web app" in the desktop app or tray menu to sign in automatically.',
+  'signin.local.expired':
+    'Your browser session expired or was signed out. Open the web app again from the desktop app to reconnect.',
+  'signin.local.ticketFailed':
+    'This sign-in link has expired or was already used. Open the web app again from the desktop app.',
   'signin.guest': 'Continue without an account',
   'cvs.title': 'My CVs',
   'cvs.new': 'New CV',

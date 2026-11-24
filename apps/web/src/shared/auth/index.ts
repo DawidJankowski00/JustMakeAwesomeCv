@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { apiUrl } from '../config';
 import { createDevAuth } from './devAuth';
+import { createLocalAuth, LocalTicketExchangeError } from './localAuth';
 import { createMsalAuth } from './msalAuth';
 import type { AuthService, AuthUser, DevSignInInput } from './types';
 
@@ -8,6 +9,10 @@ export type { AuthService, AuthUser, DevSignInInput };
 
 /** Picks the sign-in method from the build configuration; null when accounts are not available. */
 export function createAuthService(env: ImportMetaEnv = import.meta.env): AuthService | null {
+  if (env.VITE_AUTH_MODE === 'local' || env.MODE === 'local' || env.MODE === 'local-edition') {
+    return createLocalAuth(apiUrl);
+  }
+
   if (env.VITE_AUTH_CLIENT_ID && env.VITE_AUTH_AUTHORITY) {
     return createMsalAuth({
       clientId: env.VITE_AUTH_CLIENT_ID,
@@ -27,8 +32,10 @@ interface AuthState {
   service: AuthService | null;
   /** True when the API rejected the token, so the sign-in page can explain why it is shown. */
   expired: boolean;
+  /** True when exchanging a one-time local ticket failed (expired or already used). */
+  ticketFailed: boolean;
   init: () => Promise<void>;
-  signIn: (returnTo: string, dev?: DevSignInInput) => Promise<void>;
+  signIn: (returnTo: string, dev?: DevSignInInput, ticket?: string) => Promise<void>;
   signOut: () => Promise<void>;
   getToken: () => Promise<string | null>;
   /** The API answered 401: the session is over. */
@@ -42,6 +49,7 @@ export const useAuth = create<AuthState>()((setState, getState) => ({
   user: null,
   service: null,
   expired: false,
+  ticketFailed: false,
 
   init: () =>
     (ready ??= (async () => {
@@ -53,27 +61,44 @@ export const useAuth = create<AuthState>()((setState, getState) => ({
 
       try {
         const user = await service.restore();
-        setState({ service, user, status: user ? 'signedIn' : 'signedOut' });
-      } catch {
-        setState({ service, user: null, status: 'signedOut' });
+        setState({ service, user, status: user ? 'signedIn' : 'signedOut', ticketFailed: false });
+      } catch (error) {
+        setState({
+          service,
+          user: null,
+          status: 'signedOut',
+          ticketFailed: error instanceof LocalTicketExchangeError,
+        });
       }
     })()),
 
-  signIn: async (returnTo, dev) => {
+  signIn: async (returnTo, dev, ticket) => {
     const { service } = getState();
     if (!service) {
       return;
     }
 
-    const user = await service.signIn({ returnTo, ...(dev ? { dev } : {}) });
-    if (user) {
-      setState({ user, status: 'signedIn', expired: false });
+    try {
+      const user = await service.signIn({
+        returnTo,
+        ...(dev ? { dev } : {}),
+        ...(ticket ? { ticket } : {}),
+      });
+      if (user) {
+        setState({ user, status: 'signedIn', expired: false, ticketFailed: false });
+      }
+    } catch (error) {
+      if (error instanceof LocalTicketExchangeError) {
+        setState({ ticketFailed: true });
+      }
+
+      throw error;
     }
   },
 
   signOut: async () => {
     const { service } = getState();
-    setState({ user: null, status: 'signedOut', expired: false });
+    setState({ user: null, status: 'signedOut', expired: false, ticketFailed: false });
     await service?.signOut();
   },
 
@@ -87,7 +112,7 @@ export const useAuth = create<AuthState>()((setState, getState) => ({
 
     // The API rejected the token: whatever the sign-in method, the user has to sign in again.
     service?.forget();
-    setState({ user: null, status: 'signedOut', expired: true });
+    setState({ user: null, status: 'signedOut', expired: true, ticketFailed: false });
   },
 }));
 
@@ -99,5 +124,5 @@ export function authReady(): Promise<void> {
 /** Replaces the sign-in method and resets the session (tests). */
 export function resetAuth(service: AuthService | null = null): void {
   ready = undefined;
-  useAuth.setState({ status: 'loading', user: null, service, expired: false });
+  useAuth.setState({ status: 'loading', user: null, service, expired: false, ticketFailed: false });
 }
