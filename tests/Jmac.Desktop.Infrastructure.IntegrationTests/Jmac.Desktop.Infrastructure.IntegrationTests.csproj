@@ -20,4 +20,12 @@
   <ItemGroup>
     <Compile Include="..\Jmac.Api.IntegrationTests\Infrastructure\*.cs" LinkBase="ApiHost" />
   </ItemGroup>
+
+  <!-- The API's own build output so LocalApiHostTests can start and stop the real local API process. -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>ApiDll</_Parameter1>
+      <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/backend/Jmac.Api/bin/$(Configuration)/$(TargetFramework)/Jmac.Api.dll'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>

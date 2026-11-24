@@ -2,6 +2,7 @@
   <!-- Plain net10.0: local database, API client, sign-in; shared later by the MCP server, no MAUI. -->
   <PropertyGroup>
     <RootNamespace>Jmac.Desktop.Infrastructure</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
