@@ -68,7 +68,14 @@ public sealed partial class UserIdFilterGuardTests
             using var context = CreateContext(contextType, currentUser);
             foreach (var entityType in context.Model.GetEntityTypes())
             {
-                if (!typeof(IUserOwned).IsAssignableFrom(entityType.ClrType))
+                var isUserOwned = typeof(IUserOwned).IsAssignableFrom(entityType.ClrType);
+                if (!isUserOwned && entityType.FindProperty(nameof(IUserOwned.UserId)) is not null)
+                {
+                    violations.Add($"{contextType.Name}.{entityType.ClrType.Name} defines a UserId property but does not implement {nameof(IUserOwned)}.");
+                    continue;
+                }
+
+                if (!isUserOwned)
                 {
                     continue;
                 }
@@ -81,13 +88,50 @@ public sealed partial class UserIdFilterGuardTests
 
                 if (filters.Count == 0 || !filters.Any(ComparesUserIdToCurrentUser))
                 {
-                    violations.Add($"{contextType.Name}.{entityType.ClrType.Name} is missing a UserId == CurrentUserId query filter.");
+                    violations.Add($"{contextType.Name}.{entityType.ClrType.Name} is missing a top-level UserId == CurrentUserId query filter.");
                 }
             }
         }
 
         Assert.True(checkedUserOwnedEntities >= 10, $"Expected at least 10 IUserOwned entities across modules, found {checkedUserOwnedEntities}.");
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
+
+    [Fact]
+    public void Query_filter_checker_accepts_top_level_conjuncts_and_rejects_disjunctions_or_self_comparisons()
+    {
+        var options = new DbContextOptionsBuilder<ProbeDbContext>().UseSqlite("Data Source=:memory:").Options;
+        using var context = new ProbeDbContext(options, new StubCurrentUser(Guid.NewGuid()));
+
+        var entityParam = Expression.Parameter(typeof(ProbeEntity), "e");
+        var entityUserId = Expression.Convert(Expression.Property(entityParam, nameof(ProbeEntity.UserId)), typeof(Guid?));
+        var contextCurrentUserId = Expression.Property(Expression.Constant(context), "CurrentUserId");
+        var userEqualsCurrent = Expression.Equal(entityUserId, contextCurrentUserId);
+        var notDeleted = Expression.Equal(
+            Expression.Property(entityParam, nameof(ProbeEntity.DeletedAt)),
+            Expression.Constant(null, typeof(DateTimeOffset?)));
+        var isDeleted = Expression.Not(notDeleted);
+
+        // Plain equality: e => (Guid?)e.UserId == context.CurrentUserId
+        Assert.True(ComparesUserIdToCurrentUser(Expression.Lambda(userEqualsCurrent, entityParam)));
+
+        // Top-level AndAlso chain: e => (Guid?)e.UserId == context.CurrentUserId && e.DeletedAt == null
+        Assert.True(ComparesUserIdToCurrentUser(Expression.Lambda(Expression.AndAlso(userEqualsCurrent, notDeleted), entityParam)));
+        Assert.True(ComparesUserIdToCurrentUser(Expression.Lambda(Expression.AndAlso(notDeleted, userEqualsCurrent), entityParam)));
+
+        // Disjunction (OrElse) must be refused: e => (Guid?)e.UserId == context.CurrentUserId || e.DeletedAt != null
+        Assert.False(ComparesUserIdToCurrentUser(Expression.Lambda(Expression.OrElse(userEqualsCurrent, isDeleted), entityParam)));
+
+        // Negation (Not) must be refused: e => !((Guid?)e.UserId == context.CurrentUserId)
+        Assert.False(ComparesUserIdToCurrentUser(Expression.Lambda(Expression.Not(userEqualsCurrent), entityParam)));
+
+        // Conditional must be refused: e => e.DeletedAt == null ? (Guid?)e.UserId == context.CurrentUserId : true
+        Assert.False(ComparesUserIdToCurrentUser(Expression.Lambda(Expression.Condition(notDeleted, userEqualsCurrent, Expression.Constant(true)), entityParam)));
+
+        // Comparing against another entity property (e.g. e.UserId == e.Parent.UserId) must be refused.
+        var parentUserId = Expression.Property(Expression.Property(entityParam, nameof(ProbeEntity.Parent)), nameof(ProbeEntity.UserId));
+        var selfCompare = Expression.Equal(Expression.Property(entityParam, nameof(ProbeEntity.UserId)), parentUserId);
+        Assert.False(ComparesUserIdToCurrentUser(Expression.Lambda(selfCompare, entityParam)));
     }
 
     [Fact]
@@ -138,16 +182,60 @@ public sealed partial class UserIdFilterGuardTests
         return (DbContext)Activator.CreateInstance(contextType, optionsBuilder.Options, currentUser)!;
     }
 
-    private static bool ComparesUserIdToCurrentUser(LambdaExpression filter)
+    /// <summary>
+    /// Requires the filter to enforce <c>e.UserId == context.CurrentUserId</c> as either the entire body or a
+    /// top-level <c>&amp;&amp;</c> conjunct (never nested under <c>||</c>, <c>!</c>, or a conditional).
+    /// </summary>
+    private static bool ComparesUserIdToCurrentUser(LambdaExpression filter) =>
+        filter.Parameters.Count == 1 && HasTopLevelUserIdConjunct(filter.Body, filter.Parameters[0]);
+
+    private static bool HasTopLevelUserIdConjunct(Expression expression, ParameterExpression entityParameter)
     {
-        if (filter.Parameters.Count != 1)
+        if (expression is BinaryExpression { NodeType: ExpressionType.AndAlso } andAlso)
+        {
+            return HasTopLevelUserIdConjunct(andAlso.Left, entityParameter)
+                || HasTopLevelUserIdConjunct(andAlso.Right, entityParameter);
+        }
+
+        if (expression is BinaryExpression { NodeType: ExpressionType.Equal } equal)
+        {
+            return (IsEntityUserId(equal.Left, entityParameter) && IsContextCurrentUserId(equal.Right))
+                || (IsEntityUserId(equal.Right, entityParameter) && IsContextCurrentUserId(equal.Left));
+        }
+
+        return false;
+    }
+
+    private static bool IsEntityUserId(Expression expression, ParameterExpression entityParameter)
+    {
+        var unwrapped = UnwrapConvert(expression);
+        return unwrapped is MemberExpression member
+            && member.Member.Name == nameof(IUserOwned.UserId)
+            && member.Expression == entityParameter;
+    }
+
+    private static bool IsContextCurrentUserId(Expression expression)
+    {
+        var unwrapped = UnwrapConvert(expression);
+        if (unwrapped is not MemberExpression member || member.Expression is null)
         {
             return false;
         }
 
-        var finder = new UserIdComparisonFinder(filter.Parameters[0]);
-        finder.Visit(filter.Body);
-        return finder.Found;
+        return (member.Member.Name == "CurrentUserId"
+                && member.Expression is ConstantExpression { Value: ModuleDbContext })
+            || (member.Member.Name == nameof(ICurrentUser.UserId)
+                && typeof(ICurrentUser).IsAssignableFrom(member.Expression.Type));
+    }
+
+    private static Expression UnwrapConvert(Expression expression)
+    {
+        while (expression is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
+        {
+            expression = unary.Operand;
+        }
+
+        return expression;
     }
 
     private static string FindRepositoryRoot()
@@ -174,46 +262,11 @@ public sealed partial class UserIdFilterGuardTests
         public Guid? UserId => userId;
     }
 
-    private sealed class UserIdComparisonFinder(ParameterExpression entityParameter) : ExpressionVisitor
+    private sealed class ProbeDbContext(DbContextOptions<ProbeDbContext> options, ICurrentUser currentUser)
+        : ModuleDbContext(options, currentUser)
     {
-        public bool Found { get; private set; }
-
-        protected override Expression VisitBinary(BinaryExpression node)
-        {
-            if (node.NodeType == ExpressionType.Equal
-                && ((IsEntityUserId(node.Left) && IsCurrentUserId(node.Right))
-                    || (IsEntityUserId(node.Right) && IsCurrentUserId(node.Left))))
-            {
-                Found = true;
-            }
-
-            return base.VisitBinary(node);
-        }
-
-        private bool IsEntityUserId(Expression expression)
-        {
-            var unwrapped = UnwrapConvert(expression);
-            return unwrapped is MemberExpression member
-                && member.Member.Name == nameof(IUserOwned.UserId)
-                && member.Expression == entityParameter;
-        }
-
-        private static bool IsCurrentUserId(Expression expression)
-        {
-            var unwrapped = UnwrapConvert(expression);
-            return unwrapped is MemberExpression member
-                && member.Member.Name is "CurrentUserId" or nameof(ICurrentUser.UserId)
-                && member.Expression is not null;
-        }
-
-        private static Expression UnwrapConvert(Expression expression)
-        {
-            while (expression is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
-            {
-                expression = unary.Operand;
-            }
-
-            return expression;
-        }
+        public override string Schema => "probe";
     }
+
+    private sealed record ProbeEntity(Guid UserId, DateTimeOffset? DeletedAt, ProbeEntity? Parent);
 }
