@@ -1,15 +1,20 @@
 using Jmac.Api.Auth;
 using Jmac.Modules.Identity.Features;
+using Jmac.Modules.Identity.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Jmac.Api.Local;
 
 /// <summary>
 /// First-start initializer for the local edition: creates the persistent signing key, the local client
-/// secret and the local owner account (<c>local|owner</c>). Safe to run across restarts and parallel starts.
+/// secret and the local owner account (<c>local|owner</c>), and loads active clients and paired extension
+/// origins into memory. Safe to run across restarts and parallel starts.
 /// </summary>
 internal sealed class LocalIdentityInitializer(
     LocalClientSecretStore secretStore,
     LocalTokenIssuer tokenIssuer,
+    LocalClientStateStore clientState,
+    LocalOriginRegistry originRegistry,
     IServiceScopeFactory scopeFactory)
 {
     private const int MaxDisplayNameLength = 200;
@@ -26,6 +31,13 @@ internal sealed class LocalIdentityInitializer(
             email: null,
             displayName: DefaultOwnerName(),
             cancellationToken);
+
+        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        var activeClients = await db.LocalClients
+            .AsNoTracking()
+            .Where(c => c.RevokedAt == null)
+            .ToListAsync(cancellationToken);
+        clientState.Hydrate(activeClients, originRegistry);
     }
 
     public static string DefaultOwnerName()

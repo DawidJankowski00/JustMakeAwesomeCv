@@ -22,9 +22,10 @@ public sealed class LocalNetworkTests(ApiFactory factory) : IDisposable
     private const string ShutdownUri = "/api/v1/local/shutdown";
 
     /// <summary>
-    /// The only endpoints anyone may call without a token in the local edition: the health probes, the token exchange,
-    /// the stage list (reference data: stage names, colours and icons, no user data), the file transfers (authorised by
-    /// their short-lived HMAC signature instead of a token) and the web app's pages. Adding one here needs a reason.
+    /// The only endpoints anyone may call without a token in the local edition: the health probes, the token, ticket
+    /// and pairing exchanges (all rate-limited), the stage list (reference data: stage names, colours and icons, no
+    /// user data), the file transfers (authorised by their short-lived HMAC signature instead of a token) and the
+    /// web app's pages. Adding one here needs a reason.
     /// </summary>
     private static readonly string[] AnonymousAllowlist =
     [
@@ -35,6 +36,8 @@ public sealed class LocalNetworkTests(ApiFactory factory) : IDisposable
         "GET /api/v1/stages",
         "GET /api/v1/storage/{**key}",
         "PUT /api/v1/storage/{**key}",
+        "POST /api/v1/local/pair",
+        "POST /api/v1/local/tickets/exchange",
         "POST /api/v1/local/token",
     ];
 
