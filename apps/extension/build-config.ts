@@ -1,5 +1,6 @@
 import type { ExtensionConfig } from './src/shared/config';
 
+const DEFAULT_LOCAL_API_URL = 'http://127.0.0.1:47820';
 const origin = (value: string) => new URL(value).origin;
 
 /**
@@ -11,10 +12,17 @@ export function readBuildConfig(env: NodeJS.ProcessEnv = process.env): Extension
     const text = env[name]?.trim() ?? '';
     return text.length > 0 ? text : fallback;
   };
+  const rawAuth = value('JMAC_AUTH', 'development');
+  const auth: ExtensionConfig['auth'] =
+    rawAuth === 'entra' ? 'entra' : rawAuth === 'local' ? 'local' : 'development';
   const config: ExtensionConfig = {
-    apiUrl: origin(value('JMAC_API_URL', 'http://localhost:5180')),
-    webUrl: origin(value('JMAC_WEB_URL', 'http://localhost:5173')),
-    auth: value('JMAC_AUTH', 'development') === 'entra' ? 'entra' : 'development',
+    apiUrl: origin(
+      value('JMAC_API_URL', auth === 'local' ? DEFAULT_LOCAL_API_URL : 'http://localhost:5180'),
+    ),
+    webUrl: origin(
+      value('JMAC_WEB_URL', auth === 'local' ? DEFAULT_LOCAL_API_URL : 'http://localhost:5173'),
+    ),
+    auth,
     entraClientId: value('JMAC_ENTRA_CLIENT_ID'),
     // https://<subdomain>.ciamlogin.com/<tenant-id>; a trailing /v2.0 (the issuer form) is dropped.
     entraAuthority: value('JMAC_ENTRA_AUTHORITY')
