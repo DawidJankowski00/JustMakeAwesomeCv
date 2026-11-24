@@ -12,18 +12,5 @@ public static class DesktopPaths
     /// <item>Elsewhere (tests): <c>~/.local/share/JustMakeAwsomeCv</c>.</item>
     /// </list>
     /// </summary>
-    public static string DefaultDataDirectory()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Jmac.Desktop", "Jmac.Desktop", "Data");
-        }
-
-        if (OperatingSystem.IsMacOS() || OperatingSystem.IsMacCatalyst())
-        {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "com.justmakeawsomecv.desktop");
-        }
-
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JustMakeAwsomeCv");
-    }
+    public static string DefaultDataDirectory() => Jmac.SharedKernel.Local.LocalDataPaths.DefaultDataDirectory();
 }

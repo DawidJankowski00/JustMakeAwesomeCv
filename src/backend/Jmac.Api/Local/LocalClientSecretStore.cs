@@ -13,7 +13,7 @@ internal sealed partial class LocalClientSecretStore(
     TimeProvider time,
     ILogger<LocalClientSecretStore> logger)
 {
-    public const int SecretByteLength = 32;
+    public const int SecretByteLength = Jmac.SharedKernel.Local.LocalClientSecret.ByteLength;
 
     private readonly LocalOptions _options = options.Value;
     private readonly Lock _gate = new();
@@ -41,25 +41,9 @@ internal sealed partial class LocalClientSecretStore(
         return CryptographicOperations.FixedTimeEquals(expected, decoded);
     }
 
-    internal static byte[] UnprotectBytes(byte[] stored)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return ProtectedData.Unprotect(stored, optionalEntropy: null, DataProtectionScope.CurrentUser);
-        }
+    internal static byte[] UnprotectBytes(byte[] stored) => Jmac.SharedKernel.Local.LocalClientSecret.Unprotect(stored);
 
-        return stored;
-    }
-
-    internal static byte[] ProtectBytes(byte[] raw)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return ProtectedData.Protect(raw, optionalEntropy: null, DataProtectionScope.CurrentUser);
-        }
-
-        return raw;
-    }
+    internal static byte[] ProtectBytes(byte[] raw) => Jmac.SharedKernel.Local.LocalClientSecret.Protect(raw);
 
     internal static string MoveUnreadableAside(string filePath, DateTimeOffset utcNow)
     {
