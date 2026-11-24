@@ -61,6 +61,7 @@ builder.Services.AddAuthorization();
 if (localMode)
 {
     builder.AddLocalIdentity();
+    builder.AddLocalNetwork();
 }
 
 var developmentSignIn = DevelopmentSignIn.IsEnabled(builder);
@@ -110,6 +111,10 @@ if (localMode && !generatingDocument)
 app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+if (localMode)
+{
+    app.UseLocalNetwork();
+}
 
 if (!app.Environment.IsDevelopment() && !localMode)
 {
@@ -122,7 +127,11 @@ app.UseCurrentUser();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapOpenApi();
+// The local edition answers only what its clients need: no anonymous API description.
+if (!localMode)
+{
+    app.MapOpenApi();
+}
 if (app.Environment.IsDevelopment())
 {
     app.MapScalarApiReference();
@@ -140,6 +149,7 @@ api.MapAiEndpoints();
 if (localMode)
 {
     api.MapLocalIdentityEndpoints();
+    api.MapLocalNetworkEndpoints();
 }
 
 if (developmentSignIn)
@@ -147,4 +157,11 @@ if (developmentSignIn)
     api.MapDevelopmentSignIn();
 }
 
-await app.RunAsync();
+if (localMode)
+{
+    await app.RunLocalAsync();
+}
+else
+{
+    await app.RunAsync();
+}
