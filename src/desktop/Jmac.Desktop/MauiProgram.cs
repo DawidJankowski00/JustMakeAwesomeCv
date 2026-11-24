@@ -28,8 +28,9 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
-        // The same folder the local MCP server reads (on Windows the one MAUI used before).
-        var dataDirectory = DesktopPaths.DefaultDataDirectory();
+        // The same folder the local MCP server reads (on Windows the one MAUI used before); JMAC_DATA_DIR points a
+        // development or test run at another folder, so it never touches the user's data.
+        var dataDirectory = Environment.GetEnvironmentVariable("JMAC_DATA_DIR") is { Length: > 0 } custom ? custom : DesktopPaths.DefaultDataDirectory();
         var build = ReadBuildSettings();
         var localPort = build.LocalApiPort ?? Jmac.Desktop.Infrastructure.LocalApi.LocalApiOptions.DefaultPort;
         var localUrl = new Uri($"http://127.0.0.1:{localPort.ToString(CultureInfo.InvariantCulture)}/");
