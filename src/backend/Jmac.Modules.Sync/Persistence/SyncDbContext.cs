@@ -16,14 +16,16 @@ public sealed class SyncDbContext(DbContextOptions<SyncDbContext> options, ICurr
     public DbSet<IdempotencyRecord> IdempotencyKeys => Set<IdempotencyRecord>();
 
     /// <summary>
-    /// Highest committed rowversion: every row with a lower or equal value is committed, so a client that
-    /// stores this value as its sync token never skips rows written by transactions still in flight.
+    /// Highest committed row version: the counter is raised in the same transaction as the rows it stamps and readers
+    /// see committed data only, so every row with a lower or equal version is committed and a client that stores this
+    /// value as its sync token never skips rows of a save still in flight.
     /// </summary>
     public async Task<ulong> GetCommittedRowVersionAsync(CancellationToken cancellationToken)
     {
-        var minActive = await Database.SqlQueryRaw<long>("SELECT CONVERT(bigint, MIN_ACTIVE_ROWVERSION()) AS [Value]")
+        var committed = await Database.SqlQueryRaw<long>(
+                $"SELECT \"Value\" FROM \"{Jmac.Infrastructure.Persistence.Interceptors.RowVersionInterceptor.CounterTable}\" WHERE \"Id\" = 1")
             .SingleAsync(cancellationToken);
-        return (ulong)minActive - 1;
+        return (ulong)committed;
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -35,7 +37,6 @@ public sealed class SyncDbContext(DbContextOptions<SyncDbContext> options, ICurr
             record.ToTable("IdempotencyKeys");
             record.Property(r => r.Key).HasMaxLength(100);
             record.Property(r => r.RequestHash).HasMaxLength(64).IsUnicode(false);
-            record.Property(r => r.Body).HasColumnType("nvarchar(max)");
             record.Property(r => r.Location).HasMaxLength(500);
             record.Property(r => r.ETag).HasMaxLength(40).IsUnicode(false);
             record.HasIndex(r => new { r.UserId, r.Key }).IsUnique();

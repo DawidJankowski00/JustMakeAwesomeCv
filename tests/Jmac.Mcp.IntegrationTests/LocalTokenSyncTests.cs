@@ -264,8 +264,7 @@ public sealed class LocalTokenSyncTests(ApiFactory factory) : IClassFixture<ApiF
             builder.UseEnvironment(LocalEnvironment.EnvironmentName);
             builder.UseSetting("Local:DataDirectory", dataDirectory);
             builder.UseSetting("Database:MigrateOnStartup", "false");
-            builder.UseSetting("ConnectionStrings:jmacdb", shared.AppConnectionString);
-            builder.UseSetting("ConnectionStrings:jmacdb-migrations", shared.AdminConnectionString);
+            builder.UseSetting("ConnectionStrings:jmacdb", shared.DatabaseConnectionString);
             builder.UseSetting("ConnectionStrings:blobs", shared.BlobsConnectionString);
             builder.UseSetting("PdfRenderer:BaseUrl", shared.PdfRenderer.Url);
         }

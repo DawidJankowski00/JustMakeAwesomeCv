@@ -1,12 +1,7 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-// SQL Server 2025 matches the Azure SQL feature set used later (json, VECTOR, RLS, full-text).
-var sql = builder.AddSqlServer("sql")
-    .WithImageTag("2025-latest")
-    .WithDataVolume()
-    .WithLifetime(ContainerLifetime.Persistent);
-
-var database = sql.AddDatabase("jmacdb");
+// The API's database is one SQLite file; for development it lives next to the AppHost (git-ignored).
+var database = $"Data Source={Path.GetFullPath(Path.Combine(builder.AppHostDirectory, ".data", "jmac.db"))}";
 
 var blobs = builder.AddAzureStorage("storage")
     .RunAsEmulator(azurite => azurite.WithDataVolume().WithLifetime(ContainerLifetime.Persistent))
@@ -18,10 +13,9 @@ var pdfRenderer = builder.AddDotnetProject("pdf-renderer", "../Jmac.PdfRenderer/
     .WithEnvironment("Renderer__PagesPath", Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "../../../apps/web/dist")));
 
 var api = builder.AddDotnetProject("api", "../Jmac.Api/Jmac.Api.csproj")
-    .WithReference(database)
+    .WithEnvironment("ConnectionStrings__jmacdb", database)
     .WithReference(blobs)
     .WithReference(pdfRenderer)
-    .WaitFor(database)
     .WaitFor(blobs)
     .WithExternalHttpEndpoints();
 

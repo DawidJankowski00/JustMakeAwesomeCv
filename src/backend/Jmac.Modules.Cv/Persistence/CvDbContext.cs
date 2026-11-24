@@ -29,7 +29,7 @@ public sealed class CvDbContext(DbContextOptions<CvDbContext> options, ICurrentU
             document.Property(d => d.TemplateId).HasMaxLength(50).IsUnicode(false);
             document.HasIndex(d => new { d.UserId, d.Language })
                 .IsUnique()
-                .HasFilter("[IsMaster] = 1 AND [DeletedAt] IS NULL")
+                .HasFilter("\"IsMaster\" = 1 AND \"DeletedAt\" IS NULL")
                 .HasDatabaseName("UX_CvDocuments_User_MasterLanguage");
             document.HasIndex(d => new { d.UserId, d.UpdatedAt });
         });
@@ -37,7 +37,6 @@ public sealed class CvDbContext(DbContextOptions<CvDbContext> options, ICurrentU
         modelBuilder.Entity<CvDocumentVersion>(version =>
         {
             version.ToTable("CvDocumentVersions");
-            version.Property(v => v.Content).HasColumnType("nvarchar(max)");
             version.Property(v => v.PdfBlobKey).HasMaxLength(300);
             version.Property(v => v.CreatedBy).HasConversion<byte>();
             version.Property(v => v.ChangeNote).HasMaxLength(500);

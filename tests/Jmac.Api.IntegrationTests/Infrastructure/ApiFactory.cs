@@ -3,31 +3,22 @@ using Jmac.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Testcontainers.Azurite;
-using Testcontainers.MsSql;
 using WireMock.Server;
 
 namespace Jmac.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Hosts the real API against SQL Server 2025 in a container. Only the boundaries are replaced: the
-/// database connection and the token issuer. Like production, the API connects with a low-privilege
-/// login (reader/writer, no db_owner), so row-level security is enforced; migrations run as the admin.
-/// Tests isolate data by using a new user (token subject) per test.
+/// Hosts the real API against a real SQLite database file in a temporary folder. Only the boundaries are
+/// replaced: the database file, the blob emulator and the token issuer. Tests isolate data by using a new
+/// user (token subject) per test; each fixture gets its own database file.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private const string DatabaseName = "jmacdb";
-    private const string AppLogin = "jmac_app";
-    private static readonly string AppPassword = $"App-{Guid.NewGuid():N}!";
-
-    /// <summary>Start-up attempts of the SQL Server container (see <see cref="StartSqlAsync"/>).</summary>
-    private const int SqlStartAttempts = 3;
-
-    private MsSqlContainer _sql = CreateSql();
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "jmac-tests", Guid.NewGuid().ToString("N"));
     private readonly AzuriteContainer _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:latest").Build();
     private readonly string? _liveGeminiKey;
 
@@ -49,64 +40,34 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>The PDF renderer service (its own tests run it with real Chromium).</summary>
     public WireMockServer PdfRenderer { get; } = WireMockServer.Start();
 
-    /// <summary>Connection as the database owner (migrations, test assertions that bypass RLS).</summary>
-    public string AdminConnectionString { get; private set; } = string.Empty;
-
-    /// <summary>Connection as the API's low-privilege login.</summary>
-    public string AppConnectionString { get; private set; } = string.Empty;
+    /// <summary>The API's database file (tests read and change it directly where they must).</summary>
+    public string DatabaseConnectionString => new SqliteConnectionStringBuilder { DataSource = Path.Combine(_folder, "jmac.db") }.ConnectionString;
 
     /// <summary>Connection string of the Azurite emulator.</summary>
     public string BlobsConnectionString => _azurite.GetConnectionString();
 
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(StartSqlAsync(), _azurite.StartAsync());
-
-        AdminConnectionString = new SqlConnectionStringBuilder(_sql.GetConnectionString()) { InitialCatalog = DatabaseName }.ConnectionString;
-        AppConnectionString = new SqlConnectionStringBuilder(AdminConnectionString)
-        {
-            UserID = AppLogin,
-            Password = AppPassword,
-        }.ConnectionString;
-
-        await CreateDatabaseAndAppLoginAsync();
+        Directory.CreateDirectory(_folder);
+        await _azurite.StartAsync();
         await Services.GetRequiredService<DatabaseInitializer>().InitializeAsync(CancellationToken.None);
     }
 
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        await _sql.DisposeAsync();
         await _azurite.DisposeAsync();
         Gemini.Dispose();
         PdfRenderer.Dispose();
-    }
-
-    private static MsSqlContainer CreateSql() => new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest").Build();
-
-    /// <summary>
-    /// Starts SQL Server, with a fresh container when one exits while starting: on CI runners SQL Server
-    /// occasionally crashes during start-up (a fatal error in its platform layer), which says nothing about
-    /// the code under test. Only the start-up is retried, never a test.
-    /// </summary>
-    private async Task StartSqlAsync()
-    {
-        for (var attempt = 1; attempt < SqlStartAttempts; attempt++)
+        SqliteConnection.ClearAllPools();
+        try
         {
-            try
-            {
-                await _sql.StartAsync();
-                return;
-            }
-            catch (DotNet.Testcontainers.Containers.ContainerNotRunningException)
-            {
-                await _sql.DisposeAsync();
-                _sql = CreateSql();
-            }
+            Directory.Delete(_folder, recursive: true);
         }
-
-        // The last attempt reports its failure.
-        await _sql.StartAsync();
+        catch (IOException)
+        {
+            // A file still open by a late reader stays in the temp folder.
+        }
     }
 
     /// <summary>Creates a client that authenticates as the user with the given token subject.</summary>
@@ -124,8 +85,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:jmacdb", AppConnectionString);
-        builder.UseSetting($"ConnectionStrings:{DatabaseInitializer.MigrationConnectionName}", AdminConnectionString);
+        builder.UseSetting("ConnectionStrings:jmacdb", DatabaseConnectionString);
         builder.UseSetting("Auth:Audience", TestTokens.Audience);
         builder.UseSetting("ConnectionStrings:blobs", _azurite.GetConnectionString());
         builder.UseSetting("Storage:EnsureContainer", "true");
@@ -175,24 +135,4 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Ai:Tailoring:MaxWaitSeconds", "10");
     }
 
-    private async Task CreateDatabaseAndAppLoginAsync()
-    {
-        await using var connection = new SqlConnection(_sql.GetConnectionString());
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            CREATE DATABASE [{DatabaseName}];
-            CREATE LOGIN [{AppLogin}] WITH PASSWORD = '{AppPassword}', CHECK_POLICY = OFF;
-            """;
-        await command.ExecuteNonQueryAsync();
-
-        command.CommandText = $"""
-            USE [{DatabaseName}];
-            CREATE USER [{AppLogin}] FOR LOGIN [{AppLogin}];
-            ALTER ROLE db_datareader ADD MEMBER [{AppLogin}];
-            ALTER ROLE db_datawriter ADD MEMBER [{AppLogin}];
-            GRANT EXECUTE TO [{AppLogin}];
-            """;
-        await command.ExecuteNonQueryAsync();
-    }
 }

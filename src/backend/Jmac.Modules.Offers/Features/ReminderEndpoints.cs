@@ -8,7 +8,6 @@ using Jmac.SharedKernel.Users;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jmac.Modules.Offers.Features;
@@ -95,7 +94,7 @@ internal static class ReminderEndpoints
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException exception) when (Jmac.Infrastructure.Persistence.DbErrors.IsUniqueViolation(exception.InnerException))
         {
             return Error.Conflict("reminder_id_taken", "A reminder with this ID already exists.").ToProblem();
         }

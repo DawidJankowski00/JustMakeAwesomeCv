@@ -126,8 +126,7 @@ builder.Services.AddOpenApi(options => options.NormalizeLineEndings());
 
 var app = builder.Build();
 
-// `--migrate` applies database migrations and the row-level security policy, then exits.
-// Production runs it as a one-off job with the migration identity before a new revision starts.
+// `--migrate` applies the database migrations, then exits.
 if (args.Contains("--migrate", StringComparer.Ordinal))
 {
     await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync(CancellationToken.None);
