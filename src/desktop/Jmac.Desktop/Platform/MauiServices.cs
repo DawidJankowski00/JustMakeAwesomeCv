@@ -31,6 +31,7 @@ internal sealed class ShellNavigator(IServiceProvider services) : INavigator
 
     public Task ShowAsync(AppPage page) => GoToAsync(page switch
     {
+        AppPage.MySkills => "//myskills",
         AppPage.MainCvs => "//maincvs",
         AppPage.Import => "//import",
         AppPage.Start => "//start",

@@ -402,6 +402,465 @@
   <data name="nav.mainCvs" xml:space="preserve">
     <value>Główne CV</value>
   </data>
+  <data name="nav.mySkills" xml:space="preserve">
+    <value>Moje umiejętności</value>
+  </data>
+  <data name="mySkills.title" xml:space="preserve">
+    <value>Moje umiejętności</value>
+  </data>
+  <data name="mySkills.intro" xml:space="preserve">
+    <value>Wszystko, z czego AI może wybierać, gdy przygotowuje CV do oferty: umiejętności, certyfikaty, wykształcenie, języki, projekty i doświadczenie. Wybiera tylko spośród tych wpisów i nigdy nie dodaje niczego, czego tu nie ma. To te same dane co w aplikacji webowej.</value>
+  </data>
+  <data name="mySkills.refresh" xml:space="preserve">
+    <value>Odśwież</value>
+  </data>
+  <data name="mySkills.sectionSelected" xml:space="preserve">
+    <value>{0}, wybrana</value>
+  </data>
+  <data name="mySkills.section.skills" xml:space="preserve">
+    <value>Umiejętności</value>
+  </data>
+  <data name="mySkills.section.Certifications" xml:space="preserve">
+    <value>Certyfikaty</value>
+  </data>
+  <data name="mySkills.add.Certifications" xml:space="preserve">
+    <value>Dodaj certyfikat</value>
+  </data>
+  <data name="mySkills.new.Certifications" xml:space="preserve">
+    <value>Nowy certyfikat</value>
+  </data>
+  <data name="mySkills.empty.Certifications" xml:space="preserve">
+    <value>Brak certyfikatów.</value>
+  </data>
+  <data name="mySkills.section.Educations" xml:space="preserve">
+    <value>Wykształcenie</value>
+  </data>
+  <data name="mySkills.add.Educations" xml:space="preserve">
+    <value>Dodaj wykształcenie</value>
+  </data>
+  <data name="mySkills.new.Educations" xml:space="preserve">
+    <value>Nowa pozycja wykształcenia</value>
+  </data>
+  <data name="mySkills.empty.Educations" xml:space="preserve">
+    <value>Brak wykształcenia.</value>
+  </data>
+  <data name="mySkills.section.Languages" xml:space="preserve">
+    <value>Języki</value>
+  </data>
+  <data name="mySkills.add.Languages" xml:space="preserve">
+    <value>Dodaj język</value>
+  </data>
+  <data name="mySkills.new.Languages" xml:space="preserve">
+    <value>Nowy język</value>
+  </data>
+  <data name="mySkills.empty.Languages" xml:space="preserve">
+    <value>Brak języków.</value>
+  </data>
+  <data name="mySkills.section.Projects" xml:space="preserve">
+    <value>Projekty</value>
+  </data>
+  <data name="mySkills.add.Projects" xml:space="preserve">
+    <value>Dodaj projekt</value>
+  </data>
+  <data name="mySkills.new.Projects" xml:space="preserve">
+    <value>Nowy projekt</value>
+  </data>
+  <data name="mySkills.empty.Projects" xml:space="preserve">
+    <value>Brak projektów.</value>
+  </data>
+  <data name="mySkills.section.Experiences" xml:space="preserve">
+    <value>Doświadczenie</value>
+  </data>
+  <data name="mySkills.add.Experiences" xml:space="preserve">
+    <value>Dodaj stanowisko</value>
+  </data>
+  <data name="mySkills.new.Experiences" xml:space="preserve">
+    <value>Nowe stanowisko</value>
+  </data>
+  <data name="mySkills.empty.Experiences" xml:space="preserve">
+    <value>Brak stanowisk.</value>
+  </data>
+  <data name="mySkills.empty.skills" xml:space="preserve">
+    <value>Brak umiejętności. Dodaj je powyżej.</value>
+  </data>
+  <data name="mySkills.editTitle" xml:space="preserve">
+    <value>Edycja: {0}</value>
+  </data>
+  <data name="mySkills.saved" xml:space="preserve">
+    <value>Zapisano „{0}”.</value>
+  </data>
+  <data name="mySkills.deleted" xml:space="preserve">
+    <value>Usunięto „{0}”.</value>
+  </data>
+  <data name="mySkills.confirmDelete" xml:space="preserve">
+    <value>Usunąć „{0}”? Wcześniej utworzone CV zachowają swoją kopię.</value>
+  </data>
+  <data name="mySkills.moveUp" xml:space="preserve">
+    <value>Przesuń {0} wyżej</value>
+  </data>
+  <data name="mySkills.moveDown" xml:space="preserve">
+    <value>Przesuń {0} niżej</value>
+  </data>
+  <data name="mySkills.edit" xml:space="preserve">
+    <value>Edytuj</value>
+  </data>
+  <data name="mySkills.editNamed" xml:space="preserve">
+    <value>Edytuj {0}</value>
+  </data>
+  <data name="mySkills.delete" xml:space="preserve">
+    <value>Usuń</value>
+  </data>
+  <data name="mySkills.deleteNamed" xml:space="preserve">
+    <value>Usuń {0}</value>
+  </data>
+  <data name="mySkills.bulletCount" xml:space="preserve">
+    <value>Punkty: {0}</value>
+  </data>
+  <data name="mySkills.elementCount" xml:space="preserve">
+    <value>Elementy: {0}</value>
+  </data>
+  <data name="mySkills.save" xml:space="preserve">
+    <value>Zapisz</value>
+  </data>
+  <data name="mySkills.cancel" xml:space="preserve">
+    <value>Anuluj</value>
+  </data>
+  <data name="mySkills.remove" xml:space="preserve">
+    <value>Usuń</value>
+  </data>
+  <data name="mySkills.removeNamed" xml:space="preserve">
+    <value>Usuń {0}</value>
+  </data>
+  <data name="mySkills.bullets" xml:space="preserve">
+    <value>Osiągnięcia (punkty)</value>
+  </data>
+  <data name="mySkills.elements" xml:space="preserve">
+    <value>Elementy projektu</value>
+  </data>
+  <data name="mySkills.itemsHint" xml:space="preserve">
+    <value>Jeden fakt na wiersz, po polsku, po angielsku albo w obu językach. Dopasowane CV wybiera pojedyncze wiersze, więc każdy powinien być zrozumiały sam w sobie.</value>
+  </data>
+  <data name="mySkills.bullet" xml:space="preserve">
+    <value>Punkt {0}</value>
+  </data>
+  <data name="mySkills.element" xml:space="preserve">
+    <value>Element {0}</value>
+  </data>
+  <data name="mySkills.itemPl" xml:space="preserve">
+    <value>{0} (po polsku)</value>
+  </data>
+  <data name="mySkills.itemEn" xml:space="preserve">
+    <value>{0} (po angielsku)</value>
+  </data>
+  <data name="mySkills.elementKind" xml:space="preserve">
+    <value>Rodzaj: {0}</value>
+  </data>
+  <data name="mySkills.kind.Feature" xml:space="preserve">
+    <value>Funkcja</value>
+  </data>
+  <data name="mySkills.kind.Architecture" xml:space="preserve">
+    <value>Architektura</value>
+  </data>
+  <data name="mySkills.kind.Quality" xml:space="preserve">
+    <value>Jakość</value>
+  </data>
+  <data name="mySkills.kind.Deployment" xml:space="preserve">
+    <value>Wdrożenie</value>
+  </data>
+  <data name="mySkills.kind.Result" xml:space="preserve">
+    <value>Rezultat</value>
+  </data>
+  <data name="mySkills.addBullet" xml:space="preserve">
+    <value>Dodaj punkt</value>
+  </data>
+  <data name="mySkills.addElement" xml:space="preserve">
+    <value>Dodaj element</value>
+  </data>
+  <data name="mySkills.field.role" xml:space="preserve">
+    <value>Stanowisko</value>
+  </data>
+  <data name="mySkills.field.company" xml:space="preserve">
+    <value>Firma</value>
+  </data>
+  <data name="mySkills.field.location" xml:space="preserve">
+    <value>Lokalizacja</value>
+  </data>
+  <data name="mySkills.field.start" xml:space="preserve">
+    <value>Od (np. 03.2021)</value>
+  </data>
+  <data name="mySkills.field.end" xml:space="preserve">
+    <value>Do (np. obecnie)</value>
+  </data>
+  <data name="mySkills.field.tech" xml:space="preserve">
+    <value>Technologie</value>
+  </data>
+  <data name="mySkills.field.summary" xml:space="preserve">
+    <value>Podsumowanie</value>
+  </data>
+  <data name="mySkills.field.projectName" xml:space="preserve">
+    <value>Nazwa projektu</value>
+  </data>
+  <data name="mySkills.field.link" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="mySkills.field.descriptionPl" xml:space="preserve">
+    <value>Opis (po polsku)</value>
+  </data>
+  <data name="mySkills.field.descriptionEn" xml:space="preserve">
+    <value>Opis (po angielsku)</value>
+  </data>
+  <data name="mySkills.field.isPublic" xml:space="preserve">
+    <value>Projekt publiczny (link może trafić do CV)</value>
+  </data>
+  <data name="mySkills.field.certName" xml:space="preserve">
+    <value>Certyfikat</value>
+  </data>
+  <data name="mySkills.field.issuer" xml:space="preserve">
+    <value>Wystawca</value>
+  </data>
+  <data name="mySkills.field.date" xml:space="preserve">
+    <value>Data (np. 05.2024)</value>
+  </data>
+  <data name="mySkills.field.expiresAt" xml:space="preserve">
+    <value>Ważny do</value>
+  </data>
+  <data name="mySkills.field.credentialUrl" xml:space="preserve">
+    <value>Link do poświadczenia</value>
+  </data>
+  <data name="mySkills.field.degree" xml:space="preserve">
+    <value>Kierunek lub kurs</value>
+  </data>
+  <data name="mySkills.field.school" xml:space="preserve">
+    <value>Uczelnia lub szkoła</value>
+  </data>
+  <data name="mySkills.field.description" xml:space="preserve">
+    <value>Opis</value>
+  </data>
+  <data name="mySkills.field.languageName" xml:space="preserve">
+    <value>Język</value>
+  </data>
+  <data name="mySkills.field.level" xml:space="preserve">
+    <value>Poziom</value>
+  </data>
+  <data name="mySkills.error.required" xml:space="preserve">
+    <value>Pole wymagane.</value>
+  </data>
+  <data name="mySkills.error.tooLong" xml:space="preserve">
+    <value>Najwyżej {0} znaków.</value>
+  </data>
+  <data name="mySkills.error.tooMany" xml:space="preserve">
+    <value>Najwyżej {0}.</value>
+  </data>
+  <data name="mySkills.error.between" xml:space="preserve">
+    <value>Od {0} do {1}.</value>
+  </data>
+  <data name="mySkills.error.year" xml:space="preserve">
+    <value>Rok od 1970 do 2100.</value>
+  </data>
+  <data name="mySkills.error.oneDecimal" xml:space="preserve">
+    <value>Najwyżej jedno miejsce po przecinku, np. 2,5.</value>
+  </data>
+  <data name="mySkills.error.date" xml:space="preserve">
+    <value>Data jako rok-miesiąc-dzień, np. 2027-05-31.</value>
+  </data>
+  <data name="mySkills.dateHint" xml:space="preserve">
+    <value>rok-miesiąc-dzień</value>
+  </data>
+  <data name="mySkills.validUntil" xml:space="preserve">
+    <value>ważny do {0}</value>
+  </data>
+  <data name="mySkills.expired" xml:space="preserve">
+    <value>wygasł {0}</value>
+  </data>
+  <data name="mySkills.addSkill" xml:space="preserve">
+    <value>Dodaj umiejętność</value>
+  </data>
+  <data name="mySkills.addHint" xml:space="preserve">
+    <value>Wpisz nazwę albo skrót, np. „k8s” znajdzie Kubernetes.</value>
+  </data>
+  <data name="mySkills.addNamed" xml:space="preserve">
+    <value>Dodaj {0} ({1})</value>
+  </data>
+  <data name="mySkills.categoryLabel" xml:space="preserve">
+    <value>Kategoria</value>
+  </data>
+  <data name="mySkills.addNew" xml:space="preserve">
+    <value>Dodaj „{0}” jako nową umiejętność</value>
+  </data>
+  <data name="mySkills.invalid" xml:space="preserve">
+    <value>Niektóre wartości są niepoprawne. Popraw zaznaczone pola.</value>
+  </data>
+  <data name="mySkills.skillsSaved" xml:space="preserve">
+    <value>Umiejętności zapisane.</value>
+  </data>
+  <data name="mySkills.discardSkills" xml:space="preserve">
+    <value>Odrzuć zmiany</value>
+  </data>
+  <data name="mySkills.saveSkills" xml:space="preserve">
+    <value>Zapisz umiejętności</value>
+  </data>
+  <data name="mySkills.col.skill" xml:space="preserve">
+    <value>Umiejętność</value>
+  </data>
+  <data name="mySkills.col.level" xml:space="preserve">
+    <value>Poziom</value>
+  </data>
+  <data name="mySkills.col.years" xml:space="preserve">
+    <value>Lata</value>
+  </data>
+  <data name="mySkills.col.lastUsed" xml:space="preserve">
+    <value>Ostatnio używana</value>
+  </data>
+  <data name="mySkills.col.highlight" xml:space="preserve">
+    <value>Wyróżnij</value>
+  </data>
+  <data name="mySkills.col.note" xml:space="preserve">
+    <value>Notatka</value>
+  </data>
+  <data name="mySkills.unlisted" xml:space="preserve">
+    <value>jeszcze nie ma jej w katalogu</value>
+  </data>
+  <data name="mySkills.level.1" xml:space="preserve">
+    <value>1 — podstawy</value>
+  </data>
+  <data name="mySkills.level.2" xml:space="preserve">
+    <value>2 — junior</value>
+  </data>
+  <data name="mySkills.level.3" xml:space="preserve">
+    <value>3 — regular</value>
+  </data>
+  <data name="mySkills.level.4" xml:space="preserve">
+    <value>4 — zaawansowany</value>
+  </data>
+  <data name="mySkills.level.5" xml:space="preserve">
+    <value>5 — ekspert</value>
+  </data>
+  <data name="mySkills.levelOf" xml:space="preserve">
+    <value>Poziom: {0}</value>
+  </data>
+  <data name="mySkills.yearsOf" xml:space="preserve">
+    <value>Lata doświadczenia: {0}</value>
+  </data>
+  <data name="mySkills.lastUsedOf" xml:space="preserve">
+    <value>Rok ostatniego użycia: {0}</value>
+  </data>
+  <data name="mySkills.highlightOf" xml:space="preserve">
+    <value>Wyróżnij {0}</value>
+  </data>
+  <data name="mySkills.noteOf" xml:space="preserve">
+    <value>Notatka: {0}</value>
+  </data>
+  <data name="mySkills.alreadyListed" xml:space="preserve">
+    <value>Już na Twojej liście: {0}.</value>
+  </data>
+  <data name="mySkills.merged" xml:space="preserve">
+    <value>Umiejętności zapisane. Te nazwy były już na liście pod inną nazwą, więc zostały z nią połączone: {0}.</value>
+  </data>
+  <data name="mySkills.yearsShort" xml:space="preserve">
+    <value>lata: {0:0.#}</value>
+  </data>
+  <data name="mySkills.noDetails" xml:space="preserve">
+    <value>bez szczegółów</value>
+  </data>
+  <data name="mySkills.category.lang" xml:space="preserve">
+    <value>Języki programowania</value>
+  </data>
+  <data name="mySkills.category.backend" xml:space="preserve">
+    <value>Backend</value>
+  </data>
+  <data name="mySkills.category.frontend" xml:space="preserve">
+    <value>Frontend</value>
+  </data>
+  <data name="mySkills.category.mobile" xml:space="preserve">
+    <value>Mobile</value>
+  </data>
+  <data name="mySkills.category.data" xml:space="preserve">
+    <value>Bazy danych</value>
+  </data>
+  <data name="mySkills.category.ml" xml:space="preserve">
+    <value>Dane i ML</value>
+  </data>
+  <data name="mySkills.category.messaging" xml:space="preserve">
+    <value>Kolejki i komunikacja</value>
+  </data>
+  <data name="mySkills.category.testing" xml:space="preserve">
+    <value>Testy</value>
+  </data>
+  <data name="mySkills.category.devops" xml:space="preserve">
+    <value>Chmura i DevOps</value>
+  </data>
+  <data name="mySkills.category.tools" xml:space="preserve">
+    <value>Narzędzia</value>
+  </data>
+  <data name="mySkills.category.other" xml:space="preserve">
+    <value>Inne</value>
+  </data>
+  <data name="mySkills.languageLevel.Native" xml:space="preserve">
+    <value>Ojczysty</value>
+  </data>
+  <data name="mySkills.languageLevel.Fluent" xml:space="preserve">
+    <value>Biegły (C2)</value>
+  </data>
+  <data name="mySkills.languageLevel.Advanced" xml:space="preserve">
+    <value>Zaawansowany (C1)</value>
+  </data>
+  <data name="mySkills.languageLevel.Intermediate" xml:space="preserve">
+    <value>Średniozaawansowany (B2)</value>
+  </data>
+  <data name="mySkills.languageLevel.Basic" xml:space="preserve">
+    <value>Podstawowy (A2)</value>
+  </data>
+  <data name="mySkills.discard" xml:space="preserve">
+    <value>Odrzuć zmiany</value>
+  </data>
+  <data name="mySkills.keepEditing" xml:space="preserve">
+    <value>Edytuj dalej</value>
+  </data>
+  <data name="mySkills.confirmDiscard" xml:space="preserve">
+    <value>Ten formularz ma niezapisane zmiany. Odrzucić je?</value>
+  </data>
+  <data name="mySkills.changedBeforeDelete" xml:space="preserve">
+    <value>Wpis „{0}” zmieniono w innym miejscu, więc nie został usunięty. Sprawdź go i usuń ponownie.</value>
+  </data>
+  <data name="mySkills.conflict.entry" xml:space="preserve">
+    <value>Wpis „{0}” zmieniono w międzyczasie w innym miejscu. Która wersja ma zostać?</value>
+  </data>
+  <data name="mySkills.conflict.deleted" xml:space="preserve">
+    <value>Wpis „{0}” usunięto w międzyczasie w innym miejscu. Zachować Twój jako nowy?</value>
+  </data>
+  <data name="mySkills.conflict.skills" xml:space="preserve">
+    <value>Umiejętności zmieniono w międzyczasie w innym miejscu. Która lista ma zostać?</value>
+  </data>
+  <data name="mySkills.conflict.mine" xml:space="preserve">
+    <value>Twoja wersja</value>
+  </data>
+  <data name="mySkills.conflict.theirs" xml:space="preserve">
+    <value>Zapisana gdzie indziej</value>
+  </data>
+  <data name="mySkills.conflict.notListed" xml:space="preserve">
+    <value>nie ma na liście</value>
+  </data>
+  <data name="mySkills.conflict.keepMine" xml:space="preserve">
+    <value>Zostaw moją</value>
+  </data>
+  <data name="mySkills.conflict.useTheirs" xml:space="preserve">
+    <value>Użyj drugiej</value>
+  </data>
+  <data name="mySkills.yes" xml:space="preserve">
+    <value>tak</value>
+  </data>
+  <data name="mySkills.no" xml:space="preserve">
+    <value>nie</value>
+  </data>
+  <data name="mySkills.unavailable" xml:space="preserve">
+    <value>Serwer jest niedostępny. Twoje zmiany tu zostają; spróbuj za chwilę.</value>
+  </data>
+  <data name="mySkills.refused" xml:space="preserve">
+    <value>Serwer odrzucił zmianę. Sprawdź wartości i spróbuj ponownie.</value>
+  </data>
+  <data name="mySkills.skillNotFound" xml:space="preserve">
+    <value>Jednej z umiejętności nie ma już w katalogu. Usuń ją i dodaj ponownie.</value>
+  </data>
   <data name="nav.import" xml:space="preserve">
     <value>Import</value>
   </data>

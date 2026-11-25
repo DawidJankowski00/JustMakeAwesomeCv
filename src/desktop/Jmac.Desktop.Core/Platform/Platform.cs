@@ -25,6 +25,7 @@ public interface INavigator
 public enum AppPage
 {
     Offers,
+    MySkills,
     MainCvs,
     Import,
     Start,

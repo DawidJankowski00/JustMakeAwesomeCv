@@ -32,6 +32,10 @@
         <ShellContent ContentTemplate="{DataTemplate views:OffersPage}" />
     </FlyoutItem>
 
+    <FlyoutItem Route="myskills" Title="{l:Text nav.mySkills}">
+        <ShellContent ContentTemplate="{DataTemplate views:MySkillsPage}" />
+    </FlyoutItem>
+
     <FlyoutItem Route="maincvs" Title="{l:Text nav.mainCvs}">
         <ShellContent ContentTemplate="{DataTemplate views:MainCvsPage}" />
     </FlyoutItem>

@@ -102,6 +102,8 @@ public static class MauiProgram
         builder.Services.AddTransient<SignInPage>();
         builder.Services.AddTransient<StartPage>();
         builder.Services.AddTransient<SettingsPage>();
+        builder.Services.AddTransient<MySkillsViewModel>();
+        builder.Services.AddTransient<MySkillsPage>();
         builder.Services.AddTransient<MainCvsViewModel>();
         builder.Services.AddTransient<MainCvsPage>();
         builder.Services.AddTransient<ImportViewModel>();
