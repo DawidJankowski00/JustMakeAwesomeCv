@@ -2,6 +2,8 @@
 bin/
 obj/
 artifacts/
+# Data folder of the development API (README: Local:DataDirectory .dev-data)
+.dev-data/
 *.user
 *.suo
 .vs/
