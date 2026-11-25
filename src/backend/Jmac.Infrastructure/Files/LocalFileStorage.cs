@@ -106,7 +106,8 @@ public sealed class LocalFileStorage : IFileStorage
         var path = ValidateAndResolvePath(key);
         EnsureNotReparsePoint(path);
 
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 4096, useAsync: true);
+        await using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: 4096, useAsync: true);
         var buffer = new byte[length];
         var total = 0;
         while (total < length)
@@ -186,7 +187,7 @@ public sealed class LocalFileStorage : IFileStorage
                 EnsureNotReparsePoint(targetPath);
             }
 
-            File.Move(tempPath, targetPath, overwrite: true);
+            await ReplaceTargetAsync(tempPath, targetPath, parentDir, cancellationToken);
             moved = true;
             return LocalUploadOutcome.Stored;
         }
@@ -215,8 +216,99 @@ public sealed class LocalFileStorage : IFileStorage
             return null;
         }
 
-        EnsureNotReparsePoint(path);
-        return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, CopyBufferSize, useAsync: true);
+        try
+        {
+            EnsureNotReparsePoint(path);
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, CopyBufferSize, useAsync: true);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Moves <paramref name="tempPath"/> into <paramref name="targetPath"/>. On Windows, replacing a target file
+    /// that another request is currently reading (even when opened with <see cref="FileShare.Delete"/>) or racing
+    /// with another writer can throw <see cref="UnauthorizedAccessException"/> or <see cref="IOException"/>;
+    /// renaming the existing target aside first lets the open reader finish on the old handle while new readers
+    /// immediately see the replacement.
+    /// </summary>
+    private static async Task ReplaceTargetAsync(string tempPath, string targetPath, string parentDir, CancellationToken cancellationToken)
+    {
+        const int maxAttempts = 5;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                File.Move(tempPath, targetPath, overwrite: true);
+                return;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                if (TryReplaceByRenamingAside(tempPath, targetPath, parentDir))
+                {
+                    return;
+                }
+
+                if (attempt >= maxAttempts)
+                {
+                    throw;
+                }
+
+                await Task.Delay(attempt * 15, cancellationToken);
+            }
+        }
+    }
+
+    private static bool TryReplaceByRenamingAside(string tempPath, string targetPath, string parentDir)
+    {
+        var retiredPath = Path.Combine(parentDir, $".{Path.GetFileName(targetPath)}.{Guid.NewGuid():N}.old");
+        var retired = false;
+        var replaced = false;
+        try
+        {
+            if (File.Exists(targetPath))
+            {
+                File.Move(targetPath, retiredPath, overwrite: false);
+                retired = true;
+            }
+
+            File.Move(tempPath, targetPath, overwrite: true);
+            replaced = true;
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (retired && !File.Exists(targetPath))
+            {
+                try
+                {
+                    File.Move(retiredPath, targetPath, overwrite: false);
+                    retired = false;
+                }
+                catch (Exception restoreException) when (restoreException is IOException or UnauthorizedAccessException)
+                {
+                    // Another writer already placed a file at targetPath.
+                }
+            }
+
+            return false;
+        }
+        finally
+        {
+            if (retired && replaced && File.Exists(retiredPath))
+            {
+                try
+                {
+                    File.Delete(retiredPath);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // Best-effort cleanup; on Windows a reader holding FileShare.Delete unlinks it on close.
+                }
+            }
+        }
     }
 
     /// <summary>Validates <paramref name="key"/> and resolves its full path under <see cref="RootPath"/>.</summary>
