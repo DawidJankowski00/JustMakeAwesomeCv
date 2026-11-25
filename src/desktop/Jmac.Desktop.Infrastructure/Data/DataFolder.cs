@@ -18,7 +18,11 @@ public enum DataFolderState
 /// <param name="Directory">The data folder to use.</param>
 /// <param name="State">Where the data is.</param>
 /// <param name="Problem">Why the data was not moved (for the log), or null.</param>
-public sealed record DataFolderResult(string Directory, DataFolderState State, string? Problem = null);
+public sealed record DataFolderResult(string Directory, DataFolderState State, string? Problem = null)
+{
+    /// <summary>False for a folder chosen for a development or test run.</summary>
+    public bool IsUsual { get; init; } = true;
+}
 
 /// <summary>
 /// The user's data folder, and the one-time move from where earlier versions kept it (<c>AppData</c>, where programs

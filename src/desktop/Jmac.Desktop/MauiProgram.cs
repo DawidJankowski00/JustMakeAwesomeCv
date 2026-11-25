@@ -32,7 +32,7 @@ public static class MauiProgram
         // The same folder the local MCP server reads (moved here once from where earlier versions kept it); JMAC_DATA_DIR points a
         // development or test run at another folder, so it never touches the user's data.
         var dataFolder = Environment.GetEnvironmentVariable("JMAC_DATA_DIR") is { Length: > 0 } custom
-            ? new DataFolderResult(custom, DataFolderState.Current)
+            ? new DataFolderResult(custom, DataFolderState.Current) { IsUsual = false }
             : DataFolder.Default.Prepare();
         var dataDirectory = dataFolder.Directory;
         var build = ReadBuildSettings();
@@ -112,6 +112,12 @@ public static class MauiProgram
 
         var app = builder.Build();
         Prepare(app.Services, options);
+        app.Services.GetRequiredService<Jmac.Desktop.Core.Local.PendingWebApp>().Set(App.WebAppAtStart);
+        if (options.LocalEdition && dataFolder.IsUsual)
+        {
+            RegisterWebAppProtocol(app.Services);
+        }
+
         StartNotifications(app.Services);
         return app;
     }
@@ -177,6 +183,20 @@ public static class MauiProgram
         });
     }
 
+    /// <summary>The web app's sign-in button opens this app (not in development and test runs on another data folder).</summary>
+    private static void RegisterWebAppProtocol(IServiceProvider services)
+    {
+        try
+        {
+            new Jmac.Desktop.Infrastructure.LocalApi.WebAppProtocol().Register();
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            // The web app still opens from the settings and the tray.
+            StartLog.ProtocolFailed(services.GetRequiredService<ILoggerFactory>().CreateLogger("Jmac.Desktop"), exception);
+        }
+    }
+
     /// <summary>Clicks on notifications open their offer, also the click that started the app.</summary>
     private static void StartNotifications(IServiceProvider services)
     {
@@ -203,6 +223,9 @@ public static class MauiProgram
 /// <summary>What the start logs.</summary>
 internal static partial class StartLog
 {
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The app could not be registered for the web app's sign-in button.")]
+    public static partial void ProtocolFailed(Microsoft.Extensions.Logging.ILogger logger, Exception exception);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "The MCP server for Claude could not be installed; tried again later.")]
     public static partial void McpInstallFailed(Microsoft.Extensions.Logging.ILogger logger, Exception exception);
 

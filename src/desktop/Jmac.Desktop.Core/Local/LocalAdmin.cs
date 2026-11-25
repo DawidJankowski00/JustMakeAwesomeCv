@@ -50,6 +50,14 @@ public static class LocalWebAppUrl
         return new Uri(baseAddress, $"signin#ticket={Uri.EscapeDataString(ticket)}");
     }
 
+    /// <summary>With the page the web app shows after signing in.</summary>
+    public static Uri ForTicket(Uri baseAddress, string ticket, string returnPath)
+    {
+        ArgumentNullException.ThrowIfNull(baseAddress);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ticket);
+        return new Uri(baseAddress, $"signin?redirect={Uri.EscapeDataString(WebAppLink.SafeReturnPath(returnPath))}#ticket={Uri.EscapeDataString(ticket)}");
+    }
+
     public static string FormatPairingCode(string code)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);

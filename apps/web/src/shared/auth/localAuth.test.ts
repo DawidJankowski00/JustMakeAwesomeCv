@@ -1,10 +1,11 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import i18n from '../../i18n';
 import { FakeCvApi } from '../../test/fakeApi';
 import { server } from '../../test/server';
 import { renderApp } from '../../test-utils';
-import { createAuthService, resetAuth } from './index';
+import { desktopAppLink } from './desktopApp';
+import { createAuthService, resetAuth, useAuth } from './index';
 import { createLocalAuth, extractTicketFromHash, LocalTicketExchangeError } from './localAuth';
 
 function makeJwt(payload: Record<string, unknown>): string {
@@ -101,7 +102,7 @@ describe('localAuth', () => {
     await renderApp('/signin');
 
     expect(
-      await screen.findByRole('heading', { name: 'Open the web app from the desktop app' }),
+      await screen.findByRole('heading', { name: 'Sign in through the desktop app' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(
       'This sign-in link has expired or was already used.',
@@ -132,11 +133,11 @@ describe('localAuth', () => {
     await renderApp('/cvs');
 
     expect(
-      await screen.findByRole('heading', { name: 'Open the web app from the desktop app' }),
+      await screen.findByRole('heading', { name: 'Sign in through the desktop app' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Your browser session expired or was signed out.',
-    );
+    expect(
+      screen.getByText(/Your browser session expired or was signed out\./),
+    ).toBeInTheDocument();
     expect(localStorage.getItem('jmac:auth:local')).toBeNull();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
@@ -144,10 +145,47 @@ describe('localAuth', () => {
     await waitFor(() => {
       expect(
         screen.getByRole('heading', {
-          name: 'Otwórz aplikację webową z aplikacji desktopowej',
+          name: 'Zaloguj się przez aplikację desktopową',
         }),
       ).toBeInTheDocument();
     });
+  });
+
+  it('signs in through the desktop app and returns to the page, also from another tab', async () => {
+    resetAuth(createLocalAuth(''));
+    const router = await renderApp('/signin?redirect=%2Feditor');
+
+    const open = await screen.findByRole('link', { name: 'Sign in through the desktop app' });
+    expect(open).toHaveAttribute('href', 'justmakeawsomecv://open-web?return=%2Feditor');
+    fireEvent.click(open);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'start JustMakeAwsomeCv from the Start menu',
+    );
+
+    // The desktop app opened its own tab, which stored the session.
+    const stored = JSON.stringify({
+      accessToken: makeJwt({ name: 'Owner' }),
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+      user: { name: 'Owner', email: '' },
+    });
+    localStorage.setItem('jmac:auth:local', stored);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'other', newValue: 'x' }));
+    expect(useAuth.getState().status).toBe('signedOut');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'jmac:auth:local', newValue: stored }));
+
+    await waitFor(() => {
+      expect(useAuth.getState().status).toBe('signedIn');
+    });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/editor');
+    });
+  });
+
+  it('never links the desktop app to another site', () => {
+    expect(desktopAppLink('//evil.example')).toBe('justmakeawsomecv://open-web?return=%2Fcvs');
+    expect(desktopAppLink('https://evil.example')).toBe(
+      'justmakeawsomecv://open-web?return=%2Fcvs',
+    );
   });
 
   it('throws LocalTicketExchangeError directly from provider when exchange fails', async () => {

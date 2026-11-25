@@ -4,7 +4,7 @@ export const pl: Translation = {
   'landing.title': 'JustMakeAwsomeCv',
   'landing.tagline': 'Stwórz CV dopasowane do oferty i miej wszystkie rekrutacje pod kontrolą.',
   'landing.status':
-    'Wczesna faza rozwoju. Tryb gościa działa w całości w Twojej przeglądarce; zaloguj się, aby trzymać CV w chmurze.',
+    'Wczesna faza rozwoju. Tryb gościa działa w całości w Twojej przeglądarce; zaloguj się, aby trzymać CV w aplikacji na tym komputerze.',
   'landing.features.cv': 'Edytor CV z 41 szablonami i podglądem A4 na żywo',
   'landing.features.offers': 'Oferty pracy, etapy rekrutacji i wykrywanie duplikatów',
   'landing.features.ai': 'AI dopasowujące CV wyłącznie na podstawie faktów z Twojego profilu',
@@ -21,7 +21,7 @@ export const pl: Translation = {
   'nav.signOut': 'Wyloguj się',
   'nav.signedInAs': 'Zalogowano jako {name}',
   'signin.title': 'Logowanie',
-  'signin.intro': 'Zaloguj się, aby trzymać CV w chmurze i korzystać z nich na każdym urządzeniu.',
+  'signin.intro': 'Zaloguj się, aby trzymać CV na swoim koncie.',
   'signin.continue': 'Przejdź do logowania',
   'signin.dev.title': 'Logowanie deweloperskie',
   'signin.dev.note':
@@ -33,9 +33,14 @@ export const pl: Translation = {
   'signin.unavailable':
     'Konta nie są jeszcze dostępne w tej wersji. Nadal możesz utworzyć CV w trybie gościa.',
   'signin.failed': 'Logowanie nie powiodło się. Sprawdź, czy API działa, i spróbuj ponownie.',
-  'signin.local.title': 'Otwórz aplikację webową z aplikacji desktopowej',
+  'signin.local.title': 'Zaloguj się przez aplikację desktopową',
   'signin.local.body':
-    'Ta aplikacja webowa łączy się z lokalną aplikacją desktopową JustMakeAwsomeCv. Użyj opcji „Otwórz aplikację webową” w aplikacji desktopowej lub w zasobniku, aby zalogować się automatycznie.',
+    'Ta aplikacja webowa łączy się z lokalną aplikacją desktopową JustMakeAwsomeCv. Zaloguje Cię ona jednym kliknięciem, bez hasła.',
+  'signin.local.open': 'Zaloguj przez aplikację desktopową',
+  'signin.local.openHint':
+    'Przeglądarka zapyta o otwarcie JustMakeAwsomeCv. Zalogowana strona otworzy się w domyślnej przeglądarce.',
+  'signin.local.opening':
+    'Otwieranie aplikacji desktopowej… Jeśli nic się nie dzieje, uruchom JustMakeAwsomeCv z menu Start i spróbuj ponownie.',
   'signin.local.expired':
     'Sesja przeglądarki wygasła lub została wylogowana. Otwórz ponownie aplikację webową z aplikacji desktopowej, aby się połączyć.',
   'signin.local.ticketFailed':
@@ -102,7 +107,7 @@ export const pl: Translation = {
   'cloud.conflictReload': 'Odrzuć moje i wczytaj najnowsze',
   'cloud.draftRestored': 'Przywrócono zmiany, które nie zostały jeszcze zapisane.',
   'cloud.leave': 'Masz niezapisane zmiany. Czy na pewno chcesz wyjść?',
-  'guest.signIn': 'Zaloguj się, aby trzymać CV w chmurze',
+  'guest.signIn': 'Zaloguj się, aby trzymać CV w aplikacji',
   'error.unknown': 'Coś poszło nie tak. Spróbuj ponownie.',
   'error.network': 'Brak połączenia z serwerem. Sprawdź połączenie i spróbuj ponownie.',
   'error.http_401': 'Sesja wygasła. Zaloguj się ponownie.',

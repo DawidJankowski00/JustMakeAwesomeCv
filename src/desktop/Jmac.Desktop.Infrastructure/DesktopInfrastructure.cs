@@ -102,6 +102,7 @@ public static class DesktopInfrastructure
         services.AddSingleton<ISettingsStore, SqliteSettingsStore>();
         services.AddSingleton(provider => new SettingsService(provider.GetRequiredService<ISettingsStore>(), options.ApiBaseUrl, options.DefaultWorkingFolder, options.WebBaseUrl));
         services.AddSingleton<Jmac.Desktop.Core.Local.LocalPortSettings>();
+        services.AddSingleton<Jmac.Desktop.Core.Local.PendingWebApp>();
 
         services.AddSingleton(new ApiEndpoint(options.ApiBaseUrl));
         if (options.LocalEdition)

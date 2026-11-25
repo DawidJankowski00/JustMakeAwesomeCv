@@ -29,6 +29,8 @@ interface AuthState {
   signIn: (returnTo: string, dev?: DevSignInInput, ticket?: string) => Promise<void>;
   signOut: () => Promise<void>;
   getToken: () => Promise<string | null>;
+  /** Another tab signed in (or the session was stored since): use that session. */
+  recheck: () => Promise<void>;
   /** The API answered 401: the session is over. */
   expire: () => void;
 }
@@ -94,6 +96,18 @@ export const useAuth = create<AuthState>()((setState, getState) => ({
   },
 
   getToken: async () => (await getState().service?.getToken()) ?? null,
+
+  recheck: async () => {
+    const { service, status } = getState();
+    if (!service || status !== 'signedOut') {
+      return;
+    }
+
+    const user = await service.restore().catch(() => null);
+    if (user && getState().status === 'signedOut') {
+      setState({ user, status: 'signedIn', expired: false, ticketFailed: false });
+    }
+  },
 
   expire: () => {
     const { service, status } = getState();

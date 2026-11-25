@@ -2,6 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { get, set } from 'idb-keyval';
 import i18n from '../../i18n';
+import { resetAuth } from '../../shared/auth';
+import * as desktopApp from '../../shared/auth/desktopApp';
+import { createLocalAuth } from '../../shared/auth/localAuth';
+import { fakeAuth } from '../../test/auth';
 import { renderApp } from '../../test-utils';
 import {
   clearStorage,
@@ -28,6 +32,38 @@ async function openEditor() {
   await renderApp('/editor');
   await screen.findByRole('button', { name: 'Download PDF' }, { timeout: 10_000 });
 }
+
+describe('EditorPage sign-in button', () => {
+  beforeEach(async () => {
+    resetEditorStore();
+    await clearStorage();
+    localStorage.clear();
+    await i18n.changeLanguage('en');
+  });
+
+  it('opens the desktop app in the local edition and shows what happens on the sign-in page', async () => {
+    const open = vi.spyOn(desktopApp, 'openDesktopApp').mockImplementation(() => undefined);
+    resetAuth(createLocalAuth(''));
+    await openEditor();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Sign in to keep CVs in the app' }));
+
+    expect(open).toHaveBeenCalledExactlyOnceWith('/cvs');
+    expect(
+      await screen.findByRole('heading', { name: 'Sign in through the desktop app' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens no app elsewhere', async () => {
+    const open = vi.spyOn(desktopApp, 'openDesktopApp').mockImplementation(() => undefined);
+    fakeAuth(null);
+    await openEditor();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Sign in to keep CVs in the app' }));
+
+    expect(open).not.toHaveBeenCalled();
+  });
+});
 
 describe('EditorPage (guest mode)', () => {
   beforeEach(async () => {

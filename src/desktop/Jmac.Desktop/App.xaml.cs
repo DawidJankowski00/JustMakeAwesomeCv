@@ -38,6 +38,9 @@ public partial class App : Application
     /// <summary>True when launched with <c>--minimized</c> (Start with Windows): starts hidden in the tray.</summary>
     internal static bool StartMinimized { get; set; }
 
+    /// <summary>The page of the web app to open after the start (the app was started by its sign-in button).</summary>
+    internal static string? WebAppAtStart { get; set; }
+
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var window = new Window(_shell)
