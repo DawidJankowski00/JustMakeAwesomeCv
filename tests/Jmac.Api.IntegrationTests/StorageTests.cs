@@ -368,6 +368,72 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
     }
 
     [Fact]
+    public async Task Replacing_a_key_while_a_reader_holds_it_open_succeeds_and_later_reads_see_new_bytes()
+    {
+        var root = CreateTempStorageRoot();
+        using var local = CreateLocalStorageHost(root);
+        var storage = local.Services.GetRequiredService<LocalFileStorage>();
+        const string key = "users/u1/cvs/concurrent.pdf";
+        var v1 = Encoding.ASCII.GetBytes("%PDF-1.7 version-1\n%%EOF\n");
+        var v2 = Encoding.ASCII.GetBytes("%PDF-1.7 version-2-updated\n%%EOF\n");
+
+        await storage.PutAsync(key, v1, "application/pdf", Ct);
+
+        await using (var reader = storage.OpenRead(key))
+        {
+            Assert.NotNull(reader);
+            // Replace the same key while the reader still holds an open handle.
+            await storage.PutAsync(key, v2, "application/pdf", Ct);
+
+            using var firstCopy = new MemoryStream();
+            await reader.CopyToAsync(firstCopy, Ct);
+            Assert.Equal(v1, firstCopy.ToArray());
+        }
+
+        await using var nextReader = storage.OpenRead(key);
+        Assert.NotNull(nextReader);
+        using var secondCopy = new MemoryStream();
+        await nextReader.CopyToAsync(secondCopy, Ct);
+        Assert.Equal(v2, secondCopy.ToArray());
+    }
+
+    [Fact]
+    public async Task Concurrent_writes_and_reads_on_the_same_key_all_succeed()
+    {
+        var root = CreateTempStorageRoot();
+        using var local = CreateLocalStorageHost(root);
+        var storage = local.Services.GetRequiredService<LocalFileStorage>();
+        const string key = "users/u1/cvs/parallel.pdf";
+        var payload = Encoding.ASCII.GetBytes("%PDF-1.7 parallel-write\n%%EOF\n");
+
+        await storage.PutAsync(key, payload, "application/pdf", Ct);
+
+        var tasks = new List<Task>();
+        for (var i = 0; i < 16; i++)
+        {
+            tasks.Add(Task.Run(() => storage.PutAsync(key, payload, "application/pdf", Ct), Ct));
+            tasks.Add(Task.Run(async () =>
+            {
+                await using var stream = storage.OpenRead(key);
+                if (stream is not null)
+                {
+                    using var copy = new MemoryStream();
+                    await stream.CopyToAsync(copy, Ct);
+                    Assert.Equal(payload, copy.ToArray());
+                }
+            }, Ct));
+        }
+
+        await Task.WhenAll(tasks);
+
+        await using var finalReader = storage.OpenRead(key);
+        Assert.NotNull(finalReader);
+        using var finalCopy = new MemoryStream();
+        await finalReader.CopyToAsync(finalCopy, Ct);
+        Assert.Equal(payload, finalCopy.ToArray());
+    }
+
+    [Fact]
     public async Task Signed_urls_use_local_port_instead_of_request_host_header()
     {
         var root = CreateTempStorageRoot();
