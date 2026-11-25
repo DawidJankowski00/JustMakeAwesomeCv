@@ -68,7 +68,9 @@ public sealed record CreateOfferRequest(
     StageId Stage = StageId.Applied,
     DateTimeOffset? AppliedAt = null,
     ChangeSource Source = ChangeSource.Api,
-    Guid? Id = null) : IOfferFields;
+    Guid? Id = null,
+    Guid? CvId = null,
+    int? CvVersionNo = null) : IOfferFields;
 
 public sealed record UpdateOfferRequest(
     string? Url,
@@ -145,6 +147,7 @@ public sealed record OfferDetails(
     DateTimeOffset? AppliedAt,
     string? CvLanguage,
     Guid? SentCvVersionId,
+    string? SentCvLabel,
     DateTimeOffset? ExpiresAt,
     string? Notes,
     byte? Rating,
@@ -190,7 +193,7 @@ internal static class OfferMapping
         offer.Title, offer.Company, offer.Location, offer.WorkMode, offer.ContractTypes, offer.Seniority,
         offer.SalaryMin, offer.SalaryMax, offer.SalaryCurrency, offer.SalaryPeriod, offer.SalaryIsGross,
         offer.DescriptionText, offer.DescriptionMarkdown, offer.StageId, offer.AppliedAt, offer.CvLanguage,
-        offer.SentCvVersionId, offer.ExpiresAt, offer.Notes, offer.Rating, offer.CreatedAt, offer.UpdatedAt,
+        offer.SentCvVersionId, offer.SentCvLabel, offer.ExpiresAt, offer.Notes, offer.Rating, offer.CreatedAt, offer.UpdatedAt,
         folders.OrderBy(f => f.SortOrder).Select(f => new FolderResponse(f.Id, f.ParentId, f.Name, f.Kind, f.SortOrder)).ToList());
 
     public static StageResponse ToResponse(this ApplicationStage stage) => new(

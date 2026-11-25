@@ -158,7 +158,7 @@ public sealed class OffersTests(ApiFactory factory) : IAsyncLifetime
             12000.5m, 18000m, "PLN", SalaryPeriod.Month, 4, "pl",
             DateTimeOffset.Parse("2026-11-01T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture),
             DateTimeOffset.Parse("2026-11-06T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
-        var detail = new OfferDetail(summary, "B2B", "Mid", "Opis z polskimi znakami: zażółć", "https://apply.example.com", null, "Notatka", "\"etag\"");
+        var detail = new OfferDetail(summary, "B2B", "Mid", "Opis z polskimi znakami: zażółć", "https://apply.example.com", null, "Notatka", "\"etag\"", "Główne CV v2");
 
         await Store.SaveAsync(detail, Ct);
         var read = await Store.GetOfferAsync(summary.Id, Ct);

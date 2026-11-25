@@ -66,6 +66,7 @@ public sealed class OffersDbContext(DbContextOptions<OffersDbContext> options, I
             offer.Property(o => o.UrlHash).HasMaxLength(32).IsFixedLength();
             offer.Property(o => o.SourceExternalId).HasMaxLength(200);
             offer.Property(o => o.ApplyUrl).HasMaxLength(2048);
+            offer.Property(o => o.SentCvLabel).HasMaxLength(Offer.MaxCvLabelLength);
             offer.Property(o => o.Title).HasMaxLength(300);
             offer.Property(o => o.Company).HasMaxLength(200);
             offer.Property(o => o.CompanyKey).HasMaxLength(200);

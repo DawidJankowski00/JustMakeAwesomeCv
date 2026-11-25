@@ -110,6 +110,25 @@ internal sealed class FakeServer
         return Save(current with { Summary = current.Summary with { Stage = stage } });
     }
 
+    /// <summary>The CVs an offer can go with (a deleted one is refused, like the API does).</summary>
+    public HashSet<Guid> Cvs { get; } = [];
+
+    public OfferDetail SetCv(Guid id, OfferCv? cv, string eTag)
+    {
+        var current = Get(id);
+        if (current.ETag != eTag)
+        {
+            throw new OfferChangedException();
+        }
+
+        return cv is null || Cvs.Contains(cv.CvId)
+            ? Save(current with { CvLabel = cv?.Label })
+            : throw new ApiRejectedException("cv_version_invalid", "400");
+    }
+
+    /// <summary>The PDFs added to the offers' CV folders, named by the CV's label.</summary>
+    public List<(Guid OfferId, string? Label)> CvPdfs { get; } = [];
+
     /// <summary>Adds a note after the notes, like the API: a repeated request (the same key) adds nothing more.</summary>
     public OfferDetail AppendNote(Guid id, string note, Guid idempotencyKey)
     {
@@ -206,6 +225,19 @@ internal sealed class ServerLink(FakeServer server) : IOfferClient, ISyncFeed
 
     public Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string eTag, CancellationToken cancellationToken) =>
         Call($"stage:{id}:{stage}:{eTag}", () => server.ChangeStage(id, stage, eTag), cancellationToken);
+
+    public Task<OfferDetail> SetCvAsync(Guid id, OfferCv? cv, string eTag, CancellationToken cancellationToken) =>
+        Call($"cv:{id}:{cv?.Label}:{eTag}", () => server.SetCv(id, cv, eTag), cancellationToken);
+
+    public Task AddCvPdfAsync(Guid id, CancellationToken cancellationToken) =>
+        Call(
+            $"cvPdf:{id}",
+            () =>
+            {
+                server.CvPdfs.Add((id, server.Get(id).CvLabel));
+                return true;
+            },
+            cancellationToken);
 
     public Task<OfferDetail> AppendNoteAsync(Guid id, string note, Guid idempotencyKey, CancellationToken cancellationToken) =>
         Call($"note:{id}:{idempotencyKey}", () => server.AppendNote(id, note, idempotencyKey), cancellationToken);

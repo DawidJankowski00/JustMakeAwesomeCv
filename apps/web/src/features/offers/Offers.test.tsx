@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import i18n from '../../i18n';
 import { fakeAuth } from '../../test/auth';
+import { FakeCvApi } from '../../test/fakeApi';
 import { FakeOffersApi } from '../../test/fakeOffersApi';
 import { server } from '../../test/server';
 import { renderApp } from '../../test-utils';
@@ -15,7 +16,7 @@ describe('offers', { timeout: 20_000 }, () => {
     localStorage.clear();
     await i18n.changeLanguage('en');
     api = new FakeOffersApi();
-    server.use(...api.handlers());
+    server.use(...api.handlers(), ...new FakeCvApi().handlers());
     fakeAuth();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
   });

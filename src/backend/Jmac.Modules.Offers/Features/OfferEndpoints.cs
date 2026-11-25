@@ -179,6 +179,7 @@ internal static class OfferEndpoints
         OffersDbContext db,
         DuplicateFinder finder,
         IFolderTemplateProvider folderTemplate,
+        ICvVersions cvVersions,
         ICurrentUser currentUser,
         IIdGenerator ids,
         TimeProvider time,
@@ -201,6 +202,17 @@ internal static class OfferEndpoints
         var now = time.GetUtcNow();
         var (offer, history) = Offer.Create(
             id, userId, request.Url, url, request.ToData(), request.Stage, request.AppliedAt, request.Source, ids.NewId(), now);
+        if (request.CvId is { } cvId)
+        {
+            var version = await OfferCvEndpoints.FindAsync(cvVersions, cvId, request.CvVersionNo, cancellationToken);
+            if (!version.IsSuccess)
+            {
+                return version.Error.ToProblem();
+            }
+
+            offer.AttachCv(version.Value.VersionId, version.Value.Name, version.Value.VersionNo);
+        }
+
         db.Offers.Add(offer);
         db.StageHistory.Add(history);
 

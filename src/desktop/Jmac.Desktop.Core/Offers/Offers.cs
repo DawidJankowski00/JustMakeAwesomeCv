@@ -73,7 +73,13 @@ public sealed record OfferSummary(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
-/// <summary>The whole offer. <see cref="ETag"/> is the version a change is based on (null when read from the local copy).</summary>
+/// <summary>The saved CV version an offer goes with; <see cref="Label"/> is how the API names it ("Backend CV v3").</summary>
+public sealed record OfferCv(Guid CvId, int VersionNo, string Label);
+
+/// <summary>
+/// The whole offer. <see cref="ETag"/> is the version a change is based on (null when read from the local copy);
+/// <see cref="CvLabel"/> names the CV the offer goes with, if one was chosen.
+/// </summary>
 public sealed record OfferDetail(
     OfferSummary Summary,
     string? ContractTypes,
@@ -82,7 +88,8 @@ public sealed record OfferDetail(
     string? ApplyUrl,
     DateTimeOffset? ExpiresAt,
     string? Notes,
-    string? ETag);
+    string? ETag,
+    string? CvLabel = null);
 
 /// <summary>A new offer typed by the user; <see cref="Id"/> is set when it was created on this computer first.</summary>
 public sealed record NewOffer(
@@ -158,6 +165,15 @@ public interface IOfferClient
     /// <exception cref="OfferChangedException">The offer changed since <paramref name="eTag"/>.</exception>
     /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>
     Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string eTag, CancellationToken cancellationToken);
+
+    /// <summary>Sets the CV the version of the offer goes with, or clears it (null).</summary>
+    /// <exception cref="OfferChangedException">The offer changed since <paramref name="eTag"/>.</exception>
+    /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>
+    Task<OfferDetail> SetCvAsync(Guid id, OfferCv? cv, string eTag, CancellationToken cancellationToken);
+
+    /// <summary>Puts the PDF of the offer's CV into its CV folder on the server (once; printing can take seconds).</summary>
+    /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>
+    Task AddCvPdfAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>Adds a note after the offer's notes (the notes written before are never changed).</summary>
     /// <exception cref="OfferNotFoundException">The offer no longer exists.</exception>

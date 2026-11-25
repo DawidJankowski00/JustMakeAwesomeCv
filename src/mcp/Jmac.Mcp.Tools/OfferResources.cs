@@ -33,6 +33,7 @@ public sealed class OfferResources(OfferTools offers, FileTools files)
         Line(text, "Last change", $"{offer.UpdatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} ({document.DaysSinceLastChange} days ago)");
         Line(text, "Waiting for a follow-up", offer.WaitingForFollowUp ? "yes" : null);
         Line(text, "Posting", offer.Url);
+        Line(text, "CV", document.UntrustedContent.Cv);
         Untrusted(text, "Description (from the job posting)", document.UntrustedContent.Description);
         Untrusted(text, "Notes (the user's, may quote others)", document.UntrustedContent.Notes);
         return text.ToString();

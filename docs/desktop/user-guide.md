@@ -34,6 +34,7 @@ The local server serves the full web app (CV editor with 41 templates, profile l
 - **List and board.** The offers page shows a table with search (including Polish letters), filters (stage, work mode, offers in progress, offers to follow up) and sorting. Switch to **Board** for one column per stage, and drag cards or use the arrow buttons to move offers.
 - **Details.** Select an offer to see its details, the history of its stages and its files.
 - **New offer** (Ctrl+N / Cmd+N). While you type, the app warns about an existing offer with the same company, title or link. Under **Fill in from the offer's text**, paste the posting and choose **Fill in**: AI fills in the empty fields and leaves what you typed (see [AI](#ai)).
+- **CV for this offer.** Choose one of your saved CVs in the new offer form or in an offer's details (the CVs tailored to the offer come first). The offer remembers the version you chose and its PDF is added to the offer's `CV` folder. Offline, the choice waits on this computer and is sent by the next sync. If the PDF cannot be made, the choice stays; choose the CV again later. Removing the choice keeps the files.
 - **Reminders.** In an offer's details, add a reminder for a date (e.g. "call back"); it arrives at 9:00 that day as a Windows notification, and clicking it opens the offer. **Done** marks it completed. Claude can add reminders too.
 - **Follow-up reminders.** An offer still waiting for a reply (applied or in progress) with no changes for 7 days is marked "to follow up" (configurable in **Settings**). **Remind me in a week** postpones the reminder. On Windows, a system notification alerts you (turn off in **Settings**).
 - **Match and CV tailoring.** **Check match** compares the offer with your profile and main CV. **Tailor CV in the web app** opens the tailoring page for that offer in your browser.
@@ -82,7 +83,7 @@ Connect it in **Settings → Claude (MCP server)**:
 
 What Claude can do:
 
-- **Read:** search offers, read an offer and its files (PDF, DOCX and text files), check duplicates, read recruitment statistics, your profile and your CVs. Folders marked **Only on this computer** are never exposed, and CV contact details and photos are left out.
+- **Read:** search offers, read an offer (with the name of its CV) and its files (PDF, DOCX and text files), check duplicates, read recruitment statistics, your profile and your CVs. Folders marked **Only on this computer** are never exposed, and CV contact details and photos are left out.
 - **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change a stage, append a note, add a reminder, or save a new text file in an offer folder. Nothing is ever deleted or overwritten; rate-limited to 5 changes per minute and 20 per session.
 - **Ready-made scenarios** (prompts in Claude): prepare for an interview, follow up on applications, write a cover letter, analyse an offer, weekly summary.
 - **What Claude did recently** lists every MCP call without storing the content of offers, notes or files.

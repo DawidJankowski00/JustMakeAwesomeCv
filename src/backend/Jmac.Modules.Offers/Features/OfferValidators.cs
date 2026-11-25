@@ -43,6 +43,8 @@ public sealed class CreateOfferRequestValidator : OfferFieldsValidator<CreateOff
         RuleFor(r => r.Source).IsInEnum();
         RuleFor(r => r.Id).Must(id => id!.Value.Version == 7).When(r => r.Id is not null)
             .WithMessage("Client-generated IDs must be UUID version 7.");
+        RuleFor(r => r.CvVersionNo).GreaterThan(0).When(r => r.CvVersionNo is not null);
+        RuleFor(r => r.CvVersionNo).Null().When(r => r.CvId is null).WithMessage("A version needs its CV.");
     }
 }
 

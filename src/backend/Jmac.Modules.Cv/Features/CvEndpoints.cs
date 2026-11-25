@@ -222,7 +222,7 @@ internal static class CvEndpoints
     }
 
     private static async Task<IResult> PdfAsync(
-        Guid id, int versionNo, CvDbContext db, IPdfRenderer renderer, IFileStorage storage, CancellationToken cancellationToken)
+        Guid id, int versionNo, CvDbContext db, CvPdfs pdfs, IFileStorage storage, CancellationToken cancellationToken)
     {
         var document = await db.Documents.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         var version = document is null
@@ -233,26 +233,13 @@ internal static class CvEndpoints
             return NotFound(id, versionNo);
         }
 
-        // Versions never change, so a PDF made once stays right for that version. Two requests at the same
-        // time may both print it: the blob key is the same, and recording it is idempotent (no row-version
-        // check that would fail the second request).
-        if (version.PdfBlobKey is null || await storage.GetAsync(version.PdfBlobKey, cancellationToken) is null)
+        var key = await pdfs.GetOrPrintAsync(version, cancellationToken);
+        if (!key.IsSuccess)
         {
-            var pdf = await renderer.RenderAsync(version.Content, cancellationToken);
-            if (!pdf.IsSuccess)
-            {
-                return pdf.Error.ToProblem();
-            }
-
-            var key = $"users/{version.UserId}/cv/{version.Id}.pdf";
-            await storage.PutAsync(key, pdf.Value, "application/pdf", cancellationToken);
-            await db.Versions
-                .Where(v => v.Id == version.Id && v.PdfBlobKey == null)
-                .ExecuteUpdateWithNewVersionAsync(db, set => set.SetProperty(v => v.PdfBlobKey, key), cancellationToken);
-            version.AttachPdf(key);
+            return key.Error.ToProblem();
         }
 
-        var link = await storage.GetDownloadUrlAsync(version.PdfBlobKey!, $"{document!.Name.Trim()} v{versionNo}.pdf", cancellationToken);
+        var link = await storage.GetDownloadUrlAsync(key.Value, $"{document!.Name.Trim()} v{versionNo}.pdf", cancellationToken);
         return TypedResults.Ok(new CvPdfResponse(link.Url, link.ExpiresAt));
     }
 

@@ -25,6 +25,10 @@ public partial class NewOfferPage : ContentPage
     {
         base.OnAppearing();
         UrlEntry.Focus();
+        if (_model.LoadCvsCommand.CanExecute(null))
+        {
+            _model.LoadCvsCommand.Execute(null);
+        }
     }
 
     protected override void OnDisappearing()

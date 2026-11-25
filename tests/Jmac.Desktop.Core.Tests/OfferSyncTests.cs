@@ -523,6 +523,12 @@ public sealed class OfferSyncTests : IDisposable
         public Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string eTag, CancellationToken cancellationToken) =>
             prefix == "stage:" ? Task.FromException<OfferDetail>(failure()) : link.ChangeStageAsync(id, stage, eTag, cancellationToken);
 
+        public Task<OfferDetail> SetCvAsync(Guid id, OfferCv? cv, string eTag, CancellationToken cancellationToken) =>
+            link.SetCvAsync(id, cv, eTag, cancellationToken);
+
+        public Task AddCvPdfAsync(Guid id, CancellationToken cancellationToken) =>
+            prefix == "cvPdf:" ? Task.FromException(failure()) : link.AddCvPdfAsync(id, cancellationToken);
+
         public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken) =>
             link.CreateAsync(offer, idempotencyKey, cancellationToken);
 

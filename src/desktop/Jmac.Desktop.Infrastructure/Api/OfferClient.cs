@@ -34,19 +34,22 @@ public sealed record OfferDetailsDto(
     string? Notes,
     byte? Rating,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    string? SentCvLabel = null)
 {
     public OfferDetail ToDetail(string? eTag) => new(
         new OfferSummary(
             Id, Title, Company, Location, WorkMode, Source, SourceUrl, Stage, AppliedAt,
             SalaryMin, SalaryMax, SalaryCurrency, SalaryPeriod, Rating, CvLanguage, CreatedAt, UpdatedAt),
-        ContractTypes, Seniority, DescriptionText, ApplyUrl, ExpiresAt, Notes, eTag);
+        ContractTypes, Seniority, DescriptionText, ApplyUrl, ExpiresAt, Notes, eTag, SentCvLabel);
 }
 
 /// <summary>The API request to save a new offer; the source tells the history it came from the desktop app.</summary>
 public sealed record CreateOfferDto(string? Url, string Title, string Company, string? Location, WorkMode WorkMode, string? DescriptionText, StageId Stage, string Source = "Desktop", Guid? Id = null, DateTimeOffset? AppliedAt = null);
 
 public sealed record AppendNoteDto(string Text);
+
+public sealed record SetOfferCvDto(Guid? CvId, int? VersionNo);
 
 public sealed record ReminderDto(Guid Id, Guid OfferId, DateTimeOffset DueAt, string Text, DateTimeOffset? DoneAt)
 {
@@ -72,6 +75,9 @@ public interface IOffersApi
     [Post("/api/v1/offers/{id}/stage")]
     Task<IApiResponse<OfferDetailsDto>> ChangeStageAsync(Guid id, [Body] ChangeStageDto request, [Header("If-Match")] string eTag, CancellationToken cancellationToken);
 
+    [Put("/api/v1/offers/{id}/cv")]
+    Task<IApiResponse<OfferDetailsDto>> SetCvAsync(Guid id, [Body] SetOfferCvDto request, [Header("If-Match")] string eTag, CancellationToken cancellationToken);
+
     [Post("/api/v1/offers/{id}/notes")]
     Task<IApiResponse<OfferDetailsDto>> AppendNoteAsync(Guid id, [Body] AppendNoteDto request, [Header("Idempotency-Key")] string idempotencyKey, CancellationToken cancellationToken);
 
@@ -88,8 +94,18 @@ public interface IOffersApi
     Task<DuplicateCheck> FindDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// The printing of an offer's CV: a client of its own without retries, because a PDF that cannot be made now must not hold
+/// up the sync that asked for it, nor count as a failure of the offers API.
+/// </summary>
+public interface IOfferCvPdfApi
+{
+    [Post("/api/v1/offers/{id}/cv/pdf")]
+    Task<IApiResponse<FileDto>> AddAsync(Guid id, CancellationToken cancellationToken);
+}
+
 /// <summary>Offers through the API, with the API's answers turned into the app's cases.</summary>
-internal sealed class OfferClient(IOffersApi api) : IOfferClient
+internal sealed class OfferClient(IOffersApi api, IOfferCvPdfApi pdfs) : IOfferClient
 {
     /// <summary>The API's largest page.</summary>
     private const int PageSize = 200;
@@ -133,6 +149,34 @@ internal sealed class OfferClient(IOffersApi api) : IOfferClient
         ArgumentException.ThrowIfNullOrWhiteSpace(eTag);
         return Call(async () => Detail(await api.ChangeStageAsync(id, new ChangeStageDto(stage), eTag, cancellationToken), cancellationToken), cancellationToken);
     }
+
+    public Task<OfferDetail> SetCvAsync(Guid id, OfferCv? cv, string eTag, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(eTag);
+        return Call(async () => Detail(
+            await api.SetCvAsync(id, new SetOfferCvDto(cv?.CvId, cv?.VersionNo), eTag, cancellationToken), cancellationToken), cancellationToken);
+    }
+
+    public Task AddCvPdfAsync(Guid id, CancellationToken cancellationToken) =>
+        Call(
+            async () =>
+            {
+                using var response = await pdfs.AddAsync(id, cancellationToken);
+                if (response.IsSuccessful)
+                {
+                    return true;
+                }
+
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                {
+                    throw new OfferNotFoundException();
+                }
+
+                throw response.Error is { } error
+                    ? ApiFailures.Classify(error, cancellationToken) ?? error
+                    : new InvalidOperationException($"The API answered {(int?)response.StatusCode} without content.");
+            },
+            cancellationToken);
 
     public Task<OfferDetail> AppendNoteAsync(Guid id, string note, Guid idempotencyKey, CancellationToken cancellationToken)
     {

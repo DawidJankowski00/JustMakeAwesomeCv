@@ -22,6 +22,7 @@ import {
   useSalary,
   useStageLabel,
 } from './hooks';
+import { OfferCvCard } from './OfferCvCard';
 import { OfferForm } from './OfferForm';
 import { formToRequest, offerToForm } from './offerFormValues';
 
@@ -322,6 +323,7 @@ export function OfferPage({ offerId }: { offerId: string }) {
         </div>
         <div className="grid content-start gap-6">
           <StageCard offer={details} />
+          <OfferCvCard offer={details} etag={etag} />
           <Timeline offerId={details.id} />
         </div>
       </div>

@@ -69,6 +69,10 @@ export class FakeOffersApi {
     | Schemas['TailoringResponse']
     | { status: number; problem: Record<string, unknown> & { code: string } }
     | null = null;
+  /** The saved CVs, by ID, that an offer can go with. */
+  readonly cvNames = new Map<string, string>();
+  /** Making the PDF of a CV fails with this code (503) when set. */
+  failCvPdf: string | null = null;
   /** Stage changes of these offers fail with the given status. */
   readonly failStageFor = new Map<string, number>();
   private nextId = 1;
@@ -108,6 +112,7 @@ export class FakeOffersApi {
       appliedAt: stage === 'Saved' ? null : now,
       cvLanguage: null,
       sentCvVersionId: null,
+      sentCvLabel: null,
       expiresAt: null,
       notes: null,
       rating: null,
@@ -198,6 +203,14 @@ export class FakeOffersApi {
     return HttpResponse.json(body, { status, headers: id ? { ETag: this.etag(id) } : {} });
   }
 
+  private attachCv(offer: OfferDetails, cvId: string, versionNo: number): boolean {
+    const name = this.cvNames.get(cvId);
+    if (name === undefined) return false;
+    offer.sentCvVersionId = `${cvId}-v${String(versionNo)}`;
+    offer.sentCvLabel = `${name} v${String(versionNo)}`;
+    return true;
+  }
+
   private changeStage(stored: Stored, stage: StageId, note: string | null) {
     const changedAt = this.now();
     stored.timeline.push({
@@ -286,13 +299,17 @@ export class FakeOffersApi {
           url: string | null;
           title: string;
           company: string;
+          cvId: string | null;
+          cvVersionNo: number | null;
         };
         if (body.url && [...this.offers.values()].some((s) => s.offer.sourceUrl === body.url)) {
           return problem(409, 'offer_duplicate');
         }
 
-        const { url, ...fields } = body;
+        const { url, cvId, cvVersionNo, ...fields } = body;
+        if (cvId && !this.cvNames.has(cvId)) return problem(400, 'cv_version_invalid');
         const offer = this.seed({ ...fields, sourceUrl: url, source: url ? 'Other' : 'Manual' });
+        if (cvId) this.attachCv(offer, cvId, cvVersionNo ?? 1);
         return this.json(offer, offer.id, 201);
       }),
 
@@ -313,6 +330,48 @@ export class FakeOffersApi {
         Object.assign(stored.offer, fields, { sourceUrl: url, updatedAt: this.now() });
         stored.rowVersion++;
         return this.json(stored.offer, stored.offer.id);
+      }),
+
+      http.put('*/api/v1/offers/:id/cv', async ({ request, params }) => {
+        const body = (await this.record(request)) as Schemas['SetOfferCvRequest'];
+        const stored = this.offers.get(String(params.id));
+        if (!stored) return problem(404, 'offer_not_found');
+        const ifMatch = request.headers.get('If-Match');
+        if (ifMatch && ifMatch !== this.etag(stored.offer.id))
+          return problem(412, 'precondition_failed');
+        if (body.cvId === null) {
+          stored.offer.sentCvVersionId = null;
+          stored.offer.sentCvLabel = null;
+        } else if (!this.attachCv(stored.offer, body.cvId, body.versionNo ?? 1)) {
+          return problem(400, 'cv_version_invalid');
+        }
+
+        stored.rowVersion++;
+        return this.json(stored.offer, stored.offer.id);
+      }),
+
+      http.post('*/api/v1/offers/:id/cv/pdf', async ({ request, params }) => {
+        await this.record(request);
+        const stored = this.offers.get(String(params.id));
+        if (!stored) return problem(404, 'offer_not_found');
+        if (this.failCvPdf) return problem(503, this.failCvPdf);
+        if (!stored.offer.sentCvLabel) return problem(409, 'offer_without_cv');
+        const id = this.id('file');
+        const file: FileResponse = {
+          id,
+          offerId: stored.offer.id,
+          folderId: stored.offer.folders[0]?.id ?? '',
+          fileName: `${stored.offer.sentCvLabel}.pdf`,
+          contentType: 'application/pdf',
+          sizeBytes: 1234,
+          sha256: id,
+          status: 'Available',
+          uploadedAt: this.now(),
+          uploadedFrom: 'Api',
+        };
+        this.files.set(id, file);
+        this.stored.add(id);
+        return HttpResponse.json(file);
       }),
 
       http.delete('*/api/v1/offers/:id', async ({ request, params }) => {

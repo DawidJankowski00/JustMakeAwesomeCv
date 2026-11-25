@@ -19,8 +19,10 @@ public sealed class OfferClientAnswerTests
     private static (OfferClient Client, StubHandler Handler) Client(Func<HttpRequestMessage, int, HttpResponseMessage> answer)
     {
         var handler = new StubHandler(answer);
-        var api = RestService.ForGenerated<IOffersApi>(new HttpClient(handler) { BaseAddress = new Uri("https://api.test/") }, JmacApiSettings.Refit);
-        return (new OfferClient(api), handler);
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.test/") };
+        var client = new OfferClient(
+            RestService.ForGenerated<IOffersApi>(http, JmacApiSettings.Refit), RestService.ForGenerated<IOfferCvPdfApi>(http, JmacApiSettings.Refit));
+        return (client, handler);
     }
 
     private static HttpResponseMessage Json(HttpStatusCode status, string json) =>

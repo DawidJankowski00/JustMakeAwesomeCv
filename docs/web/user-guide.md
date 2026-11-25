@@ -46,6 +46,7 @@ To get started quickly, **Import** reads a CVMaker JSON file (or one exported fr
 - **Fill in from the offer text:** paste the posting text and let AI extract the title, company, location, salary and skills into empty fields. Review before saving.
 - **Search, filter and sort** by stage, portal, work mode, last change, application date, company or position (search is insensitive to Polish diacritics).
 - **Change the stage** from the table, by dragging a card on the board, or on the offer's page (with an optional note). On the board, you can also use the keyboard: focus a card's handle, press `Space`, move with arrow keys, and press `Space` again.
+- **CV for this offer:** choose one of your saved CVs when you add an offer or later on the offer's page (the CVs tailored to the offer come first). The offer remembers the version you chose, also when the CV changes later, and its PDF is added to the offer's `CV` folder (rendered locally by your installed Microsoft Edge or Google Chrome). If the PDF cannot be made, the choice stays and **Add the PDF to the CV folder** tries again. Removing the choice keeps the files.
 - **The offer's page** shows its details, the **Timeline** of stage changes, and its **Files**: drag and drop or click **Add files** (PDF, DOCX, ZIP, PNG, JPG, TXT, MD and EML, up to 25 MB each), group them in folders, preview, download or delete them. Files sync with the offer's folder in the desktop app.
 
 ## Tailor a CV to an offer

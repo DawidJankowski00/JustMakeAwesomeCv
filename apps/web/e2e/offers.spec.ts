@@ -130,6 +130,54 @@ test('offers: add, spot a duplicate, attach a file, move on the board, see stati
   await expectNoSeriousViolations(page);
 });
 
+test('offers: choose a saved CV when adding an offer, and change it later', async ({ page }) => {
+  test.slow();
+  const suffix = `${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}`;
+
+  await page.goto('/cvs');
+  await page.getByLabel('E-mail').fill(`cv-${suffix}@example.com`);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'New CV' }).click();
+  await page.getByRole('textbox', { name: 'CV name' }).fill('Backend CV');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved as version 2.')).toBeVisible();
+
+  await page.goto('/offers/new');
+  await page.getByLabel(/Position/).fill('.NET Developer');
+  await page.getByLabel(/Company/).fill('Acme CV');
+  await page
+    .getByRole('combobox', { name: 'CV for this offer' })
+    .selectOption({ label: 'Backend CV, version 2 (EN)' });
+  await expectNoSeriousViolations(page);
+  await page.getByRole('button', { name: 'Add offer' }).click();
+
+  // The offer remembers the version. Its PDF is printed into the CV folder when the API has the built
+  // web app to print from; without it the page says so, and the choice stays.
+  const card = page.getByRole('region', { name: 'CV for this offer' });
+  await expect(card.getByText('Backend CV v2', { exact: true })).toBeVisible();
+  const added = card.getByText(/The PDF is in the CV folder\./);
+  const failed = card.getByText(/The PDF was not added\./);
+  await expect(added.or(failed)).toBeVisible({ timeout: 45_000 });
+  const printed = await added.isVisible();
+  const files = page
+    .getByRole('region', { name: 'CV', exact: true })
+    .getByText(/Backend CV v2.*\.pdf/);
+  await expect(files).toHaveCount(printed ? 1 : 0);
+  await expectNoSeriousViolations(page);
+
+  // Removing the CV keeps the file; the same CV again adds no second one.
+  await card.getByRole('button', { name: 'Remove the CV' }).click();
+  await expect(card.getByText('No CV chosen')).toBeVisible();
+  await expect(files).toHaveCount(printed ? 1 : 0);
+  await card
+    .getByRole('combobox', { name: 'Choose a saved CV' })
+    .selectOption({ label: 'Backend CV, version 2 (EN)' });
+  await card.getByRole('button', { name: 'Use this CV' }).click();
+  await expect(card.getByText(/CV saved\./)).toBeVisible();
+  await expect(added.or(failed)).toBeVisible({ timeout: 45_000 });
+  await expect(files).toHaveCount(printed ? 1 : 0);
+});
+
 test('offers: fill in a new offer from its pasted text with AI', async ({ page }) => {
   const suffix = `${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}`;
 

@@ -90,6 +90,11 @@ public sealed record OfferDetailView(
     public OfferSummary Offer => Detail.Summary;
 
     public bool HasLink => Offer.SourceUrl is not null;
+
+    public bool HasCv => Detail.CvLabel is not null;
+
+    /// <summary>The CV the offer goes with, or that none was chosen.</summary>
+    public string Cv => Detail.CvLabel ?? Texts.Get("offerCv.notChosen");
 }
 
 /// <summary>
@@ -114,7 +119,8 @@ public sealed partial class OffersViewModel(
     IOfferMatching? matching = null,
     WebApp? webApp = null,
     FollowUpNotifier? notifier = null,
-    IReminderStore? reminders = null) : ObservableObject
+    IReminderStore? reminders = null,
+    ICvClient? cvs = null) : ObservableObject
 {
     private IReadOnlyList<OfferSummary> _all = [];
     private HashSet<Guid> _waiting = [];
@@ -339,6 +345,7 @@ public sealed partial class OffersViewModel(
             SyncProblemKind.Deleted => Texts.Format("sync.deleted", problem.Title),
             SyncProblemKind.FileConflict => Texts.Format("sync.fileConflict", problem.Title),
             SyncProblemKind.FileRefused => Texts.Format("sync.fileRefused", problem.Title),
+            SyncProblemKind.CvPdf => Texts.Format("sync.cvPdf", problem.Title),
             _ => Texts.Format("sync.refused", problem.Title),
         }).ToList();
         if (problems.Count > 0)
@@ -776,6 +783,137 @@ public sealed partial class OffersViewModel(
         }
     }
 
+    /// <summary>The saved CVs the selected offer can go with.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCvChoices))]
+    public partial IReadOnlyList<OfferCvChoice> CvChoices { get; set; } = [];
+
+    public bool HasCvChoices => CvChoices.Count > 0;
+
+    /// <summary>The CV picked in the list, used once the user confirms it.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UseCvCommand))]
+    public partial OfferCvChoice? CvChoice { get; set; }
+
+    /// <summary>What happened to the choice, or why no CV can be chosen now.</summary>
+    [ObservableProperty]
+    public partial string? CvMessage { get; set; }
+
+    /// <summary>The selected offer goes with the picked CV; its PDF is put into the offer's CV folder.</summary>
+    [RelayCommand(CanExecute = nameof(CanUseCv))]
+    private Task UseCvAsync() => CvChoice?.Cv is { } chosen ? SetCvAsync(chosen) : Task.CompletedTask;
+
+    private bool CanUseCv() => CvChoice?.Cv is not null;
+
+    /// <summary>The selected offer goes with no CV; the files in its CV folder stay.</summary>
+    [RelayCommand]
+    private Task RemoveCvAsync() => SetCvAsync(null);
+
+    /// <summary>Saved here at once (also offline) and sent right away when online, like a stage change.</summary>
+    private async Task SetCvAsync(OfferCv? cv)
+    {
+        if (Detail is not { } shown)
+        {
+            return;
+        }
+
+        var id = shown.Offer.Id;
+        var version = _detailVersion;
+        IsDetailBusy = true;
+        CvMessage = null;
+        try
+        {
+            var local = await sync.SetCvLocallyAsync(id, cv, CancellationToken.None);
+            if (IsCurrent(version))
+            {
+                ShowDetail(local);
+                CvChoice = null;
+            }
+
+            await ShowLocalAsync(CancellationToken.None);
+            var result = await sync.SyncAsync(CancellationToken.None);
+            await ShowLocalAsync(CancellationToken.None);
+            ShowResult(result, userAsked: true);
+            if (await store.GetOfferAsync(id, CancellationToken.None) is { } current && IsCurrent(version))
+            {
+                ShowDetail(current);
+                CvMessage = Texts.Get(CvMessageKey(result, id, cv));
+                await ShowFilesAsync(id, version);
+            }
+        }
+        catch (OfferNotFoundException)
+        {
+            await OfferDeletedAsync(id);
+        }
+        catch (ApiRejectedException)
+        {
+            // The choice is saved here; the server refused the sync that followed it.
+            ShowProblem(Texts.Get("offers.refused"));
+        }
+        catch (SessionExpiredException)
+        {
+            await EndSessionAsync(CancellationToken.None);
+        }
+        finally
+        {
+            if (IsCurrent(version))
+            {
+                IsDetailBusy = false;
+            }
+        }
+    }
+
+    private string CvMessageKey(SyncResult result, Guid id, OfferCv? cv)
+    {
+        bool Problem(SyncProblemKind kind) => result.Problems.Any(p => p.OfferId == id && p.Kind == kind);
+        if (Problem(SyncProblemKind.Refused))
+        {
+            return "offerCv.refused";
+        }
+
+        if (_waiting.Contains(id))
+        {
+            return "offerCv.waiting";
+        }
+
+        if (cv is null)
+        {
+            return "offerCv.cleared";
+        }
+
+        return Problem(SyncProblemKind.CvPdf) ? "offerCv.pdfFailed" : "offerCv.saved";
+    }
+
+    /// <summary>The CVs the offer shown now can go with (without them the rest of the details still works).</summary>
+    private async Task ShowCvChoicesAsync(OfferDetail offer, int version)
+    {
+        if (cvs is null || !network.IsOnline)
+        {
+            return;
+        }
+
+        try
+        {
+            var choices = OfferCvs.Choices(await cvs.GetCvsAsync(CancellationToken.None), offer.Summary.Id, offer.Summary.CvLanguage);
+            if (IsCurrent(version))
+            {
+                CvChoices = choices;
+                CvMessage = choices.Count > 0 ? null : Texts.Get("offerCv.none");
+            }
+        }
+        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException)
+        {
+            if (IsCurrent(version))
+            {
+                CvMessage = Texts.Get("offerCv.listError");
+            }
+        }
+        catch (SessionExpiredException)
+        {
+            await EndSessionAsync(CancellationToken.None);
+        }
+    }
+
     /// <summary>Puts the follow-up reminder of the selected offer off for a week.</summary>
     [RelayCommand]
     private async Task SnoozeFollowUpAsync()
@@ -899,10 +1037,14 @@ public sealed partial class OffersViewModel(
         Match = null;
         Reminders.Clear();
         ReminderMessage = null;
+        CvChoices = [];
+        CvChoice = null;
+        CvMessage = null;
         if (await store.GetOfferAsync(id, CancellationToken.None) is { } local && IsCurrent(version))
         {
             ShowDetail(local);
             await ShowRemindersAsync(id);
+            await ShowCvChoicesAsync(local, version);
         }
 
         await ShowFilesAsync(id, version);
