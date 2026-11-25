@@ -98,7 +98,29 @@ public sealed class LocalEditionStartTests : IDisposable
     }
 
     /// <summary>The process that holds the API's port (the API this test's services started).</summary>
-    private static int? ListeningProcess(int port)
+    private static int? ListeningProcess(int port) =>
+        OperatingSystem.IsWindows() ? ListeningProcessOnWindows(port) : ListeningProcessOnLinux(port);
+
+    private static int? ListeningProcessOnLinux(int port)
+    {
+        // LISTEN 0 512 127.0.0.1:47820 0.0.0.0:* users:(("dotnet",pid=1234,fd=200))
+        using var ss = Process.Start(new ProcessStartInfo("ss", "-H -ltnp") { RedirectStandardOutput = true, UseShellExecute = false })!;
+        var output = ss.StandardOutput.ReadToEnd();
+        ss.WaitForExit();
+        foreach (var line in output.Split('\n'))
+        {
+            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 6 && parts[3] == $"127.0.0.1:{port}")
+            {
+                var id = parts[5].Split("pid=")[^1].Split(',')[0];
+                return int.TryParse(id, out var pid) ? pid : null;
+            }
+        }
+
+        return null;
+    }
+
+    private static int? ListeningProcessOnWindows(int port)
     {
         using var netstat = Process.Start(new ProcessStartInfo("netstat", "-ano -p tcp") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
         var output = netstat.StandardOutput.ReadToEnd();
