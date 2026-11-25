@@ -4,6 +4,7 @@ import { errorKey } from '../../shared/api';
 import { buttonClass } from '../../shared/ui/styles';
 import { useProfile } from './api';
 import { EntrySection } from './EntrySection';
+import { GitHubImport } from './GitHubPanel';
 import { ImportSection } from './ImportSection';
 import { OverviewSection } from './OverviewSection';
 import { isProfileSection, PROFILE_SECTIONS, type ProfileSection } from './sections';
@@ -69,7 +70,12 @@ export function ProfilePage({
       overview: <OverviewSection profile={data} />,
       skills: <SkillsSection skills={data.skills} />,
       experiences: <EntrySection spec={experienceSpec} entries={data.experiences} {...form} />,
-      projects: <EntrySection spec={projectSpec} entries={data.projects} {...form} />,
+      projects: (
+        <>
+          <GitHubImport projects={data.projects} />
+          <EntrySection spec={projectSpec} entries={data.projects} {...form} />
+        </>
+      ),
       certifications: (
         <EntrySection spec={certificationSpec} entries={data.certifications} {...form} />
       ),

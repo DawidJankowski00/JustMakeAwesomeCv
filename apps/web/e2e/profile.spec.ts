@@ -144,3 +144,80 @@ test('my skills: add from the overview, edit an entry and filter everything', as
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBeLessThanOrEqual(375);
 });
+
+test('my skills: a project from GitHub is checked, corrected and saved', async ({ page }) => {
+  const suffix = `${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}`;
+  const repository = {
+    account: 'ada',
+    name: 'budget',
+    url: 'https://github.com/ada/budget',
+    description: 'Splits bills between roommates',
+    language: 'C#',
+    topics: ['bills'],
+    stars: 3,
+    isFork: false,
+    isArchived: false,
+    createdAt: null,
+    pushedAt: null,
+    projectId: null,
+  };
+  // No test asks GitHub or a model: these two answers are made here, the rest is the real API.
+  await page.route('**/api/v1/github/ada/repositories', (route) =>
+    route.fulfill({ json: { account: 'ada', repositories: [repository], truncated: false } }),
+  );
+  await page.route('**/api/v1/ai/github/ada/repositories/budget/describe', (route) =>
+    route.fulfill({
+      json: {
+        repository,
+        descriptionPl: 'Dzieli rachunki między współlokatorów.',
+        descriptionEn: 'Splits bills between roommates.',
+        elements: [
+          {
+            textPl: 'Testy integracyjne',
+            textEn: 'Integration tests',
+            kind: 'Quality',
+            source: 'Readme',
+            evidence: 'Every endpoint has integration tests',
+          },
+        ],
+        technologies: [{ skillId: crypto.randomUUID(), name: 'C#', source: 'Languages' }],
+        warnings: [{ code: 'technology_not_in_repository', text: 'Kubernetes' }],
+        readmeTruncated: false,
+        source: { provider: 'Gemini', model: 'm', promptVersion: 'v', cached: false },
+      },
+    }),
+  );
+
+  await page.goto('/profile?section=projects');
+  await page.getByLabel('E-mail').fill(`github-${suffix}@example.com`);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Add from GitHub' }).click();
+  await page.getByLabel('GitHub account').fill('ada');
+  await page.getByRole('button', { name: 'Show repositories' }).click();
+  await expectNoSeriousViolations(page);
+  await page.getByRole('button', { name: 'Describe with AI: budget' }).click();
+  await expect(page.getByText('“Every endpoint has integration tests”')).toBeVisible();
+  await expectNoSeriousViolations(page);
+
+  const form = page.getByRole('form', { name: 'Project from budget' });
+  await form.getByLabel('Description (English)').fill('Splits household bills.');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('"budget" saved.')).toBeVisible();
+
+  // An ordinary project of the library, with what the user corrected.
+  await page.reload();
+  await page.getByRole('button', { name: 'Edit budget' }).click();
+  const edit = page.getByRole('form', { name: 'Edit: budget' });
+  await expect(edit.getByLabel('Description (English)')).toHaveValue('Splits household bills.');
+  await expect(edit.getByLabel('Element 1 (English)')).toHaveValue('Integration tests');
+  await expect(edit.getByLabel(/Public project/)).toBeChecked();
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('button', { name: 'Add from GitHub' }).click();
+  await page.getByLabel('GitHub account').fill('ada');
+  await page.getByRole('button', { name: 'Show repositories' }).click();
+  await expect(page.getByRole('link', { name: 'budget' })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(375);
+});

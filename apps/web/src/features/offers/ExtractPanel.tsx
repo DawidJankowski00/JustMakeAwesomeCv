@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buttonClass, inputClass } from '../../shared/ui/styles';
-import { useAiError } from './aiErrors';
+import { useAiError } from '../../shared/aiErrors';
 import { useExtractOffer, type OfferExtraction } from './api';
 
 /** Longest text the API reads (the same as an offer description). */

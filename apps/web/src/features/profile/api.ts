@@ -54,6 +54,14 @@ export function useProfile() {
   });
 }
 
+/** The library as it is now (also what the desktop app changed meanwhile). */
+export const fetchProfile = (client: QueryClient) =>
+  client.query({
+    queryKey: profileKeys.all,
+    queryFn: () => unwrap(api.GET('/api/v1/profile')),
+    staleTime: 0,
+  });
+
 /** Catalogue suggestions for a skill name (names and aliases, e.g. "k8s" finds Kubernetes). */
 export function useSkillSearch(q: string) {
   const query = q.trim();
