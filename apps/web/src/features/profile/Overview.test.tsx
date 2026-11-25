@@ -53,6 +53,8 @@ describe('the overview rules', () => {
     expect(expiryOf({ expiresAt: '2026-11-25' }, '2026-11-25')).toBe('valid');
     expect(expiryOf({ expiresAt: '2026-11-24' }, '2026-11-25')).toBe('expired');
     expect(localDay(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+    // Just after midnight it is already the next day here, whatever the day in UTC.
+    expect(localDay(new Date(2026, 0, 5, 0, 1))).toBe('2026-01-05');
   });
 });
 
