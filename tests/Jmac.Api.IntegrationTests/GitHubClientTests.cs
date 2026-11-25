@@ -45,6 +45,7 @@ public sealed class GitHubClientTests : IDisposable
     [Theory]
     [InlineData("https://api.github.com/users/a", true)]
     [InlineData("http://api.github.com/users/a", false)]
+    [InlineData("http://api.github.com:443/users/a", false)]
     [InlineData("https://api.github.com:8443/users/a", false)]
     [InlineData("https://api.github.com.evil.example/users/a", false)]
     [InlineData("https://raw.githubusercontent.com/a/b", false)]
@@ -209,18 +210,22 @@ public sealed class GitHubClientTests : IDisposable
         _github.Has(GitHubFake.Repository(_account, "bare"), null, "C#");
         _github.Has(GitHubFake.Repository(_account, "huge"), $"# Huge\n{new string('x', 2_000_000)}");
 
+        _github.Has(GitHubFake.Repository(_account, "long"), new string('y', GitHubClient.MaxReadmeLength + 1));
+
         var bare = (await _client.GetAsync(_account, "bare", Ct)).Value;
+        var lengthy = (await _client.GetAsync(_account, "long", Ct)).Value;
         var huge = (await _client.GetAsync(_account, "huge", Ct)).Value;
 
         Assert.Equal((null, false), (bare.Readme, bare.ReadmeTruncated));
         Assert.Equal((GitHubClient.MaxReadmeLength, true), (huge.Readme!.Length, huge.ReadmeTruncated));
+        Assert.Equal((GitHubClient.MaxReadmeLength, true), (lengthy.Readme!.Length, lengthy.ReadmeTruncated));
     }
 
     [Fact]
     public async Task An_answer_that_is_too_large_or_not_json_is_refused()
     {
         var large = GitHubFake.NewAccount();
-        _github.Answers($"/users/{large}/repos", 200, $"[{new string(' ', GitHubClient.MaxAnswerBytes + 1)}]");
+        _github.Answers($"/users/{large}/repos", 200, $"[]{new string(' ', GitHubClient.MaxAnswerBytes + 1)}");
         var broken = GitHubFake.NewAccount();
         _github.Answers($"/users/{broken}/repos", 200, "<html>");
         var wrong = GitHubFake.NewAccount();

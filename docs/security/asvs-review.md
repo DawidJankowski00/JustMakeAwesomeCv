@@ -117,6 +117,9 @@ limit kept on purpose, with the reason).
 - **Met:** uploads go straight to Blob Storage through short-lived SAS links issued per file. The size (25 MB) and the
   file names (allowed extensions, no reserved names) are checked on the server. The desktop and the MCP server check every
   path on disk against the working folder and refuse links.
+- **Met:** the API reads public repositories from one fixed address (`api.github.com`, HTTPS) and no other: names are
+  checked before they become part of it, redirects are not followed, a handler refuses any other host, and answers are
+  limited in size. It asks only when the user does, without a token and without cookies.
 
 ### V13 API and web service
 

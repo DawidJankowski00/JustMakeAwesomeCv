@@ -79,14 +79,14 @@ public sealed class GitHubProjectEndpointTests(ApiFactory factory)
     [Fact]
     public async Task Without_ai_the_name_the_link_and_the_technologies_are_filled_in()
     {
-        Publish(description: "Bills with React", topics: ["aspnet-core", "docker", "bills"]);
+        Publish(description: "Bills with React", topics: ["entity-framework-core", "docker", "bills"]);
 
         var draft = await _client.GetJsonAsync<GitHubProjectDraft>(Repo);
 
         Assert.Equal($"https://github.com/{_account}/budget", draft.Repository.Url);
         Assert.True(draft.HasReadme);
         Assert.Equal(
-            [("C#", RepositorySource.Languages), ("TypeScript", RepositorySource.Languages), ("ASP.NET Core", RepositorySource.Topics), ("Docker", RepositorySource.Topics), ("React", RepositorySource.Description)],
+            [("C#", RepositorySource.Languages), ("TypeScript", RepositorySource.Languages), ("Entity Framework Core", RepositorySource.Topics), ("Docker", RepositorySource.Topics), ("React", RepositorySource.Description)],
             draft.Technologies.Select(t => (t.Name, t.Source)));
         Assert.Equal(0, await UsedAsync());
         Assert.Empty(factory.Gemini.RequestsTo(GeminiFake.ProjectsModel, _marker));

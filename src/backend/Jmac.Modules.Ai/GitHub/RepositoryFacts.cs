@@ -30,12 +30,9 @@ internal sealed partial class RepositoryFacts
         var repository = snapshot.Repository;
 
         var languages = snapshot.Languages.Count > 0 ? snapshot.Languages : [.. new[] { repository.Language }.OfType<string>()];
-
-        // "aspnet-core" is written with a space in the catalogue's aliases.
-        var topics = repository.Topics.SelectMany(topic => new[] { topic, topic.Replace('-', ' ') }).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var matches = await catalog.MatchAsync([.. languages, .. topics], cancellationToken);
+        var matches = await catalog.MatchAsync([.. languages, .. repository.Topics], cancellationToken);
         facts.Add(languages.Select(name => matches.GetValueOrDefault(name)), RepositorySource.Languages);
-        facts.Add(topics.Select(name => matches.GetValueOrDefault(name)), RepositorySource.Topics);
+        facts.Add(repository.Topics.Select(name => matches.GetValueOrDefault(name)), RepositorySource.Topics);
 
         var found = await catalog.FindInTextsAsync([repository.Description ?? string.Empty, snapshot.Readme ?? string.Empty], cancellationToken);
         facts.Add(found[0], RepositorySource.Description);
