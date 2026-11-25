@@ -44,6 +44,8 @@ const signInRoute = createRoute({
 const editorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/editor',
+  validateSearch: (search: Record<string, unknown>): { app?: 'save' | 'open' } =>
+    search.app === 'save' || search.app === 'open' ? { app: search.app } : {},
   // The editor and its 41 templates are loaded only when needed.
   component: lazyRouteComponent(() => import('./features/cv-editor/EditorPage'), 'EditorPage'),
 });
