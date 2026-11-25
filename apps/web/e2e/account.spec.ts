@@ -91,3 +91,49 @@ test('CVs made in guest mode move to the account after signing in', async ({ pag
   await expect(page.getByRole('link', { name: 'Guest Person' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Move to my account' })).toHaveCount(0);
 });
+
+test('the CV of the editor is saved to the app, opened again and made main', async ({ page }) => {
+  await page.goto('/editor');
+  await page.getByLabel('Full name').fill('Guest Ada');
+  await page.getByRole('link', { name: 'Save to the app' }).click();
+  await signIn(page, uniqueEmail('editor'));
+
+  // Back at the same step after signing in, with the CV kept.
+  const save = page.getByRole('dialog', { name: 'Save the CV to the app' });
+  await expect(save).toBeVisible();
+  await expect(page.getByLabel('Full name')).toHaveValue('Guest Ada');
+  await expectNoSeriousViolations(page);
+  await save.getByRole('textbox', { name: 'CV name' }).fill('From the editor');
+  await save.getByRole('checkbox', { name: /Main CV/ }).check();
+  await save.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('"From the editor" saved to the app (version 1).')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'CV name' })).toHaveValue('From the editor');
+
+  // A second CV of this browser becomes a new version of the saved one.
+  await page.goto('/editor');
+  await expect(page.getByLabel('Full name')).toHaveValue('');
+  await page.getByLabel('Full name').fill('Guest Grace');
+  await page.getByRole('link', { name: 'Save to the app' }).click();
+  await save.getByRole('radio', { name: /new version/ }).check();
+  await save.getByRole('combobox').selectOption({ label: 'From the editor (main)' });
+  await expect(save.getByRole('checkbox', { name: /Main CV/ })).toBeChecked();
+  await save.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('"From the editor" saved to the app (version 2).')).toBeVisible();
+
+  // Opening a saved CV keeps what is in the editor.
+  await page.goto('/editor');
+  await page.getByLabel('Full name').fill('Guest Linus');
+  await page.getByRole('link', { name: 'Open from the app' }).click();
+  const open = page.getByRole('dialog', { name: 'Open a saved CV' });
+  await open.getByRole('searchbox').fill('from the');
+  await expectNoSeriousViolations(page);
+  await open.getByRole('button', { name: 'Open: From the editor' }).click();
+  await expect(page.getByLabel('Full name')).toHaveValue('Guest Grace');
+  await page.goto('/editor');
+  await expect(page.getByLabel('Full name')).toHaveValue('Guest Linus');
+
+  await page.goto('/cvs');
+  await expect(
+    page.getByRole('region', { name: 'Main CVs' }).getByRole('link', { name: 'From the editor' }),
+  ).toBeVisible();
+});
