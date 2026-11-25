@@ -103,6 +103,7 @@ public sealed partial class CommandPaletteViewModel(OffersViewModel offers, INav
             offers.FollowUpOnly = true;
             return navigator.ShowOffersAsync();
         });
+        yield return new PaletteItem(Texts.Get("nav.mySkills"), null, () => navigator.ShowAsync(AppPage.MySkills));
         yield return new PaletteItem(Texts.Get("nav.mainCvs"), null, () => navigator.ShowAsync(AppPage.MainCvs));
         yield return new PaletteItem(Texts.Get("nav.import"), null, () => navigator.ShowAsync(AppPage.Import));
         yield return new PaletteItem(Texts.Get("nav.settings"), null, () => navigator.ShowAsync(AppPage.Settings));

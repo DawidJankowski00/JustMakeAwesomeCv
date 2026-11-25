@@ -5,6 +5,7 @@ using Jmac.Desktop.Core.Cvs;
 using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Import;
 using Jmac.Desktop.Core.Offers;
+using Jmac.Desktop.Core.Profile;
 using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
@@ -52,6 +53,15 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(List<CvVersionDto>))]
 [JsonSerializable(typeof(CvDto))]
 [JsonSerializable(typeof(ProfileDto))]
+[JsonSerializable(typeof(EditProfileDto))]
+[JsonSerializable(typeof(ReplaceSkillsDto))]
+[JsonSerializable(typeof(List<EditSkillDto>))]
+[JsonSerializable(typeof(List<CatalogSkill>))]
+[JsonSerializable(typeof(ExperienceDto))]
+[JsonSerializable(typeof(ProjectDto))]
+[JsonSerializable(typeof(CertificationDto))]
+[JsonSerializable(typeof(EducationDto))]
+[JsonSerializable(typeof(LanguageDto))]
 [JsonSerializable(typeof(SetMasterDto))]
 [JsonSerializable(typeof(CvPdfDto))]
 [JsonSerializable(typeof(CreateCvDto))]
@@ -186,6 +196,15 @@ public static class DesktopInfrastructure
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
         services.AddTransient<Jmac.Desktop.Core.Profile.IProfileClient, ProfileClient>();
+
+        // Editing it: only reading is tried again (the API has no idempotency keys here, so a repeated request could add an
+        // entry twice).
+        services.AddRefitGeneratedClient<IProfileEditApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience(retryChanges: false);
+        services.AddTransient<IProfileEditClient, ProfileEditClient>();
+        services.AddTransient<ProfileEditor>();
         // One store for the app: it lets one download of a version run at a time.
         services.AddSingleton<ICvPdfs, CvPdfCache>();
         services.AddTransient<MainCvs>();
@@ -252,11 +271,15 @@ public static class DesktopInfrastructure
     /// The API scales to zero in Azure: the first request after a quiet period may take a while, so one
     /// attempt may last 30 s and the whole call a minute, with retries for a server that is starting.
     /// </summary>
-    private static void AddResilience(this IHttpClientBuilder builder) =>
+    private static void AddResilience(this IHttpClientBuilder builder, bool retryChanges = true) =>
         builder.AddStandardResilienceHandler(resilience =>
         {
             resilience.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
             resilience.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(65);
             resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
+            if (!retryChanges)
+            {
+                resilience.Retry.DisableForUnsafeHttpMethods();
+            }
         });
 }

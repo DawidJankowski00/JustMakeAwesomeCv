@@ -47,6 +47,14 @@ The desktop app keeps its own local SQLite copy and outbox so every edit is save
 
 Each offer has a folder in the working folder with the subfolders of your template (by default `CV`, `Recruitment tasks`, `Correspondence`, `Notes` and `Other`), plus any custom subfolders you add. Files you place there are synced with the local API so they are also visible in the web app, and files added in the web app appear in the offer's folder. If a file changed in both places, both copies are kept. Deleted files go to the recycle bin (Windows) or Bin (macOS). A subfolder marked **Only on this computer** stays in the working folder and is never synced or shown to Claude.
 
+## My skills
+
+**My skills** is everything the AI may choose from when it prepares a CV for an offer: skills, certificates, education, languages, projects and experience. AI only selects from these entries and never adds anything that is not here. The page edits the same profile library as the web app, through the local server (nothing of it is kept in the desktop app's own copy).
+
+- **Skills** are one list saved together. Type a name or an alias ("k8s" finds Kubernetes) and add the match, or add a name the catalogue does not know with its category; then set the level, years, the year it was last used, a note and whether to highlight it.
+- **The other sections** are saved one entry at a time: add, edit, delete, and move with the arrows. Positions have bullets and projects have elements, in Polish, English or both. A certificate past its date is marked as expired.
+- **Changed elsewhere meanwhile** (e.g. in the web app): nothing is overwritten. The page shows both versions and you choose which one stays; an entry deleted elsewhere can be kept as a new one.
+
 ## Main CVs
 
 **Main CVs** shows your main CV for Polish and English and their versions. You can open any version as a PDF (rendered locally by your installed Microsoft Edge or Google Chrome), choose which CV is the main one, and copy the main CV into an offer's `CV` folder.
