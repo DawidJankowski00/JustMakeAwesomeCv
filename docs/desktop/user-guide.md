@@ -2,11 +2,11 @@
 
 The desktop app is the all-in-one home for your job search. Everything stays on your computer — no cloud account, no external database and no subscription. When you start the desktop app, it starts a local server in the background (`http://127.0.0.1:47820`) that also serves the [web app](../web/user-guide.md), connects to the [browser extension](../extension/user-guide.md) and syncs with the local MCP server for Claude. Everything except the optional AI features works completely offline.
 
-It runs on Windows 10 (version 2004 or later) and 11, and on macOS 13 or later.
+The local edition currently runs on **Windows 10 (version 2004 or later) and 11**. macOS packaging for the local edition is not available yet.
 
 ## Install
 
-Download the installer from the releases page (or build it locally — see [desktop releases](../setup/desktop-release.md)).
+Download the Windows installer from the releases page (or build it locally — see [desktop releases](../setup/desktop-release.md)).
 
 ### Windows
 
@@ -14,13 +14,6 @@ Download the installer from the releases page (or build it locally — see [desk
 2. The installer is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
 If you prefer not to install, `JustMakeAwsomeCv-win-Portable.zip` contains the same app. Unpack it anywhere and run `JustMakeAwsomeCv.exe`.
-
-### macOS
-
-1. Open `JustMakeAwsomeCv-osx-Setup.pkg` and follow the installer. You can install for yourself (`~/Applications`) or for all users (`/Applications`).
-2. The app is not signed with an Apple Developer ID yet, so macOS blocks it the first time. Open **System Settings → Privacy & Security**, find the message about JustMakeAwsomeCv and choose **Open Anyway**. You only need to do this once.
-
-`JustMakeAwsomeCv-osx-Portable.zip` contains the app bundle without an installer.
 
 ## First start
 
@@ -111,8 +104,6 @@ Tick **Start with Windows (minimized to the tray)** in **Settings** if you want 
 
 ## Keyboard shortcuts
 
-On macOS, use Cmd instead of Ctrl.
-
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+N | New offer |
@@ -126,9 +117,9 @@ Everything you own lives in your **data folder** and **working folder**, never i
 
 | What | Where |
 | --- | --- |
-| Offer folders and files | Your working folder (default: `Documents/JustMakeAwsomeCv`; configurable in **Settings**) |
-| User data folder | Windows: `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data`<br>macOS: `~/Library/Application Support/com.justmakeawsomecv.desktop` |
-| Installed application | Windows: `%LocalAppData%\JustMakeAwsomeCv`<br>macOS: where you installed it |
+| Offer folders and files | Your working folder (default: `Documents\JustMakeAwsomeCv`; configurable in **Settings**) |
+| User data folder | `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data` |
+| Installed application | `%LocalAppData%\JustMakeAwsomeCv` |
 
 Inside the user data folder:
 
@@ -136,7 +127,7 @@ Inside the user data folder:
 - `server/jmac.db` — local API SQLite database (profile, CVs, offers, stages, file metadata)
 - `server/files/` — stored offer files and rendered CV PDFs
 - `server/backups/` — automatic SQLite backups (`jmac-YYYYMMDD-HHmm.db`)
-- `server/keys/` and `server/local-client.key` — signing key, local client secret and encrypted Gemini API key (protected by DPAPI on Windows / Keychain on macOS)
+- `server/keys/` and `server/local-client.key` — signing key, local client secret and encrypted Gemini API key (protected by Windows DPAPI)
 - `server/logs/` and `logs/` — daily log files (kept for 7 days; never contain file contents, storage links or API keys)
 - `mcp/` — installed MCP server
 - `extension/` — unpacked browser extension (kept up to date automatically)
@@ -147,7 +138,7 @@ The local server automatically creates a **daily backup** (keeping the last 7) a
 
 In **Settings → Data folder and backups**:
 
-- **Open data folder** opens the folder in File Explorer / Finder (copy it to an external drive or cloud backup if you want an off-device copy).
+- **Open data folder** opens the folder in File Explorer (copy it to an external drive or cloud backup if you want an off-device copy).
 - **Back up now** creates an immediate backup in `server/backups/`.
 - **Restore selected backup** saves a safety backup of your current database first, stops the local server, restores the chosen backup and re-syncs the desktop copy.
 
@@ -175,8 +166,7 @@ Manage update checks under **Settings → Updates** (**Check for updates when th
 
 ## Uninstall
 
-- **Windows:** **Settings → Apps → Installed apps → JustMakeAwsomeCv → Uninstall** (stops the local server and removes only `%LocalAppData%\JustMakeAwsomeCv` and shortcuts).
-- **macOS:** move the app to the Bin.
+Open **Settings → Apps → Installed apps → JustMakeAwsomeCv → Uninstall** (stops the local server and removes only `%LocalAppData%\JustMakeAwsomeCv` and shortcuts).
 
 **Uninstalling never deletes your data folder or your working folder.** Reinstalling later picks up all your offers, CVs, files and settings. Delete the data folder and working folder manually only if you want to erase all local data.
 

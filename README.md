@@ -40,11 +40,11 @@ Requirements: .NET SDK 10.0.401+, Node.js 26, pnpm 12. No Docker or cloud accoun
 
 ```bash
 pnpm install
-pnpm turbo run build --filter @jmac/web
-dotnet run --project src/backend/Jmac.Api --no-launch-profile -- --environment Local
+pnpm --filter @jmac/web build:local
+dotnet run --project src/backend/Jmac.Api --no-launch-profile -- --environment Local --Local:DataDirectory .dev-data --WebApp:RootPath apps/web/dist-local
 ```
 
-The local API starts on `http://127.0.0.1:47820` using SQLite and local file storage in your user data folder (override with `Local__DataDirectory=<path>`). To serve the built web app from the API during development, copy `apps/web/dist` to `src/backend/Jmac.Api/wwwroot` or run Vite (`pnpm --filter @jmac/web dev`).
+The local API starts on `http://127.0.0.1:47820` using SQLite, local file storage in `.dev-data` (keeping your installed app's real data folder untouched — set `JMAC_DATA_DIR` for the desktop app the same way), and serves the local-edition web app (`apps/web/dist-local`). To produce a self-contained publish with `wwwroot` bundled in the output directory, run `dotnet publish src/backend/Jmac.Api -c Release -p:IncludeWebApp=true`. For hot-reload frontend development, run Vite (`pnpm --filter @jmac/web dev`).
 
 | Task | Command |
 |---|---|
