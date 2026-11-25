@@ -1203,4 +1203,49 @@
   <data name="local.extension.notPaired" xml:space="preserve">
     <value>Not paired yet. Load the extension and enter the pairing code.</value>
   </data>
+  <data name="offerCv.title" xml:space="preserve">
+    <value>CV for this offer</value>
+  </data>
+  <data name="offerCv.notChosen" xml:space="preserve">
+    <value>No CV chosen</value>
+  </data>
+  <data name="offerCv.choose" xml:space="preserve">
+    <value>Choose a saved CV</value>
+  </data>
+  <data name="offerCv.option" xml:space="preserve">
+    <value>{0}, version {1} ({2})</value>
+  </data>
+  <data name="offerCv.optionForOffer" xml:space="preserve">
+    <value>{0}, version {1} ({2}), made for this offer</value>
+  </data>
+  <data name="offerCv.use" xml:space="preserve">
+    <value>Use this CV</value>
+  </data>
+  <data name="offerCv.remove" xml:space="preserve">
+    <value>Remove the CV</value>
+  </data>
+  <data name="offerCv.saved" xml:space="preserve">
+    <value>CV saved; its PDF is in the CV folder.</value>
+  </data>
+  <data name="offerCv.waiting" xml:space="preserve">
+    <value>CV saved on this computer; it and its PDF wait to be sent.</value>
+  </data>
+  <data name="offerCv.cleared" xml:space="preserve">
+    <value>CV removed. The files in the CV folder stay.</value>
+  </data>
+  <data name="offerCv.refused" xml:space="preserve">
+    <value>This CV no longer exists. Choose another one.</value>
+  </data>
+  <data name="offerCv.pdfFailed" xml:space="preserve">
+    <value>CV saved, but its PDF could not be made. Choose it again later to try once more.</value>
+  </data>
+  <data name="offerCv.listError" xml:space="preserve">
+    <value>Your CVs could not be loaded.</value>
+  </data>
+  <data name="offerCv.none" xml:space="preserve">
+    <value>You have no saved CVs yet.</value>
+  </data>
+  <data name="sync.cvPdf" xml:space="preserve">
+    <value>The PDF of the CV for "{0}" could not be made. Choose the CV again later to try once more.</value>
+  </data>
 </root>

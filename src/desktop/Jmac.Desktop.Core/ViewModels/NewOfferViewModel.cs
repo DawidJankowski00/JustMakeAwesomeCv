@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Cvs;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Resources;
@@ -30,7 +31,8 @@ public sealed partial class NewOfferViewModel(
     IAuthService auth,
     TimeProvider time,
     Ai.OfferAi? ai = null,
-    NewOfferDraft? draft = null) : ObservableObject, IDisposable
+    NewOfferDraft? draft = null,
+    ICvClient? cvs = null) : ObservableObject, IDisposable
 {
     // The API's limits (OfferFieldsValidator).
     public const int TitleMaxLength = 300;
@@ -192,6 +194,51 @@ public sealed partial class NewOfferViewModel(
     [ObservableProperty]
     public partial Choice<StageId>? Stage { get; set; }
 
+    /// <summary>The saved CVs the offer can go with, after "no CV".</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<OfferCvChoice> Cvs { get; set; } = [NoCv];
+
+    [ObservableProperty]
+    public partial OfferCvChoice? Cv { get; set; } = NoCv;
+
+    /// <summary>Why no CV can be chosen now.</summary>
+    [ObservableProperty]
+    public partial string? CvMessage { get; set; }
+
+    private static OfferCvChoice NoCv => new(null, Texts.Get("offerCv.notChosen"));
+
+    /// <summary>Reads the saved CVs; the choice made so far stays, and the offer can be added without them.</summary>
+    [RelayCommand]
+    private async Task LoadCvsAsync(CancellationToken cancellationToken)
+    {
+        if (cvs is null)
+        {
+            return;
+        }
+
+        try
+        {
+            IReadOnlyList<OfferCvChoice> found = [NoCv, .. OfferCvs.Choices(await cvs.GetCvsAsync(cancellationToken), offerId: null, cvLanguage: null)];
+            var chosen = Cv;
+            Cvs = found;
+            Cv = found.FirstOrDefault(choice => choice.Cv?.CvId == chosen?.Cv?.CvId) ?? found[0];
+            CvMessage = found.Count > 1 ? null : Texts.Get("offerCv.none");
+        }
+        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException)
+        {
+            CvMessage = Texts.Get("offerCv.listError");
+        }
+        catch (SessionExpiredException)
+        {
+            await auth.SignOutAsync(CancellationToken.None);
+            await navigator.ShowSignInAsync();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The form was left.
+        }
+    }
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial bool IsSaving { get; set; }
@@ -220,6 +267,7 @@ public sealed partial class NewOfferViewModel(
         Url = Title = Company = Location = Description = string.Empty;
         WorkMode = WorkModes[0];
         Stage = Stages[0];
+        Cv = Cvs[0];
         Error = null;
         Exact = null;
         Similar.Clear();
@@ -327,6 +375,7 @@ public sealed partial class NewOfferViewModel(
 
             var saved = await client.CreateAsync(offer, attempt.Key, cancellationToken);
             await store.SaveAsync(saved, cancellationToken);
+            await ChooseCvAsync(saved.Summary.Id, cancellationToken);
             Reset();
             await navigator.ShowOffersAsync(saved.Summary.Id);
         }
@@ -369,8 +418,21 @@ public sealed partial class NewOfferViewModel(
         }
 
         var saved = await sync.CreateLocallyAsync(offer, idempotencyKey, cancellationToken);
+        await ChooseCvAsync(saved.Summary.Id, cancellationToken);
         Reset();
         await navigator.ShowOffersAsync(saved.Summary.Id);
+    }
+
+    /// <summary>
+    /// The chosen CV is a change of its own after the new offer, so a CV deleted meanwhile never stops the offer from being
+    /// saved. The offer list, shown next, sends it.
+    /// </summary>
+    private async Task ChooseCvAsync(Guid offerId, CancellationToken cancellationToken)
+    {
+        if (Cv?.Cv is { } chosen)
+        {
+            await sync.SetCvLocallyAsync(offerId, chosen, cancellationToken);
+        }
     }
 
     /// <summary>

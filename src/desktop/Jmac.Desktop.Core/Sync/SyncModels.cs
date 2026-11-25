@@ -16,6 +16,9 @@ public enum PendingKind
     /// <summary>A reminder marked done here (<see cref="PendingChange.Reminder"/>).</summary>
     CompleteReminder,
 
+    /// <summary>The CV the offer goes with, chosen or cleared here (<see cref="PendingChange.Cv"/>).</summary>
+    SetCv,
+
     /// <summary>
     /// A change a newer version of the app (or of the MCP server) made: this version cannot send it, so it is left waiting
     /// for that version and never read.
@@ -37,7 +40,8 @@ public sealed record PendingChange(
     Guid IdempotencyKey,
     DateTimeOffset CreatedAt,
     string? Note = null,
-    Offers.Reminder? Reminder = null);
+    Offers.Reminder? Reminder = null,
+    OfferCv? Cv = null);
 
 /// <summary>The changes made on this computer that wait to be sent (the local database).</summary>
 public interface IPendingChanges
@@ -113,6 +117,9 @@ public enum SyncProblemKind
 
     /// <summary>A file was changed here and elsewhere: both versions are kept (<see cref="SyncProblem.Title"/> is the file).</summary>
     FileConflict,
+
+    /// <summary>The CV was chosen, but its PDF could not be put into the CV folder (choosing it again tries again).</summary>
+    CvPdf,
 
     /// <summary>The server refused a file; it stays on this computer (<see cref="SyncProblem.Title"/> is the file).</summary>
     FileRefused,

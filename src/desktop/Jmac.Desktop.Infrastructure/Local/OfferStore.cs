@@ -70,6 +70,9 @@ public sealed class LocalOffer
 
     public string? Notes { get; set; }
 
+    /// <summary>The CV the offer goes with ("Backend CV v3"), if one was chosen.</summary>
+    public string? CvLabel { get; set; }
+
     /// <summary>When the details were last read from the API; null when only the list fields are known.</summary>
     public DateTimeOffset? DetailsReadAt { get; set; }
 
@@ -131,7 +134,7 @@ internal sealed class OfferStore(IDbContextFactory<LocalDbContext> contexts, Tim
         var offer = await db.Offers.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
         return offer is null
             ? null
-            : new OfferDetail(offer.ToSummary(), offer.ContractTypes, offer.Seniority, offer.DescriptionText, offer.ApplyUrl, offer.ExpiresAt, offer.Notes, offer.ETag);
+            : new OfferDetail(offer.ToSummary(), offer.ContractTypes, offer.Seniority, offer.DescriptionText, offer.ApplyUrl, offer.ExpiresAt, offer.Notes, offer.ETag, offer.CvLabel);
     }
 
     public async Task SaveStagesAsync(IReadOnlyList<Stage> stages, CancellationToken cancellationToken)
@@ -176,6 +179,7 @@ internal sealed class OfferStore(IDbContextFactory<LocalDbContext> contexts, Tim
         local.ExpiresAt = offer.ExpiresAt;
         local.Notes = offer.Notes;
         local.ETag = offer.ETag;
+        local.CvLabel = offer.CvLabel;
         local.DetailsReadAt = time.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
     }

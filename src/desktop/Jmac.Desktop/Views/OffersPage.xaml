@@ -4,6 +4,7 @@
              xmlns:l="clr-namespace:Jmac.Desktop.Platform"
              xmlns:views="clr-namespace:Jmac.Desktop.Views"
              xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             xmlns:cvs="clr-namespace:Jmac.Desktop.Core.Cvs;assembly=Jmac.Desktop.Core"
              xmlns:updates="clr-namespace:Jmac.Desktop.Core.Updates;assembly=Jmac.Desktop.Core"
              x:Class="Jmac.Desktop.Views.OffersPage"
              x:DataType="vm:OffersViewModel"
@@ -258,6 +259,22 @@
                             <Button Text="{l:Text reminders.add}" Command="{Binding AddReminderCommand}" Style="{StaticResource Secondary}" />
                         </HorizontalStackLayout>
                         <Label Text="{Binding ReminderMessage}" IsVisible="{Binding ReminderMessage, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" />
+                    </VerticalStackLayout>
+
+                    <!-- The saved CV the offer goes with -->
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{l:Text offerCv.title}" Style="{StaticResource Subheading}" FontSize="15" SemanticProperties.HeadingLevel="Level3" />
+                        <Label Text="{Binding Detail.Cv}" LineBreakMode="WordWrap" />
+                        <Picker ItemsSource="{Binding CvChoices}" ItemDisplayBinding="{Binding Text, x:DataType=cvs:OfferCvChoice}" SelectedItem="{Binding CvChoice}"
+                                Title="{l:Text offerCv.choose}" IsVisible="{Binding HasCvChoices}"
+                                IsEnabled="{Binding IsDetailBusy, Converter={StaticResource Not}}"
+                                SemanticProperties.Description="{l:Text offerCv.choose}" />
+                        <HorizontalStackLayout Spacing="8">
+                            <Button Text="{l:Text offerCv.use}" Command="{Binding UseCvCommand}" Style="{StaticResource Secondary}" IsVisible="{Binding HasCvChoices}" />
+                            <Button Text="{l:Text offerCv.remove}" Command="{Binding RemoveCvCommand}" Style="{StaticResource Secondary}"
+                                    IsVisible="{Binding Detail.HasCv, FallbackValue=False}" />
+                        </HorizontalStackLayout>
+                        <Label Text="{Binding CvMessage}" IsVisible="{Binding CvMessage, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" />
                     </VerticalStackLayout>
 
                     <!-- How well the profile matches the offer (the server's AI, on request) -->

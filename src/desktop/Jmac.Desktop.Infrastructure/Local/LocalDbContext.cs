@@ -65,6 +65,7 @@ public sealed class LocalDbContext(DbContextOptions<LocalDbContext> options) : D
             offer.Property(o => o.Stage).HasConversion<string>().HasMaxLength(40);
             offer.Property(o => o.SalaryPeriod).HasConversion<string>().HasMaxLength(10);
             offer.Property(o => o.ETag).HasMaxLength(40);
+            offer.Property(o => o.CvLabel).HasMaxLength(220);
         });
 
         modelBuilder.Entity<LocalReminder>(reminder =>

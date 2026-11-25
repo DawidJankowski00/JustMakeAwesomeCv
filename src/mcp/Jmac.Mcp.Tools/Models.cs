@@ -52,7 +52,8 @@ public sealed record OfferPage(
 public sealed record UntrustedOfferContent(
     [property: Description("The offer's description, from the job posting.")] string? Description,
     [property: Description("The user's notes on the offer (may quote recruiters' messages).")] string? Notes,
-    [property: Description("The offer's reminders, the earliest first.")] IReadOnlyList<ReminderItem> Reminders);
+    [property: Description("The offer's reminders, the earliest first.")] IReadOnlyList<ReminderItem> Reminders,
+    [property: Description("The name and version of the saved CV the offer goes with, or null.")] string? Cv);
 
 [Description("A reminder of an offer.")]
 public sealed record ReminderItem(Guid Id, DateTimeOffset DueAt, string Text, [property: Description("Whether the user marked it done.")] bool Done);

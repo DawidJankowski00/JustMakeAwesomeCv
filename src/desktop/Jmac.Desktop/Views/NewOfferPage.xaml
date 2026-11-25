@@ -4,6 +4,7 @@
              xmlns:l="clr-namespace:Jmac.Desktop.Platform"
              xmlns:views="clr-namespace:Jmac.Desktop.Views"
              xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             xmlns:cvs="clr-namespace:Jmac.Desktop.Core.Cvs;assembly=Jmac.Desktop.Core"
              x:Class="Jmac.Desktop.Views.NewOfferPage"
              x:DataType="vm:NewOfferViewModel"
              Title="{l:Text newOffer.title}">
@@ -79,6 +80,11 @@
                 <Picker Grid.Row="1" Grid.Column="2" ItemsSource="{Binding Stages}" SelectedItem="{Binding Stage}"
                         SemanticProperties.Description="{l:Text newOffer.stage}" />
             </Grid>
+
+            <Label Text="{l:Text offerCv.title}" />
+            <Picker ItemsSource="{Binding Cvs}" ItemDisplayBinding="{Binding Text, x:DataType=cvs:OfferCvChoice}" SelectedItem="{Binding Cv}"
+                    SemanticProperties.Description="{l:Text offerCv.title}" />
+            <Label Text="{Binding CvMessage}" IsVisible="{Binding CvMessage, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" />
 
             <Label Text="{l:Text newOffer.description}" />
             <Editor Text="{Binding Description}" HeightRequest="220" AutoSize="Disabled" MaxLength="60000"

@@ -1203,4 +1203,49 @@
   <data name="local.extension.notPaired" xml:space="preserve">
     <value>Jeszcze nie sparowano. Załaduj rozszerzenie i wpisz kod parowania.</value>
   </data>
+  <data name="offerCv.title" xml:space="preserve">
+    <value>CV do tej oferty</value>
+  </data>
+  <data name="offerCv.notChosen" xml:space="preserve">
+    <value>Nie wybrano CV</value>
+  </data>
+  <data name="offerCv.choose" xml:space="preserve">
+    <value>Wybierz zapisane CV</value>
+  </data>
+  <data name="offerCv.option" xml:space="preserve">
+    <value>{0}, wersja {1} ({2})</value>
+  </data>
+  <data name="offerCv.optionForOffer" xml:space="preserve">
+    <value>{0}, wersja {1} ({2}), przygotowane do tej oferty</value>
+  </data>
+  <data name="offerCv.use" xml:space="preserve">
+    <value>Użyj tego CV</value>
+  </data>
+  <data name="offerCv.remove" xml:space="preserve">
+    <value>Usuń wybór CV</value>
+  </data>
+  <data name="offerCv.saved" xml:space="preserve">
+    <value>Zapisano CV; jego PDF jest w folderze CV.</value>
+  </data>
+  <data name="offerCv.waiting" xml:space="preserve">
+    <value>Zapisano CV na tym komputerze; wybór i PDF czekają na wysłanie.</value>
+  </data>
+  <data name="offerCv.cleared" xml:space="preserve">
+    <value>Usunięto wybór CV. Pliki w folderze CV zostają.</value>
+  </data>
+  <data name="offerCv.refused" xml:space="preserve">
+    <value>To CV już nie istnieje. Wybierz inne.</value>
+  </data>
+  <data name="offerCv.pdfFailed" xml:space="preserve">
+    <value>Zapisano CV, ale nie udało się utworzyć jego pliku PDF. Wybierz je ponownie później, aby spróbować jeszcze raz.</value>
+  </data>
+  <data name="offerCv.listError" xml:space="preserve">
+    <value>Nie udało się wczytać Twoich CV.</value>
+  </data>
+  <data name="offerCv.none" xml:space="preserve">
+    <value>Nie masz jeszcze zapisanych CV.</value>
+  </data>
+  <data name="sync.cvPdf" xml:space="preserve">
+    <value>Nie udało się utworzyć pliku PDF z CV do oferty „{0}”. Wybierz CV ponownie później, aby spróbować jeszcze raz.</value>
+  </data>
 </root>

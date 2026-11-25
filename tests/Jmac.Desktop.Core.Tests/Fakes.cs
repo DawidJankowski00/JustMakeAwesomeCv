@@ -372,6 +372,29 @@ internal sealed class FakeOfferClient : IOfferClient, ISyncFeed
             return created;
         });
 
+    /// <summary>Thrown by the next request to set an offer's CV when set.</summary>
+    public Exception? CvFailure { get; set; }
+
+    /// <summary>Thrown by the requests for a CV's PDF when set.</summary>
+    public Exception? CvPdfFailure { get; set; }
+
+    public Task<OfferDetail> SetCvAsync(Guid id, OfferCv? cv, string eTag, CancellationToken cancellationToken) =>
+        Run($"cv:{id}:{cv?.CvId}:{cv?.VersionNo}:{eTag}", () =>
+        {
+            if (CvFailure is { } failure)
+            {
+                CvFailure = null;
+                throw failure;
+            }
+
+            var updated = Offers[id] with { CvLabel = cv?.Label, ETag = "\"v2\"" };
+            Offers[id] = updated;
+            return updated;
+        });
+
+    public Task AddCvPdfAsync(Guid id, CancellationToken cancellationToken) =>
+        Run($"cvPdf:{id}", () => CvPdfFailure is { } failure ? throw failure : true);
+
     public Task<OfferDetail> AppendNoteAsync(Guid id, string note, Guid idempotencyKey, CancellationToken cancellationToken) =>
         Run($"note:{id}:{idempotencyKey}", () =>
         {

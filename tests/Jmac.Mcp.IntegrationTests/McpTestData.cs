@@ -90,6 +90,7 @@ public sealed class McpTestData : IAsyncDisposable
         DateTimeOffset? created = null,
         DateTimeOffset? updated = null,
         DateTimeOffset? applied = null,
+        string? cv = null,
         CancellationToken cancellationToken = default)
     {
         var now = DateTimeOffset.UtcNow;
@@ -97,7 +98,7 @@ public sealed class McpTestData : IAsyncDisposable
             Guid.CreateVersion7(), title, company, "Warszawa", WorkMode.Hybrid, source, url, stage, applied,
             15000, 20000, "PLN", SalaryPeriod.Month, null, "en", created ?? now, updated ?? created ?? now);
         await Services.GetRequiredService<IOfferStore>().SaveAsync(
-            new OfferDetail(summary, "B2B", "Senior", description, null, null, notes, ETag: null), cancellationToken);
+            new OfferDetail(summary, "B2B", "Senior", description, null, null, notes, ETag: null, cv), cancellationToken);
         return summary;
     }
 

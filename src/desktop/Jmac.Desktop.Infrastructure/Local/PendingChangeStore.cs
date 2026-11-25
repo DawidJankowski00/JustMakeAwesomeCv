@@ -32,11 +32,15 @@ public sealed class LocalPendingChange
 
     /// <summary>The reminder as JSON (adding a reminder or marking one done).</summary>
     public string? Reminder { get; set; }
+
+    /// <summary>The CV as JSON (choosing a CV only; null when it is cleared).</summary>
+    public string? Cv { get; set; }
 }
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(NewOffer))]
 [JsonSerializable(typeof(Reminder))]
+[JsonSerializable(typeof(OfferCv))]
 internal sealed partial class LocalJsonContext : JsonSerializerContext;
 
 /// <summary>The changes waiting to be sent, in the local database next to the offers they change.</summary>
@@ -61,6 +65,7 @@ internal sealed class PendingChangeStore(IDbContextFactory<LocalDbContext> conte
             CreatedAt = change.CreatedAt,
             Note = change.Note,
             Reminder = change.Reminder is null ? null : JsonSerializer.Serialize(change.Reminder, LocalJsonContext.Default.Reminder),
+            Cv = change.Cv is null ? null : JsonSerializer.Serialize(change.Cv, LocalJsonContext.Default.OfferCv),
         });
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -80,7 +85,8 @@ internal sealed class PendingChangeStore(IDbContextFactory<LocalDbContext> conte
             c.IdempotencyKey,
             c.CreatedAt,
             c.Note,
-            c.Reminder is null ? null : JsonSerializer.Deserialize(c.Reminder, LocalJsonContext.Default.Reminder)))];
+            c.Reminder is null ? null : JsonSerializer.Deserialize(c.Reminder, LocalJsonContext.Default.Reminder),
+            c.Cv is null ? null : JsonSerializer.Deserialize(c.Cv, LocalJsonContext.Default.OfferCv)))];
     }
 
     public async Task CompleteAsync(Guid id, CancellationToken cancellationToken)

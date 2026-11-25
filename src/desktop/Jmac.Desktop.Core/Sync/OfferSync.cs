@@ -127,6 +127,31 @@ public sealed class OfferSync(
         return updated!;
     }
 
+    /// <summary>
+    /// Chooses the CV an offer goes with (null: none) on this computer and queues it; the sync that sends it also has the
+    /// server put the CV's PDF into the offer's CV folder.
+    /// </summary>
+    /// <exception cref="OfferNotFoundException">The offer is not in the local copy.</exception>
+    public async Task<OfferDetail> SetCvLocallyAsync(Guid offerId, OfferCv? cv, CancellationToken cancellationToken)
+    {
+        OfferDetail? updated = null;
+        await WriteAsync(
+            async () =>
+            {
+                var local = await store.GetOfferAsync(offerId, cancellationToken) ?? throw new OfferNotFoundException();
+                var now = time.GetUtcNow();
+                updated = local with { CvLabel = cv?.Label, Summary = local.Summary with { UpdatedAt = now } };
+
+                // Queued first, like a new offer.
+                await queue.AddAsync(
+                    new PendingChange(Guid.CreateVersion7(now), PendingKind.SetCv, offerId, null, null, Guid.CreateVersion7(now), now, Cv: cv),
+                    cancellationToken);
+                await store.SaveAsync(updated, cancellationToken);
+            },
+            cancellationToken);
+        return updated!;
+    }
+
     /// <summary>The longest notes of an offer (the API's limit).</summary>
     public const int MaxNotesLength = 20_000;
 
@@ -434,7 +459,10 @@ public sealed class OfferSync(
                 {
                     PendingKind.CreateOffer => await CreateOnServerAsync(change, cancellationToken),
                     PendingKind.AppendNote => await client.AppendNoteAsync(change.OfferId, change.Note ?? string.Empty, change.IdempotencyKey, cancellationToken),
-                    PendingKind.ChangeStage => await ChangeStageOnServerAsync(change, cancellationToken),
+                    PendingKind.ChangeStage => await OnLatestVersionAsync(
+                        change.OfferId, eTag => client.ChangeStageAsync(change.OfferId, change.Stage!.Value, eTag, cancellationToken), cancellationToken),
+                    PendingKind.SetCv => await OnLatestVersionAsync(
+                        change.OfferId, eTag => client.SetCvAsync(change.OfferId, change.Cv, eTag, cancellationToken), cancellationToken),
                     _ => throw new InvalidOperationException($"A waiting change of an unknown kind: {change.Kind}."),
                 };
                 await WriteAsync(
@@ -444,6 +472,10 @@ public sealed class OfferSync(
                         await SaveAnswerAsync(saved, cancellationToken);
                     },
                     cancellationToken);
+                if (change is { Kind: PendingKind.SetCv, Cv: not null })
+                {
+                    await AddCvPdfAsync(saved, problems, cancellationToken);
+                }
             }
             catch (DuplicateOfferException duplicate)
             {
@@ -463,9 +495,9 @@ public sealed class OfferSync(
                 // Changed elsewhere again between the two attempts: the next sync tries once more.
                 blocked.Add(change.OfferId);
             }
-            catch (ApiRejectedException) when (change.Kind == PendingKind.AppendNote)
+            catch (ApiRejectedException) when (change.Kind is PendingKind.AppendNote or PendingKind.SetCv)
             {
-                // A note does not change what comes after it: only the note goes (the notes are full on the server).
+                // Nothing after it depends on it: only this change goes (the notes are full, or the CV was deleted, on the server).
                 var title = (await store.GetOfferAsync(change.OfferId, cancellationToken))?.Summary.Title ?? string.Empty;
                 problems.Add(new SyncProblem(SyncProblemKind.Refused, change.OfferId, title));
                 await WriteAsync(
@@ -473,7 +505,7 @@ public sealed class OfferSync(
                     {
                         await queue.CompleteAsync(change.Id, cancellationToken);
 
-                        // The local copy shows the note: the pull reads everything again.
+                        // The local copy shows the change: the pull reads everything again.
                         await settings.SetAsync(TokenKey, null, cancellationToken);
                     },
                     cancellationToken);
@@ -548,24 +580,37 @@ public sealed class OfferSync(
         }
     }
 
-    /// <summary>The later change wins: on a version conflict the change is sent again on the latest version.</summary>
-    private async Task<OfferDetail> ChangeStageOnServerAsync(PendingChange change, CancellationToken cancellationToken)
+    /// <summary>
+    /// Has the server put the PDF of the CV just chosen into the offer's CV folder; the pull that follows brings the file.
+    /// The choice is saved whatever happens to the PDF, so a PDF that cannot be made now is only reported: it never holds
+    /// up the other changes.
+    /// </summary>
+    private async Task AddCvPdfAsync(OfferDetail offer, List<SyncProblem> problems, CancellationToken cancellationToken)
     {
-        var eTag = (await store.GetOfferAsync(change.OfferId, cancellationToken))?.ETag
-            ?? (await client.GetOfferAsync(change.OfferId, cancellationToken)).ETag
+        try
+        {
+            await client.AddCvPdfAsync(offer.Summary.Id, cancellationToken);
+        }
+        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException or OfferNotFoundException)
+        {
+            problems.Add(new SyncProblem(SyncProblemKind.CvPdf, offer.Summary.Id, offer.Summary.Title));
+        }
+    }
+
+    /// <summary>The later change wins: on a version conflict the change is sent again on the latest version.</summary>
+    private async Task<OfferDetail> OnLatestVersionAsync(Guid offerId, Func<string, Task<OfferDetail>> send, CancellationToken cancellationToken)
+    {
+        var eTag = (await store.GetOfferAsync(offerId, cancellationToken))?.ETag
+            ?? (await client.GetOfferAsync(offerId, cancellationToken)).ETag
             ?? throw new ApiRejectedException(null, "The API sent no version of the offer.");
         try
         {
-            return await client.ChangeStageAsync(change.OfferId, change.Stage!.Value, eTag, cancellationToken);
+            return await send(eTag);
         }
         catch (OfferChangedException)
         {
-            var latest = await client.GetOfferAsync(change.OfferId, cancellationToken);
-            return await client.ChangeStageAsync(
-                change.OfferId,
-                change.Stage!.Value,
-                latest.ETag ?? throw new ApiRejectedException(null, "The API sent no version of the offer."),
-                cancellationToken);
+            var latest = await client.GetOfferAsync(offerId, cancellationToken);
+            return await send(latest.ETag ?? throw new ApiRejectedException(null, "The API sent no version of the offer."));
         }
     }
 

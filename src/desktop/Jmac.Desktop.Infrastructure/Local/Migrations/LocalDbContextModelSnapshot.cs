@@ -113,6 +113,10 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("CvLabel")
+                        .HasMaxLength(220)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("CvLanguage")
                         .HasColumnType("TEXT");
 
@@ -208,6 +212,9 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Cv")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("Id")

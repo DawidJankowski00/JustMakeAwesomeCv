@@ -34,6 +34,7 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(CreateOfferDto))]
 [JsonSerializable(typeof(ChangeStageDto))]
 [JsonSerializable(typeof(AppendNoteDto))]
+[JsonSerializable(typeof(SetOfferCvDto))]
 [JsonSerializable(typeof(ReminderDto))]
 [JsonSerializable(typeof(CreateReminderDto))]
 [JsonSerializable(typeof(DuplicateCheck))]
@@ -144,6 +145,10 @@ public static class DesktopInfrastructure
             .ConfigureHttpClient(ConfigureBaseAddress)
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
+        services.AddRefitGeneratedClient<IOfferCvPdfApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(60))
+            .AddHttpMessageHandler<AccessTokenHandler>();
         services.AddTransient<IOfferClient, OfferClient>();
         services.AddSingleton<IOfferStore, OfferStore>();
         services.AddSingleton<IPendingChanges, PendingChangeStore>();
