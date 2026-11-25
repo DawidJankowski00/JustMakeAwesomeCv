@@ -24,15 +24,22 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-// In the Local environment the local identity sets up Data Protection (server/keys, the same application name);
-// elsewhere (development, tests) local storage keeps its own key ring next to the storage root.
-if (!builder.Environment.IsLocal())
+// The build writes the OpenAPI document by starting the app without configuration (GetDocument.Insider).
+var generatingDocument = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+var localMode = builder.Environment.IsLocal();
+
+// In the Local environment the local identity sets up Data Protection (server/keys, the same application name).
+// During build-time OpenAPI generation, keep Data Protection ephemeral so `dotnet build` never writes to disk.
+// Elsewhere (development, tests) local storage keeps its own key ring next to its resolved (non-default) root.
+if (generatingDocument)
 {
-    var storageSection = builder.Configuration.GetSection(LocalStorageOptions.SectionName);
-    var storageRoot = new LocalStorageOptions
-    {
-        RootPath = storageSection[nameof(LocalStorageOptions.RootPath)],
-    }.ResolveRootPath();
+    builder.Services.AddDataProtection()
+        .SetApplicationName("JustMakeAwsomeCv.Local")
+        .UseEphemeralDataProtectionProvider();
+}
+else if (!localMode)
+{
+    var storageRoot = FileStorageExtensions.ResolveRootPath(builder.Configuration, builder.Environment);
     var keysDirectory = new DirectoryInfo(Path.Combine(Path.GetDirectoryName(storageRoot) ?? storageRoot, "keys"));
     keysDirectory.Create();
 
@@ -62,10 +69,6 @@ builder.AddAiModule();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database", tags: [ServiceDefaultsExtensions.DatabaseTag]);
-
-// The build writes the OpenAPI document by starting the app without configuration (GetDocument.Insider).
-var generatingDocument = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
-var localMode = builder.Environment.IsLocal();
 
 var authOptions = builder.Services.AddOptions<AuthOptions>()
     .Bind(builder.Configuration.GetSection(AuthOptions.SectionName))

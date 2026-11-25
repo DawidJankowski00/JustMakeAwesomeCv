@@ -337,6 +337,36 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await anonymous.GetAsync(oldDownloadUrl, Ct)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Testing")]
+    [InlineData("Production")]
+    public void Non_local_environment_without_storage_root_never_uses_default_data_folder(string environmentName)
+    {
+        var defaultDataDir = Path.GetFullPath(Jmac.SharedKernel.Local.LocalDataPaths.DefaultDataDirectory())
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var tempDb = Path.Combine(CreateTempStorageRoot(), "jmac.db");
+
+        using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment(environmentName);
+            builder.UseSetting("ConnectionStrings:jmacdb", $"Data Source={tempDb}");
+            builder.UseSetting("Database:MigrateOnStartup", "false");
+            builder.UseSetting("Auth:Audience", "api://jmac-local");
+        });
+
+        var storage = host.Services.GetRequiredService<LocalFileStorage>();
+        var options = host.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<LocalStorageOptions>>().Value;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        Assert.False(
+            storage.RootPath.StartsWith(defaultDataDir, comparison),
+            $"Storage root '{storage.RootPath}' must not be inside default data directory '{defaultDataDir}' in environment '{environmentName}'.");
+        Assert.False(
+            options.ResolveSigningKeyPath().StartsWith(defaultDataDir, comparison),
+            $"Signing key path '{options.ResolveSigningKeyPath()}' must not be inside default data directory '{defaultDataDir}' in environment '{environmentName}'.");
+    }
+
     [Fact]
     public async Task Signed_urls_use_local_port_instead_of_request_host_header()
     {
