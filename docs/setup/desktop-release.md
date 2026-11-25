@@ -1,6 +1,6 @@
 # Desktop app releases
 
-The **Desktop release** workflow (`.github/workflows/desktop-release.yml`) builds the Windows and macOS installers with [Velopack](https://velopack.io) and publishes them as a GitHub release. The installed apps update themselves from that release. For how the app looks to its users, see the [user guide](../desktop/user-guide.md).
+The **Desktop release** workflow (`.github/workflows/desktop-release.yml`) builds the Windows installer of the local edition with [Velopack](https://velopack.io) and publishes it as a GitHub release. The installed apps update themselves from that release when it is public (see below). There is no macOS package of the local edition yet. For how the app looks to its users, see the [user guide](../desktop/user-guide.md).
 
 ## One-time setup
 
@@ -19,7 +19,7 @@ The installed app downloads updates without a token, so the update feed must be 
 
 - **No updates:** leave `DESKTOP_RELEASES_REPO` unset. The release goes to this private repository, where only you can download the installers, and the apps have no update address. In **Settings → Updates**, they say to download new versions by hand.
 
-The app also accepts an https folder (any static host, such as an Azure Blob container with public read access) as its update address, with the files `vpk pack` writes. The workflow does not upload there.
+The app also accepts an https folder (any static host with public read access) as its update address, with the files `vpk pack` writes. The workflow does not upload there.
 
 ### 2. Build settings
 
@@ -34,23 +34,18 @@ git push origin desktop-v0.2.0
 
 The workflow:
 
-1. Builds the Windows app self-contained (.NET and the Windows App SDK included) on `windows-latest`, and the Mac Catalyst app for Apple silicon and Intel on `macos-latest`.
-2. Downloads the previous release, so that `vpk pack` can make a **delta** package (an update of a few hundred kilobytes instead of the whole app).
-3. Packages each system: `JustMakeAwsomeCv-win-Setup.exe`, `JustMakeAwsomeCv-win-Portable.zip`, `JustMakeAwsomeCv-osx-Setup.pkg`, `JustMakeAwsomeCv-osx-Portable.zip`, the full and delta packages and the `releases.<channel>.json` feeds.
-4. Publishes one release, **Desktop 0.2.0**, with both systems' files. A version with a suffix (`desktop-v0.3.0-beta.1`) is published as a pre-release, and the apps do not take it as an update.
+1. Downloads the previous release, so that `vpk pack` can make a **delta** package (a small update instead of the whole app).
+2. Runs `.github/scripts/desktop-release.ps1` on `windows-latest`, the same script as a local release: the desktop app (self-contained, .NET and the Windows App SDK included), the local API with the web app, the MCP server and the browser extension.
+3. Packages them: `JustMakeAwsomeCv-win-Setup.exe`, `JustMakeAwsomeCv-win-Portable.zip`, the full and delta packages and the `releases.win.json` feed.
+4. Publishes the release **Desktop 0.2.0**. A version with a suffix (`desktop-v0.3.0-beta.1`) is published as a pre-release, and the apps do not take it as an update.
 
 **Actions → Desktop release → Run workflow** with a version only builds the packages, as a workflow artifact. Nothing is published and no repository variables are required. Use it to try the build.
 
-The version is `major.minor.patch` (and optionally a `-suffix`). Windows and macOS show the numbers only, and the build number is the workflow's run number.
+The version is `major.minor.patch` (and optionally a `-suffix`). Windows shows the numbers only.
 
 ## Code signing
 
-The packages are not signed:
-
-- **Windows:** SmartScreen warns the first time ("More info → Run anyway"). To remove the warning, use Azure Trusted Signing (about 10 USD a month): pass `--azureTrustedSignFile` to `vpk pack`.
-- **macOS:** Gatekeeper blocks the first start ("Open Anyway" in Privacy & Security). To remove the warning, use an Apple Developer ID (99 USD a year) with notarization: pass `--signAppIdentity`, `--signInstallIdentity` and `--notaryProfile` to `vpk pack`, on a runner with the certificates in a keychain.
-
-The macOS app is not sandboxed, because Velopack's updater replaces the app bundle and does not support the App Sandbox. A Mac App Store build would need the sandbox and the Store's own updates instead.
+The package is not signed: SmartScreen warns the first time ("More info → Run anyway"). To remove the warning, use Azure Trusted Signing (about 10 USD a month): pass `--azureTrustedSignFile` to `vpk pack`.
 
 ## Building a Windows release locally
 

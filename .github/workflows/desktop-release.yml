@@ -1,7 +1,7 @@
 name: Desktop release
 
-# A tag desktop-v<version> (e.g. desktop-v0.2.0) builds the Windows and macOS installers with Velopack and publishes
-# them as a GitHub release; the installed apps update from it. Run by hand, it only builds them (a workflow artifact).
+# A tag desktop-v<version> (e.g. desktop-v0.2.0) builds the Windows installer of the local edition with Velopack and
+# publishes it as a GitHub release. Run by hand, it only builds it (a workflow artifact).
 on:
   push:
     tags: ['desktop-v*']
@@ -10,10 +10,6 @@ on:
       version:
         description: Version to build (e.g. 0.2.0); nothing is published without a tag.
         required: true
-      macos:
-        description: Build the macOS installer too (macOS minutes cost ten times more in a private repository).
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -25,7 +21,6 @@ concurrency:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  PACK_ID: JustMakeAwsomeCv
   # The repository the releases (installers and the update feed) go to: a public one when set, so the installed apps
   # can read it without a token; otherwise this one (installers only, no updates).
   RELEASES_REPO_URL: https://github.com/${{ vars.DESKTOP_RELEASES_REPO || github.repository }}
@@ -36,7 +31,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
-      display: ${{ steps.version.outputs.display }}
     steps:
       - id: version
         env:
@@ -48,17 +42,18 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          # Windows and macOS take numbers only as the app's displayed version.
-          echo "display=${version%%-*}" >> "$GITHUB_OUTPUT"
 
-      # Before the long builds: a separate releases repository needs its token.
+      # Before the long build: the repository's name goes into the app, and a separate one needs its token.
       - name: Check the release settings
-        if: github.ref_type == 'tag'
         env:
           RELEASES_REPO: ${{ vars.DESKTOP_RELEASES_REPO }}
           HAS_TOKEN: ${{ secrets.DESKTOP_RELEASES_TOKEN != '' }}
         run: |
-          if [[ -n "$RELEASES_REPO" && "$HAS_TOKEN" != "true" ]]; then
+          if [[ -n "$RELEASES_REPO" && ! "$RELEASES_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::DESKTOP_RELEASES_REPO must be owner/name."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == "tag" && -n "$RELEASES_REPO" && "$HAS_TOKEN" != "true" ]]; then
             echo "::error::DESKTOP_RELEASES_REPO is set, but the DESKTOP_RELEASES_TOKEN secret is missing."
             exit 1
           fi
@@ -77,74 +72,18 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc47104450720f # v6.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
 
       - name: Install web dependencies
-        shell: bash
         run: pnpm install --frozen-lockfile
 
       - name: Install the MAUI workload and tools
         run: |
           dotnet workload install maui-windows
           dotnet tool restore
-
-      - name: Write the build settings
-        shell: bash
-        env:
-          DESKTOP_API_URL: ${{ vars.DESKTOP_API_URL }}
-          DESKTOP_WEB_URL: ${{ vars.DESKTOP_WEB_URL }}
-          DESKTOP_RELEASES_REPO: ${{ vars.DESKTOP_RELEASES_REPO }}
-          AUTH_DESKTOP_CLIENT_ID: ${{ vars.AUTH_DESKTOP_CLIENT_ID }}
-          AUTH_AUTHORITY: ${{ vars.AUTH_AUTHORITY }}
-          AUTH_WEB_SCOPES: ${{ vars.AUTH_WEB_SCOPES }}
-          DESKTOP_RELEASE: ${{ github.ref_type == 'tag' }}
-        run: node .github/scripts/desktop-build-settings.mjs src/desktop/Jmac.Desktop/appsettings.json
-
-      # Self-contained (.NET and the Windows App SDK inside): nothing to install first.
-      - name: Publish
-        shell: bash
-        run: >
-          dotnet publish src/desktop/Jmac.Desktop/Jmac.Desktop.csproj
-          --configuration Release --framework net10.0-windows10.0.19041.0 --runtime win-x64 --self-contained
-          -p:WindowsAppSDKSelfContained=true
-          -p:ApplicationDisplayVersion=${{ needs.version.outputs.display }}
-          -p:ApplicationVersion=${{ github.run_number }}
-          -p:Version=${{ needs.version.outputs.version }}
-          --output artifacts/publish
-
-      # The local API and the web app it serves (one self-contained program in api/ with wwwroot next to it).
-      - name: Publish the local API and web app
-        shell: bash
-        run: >
-          dotnet publish src/backend/Jmac.Api/Jmac.Api.csproj
-          --configuration Release --runtime win-x64 --self-contained
-          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
-          -p:IncludeWebApp=true
-          -p:DebugType=none -p:PublishDocumentationFile=false -p:PublishReferencesDocumentationFiles=false
-          -p:Version=${{ needs.version.outputs.version }}
-          --output artifacts/publish/api
-
-      # The MCP server for Claude comes with the app (one self-contained program in its mcp folder); the app installs it
-      # outside its version folder, so a running server never blocks an update.
-      - name: Publish the MCP server
-        shell: bash
-        run: >
-          dotnet publish src/mcp/Jmac.Mcp/Jmac.Mcp.csproj
-          --configuration Release --runtime win-x64 --self-contained
-          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
-          -p:DebugType=none -p:PublishDocumentationFile=false -p:PublishReferencesDocumentationFiles=false
-          -p:Version=${{ needs.version.outputs.version }}
-          --output artifacts/publish/mcp
-
-      # The unpacked browser extension (local-edition flavour): the desktop app copies it into <data>/extension.
-      - name: Build the local browser extension
-        shell: bash
-        run: |
-          pnpm turbo run build:local --filter=@jmac/extension
-          cp -R apps/extension/.output/chrome-mv3-local-edition artifacts/publish/extension
 
       # The previous release lets vpk make a delta package (a small update instead of the whole app).
       - name: Download the previous release
@@ -154,13 +93,14 @@ jobs:
           TOKEN: ${{ vars.DESKTOP_RELEASES_REPO && secrets.DESKTOP_RELEASES_TOKEN || github.token }}
         run: dotnet vpk download github --repoUrl "$RELEASES_REPO_URL" --token "$TOKEN" --channel win --outputDir artifacts/releases || echo "No previous release."
 
-      - name: Package
-        shell: bash
-        run: >
-          dotnet vpk pack --packId "$PACK_ID" --packVersion ${{ needs.version.outputs.version }}
-          --packDir artifacts/publish --mainExe Jmac.Desktop.exe --icon artifacts/publish/appicon.ico
-          --packTitle "$PACK_ID" --packAuthors "$PACK_ID" --runtime win-x64 --channel win
-          --outputDir artifacts/releases
+      # The same script as a local release: the desktop app, the local API with the web app, the MCP server and the
+      # browser extension in one package. Only a build with a separate releases repository gets an update address.
+      - name: Build and package
+        shell: powershell
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          UPDATE_URL: ${{ vars.DESKTOP_RELEASES_REPO && env.RELEASES_REPO_URL || '' }}
+        run: ./.github/scripts/desktop-release.ps1 -Version $env:VERSION -UpdateUrl $env:UPDATE_URL
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -168,94 +108,10 @@ jobs:
           path: artifacts/releases
           if-no-files-found: error
 
-  macos:
-    name: macOS installer
-    needs: version
-    # macOS minutes cost ten times more in a private repository: for releases, and by hand only when asked.
-    if: github.ref_type == 'tag' || inputs.macos
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-
-      - name: Install the MAUI workload and tools
-        run: |
-          dotnet workload install maui-maccatalyst
-          dotnet tool restore
-
-      - name: Write the build settings
-        env:
-          DESKTOP_API_URL: ${{ vars.DESKTOP_API_URL }}
-          DESKTOP_WEB_URL: ${{ vars.DESKTOP_WEB_URL }}
-          DESKTOP_RELEASES_REPO: ${{ vars.DESKTOP_RELEASES_REPO }}
-          AUTH_DESKTOP_CLIENT_ID: ${{ vars.AUTH_DESKTOP_CLIENT_ID }}
-          AUTH_AUTHORITY: ${{ vars.AUTH_AUTHORITY }}
-          AUTH_WEB_SCOPES: ${{ vars.AUTH_WEB_SCOPES }}
-          DESKTOP_RELEASE: ${{ github.ref_type == 'tag' }}
-        run: node .github/scripts/desktop-build-settings.mjs src/desktop/Jmac.Desktop/appsettings.json
-
-      # One app for Apple silicon and Intel Macs; the .app bundle is packaged by vpk (no .pkg from the build).
-      - name: Build the app bundle
-        run: >
-          dotnet publish src/desktop/Jmac.Desktop/Jmac.Desktop.csproj
-          --configuration Release --framework net10.0-maccatalyst
-          "-p:RuntimeIdentifiers=maccatalyst-arm64%3Bmaccatalyst-x64"
-          -p:CreatePackage=false
-          -p:ApplicationDisplayVersion=${{ needs.version.outputs.display }}
-          -p:ApplicationVersion=${{ github.run_number }}
-
-      # The universal bundle is next to the per-architecture builds' folders (maccatalyst-arm64/, maccatalyst-x64/), never
-      # inside them; it must hold both architectures.
-      - name: Find the app bundle
-        id: bundle
-        run: |
-          apps=(src/desktop/Jmac.Desktop/bin/Release/net10.0-maccatalyst/*.app)
-          if [[ ${#apps[@]} -ne 1 || ! -d "${apps[0]}" ]]; then
-            echo "::error::Expected one universal .app bundle, found: ${apps[*]}"
-            exit 1
-          fi
-          app="${apps[0]}"
-          exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
-          archs=$(lipo -archs "$app/Contents/MacOS/$exe")
-          echo "Architectures: $archs"
-          if [[ "$archs" != *arm64* || "$archs" != *x86_64* ]]; then
-            echo "::error::The app bundle is not universal (arm64 and x86_64): $archs"
-            exit 1
-          fi
-          echo "app=$app" >> "$GITHUB_OUTPUT"
-          echo "exe=$exe" >> "$GITHUB_OUTPUT"
-
-      - name: Download the previous release
-        if: github.ref_type == 'tag'
-        env:
-          TOKEN: ${{ vars.DESKTOP_RELEASES_REPO && secrets.DESKTOP_RELEASES_TOKEN || github.token }}
-        run: dotnet vpk download github --repoUrl "$RELEASES_REPO_URL" --token "$TOKEN" --channel osx --outputDir artifacts/releases || echo "No previous release."
-
-      # Not signed with an Apple Developer ID (not needed for personal use): macOS asks once to open the app.
-      - name: Package
-        env:
-          APP: ${{ steps.bundle.outputs.app }}
-          EXE: ${{ steps.bundle.outputs.exe }}
-        run: >
-          dotnet vpk pack --packId "$PACK_ID" --packVersion ${{ needs.version.outputs.version }}
-          --packDir "$APP" --mainExe "$EXE"
-          --packTitle "$PACK_ID" --packAuthors "$PACK_ID" --channel osx
-          --outputDir artifacts/releases
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: desktop-osx
-          path: artifacts/releases
-          if-no-files-found: error
-
   publish:
     name: Publish the release
     if: github.ref_type == 'tag'
-    needs: [version, windows, macos]
+    needs: [version, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -272,7 +128,6 @@ jobs:
         with:
           path: artifacts
 
-      # One release with both systems' files: the second upload is merged into the first.
       - name: Upload to GitHub releases
         env:
           TOKEN: ${{ vars.DESKTOP_RELEASES_REPO && secrets.DESKTOP_RELEASES_TOKEN || github.token }}
@@ -280,11 +135,9 @@ jobs:
           # Tagged at this commit in this repository; a separate releases repository tags its own default branch.
           COMMITISH: ${{ vars.DESKTOP_RELEASES_REPO == '' && github.sha || '' }}
         run: |
-          options=(--publish --merge)
+          options=(--publish)
           if [[ -n "$COMMITISH" ]]; then options+=(--targetCommitish "$COMMITISH"); fi
           if [[ "$VERSION" == *-* ]]; then options+=(--pre); fi
-          for channel in win osx; do
-            dotnet vpk upload github --repoUrl "$RELEASES_REPO_URL" --token "$TOKEN" --channel "$channel" \
-              --outputDir "artifacts/desktop-$channel" --tag "desktop-v$VERSION" --releaseName "Desktop $VERSION" \
-              "${options[@]}"
-          done
+          dotnet vpk upload github --repoUrl "$RELEASES_REPO_URL" --token "$TOKEN" --channel win \
+            --outputDir artifacts/desktop-win --tag "desktop-v$VERSION" --releaseName "Desktop $VERSION" \
+            "${options[@]}"
