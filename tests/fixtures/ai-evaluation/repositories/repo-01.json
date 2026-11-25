@@ -1,0 +1,28 @@
+{
+  "id": "01",
+  "name": "harvest-log",
+  "description": "Keeps the records of a small orchard",
+  "languages": [
+    "C#",
+    "TypeScript",
+    "HTML"
+  ],
+  "topics": [
+    "aspnet-core",
+    "react",
+    "postgresql"
+  ],
+  "readme": "# Harvest log\n\nHarvest log keeps the records of a small orchard: trees, sprays, harvests and storage.\n\n## How it is built\n\nThe backend is an ASP.NET Core API with Entity Framework Core and PostgreSQL. The frontend is written in React with TypeScript and works offline: changes are kept in the browser and sent when the connection is back.\n\n## Tests\n\nEvery endpoint has integration tests against a real PostgreSQL database. The interface is covered by Playwright tests.\n\n## Running\n\nThe Docker Compose file starts the API, the database and the web app.\n",
+  "technologies": [
+    "C#",
+    "TypeScript",
+    "ASP.NET Core",
+    "React",
+    "PostgreSQL",
+    "Docker"
+  ],
+  "forbidden": [
+    "Kubernetes",
+    "Azure"
+  ]
+}

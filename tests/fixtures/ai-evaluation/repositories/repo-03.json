@@ -1,0 +1,21 @@
+{
+  "id": "03",
+  "name": "notes-cli",
+  "description": "A command line tool for plain text notes",
+  "languages": [
+    "Go",
+    "Shell"
+  ],
+  "topics": [
+    "cli",
+    "notes"
+  ],
+  "readme": "notes-cli\n=========\n\nA command line tool for plain text notes. Notes stay Markdown files in one folder, so any editor can open them.\n\n- full text search over all notes\n- tags and links between notes\n- one static binary without dependencies\n\nUnlike tools that need a server, notes-cli never opens a network connection.\n\nReleases for Linux, macOS and Windows are built with GitHub Actions.\n",
+  "technologies": [
+    "Go"
+  ],
+  "forbidden": [
+    "Docker",
+    "Kubernetes"
+  ]
+}

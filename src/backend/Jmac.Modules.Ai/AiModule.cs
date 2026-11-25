@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using FluentValidation;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Ai.Features;
+using Jmac.Modules.Ai.GitHub;
 using Jmac.Modules.Ai.Persistence;
 using Jmac.Modules.Ai.Providers;
 using Jmac.Modules.Ai.Quotas;
@@ -18,7 +19,7 @@ using Microsoft.Extensions.Options;
 
 namespace Jmac.Modules.Ai;
 
-/// <summary>AI features: offer extraction (later match score and CV tailoring), quotas, cache and providers.</summary>
+/// <summary>AI features: offer extraction, CV tailoring and projects from public repositories; quotas, cache and providers.</summary>
 public static class AiModule
 {
     /// <summary>Requests per minute one user may send to the AI endpoints.</summary>
@@ -43,6 +44,9 @@ public static class AiModule
         builder.Services.AddScoped<AiRunner>();
         builder.Services.AddScoped<OfferExtractor>();
         builder.Services.AddScoped<CvTailor>();
+        builder.Services.AddOptions<GitHubOptions>().Bind(builder.Configuration.GetSection(GitHubOptions.SectionName));
+        builder.Services.AddSingleton<GitHubClient>();
+        builder.Services.AddScoped<ProjectDescriber>();
         builder.Services.AddValidatorsFromAssemblyContaining<ExtractOfferRequestValidator>(includeInternalTypes: true);
 
         builder.Services.AddRateLimiter(limiter =>
@@ -79,5 +83,5 @@ public static class AiModule
         return builder;
     }
 
-    public static RouteGroupBuilder MapAiEndpoints(this RouteGroupBuilder api) => Features.AiEndpoints.MapAiEndpoints(api);
+    public static RouteGroupBuilder MapAiEndpoints(this RouteGroupBuilder api) => Features.AiEndpoints.MapAiEndpoints(api).MapGitHubEndpoints();
 }

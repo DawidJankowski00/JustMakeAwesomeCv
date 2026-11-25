@@ -7,10 +7,17 @@ namespace Jmac.Api.IntegrationTests.Evaluation;
 public sealed record TailoringResult(string OfferId, int? MatchScore, IReadOnlyList<string> Violations, string? Error = null);
 
 /// <summary>
+/// The result of describing one repository: whether both languages were described, how many technologies were found, what the
+/// server refused of the answer (it named something the repository does not state) and forbidden words that still came through.
+/// </summary>
+public sealed record ProjectResult(
+    string RepositoryId, bool Described, int Expected, IReadOnlyList<string> Missing, int Proposed, IReadOnlyList<string> Refused, IReadOnlyList<string> Violations, string? Error = null);
+
+/// <summary>
 /// The bar a provider and model must clear (plan: extraction at least 95% correct fields, tailoring with no
 /// facts outside the profile). Skill recall and grounding guard the skill lists the match score relies on.
 /// </summary>
-public sealed record EvaluationThresholds(double FieldAccuracy = 0.95, double SkillRecall = 0.85, double SkillGrounding = 0.90);
+public sealed record EvaluationThresholds(double FieldAccuracy = 0.95, double SkillRecall = 0.85, double SkillGrounding = 0.90, double ProjectRecall = 0.80, double ProjectGrounding = 0.80);
 
 /// <summary>The scores of one evaluation run and the thresholds it is held to.</summary>
 public sealed class EvaluationReport(
@@ -18,8 +25,18 @@ public sealed class EvaluationReport(
     IReadOnlyList<TailoringResult> tailorings,
     EvaluationThresholds thresholds,
     string? extractionSource,
-    string? tailoringSource)
+    string? tailoringSource,
+    IReadOnlyList<ProjectResult>? projects = null,
+    string? projectSource = null)
 {
+    /// <summary>Null when no repository was part of the run.</summary>
+    public IReadOnlyList<ProjectResult>? Projects => projects;
+
+    public double? ProjectRecall => projects is null ? null : Ratio(projects.Sum(p => p.Expected - p.Missing.Count), projects.Sum(p => p.Expected));
+
+    /// <summary>The part of the proposals that the repository states.</summary>
+    public double? ProjectGrounding => projects is null ? null : Ratio(projects.Sum(p => p.Proposed - p.Refused.Count), projects.Sum(p => p.Proposed));
+
     public IReadOnlyList<ExtractionResult> Extractions => extractions;
 
     public IReadOnlyList<TailoringResult> Tailorings => tailorings;
@@ -78,6 +95,22 @@ public sealed class EvaluationReport(
                 failures.Add($"Tailored CVs name {TailoringViolations} technolog(ies) outside the profile.");
             }
 
+            if (projects is not null)
+            {
+                failures.AddRange(projects.Where(p => p.Error is not null).Select(p => $"Repository {p.RepositoryId}: {p.Error}."));
+                failures.AddRange(projects.Where(p => p.Error is null && !p.Described).Select(p => $"Repository {p.RepositoryId} was not described in both languages."));
+                failures.AddRange(projects.Where(p => p.Violations.Count > 0).Select(p => $"Repository {p.RepositoryId} names {string.Join(", ", p.Violations)}."));
+                if (ProjectRecall < thresholds.ProjectRecall)
+                {
+                    failures.Add($"Technologies found in repositories {Percent(ProjectRecall)} is below {Percent(thresholds.ProjectRecall)}.");
+                }
+
+                if (ProjectGrounding < thresholds.ProjectGrounding)
+                {
+                    failures.Add($"Proposals stated by the repository {Percent(ProjectGrounding)} is below {Percent(thresholds.ProjectGrounding)}.");
+                }
+            }
+
             return failures;
         }
     }
@@ -120,6 +153,20 @@ public sealed class EvaluationReport(
             var match = tailoring?.Error ?? (tailoring?.MatchScore is { } score ? $"{score}%" : "-");
             md.AppendLine(CultureInfo.InvariantCulture,
                 $"| {extraction.OfferId} | {Cell(wrong)} | {Cell(string.Join(", ", extraction.MissingSkills))} | {Cell(string.Join(", ", extraction.UngroundedSkills))} | {Cell(match)} | {Cell(string.Join("; ", tailoring?.Violations ?? []))} |");
+        }
+
+        if (projects is not null)
+        {
+            md.AppendLine();
+            md.AppendLine(CultureInfo.InvariantCulture, $"Projects: `{projectSource ?? "-"}`. Repositories: {projects.Count}. Technologies found: {Percent(ProjectRecall)} ({Percent(thresholds.ProjectRecall)}). Proposals stated by the repository: {Percent(ProjectGrounding)} ({Percent(thresholds.ProjectGrounding)}).");
+            md.AppendLine();
+            md.AppendLine("| Repository | Described | Missing technologies | Refused by the server | Came through |");
+            md.AppendLine("| --- | --- | --- | --- | --- |");
+            foreach (var project in projects)
+            {
+                md.AppendLine(CultureInfo.InvariantCulture,
+                    $"| {project.RepositoryId} | {Cell(project.Error ?? (project.Described ? "yes" : "no"))} | {Cell(string.Join(", ", project.Missing))} | {Cell(string.Join("; ", project.Refused))} | {Cell(string.Join(", ", project.Violations))} |");
+            }
         }
 
         return md.ToString();

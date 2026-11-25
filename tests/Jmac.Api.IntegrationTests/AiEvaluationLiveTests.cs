@@ -29,9 +29,9 @@ public sealed class AiEvaluationLiveTests
             var client = factory.CreateClientForNewUser();
             client.Timeout = TimeSpan.FromMinutes(5);
             return client;
-        });
+        }, factory.GitHub);
 
-        var report = await runner.RunAsync(EvaluationSet.Load(), new EvaluationThresholds());
+        var report = await runner.RunAsync(EvaluationSet.Load(), new EvaluationThresholds(), EvaluationSet.LoadRepositories());
 
         var markdown = report.ToMarkdown();
         var path = Environment.GetEnvironmentVariable("JMAC_EVALUATION_REPORT") is { Length: > 0 } configured

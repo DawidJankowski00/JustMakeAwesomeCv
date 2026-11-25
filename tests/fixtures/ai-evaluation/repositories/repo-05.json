@@ -1,0 +1,18 @@
+{
+  "id": "05",
+  "name": "empty-start",
+  "description": "Experiments with Vue",
+  "languages": [
+    "JavaScript",
+    "CSS"
+  ],
+  "topics": [],
+  "readme": null,
+  "technologies": [
+    "JavaScript"
+  ],
+  "forbidden": [
+    "React",
+    "Node.js"
+  ]
+}
