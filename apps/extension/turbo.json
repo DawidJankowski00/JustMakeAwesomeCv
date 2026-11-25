@@ -4,7 +4,11 @@
   "tasks": {
     "build": {
       "env": ["JMAC_*"],
-      "outputs": [".output/**"]
+      "outputs": [".output/**", "!.output/chrome-mv3-local-edition/**"]
+    },
+    "build:local": {
+      "env": ["JMAC_*"],
+      "outputs": [".output/chrome-mv3-local-edition/**"]
     }
   }
 }
