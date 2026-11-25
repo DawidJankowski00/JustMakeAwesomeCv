@@ -18,7 +18,9 @@ public sealed partial class StartupViewModel(
     LocalAccountData accountData,
     SettingsService settings,
     INavigator navigator,
-    IDesktopShell shell) : ObservableObject
+    IDesktopShell shell,
+    PendingWebApp? pendingWebApp = null,
+    ILocalAdminClient? localAdmin = null) : ObservableObject
 {
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
@@ -59,6 +61,7 @@ public sealed partial class StartupViewModel(
                 }
 
                 await navigator.ShowMainAsync();
+                await OpenPendingWebAppAsync(cancellationToken);
                 return;
             }
 
@@ -74,6 +77,25 @@ public sealed partial class StartupViewModel(
         finally
         {
             IsStarting = false;
+        }
+    }
+
+    /// <summary>The app was started by the web app's sign-in button: its page opens signed in.</summary>
+    private async Task OpenPendingWebAppAsync(CancellationToken cancellationToken)
+    {
+        if (pendingWebApp?.Take() is not { } returnPath || !localApi.Enabled || localAdmin is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var ticket = await localAdmin.CreateBrowserTicketAsync(cancellationToken);
+            await shell.OpenAsync(LocalWebAppUrl.ForTicket(localApi.BaseAddress, ticket.Ticket, returnPath));
+        }
+        catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.ApiRejectedException or Users.SessionExpiredException)
+        {
+            // The app is open now: its settings and the tray open the web app too, and say what is wrong.
         }
     }
 

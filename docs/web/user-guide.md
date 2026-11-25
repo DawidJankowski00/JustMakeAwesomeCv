@@ -8,7 +8,7 @@ The web app builds CVs and keeps your job search in one place: job offers with t
 2. Click **Open web app** in the desktop app (**Settings → Web app and browser extension**) or in the Windows tray icon menu.
 3. Your browser opens with a one-time sign-in link (valid for 60 seconds) and signs you in automatically. Your browser session stays active for 30 days.
 
-If you open `http://127.0.0.1:47820` directly without an active session, the sign-in page reminds you to use **Open web app** from the desktop app, or lets you continue in guest mode.
+If you open `http://127.0.0.1:47820` without an active session, click **Sign in through the desktop app** on the sign-in page (the editor's sign-in button does the same). Your browser asks to open JustMakeAwsomeCv; the app, started if needed, then opens the web app signed in, in your **default browser**. A page waiting in the same browser signs in by itself. If nothing happens, start the app from the Start menu and try again, or continue in guest mode.
 
 ### Guest mode (without signing in)
 

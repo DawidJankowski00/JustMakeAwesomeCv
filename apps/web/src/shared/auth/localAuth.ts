@@ -1,6 +1,6 @@
 import type { AuthService, AuthUser } from './types';
 
-const STORAGE_KEY = 'jmac:auth:local';
+export const STORAGE_KEY = 'jmac:auth:local';
 
 interface StoredLocalSession {
   accessToken: string;

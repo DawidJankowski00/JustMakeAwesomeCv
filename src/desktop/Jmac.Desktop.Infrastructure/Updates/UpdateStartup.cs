@@ -31,9 +31,18 @@ public static class UpdateStartup
         }
     }
 
-    /// <summary>Stops the local API gracefully during Velopack's uninstall hook. Best-effort: never throws.</summary>
+    /// <summary>Removes the app's web address and stops the local API gracefully during Velopack's uninstall hook. Best-effort: never throws.</summary>
     public static void StopLocalApiBeforeUninstall(string? dataDirectory = null, int? port = null)
     {
+        try
+        {
+            new WebAppProtocol().Unregister();
+        }
+        catch (Exception)
+        {
+            // Uninstall must continue; a leftover address then says that its program is gone.
+        }
+
         try
         {
             var apiStop = CreateStop(dataDirectory, port);

@@ -2,7 +2,8 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../shared/auth';
-import { extractTicketFromHash } from '../../shared/auth/localAuth';
+import { desktopAppLink } from '../../shared/auth/desktopApp';
+import { extractTicketFromHash, STORAGE_KEY } from '../../shared/auth/localAuth';
 import { safeReturnPath } from '../../shared/auth/returnPath';
 
 const input =
@@ -23,6 +24,7 @@ export function SignInPage({ redirect }: { redirect?: string | undefined }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [opening, setOpening] = useState(false);
   const emailId = useId();
   const nameId = useId();
   const isLocal = service?.kind === 'local';
@@ -45,6 +47,23 @@ export function SignInPage({ redirect }: { redirect?: string | undefined }) {
       // Failure state is tracked in useAuth.ticketFailed.
     });
   }, [isLocal, status, signIn, returnTo]);
+
+  // The desktop app opens its own tab: this one signs in with it.
+  useEffect(() => {
+    if (!isLocal) {
+      return;
+    }
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY && event.newValue) {
+        void useAuth.getState().recheck();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [isLocal]);
 
   useEffect(() => {
     if (status === 'signedIn') {
@@ -90,6 +109,23 @@ export function SignInPage({ redirect }: { redirect?: string | undefined }) {
         )}
 
         {status === 'unavailable' && <p className="mt-6">{t('signin.unavailable')}</p>}
+
+        {status === 'signedOut' && isLocal && (
+          <div className="mt-6 space-y-3">
+            <a
+              href={desktopAppLink(returnTo)}
+              className={`${primary} block text-center`}
+              onClick={() => {
+                setOpening(true);
+              }}
+            >
+              {t('signin.local.open')}
+            </a>
+            <p role="status" className="text-sm text-slate-600">
+              {opening ? t('signin.local.opening') : t('signin.local.openHint')}
+            </p>
+          </div>
+        )}
 
         {status === 'signedOut' && service?.kind === 'development' && (
           <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>

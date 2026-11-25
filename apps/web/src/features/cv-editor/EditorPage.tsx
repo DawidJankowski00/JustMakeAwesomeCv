@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactN
 import { useTranslation } from 'react-i18next';
 import type { CvFrameHandle } from '../../cv-frame/CvFrame';
 import { useAuth } from '../../shared/auth';
+import { openDesktopApp } from '../../shared/auth/desktopApp';
 import { ListSection } from './components/ListSection';
 import { LayoutCard } from './components/LayoutCard';
 import { PersonalCard } from './components/PersonalCard';
@@ -73,6 +74,7 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
   const hydrated = useEditorStore((s) => s.hydrated);
   const source = useEditorStore((s) => s.source);
   const authStatus = useAuth((s) => s.status);
+  const authKind = useAuth((s) => s.service?.kind);
   const isCloud = cloud !== undefined;
   const savedCount = useEditorStore((s) => s.saved.length);
   const storageError = useEditorStore((s) => s.storageError);
@@ -196,7 +198,16 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
             </Link>
           )}
           {!isCloud && authStatus === 'signedOut' && (
-            <Link to="/signin" search={{ redirect: '/cvs' }} className="btn ghost">
+            <Link
+              to="/signin"
+              search={{ redirect: '/cvs' }}
+              className="btn ghost"
+              onClick={() => {
+                if (authKind === 'local') {
+                  openDesktopApp('/cvs');
+                }
+              }}
+            >
               {t('guest.signIn')}
             </Link>
           )}
