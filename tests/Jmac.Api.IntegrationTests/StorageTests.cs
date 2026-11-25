@@ -23,6 +23,9 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
 {
     private static readonly byte[] Pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n% local storage test\n%%EOF\n");
 
+    /// <summary>A lock that is not released again fails its test instead of stopping the run.</summary>
+    private const int LockTimeoutMs = 60_000;
+
     private readonly List<string> _tempDirs = [];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -236,7 +239,7 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
     }
 
     [Fact]
-    public void Reparse_point_under_storage_root_is_refused()
+    public async Task Reparse_point_under_storage_root_is_refused()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -251,7 +254,7 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
             CreateNoWindow = true,
             UseShellExecute = false,
         })!;
-        process.WaitForExit();
+        await process.WaitForExitAsync(Ct);
         Assert.Equal(0, process.ExitCode);
 
         using var local = CreateLocalStorageHost(root);
@@ -259,7 +262,17 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
 
         try
         {
-            Assert.Throws<ArgumentException>(() => storage.ValidateAndResolvePath("link/file.pdf"));
+            const string key = "link/file.pdf";
+            var linked = Path.Combine(outside, "file.pdf");
+            await File.WriteAllBytesAsync(linked, Pdf, Ct);
+            Assert.Throws<ArgumentException>(() => storage.ValidateAndResolvePath(key));
+            await Assert.ThrowsAsync<ArgumentException>(() => storage.GetAsync(key, Ct));
+            await Assert.ThrowsAsync<ArgumentException>(() => storage.ReadAllAsync(key, Ct));
+            await Assert.ThrowsAsync<ArgumentException>(() => storage.ReadHeaderAsync(key, 8, Ct));
+            await Assert.ThrowsAsync<ArgumentException>(() => storage.OpenReadAsync(key, Ct));
+            await Assert.ThrowsAsync<ArgumentException>(() => storage.DeleteAsync(key, Ct));
+            await Assert.ThrowsAsync<ArgumentException>(() => storage.PutAsync(key, Pdf, "application/pdf", Ct));
+            Assert.True(File.Exists(linked));
         }
         finally
         {
@@ -379,7 +392,7 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
 
         await storage.PutAsync(key, v1, "application/pdf", Ct);
 
-        await using (var reader = storage.OpenRead(key))
+        await using (var reader = await storage.OpenReadAsync(key, Ct))
         {
             Assert.NotNull(reader);
             // Replace the same key while the reader still holds an open handle.
@@ -390,47 +403,195 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
             Assert.Equal(v1, firstCopy.ToArray());
         }
 
-        await using var nextReader = storage.OpenRead(key);
+        await using var nextReader = await storage.OpenReadAsync(key, Ct);
         Assert.NotNull(nextReader);
         using var secondCopy = new MemoryStream();
         await nextReader.CopyToAsync(secondCopy, Ct);
         Assert.Equal(v2, secondCopy.ToArray());
     }
 
-    [Fact]
+    [Fact(Timeout = LockTimeoutMs)]
     public async Task Concurrent_writes_and_reads_on_the_same_key_all_succeed()
     {
+        var ct = TestContext.Current.CancellationToken;
         var root = CreateTempStorageRoot();
         using var local = CreateLocalStorageHost(root);
         var storage = local.Services.GetRequiredService<LocalFileStorage>();
         const string key = "users/u1/cvs/parallel.pdf";
         var payload = Encoding.ASCII.GetBytes("%PDF-1.7 parallel-write\n%%EOF\n");
 
-        await storage.PutAsync(key, payload, "application/pdf", Ct);
+        await storage.PutAsync(key, payload, "application/pdf", ct);
 
         var tasks = new List<Task>();
         for (var i = 0; i < 16; i++)
         {
-            tasks.Add(Task.Run(() => storage.PutAsync(key, payload, "application/pdf", Ct), Ct));
+            tasks.Add(Task.Run(() => storage.PutAsync(key, payload, "application/pdf", ct), ct));
             tasks.Add(Task.Run(async () =>
             {
-                await using var stream = storage.OpenRead(key);
-                if (stream is not null)
-                {
-                    using var copy = new MemoryStream();
-                    await stream.CopyToAsync(copy, Ct);
-                    Assert.Equal(payload, copy.ToArray());
-                }
-            }, Ct));
+                // Never missing: it is stored all the time, only replaced.
+                Assert.Equal(payload.Length, (await storage.GetAsync(key, ct))?.SizeBytes);
+                await using var stream = await storage.OpenReadAsync(key, ct);
+                Assert.NotNull(stream);
+                using var copy = new MemoryStream();
+                await stream.CopyToAsync(copy, ct);
+                Assert.Equal(payload, copy.ToArray());
+            }, ct));
         }
 
         await Task.WhenAll(tasks);
 
-        await using var finalReader = storage.OpenRead(key);
+        await using var finalReader = await storage.OpenReadAsync(key, ct);
         Assert.NotNull(finalReader);
         using var finalCopy = new MemoryStream();
-        await finalReader.CopyToAsync(finalCopy, Ct);
+        await finalReader.CopyToAsync(finalCopy, ct);
         Assert.Equal(payload, finalCopy.ToArray());
+    }
+
+    [Fact(Timeout = LockTimeoutMs)]
+    public async Task Reading_during_a_replacement_waits_for_the_new_content()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var local = CreateLocalStorageHost(CreateTempStorageRoot());
+        using var anonymous = local.CreateClient();
+        var storage = local.Services.GetRequiredService<LocalFileStorage>();
+        const string key = "users/u1/cvs/moved-aside.pdf";
+        var replacement = Encoding.ASCII.GetBytes("%PDF-1.7 the replacement\n%%EOF\n");
+        await storage.PutAsync(key, Pdf, "application/pdf", ct);
+        var download = await storage.GetDownloadUrlAsync(key, "cv.pdf", ct);
+        var path = storage.ValidateAndResolvePath(key);
+
+        Task<StoredObject?> info;
+        Task<byte[]?> content;
+        Task<byte[]> header;
+        Task<FileStream?> opened;
+        Task<byte[]> downloaded;
+        var gate = LocalFileStorage.GateFor(path);
+        await gate.WaitAsync(ct);
+        try
+        {
+            // The middle of a replacement: the old file is aside and the new one not in its place yet.
+            File.Move(path, path + ".old");
+            info = storage.GetAsync(key, ct);
+            content = storage.ReadAllAsync(key, ct);
+            header = storage.ReadHeaderAsync(key, 12, ct);
+            opened = storage.OpenReadAsync(key, ct);
+            downloaded = anonymous.GetByteArrayAsync(new Uri(download.Url.PathAndQuery, UriKind.Relative), ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            Assert.All<Task>([info, content, header, opened, downloaded], read => Assert.False(read.IsCompleted));
+
+            await File.WriteAllBytesAsync(path, replacement, ct);
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        Assert.Equal(replacement.Length, (await info)?.SizeBytes);
+        Assert.Equal(replacement, await content);
+        Assert.Equal(replacement[..12], await header);
+        Assert.Equal(replacement, await downloaded);
+        await using var stream = await opened;
+        Assert.Equal(replacement.Length, stream?.Length);
+    }
+
+    [Fact(Timeout = LockTimeoutMs)]
+    public async Task Deleting_during_a_replacement_deletes_the_new_content()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var local = CreateLocalStorageHost(CreateTempStorageRoot());
+        var storage = local.Services.GetRequiredService<LocalFileStorage>();
+        const string key = "users/u1/cvs/deleted.pdf";
+        await storage.PutAsync(key, Pdf, "application/pdf", ct);
+        var path = storage.ValidateAndResolvePath(key);
+
+        Task deleted;
+        var gate = LocalFileStorage.GateFor(path);
+        await gate.WaitAsync(ct);
+        try
+        {
+            File.Move(path, path + ".old");
+            deleted = storage.DeleteAsync(key, ct);
+            Assert.False(deleted.IsCompleted);
+            await File.WriteAllBytesAsync(path, Pdf, ct);
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        await deleted;
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact(Timeout = LockTimeoutMs)]
+    public async Task A_file_that_is_there_is_read_without_waiting()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var local = CreateLocalStorageHost(CreateTempStorageRoot());
+        var storage = local.Services.GetRequiredService<LocalFileStorage>();
+        const string key = "users/u1/cvs/there.pdf";
+        await storage.PutAsync(key, Pdf, "application/pdf", ct);
+        var gate = LocalFileStorage.GateFor(storage.ValidateAndResolvePath(key));
+        await gate.WaitAsync(ct);
+        try
+        {
+            Assert.Equal(Pdf.Length, (await storage.GetAsync(key, ct))?.SizeBytes);
+            Assert.Equal(Pdf, await storage.ReadAllAsync(key, ct));
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    [Fact(Timeout = LockTimeoutMs)]
+    public async Task A_missing_file_is_no_failure()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var local = CreateLocalStorageHost(CreateTempStorageRoot());
+        var storage = local.Services.GetRequiredService<LocalFileStorage>();
+        const string key = "users/nobody/cvs/missing.pdf";
+
+        Assert.Null(await storage.GetAsync(key, ct));
+        Assert.Null(await storage.ReadAllAsync(key, ct));
+        Assert.Null(await storage.OpenReadAsync(key, ct));
+        Assert.Empty(await storage.ReadHeaderAsync(key, 8, ct));
+        await storage.DeleteAsync(key, ct);
+    }
+
+    public static TheoryData<Exception> LostWhileReading => [new FileNotFoundException(), new DirectoryNotFoundException(), new IOException(), new UnauthorizedAccessException()];
+
+    [Theory(Timeout = LockTimeoutMs)]
+    [MemberData(nameof(LostWhileReading), DisableDiscoveryEnumeration = true)]
+    public async Task A_file_lost_between_two_looks_is_read_again(Exception lost)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var reads = 0;
+
+        var found = await LocalFileStorage.ReadSettledAsync("x", () => ++reads == 1 ? throw lost : "content", ct);
+
+        Assert.Equal("content", found);
+        Assert.Equal(2, reads);
+    }
+
+    [Fact(Timeout = LockTimeoutMs)]
+    public async Task A_file_gone_for_good_is_missing_and_any_other_failure_is_reported()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        static string? Fail(Exception failure) => throw failure;
+
+        Assert.Null(await LocalFileStorage.ReadSettledAsync("x", () => Fail(new FileNotFoundException()), ct));
+        Assert.Null(await LocalFileStorage.ReadSettledAsync("x", () => Fail(new DirectoryNotFoundException()), ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => LocalFileStorage.ReadSettledAsync("x", () => Fail(new UnauthorizedAccessException()), ct));
+        await Assert.ThrowsAsync<IOException>(() => LocalFileStorage.ReadSettledAsync("x", () => Fail(new IOException()), ct));
+
+        // A link is refused at once.
+        var reads = 0;
+        await Assert.ThrowsAsync<ArgumentException>(() => LocalFileStorage.ReadSettledAsync("x", () => Fail(new ArgumentException($"{++reads}")), ct));
+        Assert.Equal(1, reads);
+
+        // The lock is free again after each of them.
+        Assert.Equal("content", await LocalFileStorage.ReadSettledAsync("x", () => ++reads == 2 ? null : "content", ct));
     }
 
     [Fact]

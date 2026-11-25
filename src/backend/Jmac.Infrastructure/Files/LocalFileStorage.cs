@@ -29,8 +29,9 @@ public sealed class LocalFileStorage : IFileStorage
     private static readonly StringComparer PathComparer =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
-    // Striped locks serialize only the final rename/replace of the same target path so concurrent writers
-    // never fight over renaming the same file aside while unrelated keys proceed in parallel.
+    // Striped locks serialize only the final rename/replace (and the deletion) of the same target path so concurrent
+    // writers never fight over renaming the same file aside while unrelated keys proceed in parallel. A reader takes one
+    // only when it does not find the file.
     private static readonly SemaphoreSlim[] WriteLocks =
         [.. Enumerable.Range(0, WriteLockStripes).Select(_ => new SemaphoreSlim(1, 1))];
 
@@ -88,15 +89,18 @@ public sealed class LocalFileStorage : IFileStorage
 
     public Task<StoredObject?> GetAsync(string key, CancellationToken cancellationToken)
     {
-        var path = ValidateAndResolvePath(key);
-        if (!File.Exists(path))
-        {
-            return Task.FromResult<StoredObject?>(null);
-        }
+        var path = ResolvePath(key);
+        return ReadSettledAsync(
+            path,
+            () =>
+            {
+                EnsureNoReparsePointsUnderRoot(path);
 
-        EnsureNotReparsePoint(path);
-        var info = new FileInfo(path);
-        return Task.FromResult<StoredObject?>(new StoredObject(info.Length, null));
+                // One look at the file: its length is the one of the moment it was seen.
+                var info = new FileInfo(path);
+                return info.Exists ? new StoredObject(info.Length, null) : null;
+            },
+            cancellationToken);
     }
 
     public async Task PutAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken)
@@ -114,11 +118,12 @@ public sealed class LocalFileStorage : IFileStorage
     public async Task<byte[]> ReadHeaderAsync(string key, int length, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
-        var path = ValidateAndResolvePath(key);
-        EnsureNotReparsePoint(path);
+        await using var stream = await OpenReadAsync(key, cancellationToken);
+        if (stream is null)
+        {
+            return [];
+        }
 
-        await using var stream = new FileStream(
-            path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: 4096, useAsync: true);
         var buffer = new byte[length];
         var total = 0;
         while (total < length)
@@ -137,7 +142,7 @@ public sealed class LocalFileStorage : IFileStorage
 
     public async Task<byte[]?> ReadAllAsync(string key, CancellationToken cancellationToken)
     {
-        await using var stream = OpenRead(key);
+        await using var stream = await OpenReadAsync(key, cancellationToken);
         if (stream is null)
         {
             return null;
@@ -148,16 +153,23 @@ public sealed class LocalFileStorage : IFileStorage
         return content.ToArray();
     }
 
-    public Task DeleteAsync(string key, CancellationToken cancellationToken)
+    public async Task DeleteAsync(string key, CancellationToken cancellationToken)
     {
-        var path = ValidateAndResolvePath(key);
-        if (File.Exists(path))
+        var path = ResolvePath(key);
+        var gate = GateFor(path);
+        await gate.WaitAsync(cancellationToken);
+        try
         {
-            EnsureNotReparsePoint(path);
-            File.Delete(path);
+            EnsureNoReparsePointsUnderRoot(path);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
-
-        return Task.CompletedTask;
+        finally
+        {
+            gate.Release();
+        }
     }
 
     /// <summary>
@@ -232,24 +244,58 @@ public sealed class LocalFileStorage : IFileStorage
     }
 
     /// <summary>Opens an existing stored file for streaming download, or returns null when absent.</summary>
-    public FileStream? OpenRead(string key)
+    public Task<FileStream?> OpenReadAsync(string key, CancellationToken cancellationToken)
     {
-        var path = ValidateAndResolvePath(key);
-        if (!File.Exists(path))
-        {
-            return null;
-        }
+        var path = ResolvePath(key);
+        return ReadSettledAsync(
+            path,
+            () =>
+            {
+                EnsureNoReparsePointsUnderRoot(path);
+                return File.Exists(path)
+                    ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, CopyBufferSize, useAsync: true)
+                    : null;
+            },
+            cancellationToken);
+    }
 
+    /// <summary>
+    /// Reads at once when the file is there. A file that is absent or cannot be read may be in the middle of being replaced
+    /// (<see cref="TryReplaceByRenamingAside"/>): that is waited for and the file read again, and what is found then counts.
+    /// </summary>
+    internal static async Task<T?> ReadSettledAsync<T>(string path, Func<T?> read, CancellationToken cancellationToken)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(read);
         try
         {
-            EnsureNotReparsePoint(path);
-            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, CopyBufferSize, useAsync: true);
+            if (read() is { } found)
+            {
+                return found;
+            }
         }
-        catch (FileNotFoundException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Moved aside or deleted between two looks at it.
+        }
+
+        var gate = GateFor(path);
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            return read();
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
             return null;
         }
+        finally
+        {
+            gate.Release();
+        }
     }
+
+    internal static SemaphoreSlim GateFor(string path) => WriteLocks[(PathComparer.GetHashCode(path) & int.MaxValue) % WriteLocks.Length];
 
     /// <summary>
     /// Moves <paramref name="tempPath"/> into <paramref name="targetPath"/>. On Windows, replacing a target file
@@ -260,7 +306,7 @@ public sealed class LocalFileStorage : IFileStorage
     /// </summary>
     private static async Task ReplaceTargetAsync(string tempPath, string targetPath, string parentDir, CancellationToken cancellationToken)
     {
-        var gate = WriteLocks[(PathComparer.GetHashCode(targetPath) & int.MaxValue) % WriteLocks.Length];
+        var gate = GateFor(targetPath);
         await gate.WaitAsync(cancellationToken);
         try
         {
@@ -296,9 +342,8 @@ public sealed class LocalFileStorage : IFileStorage
         }
     }
 
-    // Note: there is a brief window between moving targetPath aside and moving tempPath into place where a
-    // concurrent reader may observe the file as absent (OpenRead/GetAsync returns null); acceptable for this local
-    // single-user store and far rarer than the Windows sharing-violation failure it avoids.
+    // Between moving targetPath aside and moving tempPath into place the file is absent: readers that do not find it wait
+    // for the lock held here and look again (ReadSettledAsync).
     private static bool TryReplaceByRenamingAside(string tempPath, string targetPath, string parentDir)
     {
         var retiredPath = Path.Combine(parentDir, $".{Path.GetFileName(targetPath)}.{Guid.NewGuid():N}.old");
@@ -353,6 +398,13 @@ public sealed class LocalFileStorage : IFileStorage
     /// <exception cref="ArgumentException">The key is malformed, escapes the root or traverses a reparse point.</exception>
     public string ValidateAndResolvePath(string key)
     {
+        var fullPath = ResolvePath(key);
+        EnsureNoReparsePointsUnderRoot(fullPath);
+        return fullPath;
+    }
+
+    private string ResolvePath(string key)
+    {
         if (!TryValidateKey(key, out var segments))
         {
             throw new ArgumentException("Invalid storage key.", nameof(key));
@@ -365,7 +417,6 @@ public sealed class LocalFileStorage : IFileStorage
             throw new ArgumentException("Storage key escapes the storage root.", nameof(key));
         }
 
-        EnsureNoReparsePointsUnderRoot(fullPath);
         return fullPath;
     }
 

@@ -69,12 +69,13 @@ internal static class LocalStorageEndpoints
             : TypedResults.StatusCode(StatusCodes.Status201Created);
     }
 
-    private static IResult DownloadAsync(
+    private static async Task<IResult> DownloadAsync(
         string key,
         HttpRequest request,
         HttpResponse response,
         LocalStorageSigner signer,
-        LocalFileStorage storage)
+        LocalFileStorage storage,
+        CancellationToken cancellationToken)
     {
         if (!LocalFileStorage.TryValidateKey(key, out _)
             || !TryReadExpiry(request, out var exp)
@@ -88,7 +89,7 @@ internal static class LocalStorageEndpoints
         FileStream? stream;
         try
         {
-            stream = storage.OpenRead(key);
+            stream = await storage.OpenReadAsync(key, cancellationToken);
         }
         catch (ArgumentException)
         {
