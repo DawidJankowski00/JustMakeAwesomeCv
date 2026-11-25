@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jmac.Modules.Ai.Features;
+using Jmac.Modules.Ai.GitHub;
 using Jmac.Modules.Ai.Quotas;
 using Microsoft.Extensions.AI;
 
@@ -26,6 +27,11 @@ internal sealed partial class DevelopmentChatClient : IChatClient
         }
 
         var text = messages.LastOrDefault(m => m.Role == ChatRole.User)?.Text ?? string.Empty;
+        if (options?.ResponseFormat is ChatResponseFormatJson { SchemaName: ProjectDescriber.SchemaName })
+        {
+            return Task.FromResult(Answer(Project(text)));
+        }
+
         var offer = OfferBlock().Match(text) is { Success: true } match ? match.Groups[1].Value : text;
         var lines = offer.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -96,6 +102,24 @@ internal sealed partial class DevelopmentChatClient : IChatClient
             CertificationIds: certificates.Select(Id).ToList(),
             Notes: []);
     }
+
+    /// <summary>A project answer by simple rules: the repository's description, the README's first sentences and known names.</summary>
+    private static ProjectOutput Project(string repository)
+    {
+        var description = RepositoryDescription().Match(repository) is { Success: true } match ? match.Groups[1].Value.Trim() : null;
+        var readme = repository.Split("readme:\n", 2).ElementAtOrDefault(1) ?? string.Empty;
+        var facts = readme.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => line.Length is >= 20 and <= 200 && !line.StartsWith('#') && !line.StartsWith('<'))
+            .Take(3);
+        return new ProjectOutput(
+            description,
+            description,
+            [.. facts.Select(line => new ProjectOutputElement(line, line, ProposedElementKind.Feature, line))],
+            [.. KnownSkills.Where(skill => repository.Contains(skill, StringComparison.OrdinalIgnoreCase))]);
+    }
+
+    [GeneratedRegex("^description: (?!\\(none\\))(.+)$", RegexOptions.Multiline)]
+    private static partial Regex RepositoryDescription();
 
     [GeneratedRegex("<library>\\n?(.*)\\n?</library>", RegexOptions.Singleline)]
     private static partial Regex LibraryBlock();

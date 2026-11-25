@@ -39,6 +39,10 @@ public sealed class AiOptions
     /// <summary>CV tailoring: choosing facts of the profile library for an offer.</summary>
     [ValidateObjectMembers]
     public AiFeatureOptions Tailoring { get; set; } = new();
+
+    /// <summary>Describing a public repository as a project of the profile library.</summary>
+    [ValidateObjectMembers]
+    public AiFeatureOptions Projects { get; set; } = new();
 }
 
 /// <summary>
@@ -112,4 +116,6 @@ public static class AiFeatures
     public const string Extraction = "extraction";
 
     public const string Tailoring = "tailoring";
+
+    public const string Projects = "projects";
 }

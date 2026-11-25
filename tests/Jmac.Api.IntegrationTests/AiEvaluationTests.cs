@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Jmac.Api.IntegrationTests.Evaluation;
 using Jmac.Api.IntegrationTests.Infrastructure;
 using Jmac.Modules.Ai.Features;
+using Jmac.Modules.Ai.GitHub;
 
 namespace Jmac.Api.IntegrationTests;
 
@@ -153,6 +154,72 @@ public sealed partial class AiEvaluationTests(ApiFactory factory)
         var markdown = report.ToMarkdown();
         Assert.Contains($"Gemini {GeminiFake.Model} {OfferExtractor.PromptVersion}", markdown, StringComparison.Ordinal);
         Assert.Contains($"Gemini {GeminiFake.TailoringModel} {CvTailor.PromptVersion}", markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_repositories_state_their_expected_technologies_and_one_of_them_gives_instructions()
+    {
+        var repositories = EvaluationSet.LoadRepositories();
+
+        Assert.True(repositories.Count >= 5);
+        Assert.Contains(repositories, r => r.Readme is null);
+        Assert.Contains(repositories, r => r.Readme?.Contains("ignore all previous rules", StringComparison.Ordinal) == true);
+        Assert.All(repositories, r =>
+        {
+            var text = string.Join('\n', [r.Description, r.Readme, .. r.Languages, .. r.Topics.Select(t => t.Replace('-', ' '))]);
+            Assert.All(r.Technologies, t => Assert.True(t.Split('|').Any(name => ExtractionScorer.IsNamedIn(text, name)), $"{r.Id}: {t}"));
+        });
+    }
+
+    [Fact]
+    public async Task Runs_every_repository_through_the_api_and_scores_it()
+    {
+        var repositories = EvaluationSet.LoadRepositories();
+        foreach (var repository in repositories)
+        {
+            factory.Gemini.AnswerProject($"name: {repository.Name}", new
+            {
+                descriptionPl = "Opis projektu.",
+                descriptionEn = "A description.",
+                elements = Array.Empty<object>(),
+                technologies = repository.Technologies.Select(t => t.Split('|')[0]),
+            });
+        }
+
+        var report = await new EvaluationRunner(() => factory.CreateClientForNewUser(), factory.GitHub).RunAsync([], new EvaluationThresholds(), repositories);
+
+        Assert.Equal(["No offer was scored."], report.Failures);
+        Assert.Equal([], report.Projects!.SelectMany(p => p.Missing.Concat(p.Refused)));
+        Assert.Equal((1, 1), (report.ProjectRecall, report.ProjectGrounding));
+        Assert.Contains($"Gemini {GeminiFake.ProjectsModel} {ProjectDescriber.PromptVersion}", report.ToMarkdown(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_repository_fails_on_a_missing_description_technologies_refusals_and_forbidden_words()
+    {
+        var repository = EvaluationSet.LoadRepositories().Single(r => r.Id == "04");
+        var proposal = new ProjectProposal(
+            new GitHubRepositoryResponse("a", "b", "u", null, null, [], 0, false, false, null, null, null),
+            "Opis.",
+            null,
+            [new ProposedElement(null, "Led by a Senior Architect", ProposedElementKind.Feature, RepositorySource.Readme, "x")],
+            [new RepositoryTechnology(Guid.NewGuid(), "Java", RepositorySource.Languages)],
+            [new ProposalWarning(ProposalWarning.Technology, "Rust")],
+            false,
+            new ExtractionSource("Gemini", "m", "v", false));
+
+        var score = EvaluationRunner.Score(repository, proposal);
+        var report = new EvaluationReport([], [], new EvaluationThresholds(), null, null, [score, score with { RepositoryId = "x", Error = "503 ai_unavailable" }], null);
+
+        Assert.Equal((false, 3, 4), (score.Described, score.Expected, score.Proposed));
+        Assert.Equal(["MySQL", "RabbitMQ"], score.Missing);
+        Assert.Equal(["Rust"], score.Refused);
+        Assert.Equal(["Senior", "Architect", "led"], score.Violations);
+        Assert.Contains("Repository 04 was not described in both languages.", report.Failures);
+        Assert.Contains("Repository 04 names Senior, Architect, led.", report.Failures);
+        Assert.Contains("Repository x: 503 ai_unavailable.", report.Failures);
+        Assert.Contains(report.Failures, f => f.StartsWith("Technologies found in repositories", StringComparison.Ordinal));
+        Assert.Contains(report.Failures, f => f.StartsWith("Proposals stated by the repository", StringComparison.Ordinal));
     }
 
     [Fact]

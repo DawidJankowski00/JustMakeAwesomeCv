@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, errorKey, newIdempotencyKey } from '../../shared/api';
 import { inputClass, primaryClass } from '../../shared/ui/styles';
-import { useAiError } from './aiErrors';
+import { useAiError } from '../../shared/aiErrors';
 import {
   useCvChoices,
   useCvContent,

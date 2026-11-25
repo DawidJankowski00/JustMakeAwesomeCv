@@ -61,6 +61,16 @@ public interface ILocalAi : IOfferReader
     Task<LocalAiStatus> CheckAsync(string? program, CancellationToken cancellationToken);
 }
 
+/// <summary>An answer of Claude Code on this computer, in the schema it was asked for, and its model when it says.</summary>
+public sealed record LocalAnswer(System.Text.Json.JsonElement Output, string? Model);
+
+/// <summary>Claude Code on this computer as a model without tools; the caller has its answer checked by the API.</summary>
+public interface ILocalModel
+{
+    /// <exception cref="LocalAiException">It is not there, not signed in, or did not answer in the schema.</exception>
+    Task<LocalAnswer> AnswerAsync(string system, string user, string schema, CancellationToken cancellationToken);
+}
+
 /// <summary>The AI settings of this computer.</summary>
 public sealed class AiSettings(ISettingsStore store)
 {

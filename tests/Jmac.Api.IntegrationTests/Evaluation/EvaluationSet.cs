@@ -36,13 +36,29 @@ public sealed record EvaluationOffer(string Id, string Portal, string Format, st
     public string Company => Expected.Company.FirstOrDefault(company => company is not null) ?? $"Employer {Id}";
 }
 
-/// <summary>The AI evaluation set in <c>tests/fixtures/ai-evaluation/offers</c>.</summary>
+/// <summary>
+/// One repository of the evaluation set (written for it, in the style of small public repositories): the technologies a
+/// description must find, each with alternative names separated by <c>|</c>, and words that must never appear in it.
+/// </summary>
+public sealed record EvaluationRepository(
+    string Id, string Name, string? Description, IReadOnlyList<string> Languages, IReadOnlyList<string> Topics, string? Readme,
+    IReadOnlyList<string> Technologies, IReadOnlyList<string> Forbidden);
+
+/// <summary>The AI evaluation set in <c>tests/fixtures/ai-evaluation</c>.</summary>
 public static class EvaluationSet
 {
     public static string OffersDirectory => Path.Combine(AppContext.BaseDirectory, "fixtures", "ai-evaluation", "offers");
 
     /// <summary>The CVMaker sample whose facts fill the profile library the tailoring chooses from.</summary>
     public static string ProfilePath => Path.Combine(AppContext.BaseDirectory, "fixtures", "cvmaker", "sample-pl.json");
+
+    public static string RepositoriesDirectory => Path.Combine(AppContext.BaseDirectory, "fixtures", "ai-evaluation", "repositories");
+
+    public static IReadOnlyList<EvaluationRepository> LoadRepositories() =>
+        [.. Directory.GetFiles(RepositoriesDirectory, "repo-*.json")
+            .Order(StringComparer.Ordinal)
+            .Select(path => JsonSerializer.Deserialize<EvaluationRepository>(File.ReadAllText(path), HttpJson.Options)
+                ?? throw new InvalidDataException($"{path} is empty."))];
 
     public static IReadOnlyList<EvaluationOffer> Load() =>
         [.. Directory.GetFiles(OffersDirectory, "offer-*.json")

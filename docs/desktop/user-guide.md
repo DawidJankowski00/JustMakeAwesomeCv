@@ -53,6 +53,7 @@ Each offer has a folder in the working folder with the subfolders of your templa
 
 - **Skills** are one list saved together. Type a name or an alias ("k8s" finds Kubernetes) and add the match, or add a name the catalogue does not know with its category; then set the level, years, the year it was last used, a note and whether to highlight it.
 - **The other sections** are saved one entry at a time: add, edit, delete, and move with the arrows. Positions have bullets and projects have elements, in Polish, English or both. A certificate past its date is marked as expired.
+- **Add from GitHub** (in **Projects**): Type a GitHub account: its public repositories are read from GitHub when you click (only `api.github.com`, without signing in; GitHub allows 60 such requests an hour). Choose a repository and **Describe with AI** (where **Settings** say the AI runs: your Gemini key or Claude Code on this computer) or **Fill in without AI** (name, link and technologies only). The proposal shows where each element comes from in the repository and what was left out because the repository does not state it: technologies, numbers and anything about a person are never added. Check and correct every field; nothing is saved before you save it. A repository you already have as a project updates that project, and what you wrote yourself stays.
 - **Changed elsewhere meanwhile** (e.g. in the web app): nothing is overwritten. The page shows both versions and you choose which one stays; an entry deleted elsewhere can be kept as a new one.
 
 ## Main CVs
@@ -67,7 +68,7 @@ Each offer has a folder in the working folder with the subfolders of your templa
 
 AI features are optional — without AI configured, every other feature in the desktop app, web app, extension and MCP server works normally.
 
-### Gemini API key (used for offer extraction, match score and CV tailoring)
+### Gemini API key (used for offer extraction, match score, CV tailoring and describing GitHub projects)
 
 1. Get a free-tier API key from [Google AI Studio](https://aistudio.google.com/apikey).
 2. In the desktop app, open **Settings → AI** (or **Settings** in the web app).
@@ -78,7 +79,7 @@ The key is stored encrypted on your computer (Windows DPAPI or macOS Keychain), 
 
 ### Claude Code on this computer (optional, for offer extraction)
 
-In **Settings → Where the AI runs**, you can choose **Claude Code on this computer** for **Fill in** on new offers instead of your Gemini key. Install [Claude Code](https://claude.com/claude-code), run `claude` once to sign in, then click **Test Claude Code** in Settings. Claude Code runs without tools in an empty temporary folder, and the local server validates its answer by the same rules.
+In **Settings → Where the AI runs**, you can choose **Claude Code on this computer** for **Fill in** on new offers and for describing GitHub projects instead of your Gemini key. Install [Claude Code](https://claude.com/claude-code), run `claude` once to sign in, then click **Test Claude Code** in Settings. Claude Code runs without tools in an empty temporary folder, and the local server validates its answer by the same rules.
 
 ## Claude (MCP server)
 

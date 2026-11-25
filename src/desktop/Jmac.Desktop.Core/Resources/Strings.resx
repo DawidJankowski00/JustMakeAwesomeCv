@@ -861,6 +861,126 @@
   <data name="mySkills.skillNotFound" xml:space="preserve">
     <value>A skill is no longer in the catalogue. Remove it and add it again.</value>
   </data>
+  <data name="github.open" xml:space="preserve">
+    <value>Add from GitHub</value>
+  </data>
+  <data name="github.hint" xml:space="preserve">
+    <value>Type a GitHub account: its public repositories are read from GitHub when you click (only the account name is sent, without signing in). Choose one, check the proposed project, correct it and save it. Nothing is saved before that. Describing with AI gives the AI the public text of the repository.</value>
+  </data>
+  <data name="github.account" xml:space="preserve">
+    <value>GitHub account</value>
+  </data>
+  <data name="github.show" xml:space="preserve">
+    <value>Show repositories</value>
+  </data>
+  <data name="github.showAll" xml:space="preserve">
+    <value>Show forks and archived repositories too</value>
+  </data>
+  <data name="github.truncated" xml:space="preserve">
+    <value>Only the most recently changed repositories are shown.</value>
+  </data>
+  <data name="github.empty" xml:space="preserve">
+    <value>No public repositories to show.</value>
+  </data>
+  <data name="github.inProfile" xml:space="preserve">
+    <value>in My skills</value>
+  </data>
+  <data name="github.fork" xml:space="preserve">
+    <value>fork</value>
+  </data>
+  <data name="github.archived" xml:space="preserve">
+    <value>archived</value>
+  </data>
+  <data name="github.stars" xml:space="preserve">
+    <value>stars: {0}</value>
+  </data>
+  <data name="github.describe" xml:space="preserve">
+    <value>Describe with AI</value>
+  </data>
+  <data name="github.describeNamed" xml:space="preserve">
+    <value>Describe with AI: {0}</value>
+  </data>
+  <data name="github.plain" xml:space="preserve">
+    <value>Fill in without AI</value>
+  </data>
+  <data name="github.plainNamed" xml:space="preserve">
+    <value>Fill in without AI: {0}</value>
+  </data>
+  <data name="github.describing" xml:space="preserve">
+    <value>AI is reading the repository…</value>
+  </data>
+  <data name="github.withoutAi" xml:space="preserve">
+    <value>You can fill in the project without AI.</value>
+  </data>
+  <data name="github.newTitle" xml:space="preserve">
+    <value>New project: {0}</value>
+  </data>
+  <data name="github.updateTitle" xml:space="preserve">
+    <value>Update of a project you already have: {0}</value>
+  </data>
+  <data name="github.checkAi" xml:space="preserve">
+    <value>Proposed by AI from the repository only. Check every field before saving: what you save becomes a fact the AI may choose for a CV.</value>
+  </data>
+  <data name="github.checkPlain" xml:space="preserve">
+    <value>The name, link and technologies come from the repository. Write the description yourself.</value>
+  </data>
+  <data name="github.technologies" xml:space="preserve">
+    <value>Technologies: {0}.</value>
+  </data>
+  <data name="github.otherDescription" xml:space="preserve">
+    <value>Proposed description (yours stays in the form)</value>
+  </data>
+  <data name="github.leftOut" xml:space="preserve">
+    <value>Left out of the proposal</value>
+  </data>
+  <data name="github.truncatedReadme" xml:space="preserve">
+    <value>The README is long: only its beginning was read.</value>
+  </data>
+  <data name="github.source.Languages" xml:space="preserve">
+    <value>languages</value>
+  </data>
+  <data name="github.source.Topics" xml:space="preserve">
+    <value>topics</value>
+  </data>
+  <data name="github.source.Description" xml:space="preserve">
+    <value>description</value>
+  </data>
+  <data name="github.source.Readme" xml:space="preserve">
+    <value>README</value>
+  </data>
+  <data name="github.warning.description_not_in_repository" xml:space="preserve">
+    <value>says something the repository does not state</value>
+  </data>
+  <data name="github.warning.element_not_in_repository" xml:space="preserve">
+    <value>says something the repository does not state</value>
+  </data>
+  <data name="github.warning.technology_not_in_repository" xml:space="preserve">
+    <value>the repository does not name this technology</value>
+  </data>
+  <data name="github.warning.technology_not_in_catalogue" xml:space="preserve">
+    <value>not in the skill catalogue; you can add it by hand</value>
+  </data>
+  <data name="github.error.github_account_invalid" xml:space="preserve">
+    <value>This is not a GitHub account name.</value>
+  </data>
+  <data name="github.error.github_account_not_found" xml:space="preserve">
+    <value>GitHub has no such account.</value>
+  </data>
+  <data name="github.error.github_repository_not_found" xml:space="preserve">
+    <value>This repository is not public or no longer exists.</value>
+  </data>
+  <data name="github.error.github_unavailable" xml:space="preserve">
+    <value>GitHub cannot be reached right now. Try again later.</value>
+  </data>
+  <data name="github.error.github_rate_limited" xml:space="preserve">
+    <value>GitHub's hourly limit is used up. Try again on {0}.</value>
+  </data>
+  <data name="github.provider" xml:space="preserve">
+    <value>Described by: {0}.</value>
+  </data>
+  <data name="github.localFailed" xml:space="preserve">
+    <value>Claude Code could not describe the repository.</value>
+  </data>
   <data name="nav.import" xml:space="preserve">
     <value>Import</value>
   </data>

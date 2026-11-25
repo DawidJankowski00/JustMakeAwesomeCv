@@ -54,6 +54,9 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(CvDto))]
 [JsonSerializable(typeof(ProfileDto))]
 [JsonSerializable(typeof(EditProfileDto))]
+[JsonSerializable(typeof(GitHubRepositories))]
+[JsonSerializable(typeof(GitHubDraftDto))]
+[JsonSerializable(typeof(GitHubProposalDto))]
 [JsonSerializable(typeof(ReplaceSkillsDto))]
 [JsonSerializable(typeof(List<EditSkillDto>))]
 [JsonSerializable(typeof(List<CatalogSkill>))]
@@ -205,6 +208,15 @@ public static class DesktopInfrastructure
             .AddResilience(retryChanges: false);
         services.AddTransient<IProfileEditClient, ProfileEditClient>();
         services.AddTransient<ProfileEditor>();
+
+        // Projects from repositories. Nothing is tried again by itself: a limit (GitHub's or the AI's) is told to the user at
+        // once, and a model's answer may take a while.
+        services.AddRefitGeneratedClient<IGitHubApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(100))
+            .AddHttpMessageHandler<AccessTokenHandler>();
+        services.AddTransient<Jmac.Desktop.Core.Ai.ILocalModel, Jmac.Desktop.Infrastructure.Ai.ClaudeCode>();
+        services.AddTransient<IGitHubProjects, GitHubProjectsClient>();
         // One store for the app: it lets one download of a version run at a time.
         services.AddSingleton<ICvPdfs, CvPdfCache>();
         services.AddTransient<MainCvs>();

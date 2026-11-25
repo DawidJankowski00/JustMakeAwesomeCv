@@ -23,11 +23,12 @@ public sealed class AiOptionsTests
     [InlineData("Ai:Extraction:RequestsPerMinute", "0")]
     [InlineData("Ai:Extraction:Model", "")]
     [InlineData("Ai:Tailoring:Model", "")]
+    [InlineData("Ai:Projects:Model", "")]
     [InlineData("Ai:Tailoring:RequestsPerDay", "0")]
     [InlineData("Ai:Gemini:TimeoutSeconds", "-10")]
     public void Rejects_invalid_nested_values(string key, string value)
     {
-        var settings = new Dictionary<string, string?> { ["Ai:Extraction:Model"] = "m", ["Ai:Tailoring:Model"] = "t", [key] = value };
+        var settings = new Dictionary<string, string?> { ["Ai:Extraction:Model"] = "m", ["Ai:Tailoring:Model"] = "t", ["Ai:Projects:Model"] = "p", [key] = value };
 
         var error = Assert.Throws<OptionsValidationException>(() => Load(settings));
 
@@ -37,7 +38,7 @@ public sealed class AiOptionsTests
     [Fact]
     public void Accepts_a_valid_section()
     {
-        var options = Load(new Dictionary<string, string?> { ["Ai:Extraction:Model"] = "m", ["Ai:Tailoring:Model"] = "t", ["Ai:Extraction:RequestsPerMinute"] = "5" });
+        var options = Load(new Dictionary<string, string?> { ["Ai:Extraction:Model"] = "m", ["Ai:Tailoring:Model"] = "t", ["Ai:Projects:Model"] = "p", ["Ai:Extraction:RequestsPerMinute"] = "5" });
 
         Assert.Equal(5, options.Extraction.RequestsPerMinute);
     }

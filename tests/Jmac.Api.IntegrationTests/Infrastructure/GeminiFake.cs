@@ -18,6 +18,10 @@ public sealed class GeminiFake : IDisposable
 
     /// <summary>The tailoring model of the tests (a separate model, so its requests are told apart by the address).</summary>
     public const string TailoringModel = "test-tailoring-model";
+
+    /// <summary>The model that describes repositories in the tests.</summary>
+    public const string ProjectsModel = "test-projects-model";
+
     public const string ApiKey = "test-gemini-key";
 
     private readonly WireMockServer _server = WireMockServer.Start();
@@ -84,6 +88,22 @@ public sealed class GeminiFake : IDisposable
             step.WillSetStateTo($"answered-{Math.Min(i + 1, outputs.Length - 1)}").AtPriority(5).RespondWith(Reply(outputs[i]));
         }
     }
+
+    /// <summary>Answers requests to describe a repository containing <paramref name="marker"/>.</summary>
+    public void AnswerProject(string marker, object output) =>
+        _server.Given(ProjectRequest(marker)).AtPriority(10).RespondWith(Response.Create()
+            .WithStatusCode(200)
+            .WithHeader("Content-Type", "application/json")
+            .WithBody(Candidate(JsonSerializer.Serialize(output, HttpJson.Options), "STOP")));
+
+    public void RejectProject(string marker, int status) =>
+        _server.Given(ProjectRequest(marker)).AtPriority(1).RespondWith(Response.Create()
+            .WithStatusCode(status)
+            .WithHeader("Content-Type", "application/json")
+            .WithBody(ErrorBody(status, "Simulated rejection", "INVALID_ARGUMENT")));
+
+    private static IRequestBuilder ProjectRequest(string marker) =>
+        Request.Create().UsingPost().WithPath(new WildcardMatcher($"*/{ProjectsModel}:generateContent")).WithBody(new WildcardMatcher($"*{marker}*"));
 
     /// <summary>The bodies of the requests to <paramref name="model"/> that contained <paramref name="marker"/>.</summary>
     public IReadOnlyList<JsonElement> RequestsTo(string model, string marker) =>

@@ -37,6 +37,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>The Gemini API as the API's real Google client sees it in tests.</summary>
     public GeminiFake Gemini { get; } = new();
 
+    /// <summary>GitHub's API as the API's real client sees it in tests.</summary>
+    public GitHubFake GitHub { get; } = new();
+
     /// <summary>Controllable fake PDF renderer for CV endpoint tests.</summary>
     public FakePdfRenderer PdfRenderer { get; } = new();
 
@@ -53,6 +56,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await base.DisposeAsync();
         Gemini.Dispose();
+        GitHub.Dispose();
         SqliteConnection.ClearAllPools();
         try
         {
@@ -82,6 +86,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:jmacdb", DatabaseConnectionString);
         builder.UseSetting("Auth:Audience", TestTokens.Audience);
         builder.UseSetting("Storage:RootPath", Path.Combine(_folder, "files"));
+        builder.UseSetting("GitHub:TestAddress", GitHub.Url);
 
         if (_liveGeminiKey is not null)
         {
@@ -90,6 +95,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             builder.UseSetting("Ai:Tailoring:Provider", "Gemini");
             builder.UseSetting("Ai:Extraction:MaxWaitSeconds", "90");
             builder.UseSetting("Ai:Tailoring:MaxWaitSeconds", "90");
+            builder.UseSetting("Ai:Projects:Provider", "Gemini");
+            builder.UseSetting("Ai:Projects:MaxWaitSeconds", "90");
         }
         else
         {
@@ -127,6 +134,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Ai:Tailoring:TokensPerMinute", "100000000");
         builder.UseSetting("Ai:Tailoring:RequestsPerDay", "100000");
         builder.UseSetting("Ai:Tailoring:MaxWaitSeconds", "10");
+        builder.UseSetting("Ai:Projects:Provider", "Gemini");
+        builder.UseSetting("Ai:Projects:Model", GeminiFake.ProjectsModel);
+        builder.UseSetting("Ai:Projects:RequestsPerMinute", "1000");
+        builder.UseSetting("Ai:Projects:TokensPerMinute", "100000000");
+        builder.UseSetting("Ai:Projects:RequestsPerDay", "100000");
+        builder.UseSetting("Ai:Projects:MaxWaitSeconds", "10");
     }
 }
 

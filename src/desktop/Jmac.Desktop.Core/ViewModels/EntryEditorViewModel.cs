@@ -142,15 +142,19 @@ public sealed partial class EntryEditorViewModel : ObservableObject
 
     /// <param name="kind">What is edited.</param>
     /// <param name="original">The entry as it was read; null for a new one.</param>
-    public EntryEditorViewModel(EntryKind kind, ProfileEntry? original)
+    /// <param name="draft">What the form starts with instead (a proposal made from the original).</param>
+    /// <param name="notes">Where the draft comes from, for the user to check.</param>
+    public EntryEditorViewModel(EntryKind kind, ProfileEntry? original, ProfileEntry? draft = null, IReadOnlyList<string>? notes = null)
     {
         _form = ProfileForms.Form(kind);
         Original = original;
         _start = original ?? new ProfileEntry(kind, null, 0, new Dictionary<string, string>(), IsPublic: false, Items: []);
+        var shown = draft ?? _start;
+        Notes = notes ?? [];
         Title = original is null ? Texts.Get($"mySkills.new.{kind}") : Texts.Format("mySkills.editTitle", ProfileForms.Heading(original));
-        Fields = [.. _form.Fields.Select(field => new EntryFieldModel(field, _start.Field(field.Name) ?? string.Empty))];
-        IsPublic = _start.IsPublic;
-        foreach (var item in _start.Items)
+        Fields = [.. _form.Fields.Select(field => new EntryFieldModel(field, shown.Field(field.Name) ?? string.Empty))];
+        IsPublic = shown.IsPublic;
+        foreach (var item in shown.Items)
         {
             Items.Add(new EntryItemModel(item, _form.ItemsHaveKind));
         }
@@ -164,6 +168,10 @@ public sealed partial class EntryEditorViewModel : ObservableObject
     public ProfileEntry? Original { get; private set; }
 
     public string Title { get; }
+
+    public IReadOnlyList<string> Notes { get; }
+
+    public bool HasNotes => Notes.Count > 0;
 
     public IReadOnlyList<EntryFieldModel> Fields { get; }
 
