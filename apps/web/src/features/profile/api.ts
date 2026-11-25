@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, unwrap, type Schemas } from '../../shared/api';
+import { rowsToRequest, skillToRow, type SkillRow } from './skills';
 
 export type Profile = Schemas['ProfileResponse'];
 export type UserSkill = Schemas['UserSkillResponse'];
@@ -71,6 +72,36 @@ export function useReplaceSkills() {
     mutationFn: (skills: UserSkillRequest[]) =>
       unwrap(api.PUT('/api/v1/profile/skills', { body: { skills } })),
     onSuccess: (skills) => {
+      client.setQueryData<Profile>(profileKeys.all, (profile) =>
+        profile ? { ...profile, skills } : profile,
+      );
+    },
+  });
+}
+
+/**
+ * Adds one skill and saves at once. The API replaces the whole list, so the list is read again first: a
+ * skill added meanwhile in the desktop app or another tab is never dropped.
+ */
+export function useAddSkill() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (row: SkillRow) => {
+      const current = (await unwrap(api.GET('/api/v1/profile'))).skills;
+      const known = current.find((s) => row.skillId !== null && s.skill.id === row.skillId);
+      if (known) {
+        return { added: false, name: known.skill.name, skills: current };
+      }
+
+      const skills = await unwrap(
+        api.PUT('/api/v1/profile/skills', {
+          body: { skills: rowsToRequest([...current.map(skillToRow), row]) },
+        }),
+      );
+      // A new name the API resolved to a skill already listed adds nothing.
+      return { added: skills.length > current.length, name: row.name, skills };
+    },
+    onSuccess: ({ skills }) => {
       client.setQueryData<Profile>(profileKeys.all, (profile) =>
         profile ? { ...profile, skills } : profile,
       );

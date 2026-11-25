@@ -34,10 +34,10 @@ describe('profile library', { timeout: 20_000 }, () => {
     const user = userEvent.setup();
     await renderApp('/profile');
 
-    expect(await screen.findByRole('heading', { name: 'Profile library' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');
-    const sections = screen.getByRole('navigation', { name: 'Profile sections' });
-    expect(within(sections).getByRole('link', { name: 'Skills' })).toHaveAttribute(
+    expect(await screen.findByRole('heading', { name: 'My skills' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'My skills' })).toHaveAttribute('aria-current', 'page');
+    const sections = screen.getByRole('navigation', { name: 'Sections of My skills' });
+    expect(within(sections).getByRole('link', { name: 'Overview' })).toHaveAttribute(
       'aria-current',
       'page',
     );

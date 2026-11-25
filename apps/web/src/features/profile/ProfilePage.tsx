@@ -1,10 +1,11 @@
-import { Link, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
 import { buttonClass } from '../../shared/ui/styles';
 import { useProfile } from './api';
 import { EntrySection } from './EntrySection';
 import { ImportSection } from './ImportSection';
+import { OverviewSection } from './OverviewSection';
 import { isProfileSection, PROFILE_SECTIONS, type ProfileSection } from './sections';
 import { SkillsSection } from './SkillsSection';
 import {
@@ -16,11 +17,19 @@ import {
 } from './values';
 
 /**
- * The profile library: the facts about the user that CVs are built from. AI tailoring later only
+ * My skills: the profile library, the facts about the user that CVs are built from. AI tailoring only
  * picks from these entries, so what is here is all a tailored CV can say.
  */
-export function ProfilePage({ section }: { section: ProfileSection }) {
+export function ProfilePage({
+  section,
+  open,
+}: {
+  section: ProfileSection;
+  /** An entry's form to open: 'new' or its ID. */
+  open?: string | undefined;
+}) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const profile = useProfile();
   const tab = (active: boolean) =>
     `rounded-md px-3 py-1.5 text-sm font-medium ${active ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`;
@@ -47,13 +56,25 @@ export function ProfilePage({ section }: { section: ProfileSection }) {
     );
   } else {
     const data = profile.data;
+    // A closed form leaves the address too, so a reload does not open it again.
+    const form = {
+      open,
+      onClosed: () => {
+        if (open) {
+          void navigate({ to: '/profile', search: { section }, replace: true });
+        }
+      },
+    };
     content = {
+      overview: <OverviewSection profile={data} />,
       skills: <SkillsSection skills={data.skills} />,
-      experiences: <EntrySection spec={experienceSpec} entries={data.experiences} />,
-      projects: <EntrySection spec={projectSpec} entries={data.projects} />,
-      certifications: <EntrySection spec={certificationSpec} entries={data.certifications} />,
-      educations: <EntrySection spec={educationSpec} entries={data.educations} />,
-      languages: <EntrySection spec={languageSpec} entries={data.languages} />,
+      experiences: <EntrySection spec={experienceSpec} entries={data.experiences} {...form} />,
+      projects: <EntrySection spec={projectSpec} entries={data.projects} {...form} />,
+      certifications: (
+        <EntrySection spec={certificationSpec} entries={data.certifications} {...form} />
+      ),
+      educations: <EntrySection spec={educationSpec} entries={data.educations} {...form} />,
+      languages: <EntrySection spec={languageSpec} entries={data.languages} {...form} />,
     }[section];
   }
 
@@ -83,8 +104,14 @@ export function ProfilePage({ section }: { section: ProfileSection }) {
 }
 
 export function ProfileRoute() {
-  const search: { section?: unknown } = useSearch({ strict: false });
-  const section = isProfileSection(search.section) ? search.section : 'skills';
+  const search: { section?: unknown; open?: unknown } = useSearch({ strict: false });
+  const section = isProfileSection(search.section) ? search.section : 'overview';
   // A new key per section resets the forms when the user switches sections.
-  return <ProfilePage key={section} section={section} />;
+  return (
+    <ProfilePage
+      key={section}
+      section={section}
+      open={typeof search.open === 'string' ? search.open : undefined}
+    />
+  );
 }

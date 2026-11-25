@@ -108,8 +108,12 @@ const tailorRoute = createRoute({
 const profileRoute = createRoute({
   getParentRoute: () => accountRoute,
   path: '/profile',
-  validateSearch: (search: Record<string, unknown>): { section?: ProfileSection } =>
-    isProfileSection(search.section) ? { section: search.section } : {},
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { section?: ProfileSection; open?: string } => ({
+    ...(isProfileSection(search.section) ? { section: search.section } : {}),
+    ...(typeof search.open === 'string' ? { open: search.open } : {}),
+  }),
   component: lazyRouteComponent(() => import('./features/profile/ProfilePage'), 'ProfileRoute'),
 });
 
