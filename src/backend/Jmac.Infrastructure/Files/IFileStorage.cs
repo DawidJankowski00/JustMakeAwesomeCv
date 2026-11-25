@@ -21,7 +21,7 @@ public interface IFileStorage
     /// <summary>Stores a file the server made itself (e.g. a rendered PDF), replacing an older one.</summary>
     Task PutAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken);
 
-    /// <summary>Reads the first bytes of an object (file signature checks).</summary>
+    /// <summary>Reads the first bytes of an object (file signature checks); none when there is no such object.</summary>
     Task<byte[]> ReadHeaderAsync(string key, int length, CancellationToken cancellationToken);
 
     /// <summary>The whole object (small ones the server made itself), or null when there is none.</summary>

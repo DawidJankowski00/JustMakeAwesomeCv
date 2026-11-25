@@ -11,4 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Jmac.SharedKernel\Jmac.SharedKernel.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Jmac.Api.IntegrationTests" />
+  </ItemGroup>
 </Project>
