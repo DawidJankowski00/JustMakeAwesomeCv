@@ -454,7 +454,7 @@ export const pl: Translation = {
   'github.open': 'Dodaj z GitHuba',
   'github.title': 'Projekty z GitHuba',
   'github.hint':
-    'Wpisz konto na GitHubie: jego publiczne repozytoria są odczytywane z GitHuba po kliknięciu (wysyłana jest tylko nazwa konta, bez logowania). Wybierz repozytorium, sprawdź proponowany projekt, popraw go i zapisz. Wcześniej nic nie jest zapisywane.',
+    'Wpisz konto na GitHubie: jego publiczne repozytoria są odczytywane z GitHuba po kliknięciu (wysyłana jest tylko nazwa konta, bez logowania). Wybierz repozytorium, sprawdź proponowany projekt, popraw go i zapisz. Wcześniej nic nie jest zapisywane. Opis z AI przekazuje AI publiczny tekst repozytorium.',
   'github.account': 'Konto na GitHubie',
   'github.show': 'Pokaż repozytoria',
   'github.close': 'Zamknij',

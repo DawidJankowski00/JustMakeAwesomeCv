@@ -865,7 +865,7 @@
     <value>Dodaj z GitHuba</value>
   </data>
   <data name="github.hint" xml:space="preserve">
-    <value>Wpisz konto na GitHubie: jego publiczne repozytoria są odczytywane z GitHuba po kliknięciu (wysyłana jest tylko nazwa konta, bez logowania). Wybierz repozytorium, sprawdź proponowany projekt, popraw go i zapisz. Wcześniej nic nie jest zapisywane.</value>
+    <value>Wpisz konto na GitHubie: jego publiczne repozytoria są odczytywane z GitHuba po kliknięciu (wysyłana jest tylko nazwa konta, bez logowania). Wybierz repozytorium, sprawdź proponowany projekt, popraw go i zapisz. Wcześniej nic nie jest zapisywane. Opis z AI przekazuje AI publiczny tekst repozytorium.</value>
   </data>
   <data name="github.account" xml:space="preserve">
     <value>Konto na GitHubie</value>

@@ -449,7 +449,7 @@ export const en = {
   'github.open': 'Add from GitHub',
   'github.title': 'Projects from GitHub',
   'github.hint':
-    'Type a GitHub account: its public repositories are read from GitHub when you click (only the account name is sent, without signing in). Choose one, check the proposed project, correct it and save it. Nothing is saved before that.',
+    'Type a GitHub account: its public repositories are read from GitHub when you click (only the account name is sent, without signing in). Choose one, check the proposed project, correct it and save it. Nothing is saved before that. Describing with AI gives the AI the public text of the repository.',
   'github.account': 'GitHub account',
   'github.show': 'Show repositories',
   'github.close': 'Close',
