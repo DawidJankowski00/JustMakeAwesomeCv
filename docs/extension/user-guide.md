@@ -4,7 +4,7 @@ The extension saves the job offer you have open directly to your local [JustMake
 
 ## Install and connect
 
-The desktop app ships the unpacked browser extension and keeps it up to date in `<data folder>\extension` (on Windows: `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data\extension`). Because Chrome loads it directly from that folder in developer mode, it needs no Chrome Web Store account and updates alongside the desktop app.
+The desktop app ships the unpacked browser extension and keeps it up to date in `<data folder>\extension` (on Windows: `%UserProfile%\JustMakeAwsomeCv\extension`). Because Chrome loads it directly from that folder in developer mode, it needs no Chrome Web Store account and updates alongside the desktop app.
 
 1. Make sure the desktop app is running, then open **Settings → Web app and browser extension** and click **Install the extension**.
 2. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge) — you can click **Copy chrome://extensions** in Settings.

@@ -33,7 +33,8 @@ public sealed class McpSettings(ISettingsStore store)
 /// <summary>The MCP server installed on this computer, in its own folder outside the app's (so a running server never blocks an update).</summary>
 /// <param name="ExecutablePath">What Claude starts.</param>
 /// <param name="UpdateWaiting">A newer server came with the app, but the installed one could not be replaced yet (it is running).</param>
-public sealed record McpServerInstall(string ExecutablePath, bool UpdateWaiting);
+/// <param name="DataDirectory">The data folder to pass to the server; null when the server finds it by itself.</param>
+public sealed record McpServerInstall(string ExecutablePath, bool UpdateWaiting, string? DataDirectory = null);
 
 /// <summary>Installs the MCP server that comes with the app and prepares the ways to connect Claude to it.</summary>
 public interface IMcpServerSetup
@@ -50,8 +51,11 @@ public static class ClaudeConnection
 {
     public const string ServerName = "jmac";
 
-    public static string CodeCommand(string executablePath) =>
-        $"claude mcp add --scope user {ServerName} -- {Quote(executablePath, OperatingSystem.IsWindows())}";
+    public static string CodeCommand(string executablePath, string? dataDirectory = null)
+    {
+        var command = $"claude mcp add --scope user {ServerName} -- {Quote(executablePath, OperatingSystem.IsWindows())}";
+        return dataDirectory is null ? command : $"{command} --data-dir {Quote(dataDirectory, OperatingSystem.IsWindows())}";
+    }
 
     /// <summary>
     /// The path as a terminal takes it, never expanded: in double quotes when nothing in it means anything to a shell (cmd,

@@ -89,6 +89,8 @@ What Claude can do:
 
 The MCP executable is installed in `<data folder>\mcp`, outside the app's version folder, so app updates do not interrupt an active Claude conversation.
 
+The data folder is outside `AppData` on purpose: Windows gives programs started by packaged apps, such as Claude Desktop, a private copy of the files there. The server refuses to work on such a copy and says what to do.
+
 ## Tray icon (Windows)
 
 While the app runs, its icon sits in the notification area of the taskbar. Closing the main window hides the window to the tray so the local server, web app and browser extension keep working.
@@ -118,7 +120,7 @@ Everything you own lives in your **data folder** and **working folder**, never i
 | What | Where |
 | --- | --- |
 | Offer folders and files | Your working folder (default: `Documents\JustMakeAwsomeCv`; configurable in **Settings**) |
-| User data folder | `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data` |
+| User data folder | `%UserProfile%\JustMakeAwsomeCv` |
 | Installed application | `%LocalAppData%\JustMakeAwsomeCv` |
 
 Inside the user data folder:
@@ -131,6 +133,13 @@ Inside the user data folder:
 - `server/logs/` and `logs/` — daily log files (kept for 7 days; never contain file contents, storage links or API keys)
 - `mcp/` — installed MCP server
 - `extension/` — unpacked browser extension (kept up to date automatically)
+
+### Data from version 0.3.0 and earlier
+
+Earlier versions kept the data in `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data`. The first start of a newer version moves it: the data is copied and checked, then the earlier folder is renamed to `Data.moved` and kept as a backup (delete it when you no longer need it). If the data cannot be moved, for example because another program still uses it, the app goes on with the earlier folder and tries again at its next start; `logs/` says why. After the move:
+
+- **Claude:** connect it again (see [Claude](#claude-mcp-server)). Remove the earlier connection first: `claude mcp remove --scope user jmac` for Claude Code, or uninstall the extension in Claude Desktop. The server in an extension made by 0.3.0 would go on showing old data.
+- **Browser extension:** load it again from the new `extension` folder and pair it again.
 
 ### Backups and restore
 
@@ -176,4 +185,5 @@ Open **Settings → Apps → Installed apps → JustMakeAwsomeCv → Uninstall**
 - **PDF generation says no browser is available.** Server-side CV PDF rendering uses your installed Microsoft Edge or Google Chrome in headless mode. Install Edge or Chrome, or use **Download PDF** (browser print dialog) in the web app.
 - **AI buttons say no key is configured or key is invalid.** Open **Settings → AI**, enter a valid Gemini API key from Google AI Studio and click **Save key** and **Test**.
 - **Claude Code is not found or not signed in.** Run `claude` once in a terminal and sign in, or enter its full path in **Settings → AI**.
+- **Claude shows old offers, or says it was started by a packaged app.** Start the desktop app from the Start menu once, then connect Claude again in **Settings → Claude (MCP server)** (remove the earlier connection first).
 - **The web app or extension cannot connect.** Make sure the desktop app is running (check the system tray icon on Windows).

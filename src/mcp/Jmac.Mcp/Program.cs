@@ -1,6 +1,7 @@
 using System.Globalization;
 using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Infrastructure;
+using Jmac.Desktop.Infrastructure.Data;
 using Jmac.Mcp;
 using Jmac.Mcp.Tools;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,8 +17,11 @@ if (!ServerArguments.TryParse(args, out var arguments, out var error))
     return 2;
 }
 
-var dataDirectory = arguments.DataDirectory ?? DesktopPaths.DefaultDataDirectory();
-var location = new LocalDataLocation(dataDirectory, File.Exists(Path.Combine(dataDirectory, DesktopInfrastructure.DatabaseFileName)));
+var dataDirectory = arguments.DataDirectory ?? DesktopPaths.CurrentDataDirectory();
+// Checked before anything is opened there: a private copy of the data is old, and changes saved in it never reach the app.
+var redirected = RedirectedFiles.IsRedirected(dataDirectory);
+var location = new LocalDataLocation(
+    dataDirectory, !redirected && File.Exists(Path.Combine(dataDirectory, DesktopInfrastructure.DatabaseFileName)), redirected);
 
 var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings { Args = [] });
 builder.Logging.AddConsole(console => console.LogToStandardErrorThreshold = LogLevel.Trace);
@@ -74,6 +78,10 @@ if (location.Available)
         location.Fail(exception is Microsoft.Data.Sqlite.SqliteException sqlite ? $"SQLite error {sqlite.SqliteErrorCode}" : exception.GetType().Name);
         ServerLog.DatabaseFailed(logger, dataDirectory, exception);
     }
+}
+else if (redirected)
+{
+    ServerLog.Redirected(logger, dataDirectory);
 }
 else
 {

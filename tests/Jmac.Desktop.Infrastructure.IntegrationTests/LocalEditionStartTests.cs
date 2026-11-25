@@ -8,6 +8,7 @@ using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
+using Jmac.Desktop.Infrastructure.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -75,6 +76,68 @@ public sealed class LocalEditionStartTests : IDisposable
 
         Assert.NotNull(apiPid);
         Assert.False(IsAlive(apiPid.Value), $"The local API (PID {apiPid}) is still running after the app stopped it.");
+    }
+
+    [Fact]
+    public async Task The_account_keys_and_offers_are_there_after_the_data_folder_moved()
+    {
+        var legacy = Path.Combine(_folder, "old", "Data");
+        var current = Path.Combine(_folder, "JustMakeAwsomeCv");
+        Guid offerId;
+        Guid ownerId;
+        await using (var before = await StartAppAsync(legacy))
+        {
+            try
+            {
+                ownerId = (await before.GetRequiredService<IUserClient>().GetCurrentUserAsync(Ct)).Id;
+                offerId = (await before.GetRequiredService<IOfferClient>().CreateAsync(
+                    new NewOffer(null, "Before The Move", "On This Computer", null, WorkMode.Remote, null, StageId.Applied), Guid.CreateVersion7(), Ct)).Summary.Id;
+                Assert.Equal(SyncOutcome.Synced, (await before.GetRequiredService<OfferSync>().SyncAsync(Ct)).Outcome);
+            }
+            finally
+            {
+                await before.GetRequiredService<ILocalApi>().StopAsync(CancellationToken.None);
+            }
+        }
+
+        SqliteConnection.ClearAllPools();
+        Assert.Equal(new DataFolderResult(current, DataFolderState.Moved), new DataFolder(current, legacy).Prepare());
+
+        await using var after = await StartAppAsync(current);
+        try
+        {
+            // The same owner with the moved key, and the offer both in the local copy and in the API's database.
+            Assert.Equal(ownerId, (await after.GetRequiredService<IUserClient>().GetCurrentUserAsync(Ct)).Id);
+            Assert.Contains(await after.GetRequiredService<IOfferStore>().GetOffersAsync(Ct), o => o.Id == offerId);
+            await after.GetRequiredService<LocalAccountData>().ResetLocalCopyAsync(Ct);
+            Assert.Equal(SyncOutcome.Synced, (await after.GetRequiredService<OfferSync>().SyncAsync(Ct)).Outcome);
+            Assert.Contains(await after.GetRequiredService<IOfferStore>().GetOffersAsync(Ct), o => o.Id == offerId);
+        }
+        finally
+        {
+            await after.GetRequiredService<ILocalApi>().StopAsync(CancellationToken.None);
+        }
+    }
+
+    private static async Task<ServiceProvider> StartAppAsync(string dataDirectory)
+    {
+        var port = FreePort();
+        var services = new ServiceCollection().AddDesktopInfrastructure(new DesktopOptions
+        {
+            DataDirectory = dataDirectory,
+            DefaultWorkingFolder = Path.Combine(Path.GetDirectoryName(dataDirectory)!, "work"),
+            ApiBaseUrl = new Uri($"http://127.0.0.1:{port}/"),
+            LocalEdition = true,
+            LocalApiPort = port,
+            LocalApiExecutable = ApiDll,
+        });
+        services.AddSingleton<INetworkStatus, SwitchableNetwork>();
+        var app = services.BuildServiceProvider();
+        await app.MigrateLocalDatabaseAsync(Ct);
+        var started = await app.GetRequiredService<ILocalApi>().StartAsync(Ct);
+        Assert.True(started.Ready, started.Message);
+        Assert.True(await app.GetRequiredService<IAuthService>().RestoreAsync(Ct));
+        return app;
     }
 
     public void Dispose()

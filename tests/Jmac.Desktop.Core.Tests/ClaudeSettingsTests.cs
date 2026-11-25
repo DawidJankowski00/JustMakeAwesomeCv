@@ -101,6 +101,18 @@ public sealed class ClaudeSettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_command_passes_the_data_folder_the_server_would_not_find_by_itself()
+    {
+        _server.Install = new McpServerInstall("D:/jmac/mcp/Jmac.Mcp.exe", UpdateWaiting: false, DataDirectory: "D:/my data");
+        var model = Model();
+        await model.LoadCommand.ExecuteAsync(null);
+
+        await model.CopyClaudeCodeCommandCommand.ExecuteAsync(null);
+
+        Assert.EndsWith($" --data-dir {ClaudeConnection.Quote("D:/my data", OperatingSystem.IsWindows())}", _shell.Calls[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Says_when_this_build_has_no_server_or_a_newer_one_waits()
     {
         var model = Model();

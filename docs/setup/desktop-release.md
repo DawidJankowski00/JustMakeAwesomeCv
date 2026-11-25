@@ -65,14 +65,14 @@ If `artifacts/releases/` already contains the previous version, `vpk pack` also 
 
 ## Data folder, updates and uninstall
 
-Velopack installs the application under `%LocalAppData%\JustMakeAwsomeCv` and replaces only that folder during updates. User data — the desktop SQLite database, the local API database (`server/jmac.db`), uploaded files (`server/files/`), keys, backups, logs and the installed MCP server — lives separately in `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data`.
+Velopack installs the application under `%LocalAppData%\JustMakeAwsomeCv` and replaces only that folder during updates. User data — the desktop SQLite database, the local API database (`server/jmac.db`), uploaded files (`server/files/`), keys, backups, logs and the installed MCP server — lives separately in `%UserProfile%\JustMakeAwsomeCv`.
 
 - **Updates:** clicking **Restart now** (or restarting the app when an update is pending) stops the local API gracefully before Velopack swaps the version folder, then starts the new version. User data is never touched.
-- **Uninstall:** running **Uninstall** from Windows Settings (or `%LocalAppData%\JustMakeAwsomeCv\Update.exe uninstall`) stops the local API and removes only the installation folder (`%LocalAppData%\JustMakeAwsomeCv`). **The data folder (`%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data`) is kept**, so reinstalling or upgrading later preserves all offers, CVs, files and settings. Delete that folder manually only if you want to erase all local data.
+- **Uninstall:** running **Uninstall** from Windows Settings (or `%LocalAppData%\JustMakeAwsomeCv\Update.exe uninstall`) stops the local API and removes only the installation folder (`%LocalAppData%\JustMakeAwsomeCv`). **The data folder (`%UserProfile%\JustMakeAwsomeCv`) is kept**, so reinstalling or upgrading later preserves all offers, CVs, files and settings. Delete that folder manually only if you want to erase all local data.
 
 ## Trying an update locally (Windows)
 
-To check the update path before a release (back up `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data` first if you have real data there):
+To check the update path before a release (back up `%UserProfile%\JustMakeAwsomeCv` first if you have real data there):
 
 ```powershell
 $feed = "$env:TEMP\jmac-feed"

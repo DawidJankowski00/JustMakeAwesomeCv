@@ -38,6 +38,16 @@ public sealed class McpServerSetupTests : IDisposable
     }
 
     [Fact]
+    public void The_usual_data_folder_is_not_written_into_claudes_settings()
+    {
+        // The server finds it by itself, also after the app has moved it. Nothing is installed here: only the manifest is made.
+        Ship("version 1", DateTime.UtcNow);
+        using var setup = new McpServerSetup(new DesktopOptions { DataDirectory = DesktopPaths.CurrentDataDirectory(), McpServerDirectory = AppFolder });
+
+        Assert.Empty(setup.Manifest(Shipped)["server"]!["mcp_config"]!["args"]!.AsArray());
+    }
+
+    [Fact]
     public async Task Installs_the_server_in_the_data_folder_and_replaces_it_only_when_the_app_brings_another()
     {
         Assert.Null(await _setup.InstallAsync(Ct));
@@ -47,6 +57,7 @@ public sealed class McpServerSetupTests : IDisposable
         var installed = await _setup.InstallAsync(Ct);
 
         Assert.Equal(Path.Combine(DataFolder, "mcp", McpServerSetup.ExecutableName), installed!.ExecutablePath);
+        Assert.Equal(DataFolder, installed.DataDirectory);
         Assert.False(installed.UpdateWaiting);
         Assert.Equal("version 1", await File.ReadAllTextAsync(installed.ExecutablePath, Ct));
 
