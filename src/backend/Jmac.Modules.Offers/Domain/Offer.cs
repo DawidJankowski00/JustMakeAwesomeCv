@@ -90,6 +90,9 @@ public sealed class Offer : UserOwnedEntity, ISoftDeletable
     /// <summary>Snapshot of the CV that was sent (CV module ID; no cross-module foreign key).</summary>
     public Guid? SentCvVersionId { get; private set; }
 
+    /// <summary>What the CV was called when it was chosen ("Backend CV v3"): stays when the CV is renamed or deleted.</summary>
+    public string? SentCvLabel { get; private set; }
+
     public DateTimeOffset? ExpiresAt { get; private set; }
 
     public string? Notes { get; private set; }
@@ -191,7 +194,22 @@ public sealed class Offer : UserOwnedEntity, ISoftDeletable
         return true;
     }
 
-    public void AttachSentCv(Guid cvVersionId) => SentCvVersionId = cvVersionId;
+    /// <summary>The longest label of a CV: its name and version.</summary>
+    public const int MaxCvLabelLength = 220;
+
+    public void AttachCv(Guid cvVersionId, string name, int versionNo)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var label = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name.Trim()} v{versionNo}");
+        SentCvVersionId = cvVersionId;
+        SentCvLabel = label.Length <= MaxCvLabelLength ? label : label[..MaxCvLabelLength];
+    }
+
+    public void ClearCv()
+    {
+        SentCvVersionId = null;
+        SentCvLabel = null;
+    }
 
     public void MarkDeleted(DateTimeOffset at) => DeletedAt ??= at;
 

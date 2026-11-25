@@ -266,6 +266,10 @@ namespace Jmac.Modules.Offers.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SentCvLabel")
+                        .HasMaxLength(220)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("SentCvVersionId")
                         .HasColumnType("TEXT");
 

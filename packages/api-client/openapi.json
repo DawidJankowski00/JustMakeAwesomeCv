@@ -733,6 +733,160 @@
         }
       }
     },
+    "/api/v1/offers/{id}/cv": {
+      "put": {
+        "tags": [
+          "Offers"
+        ],
+        "summary": "Sets or clears the CV version the offer goes with. Send If-Match with the ETag to avoid overwriting newer changes.",
+        "operationId": "SetOfferCv",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOfferCvRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/offers/{id}/cv/pdf": {
+      "post": {
+        "tags": [
+          "Offers"
+        ],
+        "summary": "Puts the PDF of the offer's CV version into its CV folder (once: the same PDF is not added again).",
+        "operationId": "AddOfferCvPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/offers/{offerId}/folders": {
       "post": {
         "tags": [
@@ -3548,6 +3702,20 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "cvId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "cvVersionNo": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -4784,6 +4952,7 @@
           "appliedAt",
           "cvLanguage",
           "sentCvVersionId",
+          "sentCvLabel",
           "expiresAt",
           "notes",
           "rating",
@@ -4921,6 +5090,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "sentCvLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "expiresAt": {
             "type": [
@@ -5638,6 +5813,29 @@
             "format": "uuid"
           }
         }
+      },
+      "SetOfferCvRequest": {
+        "required": [
+          "cvId"
+        ],
+        "type": "object",
+        "properties": {
+          "cvId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "versionNo": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "The CV an offer goes with; no Guid? SetOfferCvRequest.CvId: none. Without int? SetOfferCvRequest.VersionNo: its current version."
       },
       "SettingsResponse": {
         "required": [

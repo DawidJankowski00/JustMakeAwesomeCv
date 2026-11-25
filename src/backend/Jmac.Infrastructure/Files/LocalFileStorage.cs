@@ -135,6 +135,19 @@ public sealed class LocalFileStorage : IFileStorage
         return total == length ? buffer : buffer[..total];
     }
 
+    public async Task<byte[]?> ReadAllAsync(string key, CancellationToken cancellationToken)
+    {
+        await using var stream = OpenRead(key);
+        if (stream is null)
+        {
+            return null;
+        }
+
+        using var content = new MemoryStream();
+        await stream.CopyToAsync(content, cancellationToken);
+        return content.ToArray();
+    }
+
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {
         var path = ValidateAndResolvePath(key);
