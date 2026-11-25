@@ -6,6 +6,7 @@ using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Core.ViewModels;
 using Jmac.Desktop.Infrastructure;
 using Jmac.Desktop.Infrastructure.Api;
+using Jmac.Desktop.Infrastructure.Data;
 using Jmac.Desktop.Platform;
 using Jmac.Desktop.Views;
 using Microsoft.Extensions.Logging;
@@ -28,9 +29,12 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
-        // The same folder the local MCP server reads (on Windows the one MAUI used before); JMAC_DATA_DIR points a
+        // The same folder the local MCP server reads (moved here once from where earlier versions kept it); JMAC_DATA_DIR points a
         // development or test run at another folder, so it never touches the user's data.
-        var dataDirectory = Environment.GetEnvironmentVariable("JMAC_DATA_DIR") is { Length: > 0 } custom ? custom : DesktopPaths.DefaultDataDirectory();
+        var dataFolder = Environment.GetEnvironmentVariable("JMAC_DATA_DIR") is { Length: > 0 } custom
+            ? new DataFolderResult(custom, DataFolderState.Current)
+            : DataFolder.Default.Prepare();
+        var dataDirectory = dataFolder.Directory;
         var build = ReadBuildSettings();
         var localPort = build.LocalApiPort ?? Jmac.Desktop.Infrastructure.LocalApi.LocalApiOptions.DefaultPort;
         var localUrl = new Uri($"http://127.0.0.1:{localPort.ToString(CultureInfo.InvariantCulture)}/");
@@ -62,6 +66,10 @@ public static class MauiProgram
             .WriteTo.File(Path.Combine(dataDirectory, "logs", "desktop-.log"), rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7, formatProvider: CultureInfo.InvariantCulture)
             .CreateLogger();
         builder.Logging.AddSerilog(Log.Logger, dispose: true);
+        if (dataFolder.State != DataFolderState.Current)
+        {
+            Log.Information("Data folder {Directory}: {State}. {Problem}", dataFolder.Directory, dataFolder.State, dataFolder.Problem);
+        }
 
         builder.Services.AddDesktopInfrastructure(options);
         builder.Services.AddSingleton<INavigator, ShellNavigator>();

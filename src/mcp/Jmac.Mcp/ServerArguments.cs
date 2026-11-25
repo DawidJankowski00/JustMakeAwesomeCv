@@ -42,4 +42,7 @@ internal static partial class ServerLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No desktop app data in {DataDirectory}: the tools say how to fix it. Open the desktop app once, or pass --data-dir.")]
     public static partial void NoData(ILogger logger, string dataDirectory);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Windows gives this server a private copy of {DataDirectory} (the program that started it is a packaged app); the tools say how to fix it.")]
+    public static partial void Redirected(ILogger logger, string dataDirectory);
 }

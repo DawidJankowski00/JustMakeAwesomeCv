@@ -165,6 +165,44 @@ public sealed class ServerProcessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_packaged_apps_private_copy_of_the_data_is_refused_and_not_touched()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Packaged apps exist on Windows only.");
+        await _data.AddOfferAsync(".NET Developer", "Contoso", cancellationToken: Ct);
+        var copy = Directory.CreateDirectory(Path.Combine(_data.Outside, "Packages", "Some.App_abc", "LocalCache", "Local", "Data")).FullName;
+        await using (var source = new FileStream(Path.Combine(_data.DataDirectory, "jmac.db"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        await using (var target = File.Create(Path.Combine(copy, "jmac.db")))
+        {
+            await source.CopyToAsync(target, Ct);
+        }
+
+        // As Windows shows it to a program a packaged app started: the asked-for path, another real file.
+        var seen = Path.Combine(_data.Outside, "seen");
+        using (var mklink = Process.Start(new ProcessStartInfo("cmd.exe") { ArgumentList = { "/c", "mklink", "/J", seen, copy }, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!)
+        {
+            await mklink.WaitForExitAsync(Ct);
+            Assert.Equal(0, mklink.ExitCode);
+        }
+
+        try
+        {
+            await using var client = await ConnectAsync(seen);
+            var result = await client.CallToolAsync("search_offers", new Dictionary<string, object?>(), cancellationToken: Ct);
+
+            Assert.True(result.IsError);
+            Assert.Contains("packaged app", Text(result), StringComparison.Ordinal);
+            Assert.Contains("connect Claude again", Text(result), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(seen); // The link only.
+        }
+
+        // Neither opened nor logged to.
+        Assert.Equal(["jmac.db"], Directory.EnumerateFileSystemEntries(copy).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public async Task A_damaged_database_does_not_stop_the_server_and_every_tool_says_so()
     {
         var damaged = Directory.CreateDirectory(Path.Combine(_data.Outside, "damaged")).FullName;

@@ -80,7 +80,7 @@ public static class UpdateStartup
         if (string.IsNullOrWhiteSpace(effectiveDir))
         {
             var envDir = Environment.GetEnvironmentVariable("JMAC_DATA_DIR");
-            effectiveDir = string.IsNullOrWhiteSpace(envDir) ? DesktopPaths.DefaultDataDirectory() : envDir;
+            effectiveDir = string.IsNullOrWhiteSpace(envDir) ? DesktopPaths.CurrentDataDirectory() : envDir;
         }
 
         var effectivePort = port ?? ResolveConfiguredPort(effectiveDir);

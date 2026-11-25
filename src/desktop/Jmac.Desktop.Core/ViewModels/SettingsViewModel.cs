@@ -281,6 +281,8 @@ public sealed partial class SettingsViewModel(
     [ObservableProperty]
     public partial bool HasNoClaudeCalls { get; set; } = true;
 
+    private string? _claudeDataDirectory;
+
     /// <summary>The installed server Claude starts, or null when this build has none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasClaudeServer), nameof(HasNoClaudeServer))]
@@ -303,7 +305,7 @@ public sealed partial class SettingsViewModel(
             return;
         }
 
-        await shell.CopyAsync(ClaudeConnection.CodeCommand(ClaudeServerPath));
+        await shell.CopyAsync(ClaudeConnection.CodeCommand(ClaudeServerPath, _claudeDataDirectory));
         ClaudeStatus = Texts.Get("mcp.connect.codeDone");
     }
 
@@ -352,6 +354,7 @@ public sealed partial class SettingsViewModel(
         {
             var install = await mcpServer.InstallAsync(cancellationToken);
             ClaudeServerPath = install?.ExecutablePath;
+            _claudeDataDirectory = install?.DataDirectory;
             ClaudeStatus = install is { UpdateWaiting: true } ? Texts.Get("mcp.server.waiting") : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

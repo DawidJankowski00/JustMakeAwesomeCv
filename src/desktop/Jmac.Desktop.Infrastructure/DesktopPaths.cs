@@ -6,11 +6,14 @@ public static class DesktopPaths
     /// <summary>
     /// The folder of the local database, logs and the sign-in cache:
     /// <list type="bullet">
-    /// <item>Windows: <c>%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data</c> (where MAUI kept it for the unpackaged app).</item>
+    /// <item>Windows: <c>%UserProfile%\JustMakeAwsomeCv</c>.</item>
     /// <item>macOS: <c>~/Library/Application Support/com.justmakeawsomecv.desktop</c> (the app is not sandboxed, so MAUI's
     /// folder would be the user's Library itself).</item>
     /// <item>Elsewhere (tests): <c>~/.local/share/JustMakeAwsomeCv</c>.</item>
     /// </list>
     /// </summary>
     public static string DefaultDataDirectory() => Jmac.SharedKernel.Local.LocalDataPaths.DefaultDataDirectory();
+
+    /// <summary>The folder the data is in now: the default one, or where earlier versions kept it until the desktop app has moved it.</summary>
+    public static string CurrentDataDirectory() => Data.DataFolder.Default.Resolve();
 }

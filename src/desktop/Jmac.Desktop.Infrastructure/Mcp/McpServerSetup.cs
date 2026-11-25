@@ -27,6 +27,12 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
 
     public string InstallDirectory => Path.Combine(options.DataDirectory, "mcp");
 
+    /// <summary>Passed to the server only when it would not find the folder by itself: it follows the data when the app moves it.</summary>
+    private string? DataDirectoryArgument =>
+        string.Equals(Path.GetFullPath(options.DataDirectory), Path.GetFullPath(DesktopPaths.CurrentDataDirectory()), StringComparison.OrdinalIgnoreCase)
+            ? null
+            : options.DataDirectory;
+
     /// <summary>Puts the new server in place of the installed one (a seam for the case where that fails).</summary>
     internal Action<string, string> PutInPlace { get; init; } = (incoming, target) => File.Move(incoming, target);
 
@@ -66,7 +72,7 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
             ["mcp_config"] = new JsonObject
             {
                 ["command"] = $"${{__dirname}}/server/{ExecutableName}",
-                ["args"] = new JsonArray("--data-dir", options.DataDirectory),
+                ["args"] = DataDirectoryArgument is { } folder ? new JsonArray("--data-dir", folder) : new JsonArray(),
                 ["env"] = new JsonObject(),
             },
         },
@@ -87,7 +93,7 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
         TryDelete(aside);
         if (target.Exists && target.Length == source.Length && target.LastWriteTimeUtc == source.LastWriteTimeUtc)
         {
-            return new McpServerInstall(target.FullName, UpdateWaiting: false);
+            return new McpServerInstall(target.FullName, UpdateWaiting: false, DataDirectoryArgument);
         }
 
         // Its own name: another copy of the app may be installing at the same moment.
@@ -110,7 +116,7 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
             }
 
             PutInPlace(incoming, target.FullName);
-            return new McpServerInstall(target.FullName, UpdateWaiting: false);
+            return new McpServerInstall(target.FullName, UpdateWaiting: false, DataDirectoryArgument);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -123,7 +129,7 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
             }
 
             target.Refresh();
-            return target.Exists ? new McpServerInstall(target.FullName, UpdateWaiting: true) : null;
+            return target.Exists ? new McpServerInstall(target.FullName, UpdateWaiting: true, DataDirectoryArgument) : null;
         }
     }
 

@@ -11,9 +11,12 @@ using ModelContextProtocol;
 namespace Jmac.Mcp.Tools;
 
 /// <summary>Where the desktop app's data is, and whether it can be used (the app may never have run on this computer).</summary>
-public sealed class LocalDataLocation(string dataDirectory, bool available)
+public sealed class LocalDataLocation(string dataDirectory, bool available, bool redirected = false)
 {
     public string DataDirectory { get; } = dataDirectory;
+
+    /// <summary>The server would work on a packaged app's private copy of the data, not on the data itself.</summary>
+    public bool Redirected { get; } = redirected;
 
     public bool Available => available && Problem is null;
 
@@ -71,6 +74,14 @@ public sealed class LocalData(IServiceProvider services, LocalDataLocation locat
             throw new McpException(
                 $"The desktop app's database in \"{location.DataDirectory}\" could not be opened ({problem}). Open the JustMakeAwsomeCv " +
                 "desktop app to repair it, then restart this server (in Claude, reconnect it).");
+        }
+
+        if (location.Redirected)
+        {
+            throw new McpException(
+                $"The program that started this server is a packaged app: Windows gives it a private, old copy of \"{location.DataDirectory}\" " +
+                "instead of the JustMakeAwsomeCv data. Start the JustMakeAwsomeCv desktop app from the Start menu once (it moves the data out of " +
+                "AppData), then connect Claude again in its Settings -> Claude (MCP server).");
         }
 
         return location.Available

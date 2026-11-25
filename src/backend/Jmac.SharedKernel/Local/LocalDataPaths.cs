@@ -15,7 +15,8 @@ public static class LocalDataPaths
     /// <summary>
     /// The default data folder:
     /// <list type="bullet">
-    /// <item>Windows: <c>%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data</c> (where MAUI kept it for the unpackaged app).</item>
+    /// <item>Windows: <c>%UserProfile%\JustMakeAwsomeCv</c>, outside <c>AppData</c>: a packaged app that starts the MCP server
+    /// gives it a private copy of what is there.</item>
     /// <item>macOS: <c>~/Library/Application Support/com.justmakeawsomecv.desktop</c>.</item>
     /// <item>Elsewhere (tests): <c>~/.local/share/JustMakeAwsomeCv</c>.</item>
     /// </list>
@@ -24,7 +25,7 @@ public static class LocalDataPaths
     {
         if (OperatingSystem.IsWindows())
         {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Jmac.Desktop", "Jmac.Desktop", "Data");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "JustMakeAwsomeCv");
         }
 
         if (OperatingSystem.IsMacOS() || OperatingSystem.IsMacCatalyst())
@@ -34,6 +35,11 @@ public static class LocalDataPaths
 
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JustMakeAwsomeCv");
     }
+
+    /// <summary>Where earlier versions kept the data on Windows (null elsewhere); the desktop app moves it once.</summary>
+    public static string? LegacyDataDirectory() => OperatingSystem.IsWindows()
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Jmac.Desktop", "Jmac.Desktop", "Data")
+        : null;
 
     /// <summary>The API's folder inside <paramref name="dataDirectory"/>.</summary>
     public static string ServerDirectory(string dataDirectory) => Path.Combine(dataDirectory, ServerFolder);
