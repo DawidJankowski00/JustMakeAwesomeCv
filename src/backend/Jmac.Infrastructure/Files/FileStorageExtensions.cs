@@ -1,4 +1,5 @@
-using Jmac.SharedKernel.Local;
+﻿using Jmac.SharedKernel.Local;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -7,6 +8,39 @@ namespace Jmac.Infrastructure.Files;
 
 public static class FileStorageExtensions
 {
+    private const string LocalEnvironmentName = "Local";
+
+    /// <summary>
+    /// Resolves the root directory for <see cref="LocalFileStorage"/>. Only the <c>Local</c> environment may
+    /// fall back to <see cref="LocalDataPaths.DefaultDataDirectory"/>; all other environments (development,
+    /// tests, build-time OpenAPI generation) use an explicit <c>Storage:RootPath</c> or a temporary folder so
+    /// they never write into the user's real data folder.
+    /// </summary>
+    public static string ResolveRootPath(IConfiguration configuration, IHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        var configuredRoot = configuration[$"{LocalStorageOptions.SectionName}:{nameof(LocalStorageOptions.RootPath)}"];
+        if (!string.IsNullOrWhiteSpace(configuredRoot))
+        {
+            return Path.GetFullPath(configuredRoot);
+        }
+
+        var localDataDirectory = configuration["Local:DataDirectory"];
+        if (!string.IsNullOrWhiteSpace(localDataDirectory))
+        {
+            return Path.GetFullPath(Path.Combine(LocalDataPaths.ServerDirectory(localDataDirectory), "files"));
+        }
+
+        if (environment.IsEnvironment(LocalEnvironmentName))
+        {
+            return Path.GetFullPath(Path.Combine(LocalDataPaths.ServerDirectory(LocalDataPaths.DefaultDataDirectory()), "files"));
+        }
+
+        return Path.GetFullPath(Path.Combine(Path.GetTempPath(), "jmac-dev", "files"));
+    }
+
     /// <summary>
     /// Registers <see cref="LocalFileStorage"/> as <see cref="IFileStorage"/>.
     /// </summary>
@@ -17,19 +51,9 @@ public static class FileStorageExtensions
         builder.Services.TryAddSingleton(TimeProvider.System);
 
         var section = builder.Configuration.GetSection(LocalStorageOptions.SectionName);
-        var rootPath = section[nameof(LocalStorageOptions.RootPath)];
-        if (string.IsNullOrWhiteSpace(rootPath))
-        {
-            var localDataDirectory = builder.Configuration["Local:DataDirectory"];
-            if (!string.IsNullOrWhiteSpace(localDataDirectory))
-            {
-                rootPath = Path.Combine(LocalDataPaths.ServerDirectory(localDataDirectory), "files");
-            }
-        }
-
         var localOptions = new LocalStorageOptions
         {
-            RootPath = rootPath,
+            RootPath = ResolveRootPath(builder.Configuration, builder.Environment),
             BaseUrl = section[nameof(LocalStorageOptions.BaseUrl)],
             SigningKeyPath = section[nameof(LocalStorageOptions.SigningKeyPath)],
         };
