@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey, newIdempotencyKey } from '../../shared/api';
 import { useCreateOffer, useDuplicates, useStages, type StageId } from './api';
+import { useAddCvPdf, type CvChoice } from './cvChoice';
+import { CvSelect } from './CvSelect';
 import { ExtractPanel } from './ExtractPanel';
 import { inputClass, useStageLabel } from './hooks';
 import { OfferForm } from './OfferForm';
@@ -96,8 +98,10 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
   const stages = useStages();
   const stageLabel = useStageLabel(stages.data);
   const create = useCreateOffer();
+  const addPdf = useAddCvPdf();
   const [form, setForm] = useState(() => emptyOfferForm(url ?? ''));
   const [stage, setStage] = useState<StageId>('Applied');
+  const [cv, setCv] = useState<CvChoice | null>(null);
   // One key per form content: resending the same offer after a lost response cannot create it twice;
   // any change to the form makes it a new request with a new key.
   const idempotencyKey = useRef<string | null>(null);
@@ -122,12 +126,24 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
     setError('');
     create.mutate(
       {
-        body: { ...formToRequest(form), stage, source: 'Web' },
+        body: {
+          ...formToRequest(form),
+          stage,
+          source: 'Web',
+          cvId: cv?.cvId ?? null,
+          cvVersionNo: cv?.versionNo ?? null,
+        },
         key: (idempotencyKey.current ??= newIdempotencyKey()),
       },
       {
-        onSuccess: (offer) =>
-          void navigate({ to: '/offers/$offerId', params: { offerId: offer.id } }),
+        onSuccess: (offer) => {
+          if (offer.sentCvVersionId) {
+            // Runs on while the offer opens; its page shows how it went.
+            addPdf.mutate(offer.id);
+          }
+
+          void navigate({ to: '/offers/$offerId', params: { offerId: offer.id } });
+        },
         onError: (failure) => {
           setError(t(errorKey(failure), { defaultValue: t('error.unknown') }));
         },
@@ -159,26 +175,38 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
           busy={create.isPending}
           error={error}
           extra={
-            <div>
-              <label htmlFor={stageId} className="text-sm font-medium">
-                {t('offer.field.stage')}
-              </label>
-              <select
-                id={stageId}
-                className={inputClass}
-                value={stage}
-                onChange={(event) => {
+            <>
+              <div>
+                <label htmlFor={stageId} className="text-sm font-medium">
+                  {t('offer.field.stage')}
+                </label>
+                <select
+                  id={stageId}
+                  className={inputClass}
+                  value={stage}
+                  onChange={(event) => {
+                    idempotencyKey.current = null;
+                    setStage(event.target.value as StageId);
+                  }}
+                >
+                  {(['Saved', 'Applied'] as const).map((id) => (
+                    <option key={id} value={id}>
+                      {stageLabel(id)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <CvSelect
+                label={t('offerCv.title')}
+                empty={t('offerCv.notChosen')}
+                offer={{ cvLanguage: form.cvLanguage }}
+                value={cv}
+                onChange={(value) => {
                   idempotencyKey.current = null;
-                  setStage(event.target.value as StageId);
+                  setCv(value);
                 }}
-              >
-                {(['Saved', 'Applied'] as const).map((id) => (
-                  <option key={id} value={id}>
-                    {stageLabel(id)}
-                  </option>
-                ))}
-              </select>
-            </div>
+              />
+            </>
           }
         />
       </div>
