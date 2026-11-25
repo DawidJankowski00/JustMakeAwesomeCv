@@ -147,6 +147,55 @@
                 </VerticalStackLayout>
             </VerticalStackLayout>
 
+            <!-- Projects from GitHub: read only on the user's click; a proposal opens as the form below -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding CanImportProjects}">
+                <VerticalStackLayout Spacing="10">
+                    <Button Text="{l:Text github.open}" Command="{Binding GitHub.ToggleCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start" />
+                    <VerticalStackLayout Spacing="10" IsVisible="{Binding GitHub.IsOpen, FallbackValue=False}">
+                        <Label Text="{l:Text github.hint}" Style="{StaticResource Muted}" LineBreakMode="WordWrap" />
+                        <Label Text="{l:Text github.account}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Entry Text="{Binding GitHub.Account}" MaxLength="100" IsSpellCheckEnabled="False"
+                                   SemanticProperties.Description="{l:Text github.account}" ReturnCommand="{Binding GitHub.ShowCommand}" />
+                            <Button Grid.Column="1" Text="{l:Text github.show}" Command="{Binding GitHub.ShowCommand}" />
+                        </Grid>
+                        <HorizontalStackLayout Spacing="8">
+                            <ActivityIndicator IsRunning="{Binding GitHub.IsBusy, FallbackValue=False}" IsVisible="{Binding GitHub.IsBusy, FallbackValue=False}" HeightRequest="18" WidthRequest="18" />
+                            <Label Text="{Binding GitHub.Status}" IsVisible="{Binding GitHub.Status, Converter={StaticResource HasValue}}"
+                                   LineBreakMode="WordWrap" VerticalOptions="Center" SemanticProperties.Description="{Binding GitHub.Status}" />
+                        </HorizontalStackLayout>
+                        <Button Text="{l:Text fill.tryServer}" Command="{Binding GitHub.DescribeOnServerCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
+                                IsVisible="{Binding GitHub.CanTryServer, FallbackValue=False}" />
+                        <HorizontalStackLayout Spacing="2" IsVisible="{Binding GitHub.HasRepositories, FallbackValue=False}">
+                            <CheckBox IsChecked="{Binding GitHub.ShowAll}" SemanticProperties.Description="{l:Text github.showAll}" />
+                            <Label Text="{l:Text github.showAll}" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding GitHub.Repositories}" Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RepositoryRow">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                        <VerticalStackLayout Spacing="2">
+                                            <Label Text="{Binding Name}" FontAttributes="Bold" LineBreakMode="WordWrap" />
+                                            <Label Text="{Binding Marks}" IsVisible="{Binding Marks, Converter={StaticResource HasValue}}" FontSize="12" />
+                                            <Label Text="{Binding Description}" IsVisible="{Binding Description, Converter={StaticResource HasValue}}" LineBreakMode="WordWrap" />
+                                            <Label Text="{Binding Details}" IsVisible="{Binding Details, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
+                                        </VerticalStackLayout>
+                                        <HorizontalStackLayout Grid.Column="1" Spacing="6">
+                                            <Button Text="{l:Text github.describe}" Style="{StaticResource Secondary}" SemanticProperties.Description="{Binding DescribeName}"
+                                                    Command="{Binding GitHub.DescribeCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                    CommandParameter="{Binding .}" />
+                                            <Button Text="{l:Text github.plain}" Style="{StaticResource Secondary}" SemanticProperties.Description="{Binding PlainName}"
+                                                    Command="{Binding GitHub.FillInCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                    CommandParameter="{Binding .}" />
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
             <!-- The entries of a section, saved one at a time -->
             <VerticalStackLayout Spacing="10" IsVisible="{Binding IsEntryList}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -189,6 +238,13 @@
             <Border Style="{StaticResource Card}" IsVisible="{Binding IsEditing}">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="{Binding Editor.Title}" Style="{StaticResource Subheading}" LineBreakMode="WordWrap" SemanticProperties.HeadingLevel="Level2" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Editor.Notes}" Spacing="4" IsVisible="{Binding Editor.HasNotes, FallbackValue=False}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Label Text="{Binding .}" FontSize="13" LineBreakMode="WordWrap" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Editor.Fields}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:EntryFieldModel">

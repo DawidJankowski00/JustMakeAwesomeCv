@@ -32,7 +32,7 @@ The local edition is feature-complete for daily use on Windows (with macOS suppo
 - **Local security:** Kestrel binds `127.0.0.1` only, enforces a loopback `Host` header allowlist, refuses foreign `Origin` headers, uses bearer tokens only (no cookies) and protects the signing key, local client key and Gemini API key with OS Data Protection (DPAPI on Windows, Keychain on macOS).
 - **CVs & PDF:** 41 templates, live A4 preview, version history, main PL/EN CVs, JSON import/export (CVMaker compatible) and local server-side PDF rendering using the installed Microsoft Edge or Google Chrome over Chrome DevTools Protocol (no bundled Chromium download).
 - **Offers & files:** table and Kanban board, duplicate detection, stage timeline, follow-up and custom date reminders (Windows notifications), per-offer folders synced with local API storage, and idempotent import from Offers_administrator.
-- **AI & MCP:** offer extraction and CV tailoring powered by your own Gemini API key (free tier) or local Claude Code (for desktop offer extraction); server-side validation ensures tailored CVs never invent facts outside the profile library; local MCP server with read tools, opt-in non-destructive write tools and a call log.
+- **AI & MCP:** offer extraction and CV tailoring powered by your own Gemini API key (free tier) or local Claude Code (for desktop offer extraction and describing GitHub projects); server-side validation ensures tailored CVs never invent facts outside the profile library; local MCP server with read tools, opt-in non-destructive write tools and a call log.
 
 ## Development
 
@@ -59,7 +59,7 @@ The local API starts on `http://127.0.0.1:47820` using SQLite, local file storag
 | Desktop app: build (Windows; requires `dotnet workload install maui-windows`) | `dotnet build src/desktop/Jmac.Desktop.slnx` |
 | Desktop app: run against the local API | `dotnet run --project src/desktop/Jmac.Desktop` |
 | Package Windows installer locally (API + web + MCP + extension + Velopack) | `powershell -File .github/scripts/desktop-release.ps1 -Version 0.2.0` |
-| AI evaluation set against real Gemini API (~90 free-tier requests) | `JMAC_EVALUATION_GEMINI_API_KEY=<key> dotnet test --project tests/Jmac.Api.IntegrationTests -- --filter-class Jmac.Api.IntegrationTests.AiEvaluationLiveTests` |
+| AI evaluation set against real Gemini API (~95 free-tier requests) | `JMAC_EVALUATION_GEMINI_API_KEY=<key> dotnet test --project tests/Jmac.Api.IntegrationTests -- --filter-class Jmac.Api.IntegrationTests.AiEvaluationLiveTests` |
 | MCP server: build and register in Claude Code (dev build) | `dotnet build src/mcp/Jmac.Mcp` and `claude mcp add --scope user jmac -- dotnet <repository>/src/mcp/Jmac.Mcp/bin/Debug/net10.0/Jmac.Mcp.dll` |
 
 ### AI configuration
@@ -68,7 +68,7 @@ In the installed local edition, enter your own free-tier Gemini API key (from Go
 
 For local development without a key, the `Development` environment uses a built-in stand-in responder (no external calls). Providers, model IDs and rate-limit settings live in `appsettings.Local.json` (with an optional override file in `<data folder>/server/`). Setting `Ai:Enabled` to `false` disables all AI features at once.
 
-**Evaluation set:** `tests/fixtures/ai-evaluation` holds anonymized real job offers with expected extractions. Any model or prompt change must pass the evaluation set (at least 95% field accuracy and zero invented technologies outside the profile).
+**Evaluation set:** `tests/fixtures/ai-evaluation` holds anonymized real job offers with expected extractions, and repositories with the technologies a description must find and the words it must not contain. Any model or prompt change must pass the evaluation set (at least 95% field accuracy and zero invented technologies outside the profile).
 
 ## Repository layout
 

@@ -157,7 +157,7 @@ internal sealed class ProcessCliRunner : ICliRunner
 /// <item>the answer in the API's schema (<c>--json-schema</c>); an answer that is not one gets one retry.</item>
 /// </list>
 /// </summary>
-internal sealed partial class ClaudeCode(IExtractionApi api, ICliRunner runner, AiSettings settings) : ILocalAi
+internal sealed partial class ClaudeCode(IExtractionApi api, ICliRunner runner, AiSettings settings) : ILocalAi, ILocalModel
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(90);
 
@@ -184,27 +184,32 @@ internal sealed partial class ClaudeCode(IExtractionApi api, ICliRunner runner, 
 
     public async Task<ExtractedOffer> ExtractAsync(string text, string? url, CancellationToken cancellationToken)
     {
+        // Found first: without it the API is not asked.
         var program = await ProgramAsync(cancellationToken);
         var prompt = await FilesClient.CallAsync(() => api.PromptAsync(new ExtractRequestDto(text, url), cancellationToken), cancellationToken);
-        var schema = prompt.Schema.GetRawText();
+        var answer = await AnswerAsync(program, prompt.System, prompt.User, prompt.Schema.GetRawText(), cancellationToken);
+        var checkedAnswer = await FilesClient.CallAsync(
+            () => api.ValidateAsync(new ValidateExtractionDto(answer.Output, "claude-code", answer.Model, prompt.PromptVersion), cancellationToken),
+            cancellationToken);
+        return checkedAnswer.ToOffer(AiProvider.ClaudeCode);
+    }
 
-        var (answer, model) = await AskAsync(program, prompt.System, prompt.User, schema, cancellationToken);
+    public async Task<LocalAnswer> AnswerAsync(string system, string user, string schema, CancellationToken cancellationToken) =>
+        await AnswerAsync(await ProgramAsync(cancellationToken), system, user, schema, cancellationToken);
+
+    private async Task<LocalAnswer> AnswerAsync(string program, string system, string user, string schema, CancellationToken cancellationToken)
+    {
+        var (answer, model) = await AskAsync(program, system, user, schema, cancellationToken);
         if (answer is null)
         {
             // One retry, told what was wrong.
             (answer, model) = await AskAsync(
-                program, prompt.System, $"{prompt.User}\n\nYour previous answer was not a JSON object in the required schema. Answer only with that JSON object.", schema, cancellationToken);
+                program, system, $"{user}\n\nYour previous answer was not a JSON object in the required schema. Answer only with that JSON object.", schema, cancellationToken);
         }
 
-        if (answer is null)
-        {
-            throw new LocalAiException(LocalAiException.InvalidAnswer, "Claude Code did not answer in the required schema.");
-        }
-
-        var checkedAnswer = await FilesClient.CallAsync(
-            () => api.ValidateAsync(new ValidateExtractionDto(answer.Value, "claude-code", model, prompt.PromptVersion), cancellationToken),
-            cancellationToken);
-        return checkedAnswer.ToOffer(AiProvider.ClaudeCode);
+        return answer is { } output
+            ? new LocalAnswer(output, model)
+            : throw new LocalAiException(LocalAiException.InvalidAnswer, "Claude Code did not answer in the required schema.");
     }
 
     public async Task<LocalAiStatus> CheckAsync(string? program, CancellationToken cancellationToken)

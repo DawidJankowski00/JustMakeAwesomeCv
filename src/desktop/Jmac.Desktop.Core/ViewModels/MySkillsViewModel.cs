@@ -67,7 +67,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 
     private Action? _useTheirs;
 
-    public MySkillsViewModel(ProfileEditor editor, IUserConfirmation confirmation, IAuthService auth, INavigator navigator, TimeProvider time)
+    public MySkillsViewModel(ProfileEditor editor, IUserConfirmation confirmation, IAuthService auth, INavigator navigator, TimeProvider time, IGitHubProjects? github = null)
     {
         _editor = editor;
         _confirmation = confirmation;
@@ -75,17 +75,27 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
         _navigator = navigator;
         _time = time;
         Skills = new SkillListViewModel(editor, time);
+        if (github is not null)
+        {
+            GitHub = new GitHubImportViewModel(github, auth, navigator) { Open = OpenProposalAsync };
+        }
+
         ShowSections();
     }
 
     public SkillListViewModel Skills { get; }
+
+    /// <summary>Projects from GitHub (shown in the projects section).</summary>
+    public GitHubImportViewModel? GitHub { get; }
+
+    public bool CanImportProjects => GitHub is not null && Section == EntryKind.Projects && Editor is null;
 
     [ObservableProperty]
     public partial IReadOnlyList<ProfileSectionTab> Sections { get; set; } = [];
 
     /// <summary>The selected section's kind of entries; null: the skills.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSkills), nameof(IsEntryList), nameof(SectionTitle), nameof(AddText), nameof(EmptyText))]
+    [NotifyPropertyChangedFor(nameof(IsSkills), nameof(IsEntryList), nameof(CanImportProjects), nameof(SectionTitle), nameof(AddText), nameof(EmptyText))]
     public partial EntryKind? Section { get; set; }
 
     public bool IsSkills => Section is null;
@@ -105,7 +115,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 
     /// <summary>The form of the entry being added or changed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEntryList), nameof(IsEditing))]
+    [NotifyPropertyChangedFor(nameof(IsEntryList), nameof(IsEditing), nameof(CanImportProjects))]
     public partial EntryEditorViewModel? Editor { get; set; }
 
     public bool IsEditing => Editor is not null;
@@ -141,6 +151,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
             Editor = null;
             Section = null;
             Status = null;
+            GitHub?.Clear();
             Skills.Replace([]);
             Show(new EditableProfile([], []));
             _shownFor = account;
@@ -211,6 +222,11 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
                 Editor = null;
                 Show(await _editor.GetAsync(CancellationToken.None));
                 Status = Texts.Format("mySkills.saved", ProfileForms.Heading(saved));
+                if (form.HasNotes && GitHub is not null)
+                {
+                    await GitHub.RefreshAsync(CancellationToken.None);
+                }
+
                 return;
             }
 
@@ -297,6 +313,57 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
             Status = null;
             await LoadAsync(CancellationToken.None);
         }
+    }
+
+    /// <summary>Opens a proposed project as a form, made from the project as it is now when the repository has one already.</summary>
+    private async Task OpenProposalAsync(ProjectProposal proposal)
+    {
+        Show(await _editor.GetAsync(CancellationToken.None));
+        var existing = _profile.Of(EntryKind.Projects).FirstOrDefault(project => project.Id is not null && project.Id == proposal.Repository.ProjectId);
+        Status = null;
+        Editor = new EntryEditorViewModel(EntryKind.Projects, existing, GitHubDrafts.Merge(existing, proposal), Notes(proposal, existing));
+    }
+
+    private static List<string> Notes(ProjectProposal proposal, ProfileEntry? existing)
+    {
+        List<string> notes = [Texts.Format(existing is null ? "github.newTitle" : "github.updateTitle", proposal.Repository.Name)];
+        if (proposal.Provider is { } provider)
+        {
+            var who = Texts.Get(provider == Ai.AiProvider.ClaudeCode ? "fill.provider.claudeCode" : "fill.provider.server");
+            notes.Add($"{Texts.Get("github.checkAi")} {Texts.Format("github.provider", who)}");
+        }
+        else
+        {
+            notes.Add(Texts.Get("github.checkPlain"));
+        }
+
+        if (proposal.Technologies.Count > 0)
+        {
+            notes.Add(Texts.Format("github.technologies", string.Join(", ", proposal.Technologies.Select(t => $"{t.Name} ({Source(t.Source)})"))));
+        }
+
+        notes.AddRange(proposal.Elements.Select(e => $"{e.TextEn ?? e.TextPl} — {Source(e.Source)}: “{e.Evidence}”"));
+        if (GitHubDrafts.KeepsOwnDescription(existing, proposal))
+        {
+            notes.Add($"{Texts.Get("github.otherDescription")}: {string.Join(" / ", new[] { proposal.DescriptionPl, proposal.DescriptionEn }.Where(text => text is not null))}");
+        }
+
+        notes.AddRange(proposal.Warnings.Select(w => $"{Texts.Get("github.leftOut")}: {w.Text} — {Reason(w.Code)}"));
+        if (proposal.ReadmeTruncated)
+        {
+            notes.Add(Texts.Get("github.truncatedReadme"));
+        }
+
+        return notes;
+    }
+
+    private static string Source(RepositorySource source) => Texts.Get($"github.source.{source}");
+
+    private static string Reason(string code)
+    {
+        var key = $"github.warning.{code}";
+        var text = Texts.Get(key);
+        return text == key ? code : text;
     }
 
     private async Task MoveAsync(EntryRow? row, int step)
