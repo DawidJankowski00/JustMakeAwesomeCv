@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Jmac.Api.Auth;
 using Jmac.Api.IntegrationTests.Infrastructure;
 using Jmac.Api.Local;
+using Jmac.Api.WebApp;
 using Jmac.Modules.Identity.Domain;
 using Jmac.Modules.Identity.Features;
 using Microsoft.Data.Sqlite;
@@ -49,7 +50,7 @@ public sealed class LocalClientPairingTests(ApiFactory factory) : IDisposable
         }
     }
 
-    private LocalApiFactory Host(TimeProvider? timeProvider = null)
+    private LocalApiFactory Host(TimeProvider? timeProvider = null, string? webAppRoot = null)
     {
         var serverDir = Directory.CreateDirectory(Path.Combine(_dataDirectory, "server")).FullName;
         var host = new LocalApiFactory(
@@ -59,10 +60,36 @@ public sealed class LocalClientPairingTests(ApiFactory factory) : IDisposable
             {
                 ["Database:MigrateOnStartup"] = "true",
                 ["ConnectionStrings:jmacdb"] = $"Data Source={Path.Combine(serverDir, "jmac.db")}",
+                [WebAppHosting.RootPathKey] = webAppRoot ?? Path.Combine(_dataDirectory, "no-web-app"),
             },
             timeProvider);
         _hosts.Add(host);
         return host;
+    }
+
+    [Theory]
+    [InlineData(TicketsUri, true)]
+    [InlineData(TicketsUri, false)]
+    [InlineData(PairingCodesUri, true)]
+    [InlineData(PairingCodesUri, false)]
+    [InlineData("/api/v1/local/settings/ai/test", true)]
+    [InlineData("/api/v1/local/settings/ai/test", false)]
+    public async Task A_request_without_its_optional_body_reaches_the_api_with_and_without_the_web_app(string uri, bool withWebApp)
+    {
+        var root = Directory.CreateDirectory(Path.Combine(_dataDirectory, "wwwroot")).FullName;
+        if (withWebApp)
+        {
+            await File.WriteAllTextAsync(Path.Combine(root, "index.html"), "<!doctype html>", Ct);
+        }
+
+        using var client = Host(webAppRoot: root).CreateClient();
+
+        var anonymous = await client.PostAsync(new Uri(uri, UriKind.Relative), content: null, Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+        var owner = await OwnerTokenAsync(client);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Authorized(HttpMethod.Post, uri, owner), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Authorized(HttpMethod.Post, uri, owner, body: new { }), Ct)).StatusCode);
     }
 
     private string Secret() => Convert.ToBase64String(

@@ -66,6 +66,37 @@ public sealed class WebAppTests(ApiFactory factory) : IDisposable
         Assert.Equal("default-src 'none'; frame-ancestors 'none'", Assert.Single(response.Headers.GetValues("Content-Security-Policy")));
     }
 
+    [Theory]
+    [InlineData("POST", "/api/v1/unknown", HttpStatusCode.NotFound)]
+    [InlineData("DELETE", "/api/v1/unknown", HttpStatusCode.NotFound)]
+    [InlineData("HEAD", "/api/v1/unknown", HttpStatusCode.NotFound)]
+    // Known addresses keep the answer they have without a web app.
+    [InlineData("DELETE", "/api/v1/me", HttpStatusCode.MethodNotAllowed)]
+    [InlineData("POST", "/api/v1/cvs", HttpStatusCode.Unauthorized)]
+    public async Task Other_methods_get_the_apis_own_answer(string method, string path, HttpStatusCode expected)
+    {
+        using var client = WebApp();
+
+        using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));
+        var response = await client.SendAsync(request, Ct);
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.DoesNotContain(IndexMarker, await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_head_request_for_a_page_has_its_headers_only()
+    {
+        using var client = WebApp();
+
+        using var request = new HttpRequestMessage(HttpMethod.Head, new Uri("/editor", UriKind.Relative));
+        var response = await client.SendAsync(request, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync(Ct));
+    }
+
     [Fact]
     public async Task The_api_keeps_answering_with_data_under_the_data_policy()
     {

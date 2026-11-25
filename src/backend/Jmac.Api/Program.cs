@@ -163,6 +163,7 @@ app.UseAuthentication();
 app.UseCurrentUser();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseWebAppPages();
 
 // The local edition answers only what its clients need: no anonymous API description.
 if (!localMode)
@@ -197,8 +198,6 @@ if (developmentSignIn)
 {
     api.MapDevelopmentSignIn();
 }
-
-app.MapWebAppFallback();
 
 if (localMode)
 {
