@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -13,6 +12,9 @@ namespace Jmac.Desktop.Infrastructure.LocalApi;
 internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
 {
     private const long MaxLogBytes = 5 * 1024 * 1024;
+    private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(3);
+
+    internal Action<Process> KillTree { get; init; } = ProcessTree.KillAll;
 
     public ILocalApiProcess Start(LocalApiLaunchSpec spec)
     {
@@ -73,7 +75,7 @@ internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
                 logWriter.WriteLine($"{DateTimeOffset.UtcNow:O} [WARN] Could not assign the local API process (PID {process.Id}) to a Windows Job Object.");
             }
 
-            return new SystemLocalApiProcess(process, logWriter, job);
+            return new SystemLocalApiProcess(process, logWriter, job, KillTree);
         }
         catch
         {
@@ -110,14 +112,16 @@ internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
         private readonly Process _process;
         private readonly StreamWriter _logWriter;
         private readonly WindowsJobObject? _job;
+        private readonly Action<Process> _killTree;
         private readonly Lock _logLock = new();
         private int _disposed;
 
-        public SystemLocalApiProcess(Process process, StreamWriter logWriter, WindowsJobObject? job)
+        public SystemLocalApiProcess(Process process, StreamWriter logWriter, WindowsJobObject? job, Action<Process> killTree)
         {
             _process = process;
             _logWriter = logWriter;
             _job = job;
+            _killTree = killTree;
 
             _process.Exited += OnProcessExited;
             _process.OutputDataReceived += OnOutputData;
@@ -150,21 +154,7 @@ internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
         public Task WaitForExitAsync(CancellationToken cancellationToken) =>
             _process.WaitForExitAsync(cancellationToken);
 
-        public void KillTree()
-        {
-            try
-            {
-                if (!_process.HasExited)
-                {
-                    _process.Kill(entireProcessTree: true);
-                    _process.WaitForExit(3000);
-                }
-            }
-            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
-            {
-                // Process already exited.
-            }
-        }
+        public void KillTree() => ProcessTree.Kill(_process, _killTree, ExitTimeout);
 
         public ValueTask DisposeAsync()
         {

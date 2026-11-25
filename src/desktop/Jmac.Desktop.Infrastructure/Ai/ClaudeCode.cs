@@ -75,6 +75,11 @@ public interface ICliRunner
 /// </summary>
 internal sealed class ProcessCliRunner : ICliRunner
 {
+    // Its handles (the working folder among them) are released when it has ended.
+    private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(5);
+
+    internal Action<Process> KillTree { get; init; } = ProcessTree.KillAll;
+
     public async Task<CliResult> RunAsync(string program, IReadOnlyList<string> arguments, string? input, string workingDirectory, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(program)
@@ -120,27 +125,9 @@ internal sealed class ProcessCliRunner : ICliRunner
         }
         catch (OperationCanceledException)
         {
-            Stop(process);
+            ProcessTree.Kill(process, KillTree, ExitTimeout);
             cancellationToken.ThrowIfCancellationRequested();
             throw new TimeoutException($"{Path.GetFileName(program)} did not finish within {timeout.TotalSeconds:0} s.");
-        }
-    }
-
-    private static void Stop(Process process)
-    {
-        try
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-
-                // Its handles (the working folder among them) are released when it has ended.
-                process.WaitForExit(TimeSpan.FromSeconds(5));
-            }
-        }
-        catch (Exception failure) when (failure is InvalidOperationException or Win32Exception)
-        {
-            // It has just ended.
         }
     }
 }
