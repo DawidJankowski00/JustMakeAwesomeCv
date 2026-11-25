@@ -3,7 +3,7 @@ export const en = {
   'landing.title': 'JustMakeAwsomeCv',
   'landing.tagline': 'Build a CV that fits the job — and keep every application under control.',
   'landing.status':
-    'Early development. Guest mode works fully in your browser; sign in to keep your CVs in the cloud.',
+    'Early development. Guest mode works fully in your browser; sign in to keep your CVs in the app on this computer.',
   'landing.features.cv': 'CV editor with 41 templates and a live A4 preview',
   'landing.features.offers': 'Job offers, recruitment stages and duplicate detection',
   'landing.features.ai': 'AI that tailors your CV using only facts from your profile',
@@ -19,7 +19,7 @@ export const en = {
   'nav.signOut': 'Sign out',
   'nav.signedInAs': 'Signed in as {name}',
   'signin.title': 'Sign in',
-  'signin.intro': 'Sign in to keep your CVs in the cloud and use them on every device.',
+  'signin.intro': 'Sign in to keep your CVs in your account.',
   'signin.continue': 'Continue to sign-in',
   'signin.dev.title': 'Development sign-in',
   'signin.dev.note': 'Local development only: the local API issues a token for any e-mail address.',
@@ -30,9 +30,14 @@ export const en = {
   'signin.unavailable':
     'Accounts are not available in this version yet. You can still create a CV in guest mode.',
   'signin.failed': 'Sign-in failed. Check that the API is running and try again.',
-  'signin.local.title': 'Open the web app from the desktop app',
+  'signin.local.title': 'Sign in through the desktop app',
   'signin.local.body':
-    'This web app connects to your local JustMakeAwsomeCv desktop app. Use "Open web app" in the desktop app or tray menu to sign in automatically.',
+    'This web app connects to your local JustMakeAwsomeCv desktop app. It signs you in with one click, without a password.',
+  'signin.local.open': 'Sign in through the desktop app',
+  'signin.local.openHint':
+    'Your browser asks to open JustMakeAwsomeCv. The signed-in page opens in your default browser.',
+  'signin.local.opening':
+    'Opening the desktop app… If nothing happens, start JustMakeAwsomeCv from the Start menu and try again.',
   'signin.local.expired':
     'Your browser session expired or was signed out. Open the web app again from the desktop app to reconnect.',
   'signin.local.ticketFailed':
@@ -100,7 +105,7 @@ export const en = {
   'cloud.conflictReload': 'Discard mine and load the latest',
   'cloud.draftRestored': 'Restored changes you had not saved yet.',
   'cloud.leave': 'You have unsaved changes. Leave anyway?',
-  'guest.signIn': 'Sign in to keep CVs in the cloud',
+  'guest.signIn': 'Sign in to keep CVs in the app',
   'error.unknown': 'Something went wrong. Try again.',
   'error.network': 'Cannot reach the server. Check your connection and try again.',
   'error.http_401': 'Your session has ended. Sign in again.',
