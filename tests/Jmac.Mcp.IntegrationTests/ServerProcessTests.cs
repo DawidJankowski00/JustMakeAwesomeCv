@@ -376,8 +376,27 @@ public sealed class ServerProcessTests : IAsyncLifetime
         }
         finally
         {
+            await EndAsync(process);
+        }
+    }
+
+    /// <summary>
+    /// Ends the server as a client does, by closing its input: it closes the database itself. Windows closes the files of a
+    /// killed process only after it is gone, up to half a second later on a busy computer, and the test's folder could not
+    /// be deleted.
+    /// </summary>
+    private static async Task EndAsync(Process process)
+    {
+        process.StandardInput.Close();
+        _ = process.StandardError.ReadToEndAsync(CancellationToken.None);
+        try
+        {
+            await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60), CancellationToken.None);
+        }
+        catch (TimeoutException)
+        {
             process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync(Ct);
+            throw;
         }
     }
 
