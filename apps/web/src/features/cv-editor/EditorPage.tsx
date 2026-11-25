@@ -9,7 +9,7 @@ import {
   type CvState,
   type Language,
 } from '@jmac/cv-engine';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CvFrameHandle } from '../../cv-frame/CvFrame';
@@ -18,8 +18,10 @@ import { openDesktopApp } from '../../shared/auth/desktopApp';
 import { ListSection } from './components/ListSection';
 import { LayoutCard } from './components/LayoutCard';
 import { PersonalCard } from './components/PersonalCard';
+import { OpenFromAppDialog } from './components/OpenFromAppDialog';
 import { PreviewPane } from './components/PreviewPane';
 import { SavedModal } from './components/SavedModal';
+import { SaveToAppDialog, type SavedToApp } from './components/SaveToAppDialog';
 import { StyleCard } from './components/StyleCard';
 import {
   ConsentCard,
@@ -29,7 +31,7 @@ import {
   SummaryCard,
 } from './components/TextCards';
 import { Toast } from './components/Toast';
-import { startPersistence, useEditorStore } from './store';
+import { leaveGuestCv, startPersistence, useEditorStore } from './store';
 import './editor.css';
 
 function defaultCvName(cv: CvState): string {
@@ -82,6 +84,11 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
     useEditorStore.getState();
   const preview = useRef<CvFrameHandle>(null);
   const [savedOpen, setSavedOpen] = useState(false);
+  const navigate = useNavigate();
+  // Saving to the app or opening from it, also after signing in (the address keeps what was asked for).
+  const { app } = useSearch({ strict: false });
+  const appAction = !isCloud && authStatus === 'signedIn' ? app : undefined;
+  const closeApp = () => void navigate({ to: '/editor', search: {}, replace: true });
   const [showPreview, setShowPreview] = useState(false);
   const [printRequested, setPrintRequested] = useState(false);
   const lang = cv.settings.lang;
@@ -169,6 +176,33 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
     });
   };
 
+  const openAppCv = (id: string) => {
+    // The guest CV stays in this browser. When the browser could not store it, opening another CV would lose it.
+    if (storageError && hasContent(cv) && !window.confirm(t('appCv.openLoses'))) {
+      return;
+    }
+
+    void navigate({ to: '/editor/$cvId', params: { cvId: id } });
+  };
+
+  const onSavedToApp = async (saved: SavedToApp) => {
+    showToast(
+      t(saved.mainFailed ? 'appCv.savedNotMain' : 'appCv.saved', {
+        name: saved.name,
+        n: saved.versionNo,
+      }),
+    );
+    if (!saved.unchanged) {
+      // Edits made while it was saving are only here: stay on the guest CV.
+      closeApp();
+      return;
+    }
+
+    // It is in the app now: edited there, and not offered again as a CV of this browser.
+    await leaveGuestCv();
+    await navigate({ to: '/editor/$cvId', params: { cvId: saved.id }, replace: true });
+  };
+
   const switchLanguage = (next: Language) => {
     if (next !== lang) {
       updateSettings({ lang: next });
@@ -210,6 +244,31 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
             >
               {t('guest.signIn')}
             </Link>
+          )}
+          {!isCloud && (authStatus === 'signedIn' || authStatus === 'signedOut') && (
+            <>
+              {(['save', 'open'] as const).map((action) =>
+                authStatus === 'signedIn' ? (
+                  <Link key={action} to="/editor" search={{ app: action }} className="btn ghost">
+                    {t(action === 'save' ? 'appCv.saveButton' : 'appCv.openButton')}
+                  </Link>
+                ) : (
+                  <Link
+                    key={action}
+                    to="/signin"
+                    search={{ redirect: `/editor?app=${action}` }}
+                    className="btn ghost"
+                    onClick={() => {
+                      if (authKind === 'local') {
+                        openDesktopApp(`/editor?app=${action}`);
+                      }
+                    }}
+                  >
+                    {t(action === 'save' ? 'appCv.saveButton' : 'appCv.openButton')}
+                  </Link>
+                ),
+              )}
+            </>
           )}
           {cloud?.toolbar}
           <div className="lang-switch" role="group" aria-label="Language">
@@ -346,6 +405,21 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
           onClose={() => {
             setSavedOpen(false);
           }}
+        />
+      )}
+      {appAction === 'save' && (
+        <SaveToAppDialog
+          defaultName={defaultCvName(cv)}
+          onSaved={(saved) => void onSavedToApp(saved)}
+          onClose={closeApp}
+        />
+      )}
+      {appAction === 'open' && (
+        <OpenFromAppDialog
+          onOpen={(saved) => {
+            openAppCv(saved.id);
+          }}
+          onClose={closeApp}
         />
       )}
       <Toast />

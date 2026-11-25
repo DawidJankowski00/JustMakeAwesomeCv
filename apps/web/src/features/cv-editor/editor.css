@@ -743,3 +743,44 @@
   white-space: nowrap;
   border: 0;
 }
+
+.cvmaker .app-note {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: #475569;
+}
+.cvmaker .app-form,
+.cvmaker .app-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cvmaker .app-form label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cvmaker .app-form input[type='radio'],
+.cvmaker .app-form input[type='checkbox'] {
+  width: auto;
+}
+.cvmaker .app-form .app-field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.cvmaker .app-alert {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+}
+.cvmaker .app-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

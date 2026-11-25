@@ -14,7 +14,13 @@ import {
 } from '@jmac/cv-engine';
 import { del, get, set } from 'idb-keyval';
 import { create } from 'zustand';
-import { GUEST_KEYS, normalizeSaved, readLegacy, type SavedCv } from '../../shared/guestStorage';
+import {
+  GUEST_KEYS,
+  normalizeSaved,
+  readLegacy,
+  removeGuestCv,
+  type SavedCv,
+} from '../../shared/guestStorage';
 
 export type { SavedCv };
 export const STORAGE_KEYS = GUEST_KEYS;
@@ -252,6 +258,12 @@ export function startPersistence(delayMs = 250): () => void {
   };
 
   const unsubscribe = useEditorStore.subscribe((state, previous) => {
+    if (state.source === null && previous.source === 'guest') {
+      // The guest CV was left on purpose: a change still waiting must not bring it back.
+      clearTimeout(timer);
+      pending = undefined;
+    }
+
     if (!state.hydrated || state.source !== 'guest') {
       return;
     }
@@ -276,6 +288,18 @@ export function startPersistence(delayMs = 250): () => void {
     document.removeEventListener('visibilitychange', onVisibilityChange);
     flush();
   };
+}
+
+/** Leaves the guest CV after it was saved elsewhere: it is removed from this browser. */
+export async function leaveGuestCv(): Promise<void> {
+  const { cv } = useEditorStore.getState();
+  useEditorStore.setState({
+    cv: { ...emptyState(cv.settings.lang), settings: cv.settings },
+    source: null,
+    hydrated: false,
+  });
+  // Blocked storage: nothing was stored there either.
+  await removeGuestCv('current').catch(() => undefined);
 }
 
 const initialState = useEditorStore.getState();

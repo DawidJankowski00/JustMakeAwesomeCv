@@ -129,6 +129,15 @@ export class FakeCvApi {
     return HttpResponse.json(body, { status, headers: { ETag: this.etag(cv) } });
   }
 
+  private makeMaster(cv: StoredCv) {
+    const { language } = this.response(cv);
+    for (const other of this.cvs.values()) {
+      if (this.response(other).language === language) {
+        other.isMaster = other.id === cv.id;
+      }
+    }
+  }
+
   private async record(request: Request) {
     const body: unknown =
       request.method === 'GET' || request.method === 'DELETE'
@@ -182,7 +191,11 @@ export class FakeCvApi {
       }),
 
       http.post(base, async ({ request }) => {
-        const body = (await this.record(request)) as { name: string; content: unknown };
+        const body = (await this.record(request)) as {
+          name: string;
+          content: unknown;
+          isMaster?: boolean;
+        };
         const key = request.headers.get('Idempotency-Key') ?? '';
         const replay = this.idempotent.get(key);
         if (replay) {
@@ -192,6 +205,10 @@ export class FakeCvApi {
         }
 
         const cv = this.seed(body.name, body.content);
+        if (body.isMaster) {
+          this.makeMaster(cv);
+        }
+
         const created = this.response(cv);
         this.idempotent.set(key, { request: JSON.stringify(body), status: 201, body: created });
         return this.withETag(cv, created, 201);
@@ -283,12 +300,7 @@ export class FakeCvApi {
           return problem(400, 'cv_master_language');
         }
 
-        for (const other of this.cvs.values()) {
-          if (this.response(other).language === language) {
-            other.isMaster = other.id === cv.id;
-          }
-        }
-
+        this.makeMaster(cv);
         return new HttpResponse(null, { status: 204 });
       }),
     ];
