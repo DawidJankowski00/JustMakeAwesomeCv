@@ -4,7 +4,7 @@ namespace Jmac.Infrastructure.Files;
 public sealed record StoredObject(long SizeBytes, string? ContentType);
 
 /// <summary>A pre-signed URL clients use to upload or download a single object directly.</summary>
-public sealed record SignedUrl(Uri Url, DateTimeOffset ExpiresAt);
+public sealed record SignedUrl(Uri Url, DateTimeOffset ExpiresAt, IReadOnlyDictionary<string, string>? RequiredHeaders = null);
 
 /// <summary>
 /// Object storage for user files. Clients upload and download directly with short-lived, single-object
@@ -19,7 +19,7 @@ public interface IFileStorage
     Task<StoredObject?> GetAsync(string key, CancellationToken cancellationToken);
 
     /// <summary>Stores a file the server made itself (e.g. a rendered PDF), replacing an older one.</summary>
-    Task PutAsync(string key, BinaryData content, string contentType, CancellationToken cancellationToken);
+    Task PutAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken);
 
     /// <summary>Reads the first bytes of an object (file signature checks).</summary>
     Task<byte[]> ReadHeaderAsync(string key, int length, CancellationToken cancellationToken);

@@ -13,6 +13,8 @@ internal sealed class ShellNavigator(IServiceProvider services) : INavigator
 
     public Task ShowSignInAsync() => GoToAsync("//signin");
 
+    public Task ShowFirstRunAsync() => GoToAsync("//firstrun");
+
     public Task ShowMainAsync() => GoToAsync("//offers");
 
     public Task ShowNewOfferAsync() => GoToAsync(NewOfferRoute);
@@ -63,6 +65,17 @@ internal sealed class MauiDesktopShell : IDesktopShell
     }
 
     public Task CopyAsync(string text) => Clipboard.Default.SetTextAsync(text);
+}
+
+/// <summary>Shows a modal confirmation dialog on the active MAUI window.</summary>
+internal sealed class MauiUserConfirmation : Jmac.Desktop.Core.Local.IUserConfirmation
+{
+    public Task<bool> ConfirmAsync(string title, string message, string accept, string cancel) =>
+        MainThread.InvokeOnMainThreadAsync(async () =>
+        {
+            var page = Application.Current?.Windows is { Count: > 0 } windows ? windows[0].Page : null;
+            return page is not null && await page.DisplayAlertAsync(title, message, accept, cancel);
+        });
 }
 
 /// <summary>

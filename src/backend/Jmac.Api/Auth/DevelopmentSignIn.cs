@@ -15,8 +15,8 @@ public sealed record DevTokenRequest(string Email, string? Name);
 public sealed record DevTokenResponse(string AccessToken, DateTimeOffset ExpiresAt);
 
 /// <summary>
-/// Issues access tokens for local development, so the signed-in app runs without an Entra External ID
-/// tenant. The signing key is random per process (tokens stop working when the API restarts) and the
+/// Issues access tokens for local development, so the signed-in app runs without a desktop host.
+/// The signing key is random per process (tokens stop working when the API restarts) and the
 /// endpoint exists only in the Development environment.
 /// </summary>
 internal sealed class DevelopmentTokenIssuer(IOptions<AuthOptions> auth, TimeProvider time)

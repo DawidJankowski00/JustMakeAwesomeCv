@@ -91,6 +91,22 @@ public sealed class OffersViewModelTests : IDisposable
 
         model.Search = "BETA";
         Assert.Equal("Tester", Assert.Single(model.Offers).Title);
+
+        // Without diacritics, whatever the system language (the same rule as the API's search): Polish
+        // collation treats ł and ń as letters of their own, so a culture-aware comparison would miss these.
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("pl-PL");
+        try
+        {
+            model.Search = "lodz";
+            Assert.Equal("Programista", Assert.Single(model.Offers).Title);
+            model.Search = "gdansk";
+            Assert.Equal("Tester", Assert.Single(model.Offers).Title);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+        }
     }
 
     [Fact]

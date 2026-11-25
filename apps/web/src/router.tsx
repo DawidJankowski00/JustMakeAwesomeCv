@@ -117,6 +117,12 @@ const statsRoute = createRoute({
   component: lazyRouteComponent(() => import('./features/stats/StatsPage'), 'StatsPage'),
 });
 
+const settingsRoute = createRoute({
+  getParentRoute: () => accountRoute,
+  path: '/settings',
+  component: lazyRouteComponent(() => import('./features/settings/SettingsPage'), 'SettingsPage'),
+});
+
 export const routeTree = rootRoute.addChildren([
   landingRoute,
   signInRoute,
@@ -131,6 +137,7 @@ export const routeTree = rootRoute.addChildren([
     tailorRoute,
     profileRoute,
     statsRoute,
+    settingsRoute,
   ]),
 ]);
 

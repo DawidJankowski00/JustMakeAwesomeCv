@@ -73,6 +73,12 @@ internal sealed class FakeNavigator : INavigator
         return Task.CompletedTask;
     }
 
+    public Task ShowFirstRunAsync()
+    {
+        Visits.Add("first-run");
+        return Task.CompletedTask;
+    }
+
     public Task ShowNewOfferAsync()
     {
         Visits.Add("new-offer");
@@ -169,6 +175,48 @@ internal sealed class MemoryOfferStore : IOfferStore
     {
         Offers.Clear();
         Stages.Clear();
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>The reminders in memory.</summary>
+internal sealed class MemoryReminderStore : IReminderStore
+{
+    public Dictionary<Guid, Reminder> Reminders { get; } = [];
+
+    public Task<IReadOnlyList<Reminder>> GetForOfferAsync(Guid offerId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Reminder>>([.. Reminders.Values.Where(r => r.OfferId == offerId).OrderBy(r => r.DueAt)]);
+
+    public Task<IReadOnlyList<Reminder>> GetOpenAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Reminder>>([.. Reminders.Values.Where(r => r.DoneAt is null).OrderBy(r => r.DueAt)]);
+
+    public Task<Reminder?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Reminders.GetValueOrDefault(id));
+
+    public Task SaveAsync(Reminder reminder, CancellationToken cancellationToken)
+    {
+        Reminders[reminder.Id] = reminder;
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Reminders.Remove(id);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveForOfferAsync(Guid offerId, CancellationToken cancellationToken)
+    {
+        foreach (var id in Reminders.Values.Where(r => r.OfferId == offerId).Select(r => r.Id).ToList())
+        {
+            Reminders.Remove(id);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task ClearAsync(CancellationToken cancellationToken)
+    {
+        Reminders.Clear();
         return Task.CompletedTask;
     }
 }
@@ -332,6 +380,12 @@ internal sealed class FakeOfferClient : IOfferClient, ISyncFeed
             return updated;
         });
 
+    public Task<Reminder> CreateReminderAsync(Reminder reminder, Guid idempotencyKey, CancellationToken cancellationToken) =>
+        Run($"reminder:{reminder.Id}", () => reminder);
+
+    public Task<Reminder> CompleteReminderAsync(Guid reminderId, Guid idempotencyKey, CancellationToken cancellationToken) =>
+        Run<Reminder>($"done:{reminderId}", () => throw new OfferNotFoundException());
+
     public Task<DuplicateCheck> FindDuplicatesAsync(string? url, string? company, string? title, CancellationToken cancellationToken) =>
         Run($"duplicates:{url}|{company}|{title}", () => DuplicateFailure is { } failure ? throw failure : Duplicates);
 
@@ -466,6 +520,60 @@ internal sealed class FakeUsers : IUserClient
 
     public Task<CurrentUser> GetCurrentUserAsync(CancellationToken cancellationToken) =>
         Failure is { } failure ? Task.FromException<CurrentUser>(failure) : Task.FromResult(User);
+
+    public List<OwnerProfile> SavedOwners { get; } = [];
+
+    public Exception? SaveFailure { get; set; }
+
+    public Task UpdateOwnerAsync(OwnerProfile profile, CancellationToken cancellationToken)
+    {
+        if (SaveFailure is { } failure)
+        {
+            return Task.FromException(failure);
+        }
+
+        SavedOwners.Add(profile);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeLocalApi : Jmac.Desktop.Core.Local.ILocalApi
+{
+    public bool Enabled { get; set; } = true;
+
+    public string LogPath => "C:/data/server/logs/api.log";
+
+    public int Port { get; set; } = Jmac.Desktop.Core.Local.LocalPortSettings.DefaultPort;
+
+    public Uri BaseAddress => new($"http://127.0.0.1:{Port}/");
+
+    public Queue<Jmac.Desktop.Core.Local.LocalApiStart> Results { get; } = new();
+
+    public Jmac.Desktop.Core.Local.LocalApiStart? NextPortChangeResult { get; set; }
+
+    public int Starts { get; private set; }
+
+    public List<int> PortChanges { get; } = [];
+
+    public Task<Jmac.Desktop.Core.Local.LocalApiStart> StartAsync(CancellationToken cancellationToken)
+    {
+        Starts++;
+        return Task.FromResult(Results.Count > 0 ? Results.Dequeue() : new Jmac.Desktop.Core.Local.LocalApiStart(true));
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task<Jmac.Desktop.Core.Local.LocalApiStart> ChangePortAsync(int port, CancellationToken cancellationToken)
+    {
+        PortChanges.Add(port);
+        if (NextPortChangeResult is { Ready: false } failed)
+        {
+            return Task.FromResult(failed);
+        }
+
+        Port = port;
+        return Task.FromResult(new Jmac.Desktop.Core.Local.LocalApiStart(true));
+    }
 }
 
 internal sealed class FakeNetwork : INetworkStatus

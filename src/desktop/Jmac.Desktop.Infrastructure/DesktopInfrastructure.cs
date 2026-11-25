@@ -25,12 +25,17 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(MeDto))]
 [JsonSerializable(typeof(DevTokenRequestDto))]
 [JsonSerializable(typeof(DevTokenDto))]
+[JsonSerializable(typeof(LocalTokenRequestDto))]
+[JsonSerializable(typeof(UpdateOwnerDto))]
+[JsonSerializable(typeof(LocalTokenDto))]
 [JsonSerializable(typeof(List<StageDto>))]
 [JsonSerializable(typeof(PageDto<OfferSummary>))]
 [JsonSerializable(typeof(OfferDetailsDto))]
 [JsonSerializable(typeof(CreateOfferDto))]
 [JsonSerializable(typeof(ChangeStageDto))]
 [JsonSerializable(typeof(AppendNoteDto))]
+[JsonSerializable(typeof(ReminderDto))]
+[JsonSerializable(typeof(CreateReminderDto))]
 [JsonSerializable(typeof(DuplicateCheck))]
 [JsonSerializable(typeof(ChangesDto))]
 [JsonSerializable(typeof(RequestUploadDto))]
@@ -56,6 +61,17 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ExtractionDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ExtractionPromptDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ValidateExtractionDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.LocalAiSettingsDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.UpdateLocalAiSettingsDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.TestLocalAiKeyDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.TestLocalAiKeyResultDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.LocalTicketDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.LocalPairingCodeDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.LocalClientDto))]
+[JsonSerializable(typeof(IReadOnlyList<Jmac.Desktop.Infrastructure.LocalApi.LocalClientDto>))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.SignOutEverywhereDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.LocalBackupDto))]
+[JsonSerializable(typeof(IReadOnlyList<Jmac.Desktop.Infrastructure.LocalApi.LocalBackupDto>))]
 internal sealed partial class JmacApiJsonContext : JsonSerializerContext;
 
 internal static class JmacApiSettings
@@ -84,8 +100,28 @@ public static class DesktopInfrastructure
             db.UseSqlite($"Data Source={Path.Combine(options.DataDirectory, DatabaseFileName)}"));
         services.AddSingleton<ISettingsStore, SqliteSettingsStore>();
         services.AddSingleton(provider => new SettingsService(provider.GetRequiredService<ISettingsStore>(), options.ApiBaseUrl, options.DefaultWorkingFolder, options.WebBaseUrl));
+        services.AddSingleton<Jmac.Desktop.Core.Local.LocalPortSettings>();
 
         services.AddSingleton(new ApiEndpoint(options.ApiBaseUrl));
+        if (options.LocalEdition)
+        {
+            LocalApi.LocalApiHostExtensions.AddLocalApiHost(services, new LocalApi.LocalApiOptions
+            {
+                DataDirectory = options.DataDirectory,
+                Port = options.LocalApiPort,
+                ExecutablePath = options.LocalApiExecutable,
+            });
+            services.AddSingleton<Jmac.Desktop.Core.Local.ILocalApi, LocalApi.LocalApiService>();
+            services.AddSingleton<Jmac.Desktop.Core.Local.ILocalDataManager, LocalApi.LocalDataManager>();
+        }
+        else
+        {
+            services.AddSingleton<Jmac.Desktop.Core.Local.ILocalApi, LocalApi.NoLocalApi>();
+        }
+
+        services.AddSingleton<Jmac.Desktop.Core.Local.IWindowsAutoStart, LocalApi.WindowsAutoStart>();
+        services.AddSingleton<Jmac.Desktop.Core.Local.IExtensionSetup, LocalApi.ExtensionSetup>();
+
         services.AddSingleton<AuthService>();
         services.AddSingleton<IAuthService>(provider => provider.GetRequiredService<AuthService>());
         services.AddTransient<AccessTokenHandler>();
@@ -96,6 +132,11 @@ public static class DesktopInfrastructure
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
         services.AddTransient<IUserClient, UserClient>();
+        services.AddRefitGeneratedClient<LocalApi.ILocalAdminApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddTransient<Jmac.Desktop.Core.Local.ILocalAdminClient, LocalApi.LocalAdminClient>();
 
         services.AddRefitGeneratedClient<IOffersApi>(JmacApiSettings.Refit)
             .ConfigureHttpClient(ConfigureBaseAddress)
@@ -104,6 +145,7 @@ public static class DesktopInfrastructure
         services.AddTransient<IOfferClient, OfferClient>();
         services.AddSingleton<IOfferStore, OfferStore>();
         services.AddSingleton<IPendingChanges, PendingChangeStore>();
+        services.AddSingleton<IReminderStore, ReminderStore>();
         services.AddRefitGeneratedClient<ISyncApi>(JmacApiSettings.Refit)
             .ConfigureHttpClient(ConfigureBaseAddress)
             .AddHttpMessageHandler<AccessTokenHandler>()
@@ -157,6 +199,11 @@ public static class DesktopInfrastructure
             .ConfigureHttpClient(ConfigureBaseAddress)
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
+        services.AddRefitGeneratedClient<Jmac.Desktop.Infrastructure.Ai.ILocalAiSettingsApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddTransient<Jmac.Desktop.Core.Ai.IGeminiKeyClient, Jmac.Desktop.Infrastructure.Ai.LocalAiSettingsClient>();
         services.AddSingleton<Jmac.Desktop.Core.Ai.AiSettings>();
         services.AddSingleton<Jmac.Desktop.Infrastructure.Ai.ICliRunner, Jmac.Desktop.Infrastructure.Ai.ProcessCliRunner>();
         services.AddTransient<Jmac.Desktop.Infrastructure.Ai.ServerOfferReader>();

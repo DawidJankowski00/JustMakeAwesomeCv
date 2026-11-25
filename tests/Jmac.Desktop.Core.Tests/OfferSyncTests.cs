@@ -353,6 +353,96 @@ public sealed class OfferSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reminder_made_here_is_sent_once_even_when_the_answer_is_lost_and_marked_done_later()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        await _device.Sync.SyncAsync(Ct);
+        var due = DateTimeOffset.UtcNow.AddDays(3);
+
+        var reminder = await _device.Sync.AddReminderLocallyAsync(offer.Summary.Id, due, "  Call back  ", Ct);
+        Assert.Equal("Call back", _device.Reminders.Reminders[reminder.Id].Text);
+
+        _device.Link.Faults = call => call.StartsWith("reminder:", StringComparison.Ordinal) ? Fault.LostAnswer : Fault.None;
+        Assert.Equal(SyncOutcome.Unavailable, (await _device.Sync.SyncAsync(Ct)).Outcome);
+        _device.Link.Faults = _ => Fault.None;
+
+        // The key expired meanwhile: the server says the ID is taken, which means it was saved; the reminder stays here.
+        _server.ForgetIdempotencyKeys();
+        var retried = await _device.Sync.SyncAsync(Ct);
+        Assert.Equal(SyncOutcome.Synced, retried.Outcome);
+        Assert.Empty(retried.Problems);
+        Assert.True(_device.Reminders.Reminders.ContainsKey(reminder.Id));
+
+        var saved = Assert.Single(_server.Reminders.Values);
+        Assert.Equal((reminder.Id, offer.Summary.Id, "Call back"), (saved.Reminder.Id, saved.Reminder.OfferId, saved.Reminder.Text));
+        Assert.Empty(_device.Queue.Changes);
+
+        Assert.True(await _device.Sync.CompleteReminderLocallyAsync(reminder.Id, Ct));
+        Assert.False(await _device.Sync.CompleteReminderLocallyAsync(reminder.Id, Ct));
+        Assert.NotNull(_device.Reminders.Reminders[reminder.Id].DoneAt);
+        await _device.Sync.SyncAsync(Ct);
+        Assert.NotNull(_server.Reminders[reminder.Id].Reminder.DoneAt);
+        Assert.Empty(_device.Queue.Changes);
+    }
+
+    [Fact]
+    public async Task Reminders_made_or_deleted_elsewhere_arrive_and_go_with_their_offer()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        var other = _server.Create(Offer("Tester"), Guid.NewGuid());
+        var fromWeb = _server.CreateReminder(new Reminder(Guid.CreateVersion7(), offer.Summary.Id, DateTimeOffset.UtcNow.AddDays(1), "From the web app", null), Guid.NewGuid());
+        var ofOther = _server.CreateReminder(new Reminder(Guid.CreateVersion7(), other.Summary.Id, DateTimeOffset.UtcNow.AddDays(1), "Of the tester offer", null), Guid.NewGuid());
+
+        await _device.Sync.SyncAsync(Ct);
+        Assert.Equal(["From the web app", "Of the tester offer"], _device.Reminders.Reminders.Values.Select(r => r.Text).Order());
+
+        _server.DeleteReminder(fromWeb.Id);
+        _server.Delete(other.Summary.Id);
+        await _device.Sync.SyncAsync(Ct);
+
+        Assert.Empty(_device.Reminders.Reminders);
+        Assert.False(_device.Reminders.Reminders.ContainsKey(ofOther.Id));
+    }
+
+    [Fact]
+    public async Task A_reminder_of_an_offer_deleted_elsewhere_goes_quietly_and_never_holds_the_offers_other_changes()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        var kept = _server.Create(Offer("Tester"), Guid.NewGuid());
+        await _device.Sync.SyncAsync(Ct);
+
+        var lost = await _device.Sync.AddReminderLocallyAsync(offer.Summary.Id, DateTimeOffset.UtcNow.AddDays(1), "Call back", Ct);
+        await _device.Sync.AddReminderLocallyAsync(kept.Summary.Id, DateTimeOffset.UtcNow.AddDays(1), "Send the task", Ct);
+        await _device.Sync.ChangeStageLocallyAsync(kept.Summary.Id, StageId.HrContact, Ct);
+        _server.Delete(offer.Summary.Id);
+
+        var result = await _device.Sync.SyncAsync(Ct);
+
+        Assert.Equal(SyncOutcome.Synced, result.Outcome);
+        Assert.False(_device.Reminders.Reminders.ContainsKey(lost.Id));
+        Assert.Equal(StageId.HrContact, _server.Get(kept.Summary.Id).Summary.Stage);
+        Assert.Equal("Send the task", Assert.Single(_server.Reminders.Values).Reminder.Text);
+        Assert.Empty(_device.Queue.Changes);
+    }
+
+    [Fact]
+    public async Task A_wrong_reminder_is_refused_here_and_clearing_the_local_copy_removes_the_reminders()
+    {
+        var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
+        await _device.Sync.SyncAsync(Ct);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _device.Sync.AddReminderLocallyAsync(offer.Summary.Id, DateTimeOffset.UtcNow, "   ", Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => _device.Sync.AddReminderLocallyAsync(offer.Summary.Id, DateTimeOffset.UtcNow, new string('r', Reminder.MaxTextLength + 1), Ct));
+        await Assert.ThrowsAsync<OfferNotFoundException>(() => _device.Sync.AddReminderLocallyAsync(Guid.CreateVersion7(), DateTimeOffset.UtcNow, "Call back", Ct));
+        Assert.Empty(_device.Queue.Changes);
+
+        await _device.Sync.AddReminderLocallyAsync(offer.Summary.Id, DateTimeOffset.UtcNow.AddDays(1), "Call back", Ct);
+        await _device.Sync.ClearLocalCopyAsync(Ct);
+
+        Assert.Empty(_device.Reminders.Reminders);
+    }
+
+    [Fact]
     public async Task A_refused_change_is_dropped_and_the_offer_shows_the_server_version_again()
     {
         var offer = _server.Create(Offer("Developer"), Guid.NewGuid());
@@ -435,6 +525,12 @@ public sealed class OfferSyncTests : IDisposable
 
         public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken) =>
             link.CreateAsync(offer, idempotencyKey, cancellationToken);
+
+        public Task<Reminder> CreateReminderAsync(Reminder reminder, Guid idempotencyKey, CancellationToken cancellationToken) =>
+            prefix == "reminder:" ? Task.FromException<Reminder>(failure()) : link.CreateReminderAsync(reminder, idempotencyKey, cancellationToken);
+
+        public Task<Reminder> CompleteReminderAsync(Guid reminderId, Guid idempotencyKey, CancellationToken cancellationToken) =>
+            link.CompleteReminderAsync(reminderId, idempotencyKey, cancellationToken);
 
         public Task<OfferDetail> AppendNoteAsync(Guid id, string note, Guid idempotencyKey, CancellationToken cancellationToken) =>
             prefix == "note:" ? Task.FromException<OfferDetail>(failure()) : link.AppendNoteAsync(id, note, idempotencyKey, cancellationToken);

@@ -3,34 +3,40 @@ using System.Text;
 using System.Text.Json;
 using Jmac.Api.IntegrationTests.Infrastructure;
 using Jmac.Modules.Cv.Features;
-using WireMock.Matchers;
-using WireMock.RequestBuilders;
-using WireMock.ResponseBuilders;
-using WireMock.Server;
+using Jmac.SharedKernel.Results;
 
 namespace Jmac.Api.IntegrationTests;
 
-/// <summary>Server-side PDFs of CV versions: the API sends the version to the renderer (faked here), keeps the PDF and hands out a short-lived link.</summary>
+/// <summary>Server-side PDFs of CV versions: the API renders the version (faked here), keeps the PDF and hands out a short-lived link.</summary>
 public sealed class CvPdfEndpointTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private WireMockServer Renderer => factory.PdfRenderer;
+    private FakePdfRenderer Renderer => factory.PdfRenderer;
 
     private static JsonElement Content(string marker) =>
         JsonDocument.Parse($$"""{"settings":{"template":"ats","lang":"pl"},"personal":{"fullName":"{{marker}}"},"summary":"Podsumowanie.","experience":[]}""").RootElement;
 
     private static byte[] Pdf(string marker) => Encoding.ASCII.GetBytes($"%PDF-1.7 {marker}");
 
-    /// <summary>The renderer answers documents containing <paramref name="marker"/>.</summary>
-    private void Answer(string marker, int status = 200, string? body = null) =>
-        Renderer.Given(Request.Create().UsingPost().WithPath("/render").WithBody(new WildcardMatcher($"*{marker}*")))
-            .RespondWith(status == 200
-                ? Response.Create().WithStatusCode(200).WithHeader("Content-Type", "application/pdf").WithBody(Pdf(body ?? marker))
-                : Response.Create().WithStatusCode(status).WithHeader("Content-Type", "application/problem+json").WithBody("{}"));
+    private void Answer(string marker, int status = 200, string? body = null, TimeSpan? delay = null) =>
+        Renderer.Register(marker, async (_, ct) =>
+        {
+            if (delay is { } d)
+            {
+                await Task.Delay(d, ct);
+            }
+
+            return status switch
+            {
+                200 => Result<byte[]>.Success(Pdf(body ?? marker)),
+                422 => Error.Unprocessable("cv_content_unprintable", "The CV content cannot be printed."),
+                _ => Error.Unavailable("pdf_unavailable", "The PDF could not be made right now.", TimeSpan.FromSeconds(30)),
+            };
+        });
 
     private int RenderCalls(string marker) =>
-        Renderer.LogEntries.Count(entry => entry.RequestMessage?.Body?.Contains(marker, StringComparison.Ordinal) == true);
+        Renderer.Calls.Count(body => body.Contains(marker, StringComparison.Ordinal));
 
     private static async Task<CvResponse> CreateCvAsync(HttpClient client, string marker) =>
         await (await client.PostJsonAsync("/api/v1/cvs", new CreateCvRequest("Moje CV", Content(marker)))).ReadJsonAsync<CvResponse>();
@@ -51,13 +57,13 @@ public sealed class CvPdfEndpointTests(ApiFactory factory)
         Assert.Equal(1, RenderCalls(marker));
 
         // The renderer got the version's content (the CVMaker document).
-        var sent = JsonDocument.Parse(Renderer.LogEntries.Single(e => e.RequestMessage?.Body?.Contains(marker, StringComparison.Ordinal) == true).RequestMessage!.Body!).RootElement;
+        var sent = JsonDocument.Parse(Renderer.Calls.Single(body => body.Contains(marker, StringComparison.Ordinal))).RootElement;
         Assert.Equal(marker, sent.GetProperty("personal").GetProperty("fullName").GetString());
         Assert.Equal("ats", sent.GetProperty("settings").GetProperty("template").GetString());
 
         var link = await second.ReadJsonAsync<CvPdfResponse>();
         Assert.True(link.ExpiresAt > DateTimeOffset.UtcNow);
-        using var storage = new HttpClient();
+        using var storage = factory.CreateClient();
         var download = await storage.GetAsync(link.Url, Ct);
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         Assert.Equal("application/pdf", download.Content.Headers.ContentType?.MediaType);
@@ -72,8 +78,7 @@ public sealed class CvPdfEndpointTests(ApiFactory factory)
         var marker = GeminiFake.NewMarker();
         var cv = await CreateCvAsync(client, marker);
         // A slow renderer, so both requests find no PDF yet and both print it.
-        Renderer.Given(Request.Create().UsingPost().WithPath("/render").WithBody(new WildcardMatcher($"*{marker}*")))
-            .RespondWith(Response.Create().WithStatusCode(200).WithHeader("Content-Type", "application/pdf").WithBody(Pdf(marker)).WithDelay(TimeSpan.FromMilliseconds(500)));
+        Answer(marker, delay: TimeSpan.FromMilliseconds(500));
 
         var responses = await Task.WhenAll(
             client.PostJsonAsync<object?>($"/api/v1/cvs/{cv.Id}/versions/1/pdf", null),
@@ -81,7 +86,7 @@ public sealed class CvPdfEndpointTests(ApiFactory factory)
 
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
         Assert.Equal(2, RenderCalls(marker));
-        using var storage = new HttpClient();
+        using var storage = factory.CreateClient();
         foreach (var response in responses)
         {
             Assert.Equal(Pdf(marker), await storage.GetByteArrayAsync((await response.ReadJsonAsync<CvPdfResponse>()).Url, Ct));
@@ -106,7 +111,7 @@ public sealed class CvPdfEndpointTests(ApiFactory factory)
         var v1 = await (await client.PostJsonAsync<object?>($"/api/v1/cvs/{cv.Id}/versions/1/pdf", null)).ReadJsonAsync<CvPdfResponse>();
         var v2 = await (await client.PostJsonAsync<object?>($"/api/v1/cvs/{cv.Id}/versions/2/pdf", null)).ReadJsonAsync<CvPdfResponse>();
 
-        using var storage = new HttpClient();
+        using var storage = factory.CreateClient();
         Assert.Equal(Pdf(first), await storage.GetByteArrayAsync(v1.Url, Ct));
         Assert.Equal(Pdf(second), await storage.GetByteArrayAsync(v2.Url, Ct));
     }

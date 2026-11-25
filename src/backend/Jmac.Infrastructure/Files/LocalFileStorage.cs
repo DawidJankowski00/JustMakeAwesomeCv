@@ -1,0 +1,312 @@
+using System.Globalization;
+using Jmac.SharedKernel.Files;
+using Microsoft.Extensions.Options;
+
+namespace Jmac.Infrastructure.Files;
+
+/// <summary>Outcome of streaming an upload into <see cref="LocalFileStorage"/>.</summary>
+public enum LocalUploadOutcome
+{
+    Stored,
+    TooLarge,
+}
+
+/// <summary>
+/// Disk-backed <see cref="IFileStorage"/> under <c>&lt;data&gt;/server/files/&lt;key&gt;</c> with HMAC-signed
+/// URLs served by the API. Keys are strictly validated to prevent path traversal and reparse-point escapes.
+/// </summary>
+public sealed class LocalFileStorage : IFileStorage
+{
+    private const int MaxKeyLength = 512;
+    private const int CopyBufferSize = 81_920;
+
+    private static readonly StringComparison PathComparison =
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    private readonly string _rootPath;
+    private readonly string _rootWithSeparator;
+    private readonly LocalStorageSigner _signer;
+    private readonly IStorageBaseUrl _baseUrl;
+
+    public LocalFileStorage(
+        IOptions<LocalStorageOptions> options,
+        LocalStorageSigner signer,
+        IStorageBaseUrl baseUrl)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(signer);
+        ArgumentNullException.ThrowIfNull(baseUrl);
+
+        _rootPath = options.Value.ResolveRootPath();
+        _rootWithSeparator = _rootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        _signer = signer;
+        _baseUrl = baseUrl;
+    }
+
+    public string RootPath => _rootPath;
+
+    public Task<SignedUrl> GetUploadUrlAsync(string key, string contentType, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+        _ = ValidateAndResolvePath(key);
+
+        var (exp, sig) = _signer.SignUpload(key, contentType);
+        var expiresAt = DateTimeOffset.FromUnixTimeSeconds(exp);
+        var baseUri = _baseUrl.GetBaseUri();
+        var relative = string.Create(
+            CultureInfo.InvariantCulture,
+            $"api/v1/storage/{key}?exp={exp}&ct={Uri.EscapeDataString(contentType)}&sig={sig}");
+        var headers = new Dictionary<string, string>(StringComparer.Ordinal) { ["Content-Type"] = contentType };
+        return Task.FromResult(new SignedUrl(new Uri(baseUri, relative), expiresAt, headers));
+    }
+
+    public Task<SignedUrl> GetDownloadUrlAsync(string key, string fileName, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        _ = ValidateAndResolvePath(key);
+
+        var (exp, sig) = _signer.SignDownload(key, fileName);
+        var expiresAt = DateTimeOffset.FromUnixTimeSeconds(exp);
+        var baseUri = _baseUrl.GetBaseUri();
+        var relative = string.Create(
+            CultureInfo.InvariantCulture,
+            $"api/v1/storage/{key}?exp={exp}&fn={Uri.EscapeDataString(fileName)}&sig={sig}");
+        return Task.FromResult(new SignedUrl(new Uri(baseUri, relative), expiresAt));
+    }
+
+    public Task<StoredObject?> GetAsync(string key, CancellationToken cancellationToken)
+    {
+        var path = ValidateAndResolvePath(key);
+        if (!File.Exists(path))
+        {
+            return Task.FromResult<StoredObject?>(null);
+        }
+
+        EnsureNotReparsePoint(path);
+        var info = new FileInfo(path);
+        return Task.FromResult<StoredObject?>(new StoredObject(info.Length, null));
+    }
+
+    public async Task PutAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+
+        await using var stream = new MemoryStream(content.ToArray(), writable: false);
+        var outcome = await WriteStreamAsync(key, stream, FileRules.MaxSizeBytes, cancellationToken);
+        if (outcome == LocalUploadOutcome.TooLarge)
+        {
+            throw new InvalidOperationException($"File exceeds the maximum size of {FileRules.MaxSizeBytes} bytes.");
+        }
+    }
+
+    public async Task<byte[]> ReadHeaderAsync(string key, int length, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
+        var path = ValidateAndResolvePath(key);
+        EnsureNotReparsePoint(path);
+
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 4096, useAsync: true);
+        var buffer = new byte[length];
+        var total = 0;
+        while (total < length)
+        {
+            var read = await stream.ReadAsync(buffer.AsMemory(total, length - total), cancellationToken);
+            if (read == 0)
+            {
+                break;
+            }
+
+            total += read;
+        }
+
+        return total == length ? buffer : buffer[..total];
+    }
+
+    public Task DeleteAsync(string key, CancellationToken cancellationToken)
+    {
+        var path = ValidateAndResolvePath(key);
+        if (File.Exists(path))
+        {
+            EnsureNotReparsePoint(path);
+            File.Delete(path);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Streams <paramref name="source"/> into a temporary file next to the target, enforcing
+    /// <paramref name="maxBytes"/> while reading, and atomically renames it on completion.
+    /// Deletes the temporary file on size limit, cancellation or any error.
+    /// </summary>
+    public async Task<LocalUploadOutcome> WriteStreamAsync(string key, Stream source, long maxBytes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var targetPath = ValidateAndResolvePath(key);
+        var parentDir = Path.GetDirectoryName(targetPath)!;
+
+        Directory.CreateDirectory(_rootPath);
+        EnsureNoReparsePointsUnderRoot(parentDir);
+        Directory.CreateDirectory(parentDir);
+        EnsureNoReparsePointsUnderRoot(parentDir);
+
+        var tempPath = Path.Combine(parentDir, $".{Path.GetFileName(targetPath)}.{Guid.NewGuid():N}.tmp");
+        var moved = false;
+        try
+        {
+            var buffer = new byte[CopyBufferSize];
+            long totalRead = 0;
+
+            await using (var tempStream = new FileStream(
+                tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, CopyBufferSize, useAsync: true))
+            {
+                while (true)
+                {
+                    var read = await source.ReadAsync(buffer, cancellationToken);
+                    if (read == 0)
+                    {
+                        break;
+                    }
+
+                    totalRead += read;
+                    if (totalRead > maxBytes)
+                    {
+                        return LocalUploadOutcome.TooLarge;
+                    }
+
+                    await tempStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                }
+
+                await tempStream.FlushAsync(cancellationToken);
+            }
+
+            if (File.Exists(targetPath))
+            {
+                EnsureNotReparsePoint(targetPath);
+            }
+
+            File.Move(tempPath, targetPath, overwrite: true);
+            moved = true;
+            return LocalUploadOutcome.Stored;
+        }
+        finally
+        {
+            if (!moved && File.Exists(tempPath))
+            {
+                try
+                {
+                    File.Delete(tempPath);
+                }
+                catch (IOException)
+                {
+                    // Best-effort cleanup of temp file.
+                }
+            }
+        }
+    }
+
+    /// <summary>Opens an existing stored file for streaming download, or returns null when absent.</summary>
+    public FileStream? OpenRead(string key)
+    {
+        var path = ValidateAndResolvePath(key);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        EnsureNotReparsePoint(path);
+        return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, CopyBufferSize, useAsync: true);
+    }
+
+    /// <summary>Validates <paramref name="key"/> and resolves its full path under <see cref="RootPath"/>.</summary>
+    /// <exception cref="ArgumentException">The key is malformed, escapes the root or traverses a reparse point.</exception>
+    public string ValidateAndResolvePath(string key)
+    {
+        if (!TryValidateKey(key, out var segments))
+        {
+            throw new ArgumentException("Invalid storage key.", nameof(key));
+        }
+
+        var combined = Path.Combine([_rootPath, .. segments]);
+        var fullPath = Path.GetFullPath(combined);
+        if (!fullPath.StartsWith(_rootWithSeparator, PathComparison))
+        {
+            throw new ArgumentException("Storage key escapes the storage root.", nameof(key));
+        }
+
+        EnsureNoReparsePointsUnderRoot(fullPath);
+        return fullPath;
+    }
+
+    /// <summary>Checks that <paramref name="key"/> is a safe relative forward-slash key.</summary>
+    public static bool TryValidateKey(string? key, out string[] segments)
+    {
+        segments = [];
+        if (string.IsNullOrWhiteSpace(key) || key.Length > MaxKeyLength)
+        {
+            return false;
+        }
+
+        if (key.StartsWith('/') || key.EndsWith('/')
+            || key.Contains('\\', StringComparison.Ordinal)
+            || key.Contains(':', StringComparison.Ordinal)
+            || key.Contains('%', StringComparison.Ordinal)
+            || Path.IsPathRooted(key))
+        {
+            return false;
+        }
+
+        if (key.Any(char.IsControl))
+        {
+            return false;
+        }
+
+        var parts = key.Split('/');
+        if (parts.Any(part =>
+            string.IsNullOrEmpty(part)
+            || part is "." or ".."
+            || part.EndsWith(' ')
+            || part.EndsWith('.')
+            || part.AsSpan().IndexOfAny(FileRules.InvalidNameCharacters) >= 0))
+        {
+            return false;
+        }
+
+        segments = parts;
+        return true;
+    }
+
+    private void EnsureNoReparsePointsUnderRoot(string targetPath)
+    {
+        if (Directory.Exists(_rootPath))
+        {
+            EnsureNotReparsePoint(_rootPath);
+        }
+
+        var relative = Path.GetRelativePath(_rootPath, targetPath);
+        if (relative is "." or "")
+        {
+            return;
+        }
+
+        var current = _rootPath;
+        foreach (var part in relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, part);
+            if (Directory.Exists(current) || File.Exists(current))
+            {
+                EnsureNotReparsePoint(current);
+            }
+        }
+    }
+
+    private static void EnsureNotReparsePoint(string path)
+    {
+        var attributes = File.GetAttributes(path);
+        if (attributes.HasFlag(FileAttributes.ReparsePoint))
+        {
+            throw new ArgumentException("Storage path cannot traverse a symbolic link or junction.", nameof(path));
+        }
+    }
+}

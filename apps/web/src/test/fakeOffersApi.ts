@@ -372,14 +372,14 @@ export class FakeOffersApi {
           fileId: id,
           uploadUrl: `https://storage.test/user-files/${id}?sig=test`,
           expiresAt: this.now(),
-          requiredHeaders: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': contentType },
+          requiredHeaders: { 'Content-Type': contentType },
         });
       }),
 
       http.put('https://storage.test/user-files/:id', async ({ request, params }) => {
         await this.record(request);
         const file = this.files.get(String(params.id));
-        if (!file || request.headers.get('x-ms-blob-type') !== 'BlockBlob') {
+        if (!file || !request.headers.get('Content-Type')) {
           return new HttpResponse(null, { status: 400 });
         }
 

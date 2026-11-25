@@ -19,11 +19,55 @@ internal sealed class FakeServer
 
     public Dictionary<Guid, Row> Rows { get; } = [];
 
+    public Dictionary<Guid, ReminderRow> Reminders { get; } = [];
+
+    private readonly Dictionary<Guid, Reminder> _reminderReplies = [];
+
     public IEnumerable<OfferDetail> Live => Rows.Values.Where(r => !r.Deleted).Select(r => r.Offer);
 
     public int Creates { get; private set; }
 
     public sealed record Row(OfferDetail Offer, ulong Version, bool Deleted);
+
+    public sealed record ReminderRow(Reminder Reminder, ulong Version, bool Deleted);
+
+    /// <summary>Saves a reminder with the client's ID, like the API (a repeated request with the same key answers the same).</summary>
+    public Reminder CreateReminder(Reminder reminder, Guid idempotencyKey)
+    {
+        if (_reminderReplies.TryGetValue(idempotencyKey, out var replay))
+        {
+            return replay;
+        }
+
+        Get(reminder.OfferId);
+        if (Reminders.ContainsKey(reminder.Id))
+        {
+            throw new ApiRejectedException(OfferSync.ReminderIdTaken, "409");
+        }
+
+        var saved = SaveReminder(reminder with { DoneAt = null });
+        _reminderReplies[idempotencyKey] = saved;
+        return saved;
+    }
+
+    public Reminder CompleteReminder(Guid id, DateTimeOffset at)
+    {
+        if (!Reminders.TryGetValue(id, out var row) || row.Deleted)
+        {
+            throw new OfferNotFoundException();
+        }
+
+        return SaveReminder(row.Reminder with { DoneAt = row.Reminder.DoneAt ?? at });
+    }
+
+    /// <summary>Another device (the web app) deletes the reminder.</summary>
+    public void DeleteReminder(Guid id) => Reminders[id] = Reminders[id] with { Version = ++_rowVersion, Deleted = true };
+
+    private Reminder SaveReminder(Reminder reminder)
+    {
+        Reminders[reminder.Id] = new ReminderRow(reminder, ++_rowVersion, Deleted: false);
+        return reminder;
+    }
 
     public OfferDetail Create(NewOffer offer, Guid idempotencyKey)
     {
@@ -96,18 +140,28 @@ internal sealed class FakeServer
     }
 
     /// <summary>The idempotency records expire.</summary>
-    public void ForgetIdempotencyKeys() => _idempotency.Clear();
+    public void ForgetIdempotencyKeys()
+    {
+        _idempotency.Clear();
+        _reminderReplies.Clear();
+    }
 
     public ChangesPage Changes(string? since)
     {
         var from = since is null ? 0UL : ulong.Parse(since, CultureInfo.InvariantCulture);
         var changed = Rows.Values.Where(r => r.Version > from).OrderBy(r => r.Version).ToList();
         var page = changed.Take(PageSize).ToList();
-        var token = page.Count == 0 ? from : page[^1].Version;
+        var more = changed.Count > page.Count;
+        var upTo = more ? page[^1].Version : ulong.MaxValue;
+        var reminders = Reminders.Values.Where(r => r.Version > from && r.Version <= upTo).OrderBy(r => r.Version).ToList();
+        var token = new[] { from, page.Count == 0 ? from : page[^1].Version, reminders.Count == 0 ? from : reminders[^1].Version }.Max();
         return new ChangesPage(
             [.. page.Select(r => new RemoteOffer(r.Offer.Summary.Id, r.Deleted ? null : r.Offer))],
             token.ToString(CultureInfo.InvariantCulture),
-            changed.Count > page.Count);
+            more)
+        {
+            Reminders = [.. reminders.Select(r => new RemoteReminder(r.Reminder.Id, r.Deleted ? null : r.Reminder))],
+        };
     }
 
     private OfferDetail Save(OfferDetail offer)
@@ -155,6 +209,12 @@ internal sealed class ServerLink(FakeServer server) : IOfferClient, ISyncFeed
 
     public Task<OfferDetail> AppendNoteAsync(Guid id, string note, Guid idempotencyKey, CancellationToken cancellationToken) =>
         Call($"note:{id}:{idempotencyKey}", () => server.AppendNote(id, note, idempotencyKey), cancellationToken);
+
+    public Task<Reminder> CreateReminderAsync(Reminder reminder, Guid idempotencyKey, CancellationToken cancellationToken) =>
+        Call($"reminder:{reminder.Id}:{idempotencyKey}", () => server.CreateReminder(reminder, idempotencyKey), cancellationToken);
+
+    public Task<Reminder> CompleteReminderAsync(Guid reminderId, Guid idempotencyKey, CancellationToken cancellationToken) =>
+        Call($"done:{reminderId}", () => server.CompleteReminder(reminderId, DateTimeOffset.UtcNow), cancellationToken);
 
     public Task<OfferDetail> CreateAsync(NewOffer offer, Guid idempotencyKey, CancellationToken cancellationToken) =>
         Call($"create:{offer.Id}:{idempotencyKey}", () => server.Create(offer, idempotencyKey), cancellationToken);
@@ -212,12 +272,14 @@ internal sealed class Device : IDisposable
     public Device(FakeServer server, TimeProvider? time = null)
     {
         Link = new ServerLink(server);
-        Sync = new OfferSync(Store, Queue, Link, Link, Settings, Network, time ?? TimeProvider.System);
+        Sync = new OfferSync(Store, Queue, Link, Link, Settings, Network, time ?? TimeProvider.System, reminders: Reminders);
     }
 
     public MemoryOfferStore Store { get; } = new();
 
     public MemoryPendingChanges Queue { get; } = new();
+
+    public MemoryReminderStore Reminders { get; } = new();
 
     public MemorySettingsStore Settings { get; } = new();
 

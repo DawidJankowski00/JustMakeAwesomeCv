@@ -1,6 +1,9 @@
 # .NET
 bin/
 obj/
+artifacts/
+# Data folder of the development API (README: Local:DataDirectory .dev-data)
+.dev-data/
 *.user
 *.suo
 .vs/
@@ -12,6 +15,7 @@ TestResults/
 # JS
 node_modules/
 dist/
+dist-local/
 .output/
 .wxt/
 .turbo/

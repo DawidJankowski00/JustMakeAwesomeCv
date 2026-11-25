@@ -11,6 +11,7 @@ export const pl: Translation = {
   'landing.cta': 'Utwórz CV',
   'landing.language': 'Język',
   'editor.home': 'Strona główna',
+  'editor.title': 'Edytor CV',
   'editor.saveFailed':
     'Nie udało się zapisać w tej przeglądarce (brak miejsca lub zablokowany zapis).',
   'nav.main': 'Nawigacja główna',
@@ -24,7 +25,7 @@ export const pl: Translation = {
   'signin.continue': 'Przejdź do logowania',
   'signin.dev.title': 'Logowanie deweloperskie',
   'signin.dev.note':
-    'Tylko lokalne środowisko deweloperskie: lokalne API wydaje token dla dowolnego adresu e-mail. Wersja produkcyjna używa Microsoft Entra External ID.',
+    'Tylko lokalne środowisko deweloperskie: lokalne API wydaje token dla dowolnego adresu e-mail.',
   'signin.email': 'E-mail',
   'signin.name': 'Wyświetlana nazwa (opcjonalnie)',
   'signin.submit': 'Zaloguj się',
@@ -32,6 +33,13 @@ export const pl: Translation = {
   'signin.unavailable':
     'Konta nie są jeszcze dostępne w tej wersji. Nadal możesz utworzyć CV w trybie gościa.',
   'signin.failed': 'Logowanie nie powiodło się. Sprawdź, czy API działa, i spróbuj ponownie.',
+  'signin.local.title': 'Otwórz aplikację webową z aplikacji desktopowej',
+  'signin.local.body':
+    'Ta aplikacja webowa łączy się z lokalną aplikacją desktopową JustMakeAwsomeCv. Użyj opcji „Otwórz aplikację webową” w aplikacji desktopowej lub w zasobniku, aby zalogować się automatycznie.',
+  'signin.local.expired':
+    'Sesja przeglądarki wygasła lub została wylogowana. Otwórz ponownie aplikację webową z aplikacji desktopowej, aby się połączyć.',
+  'signin.local.ticketFailed':
+    'Ten link logowania wygasł lub został już użyty. Otwórz ponownie aplikację webową z aplikacji desktopowej.',
   'signin.guest': 'Kontynuuj bez konta',
   'cvs.title': 'Moje CV',
   'cvs.new': 'Nowe CV',
@@ -472,4 +480,24 @@ export const pl: Translation = {
   'error.profile_empty':
     'Twoja biblioteka profilu jest pusta: najpierw dodaj stanowiska, projekty lub umiejętności.',
   'error.tailoring_invalid_ids': 'Propozycja wymienia fakty, których nie ma w Twoim profilu.',
+  'error.invalid_api_key': 'Klucz API Gemini jest nieprawidłowy.',
+  'nav.settings': 'Ustawienia',
+  'settings.title': 'Ustawienia',
+  'settings.ai.title': 'AI (klucz API Gemini)',
+  'settings.ai.notLocal': 'Ustawienia klucza API Gemini są dostępne tylko w wersji lokalnej.',
+  'settings.ai.statusSet': 'Klucz API Gemini jest zapisany na tym komputerze.',
+  'settings.ai.statusNotSet': 'Nie ustawiono klucza API Gemini.',
+  'settings.ai.quota': 'Dzienny limit zapytań AI: {limit}.',
+  'settings.ai.keyLabel': 'Klucz API Gemini',
+  'settings.ai.keyPlaceholder': 'Wklej swój klucz API Gemini',
+  'settings.ai.save': 'Zapisz klucz',
+  'settings.ai.test': 'Testuj',
+  'settings.ai.remove': 'Usuń',
+  'settings.ai.saved': 'Zapisano klucz API Gemini.',
+  'settings.ai.removed': 'Usunięto klucz API Gemini.',
+  'settings.ai.test.ok': 'Klucz API Gemini działa.',
+  'settings.ai.test.not_configured': 'Najpierw wpisz lub zapisz klucz API Gemini.',
+  'settings.ai.test.invalid_key': 'Gemini odrzuciło ten klucz API.',
+  'settings.ai.test.rate_limited': 'Gemini ograniczyło liczbę zapytań; spróbuj za chwilę.',
+  'settings.ai.test.unavailable': 'Nie udało się teraz połączyć z Gemini.',
 };

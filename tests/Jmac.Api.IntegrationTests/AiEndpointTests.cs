@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Jmac.Api.IntegrationTests.Infrastructure;
 using Jmac.Modules.Ai.Features;
-using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -219,7 +219,7 @@ public sealed class AiEndpointTests(ApiFactory factory)
         }
         finally
         {
-            await ExecuteAsAdminAsync("DELETE FROM [ai].[ModelUsageDaily];");
+            await ExecuteAsAdminAsync("DELETE FROM \"ai_ModelUsageDaily\";");
         }
     }
 
@@ -233,7 +233,7 @@ public sealed class AiEndpointTests(ApiFactory factory)
         var subject = $"test-{Guid.NewGuid():N}";
         var client = factory.CreateClientFor(subject);
         await client.GetJsonAsync<JsonElement>("/api/v1/me");
-        await ExecuteAsAdminAsync($"UPDATE [users].[Users] SET AiDailyRequestQuota = 1 WHERE ExternalSubjectId = '{subject}';");
+        await ExecuteAsAdminAsync($"UPDATE \"users_Users\" SET \"AiDailyRequestQuota\" = 1 WHERE \"ExternalSubjectId\" = '{subject}';");
 
         Assert.Equal(HttpStatusCode.OK, (await client.PostJsonAsync(Extract, new ExtractOfferRequest($"Offer {first}"))).StatusCode);
         var response = await client.PostJsonAsync(Extract, new ExtractOfferRequest($"Offer {second}"));
@@ -311,6 +311,22 @@ public sealed class AiEndpointTests(ApiFactory factory)
         var response = await factory.CreateClient().PostJsonAsync(Extract, new ExtractOfferRequest("Offer"));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Parallel_requests_of_one_user_are_counted_exactly()
+    {
+        var marker = GeminiFake.NewMarker();
+        Gemini.Answer(marker, Output());
+        var client = factory.CreateClientForNewUser();
+
+        // As many as the per-user rate limit lets through at once; different texts, so none is answered from the cache.
+        var responses = await Task.WhenAll(Enumerable.Range(0, Jmac.Modules.Ai.AiModule.RequestsPerMinutePerUser)
+            .Select(i => client.PostJsonAsync(Extract, new ExtractOfferRequest($"Offer {marker} number {i}"))));
+        var usage = await client.GetJsonAsync<AiUsageResponse>("/api/v1/ai/usage");
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.Equal(Jmac.Modules.Ai.AiModule.RequestsPerMinutePerUser, usage.Used);
     }
 
     [Fact]
@@ -484,7 +500,7 @@ public sealed class AiEndpointTests(ApiFactory factory)
         var subject = $"test-{Guid.NewGuid():N}";
         var client = factory.CreateClientFor(subject);
         await client.GetJsonAsync<JsonElement>("/api/v1/me");
-        await ExecuteAsAdminAsync($"UPDATE [users].[Users] SET AiDailyRequestQuota = 1 WHERE ExternalSubjectId = '{subject}';");
+        await ExecuteAsAdminAsync($"UPDATE \"users_Users\" SET \"AiDailyRequestQuota\" = 1 WHERE \"ExternalSubjectId\" = '{subject}';");
 
         var responses = await Task.WhenAll(markers.Select(marker => client.PostJsonAsync(Extract, new ExtractOfferRequest($"Offer {marker}"))));
 
@@ -525,7 +541,7 @@ public sealed class AiEndpointTests(ApiFactory factory)
 
     private async Task ExecuteAsAdminAsync(string sql)
     {
-        await using var connection = new SqlConnection(factory.AdminConnectionString);
+        await using var connection = new SqliteConnection(factory.DatabaseConnectionString);
         await connection.OpenAsync(Ct);
         await using var command = connection.CreateCommand();
 #pragma warning disable CA2100 // Test-only statements built from constants and generated IDs.

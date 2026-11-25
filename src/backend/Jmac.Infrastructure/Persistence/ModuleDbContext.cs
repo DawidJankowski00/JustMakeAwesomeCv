@@ -3,23 +3,23 @@ using Jmac.SharedKernel.Domain;
 using Jmac.SharedKernel.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Jmac.Infrastructure.Persistence;
 
 /// <summary>
-/// Base for the per-module database contexts. Each module owns one SQL schema and its own migrations.
+/// Base for the per-module database contexts. Each module owns its tables (prefixed with the module name, since SQLite
+/// has no schemas) and its own migrations.
 /// Shared conventions applied here:
 /// <list type="bullet">
-/// <item>user-owned entities are filtered by the current user (row-level security enforces the same in SQL),</item>
+/// <item>user-owned entities are filtered by the current user (the only guard: SQLite has no row-level security),</item>
 /// <item>soft-deleted entities are hidden by default,</item>
-/// <item><see cref="Entity.RowVersion"/> is a SQL <c>rowversion</c> concurrency token,</item>
-/// <item>timestamps are <c>datetimeoffset(3)</c>.</item>
+/// <item><see cref="Entity.RowVersion"/> is a concurrency token stamped from one counter (see <c>RowVersionInterceptor</c>),</item>
+/// <item>timestamps are UTC Unix milliseconds, decimals are stored as doubles (SQLite can order and compare both).</item>
 /// </list>
 /// </summary>
 public abstract class ModuleDbContext(DbContextOptions options, ICurrentUser currentUser) : DbContext(options)
 {
-    /// <summary>SQL schema owned by the module, e.g. <c>offers</c>.</summary>
+    /// <summary>The module's name, the prefix of its tables, e.g. <c>offers</c>.</summary>
     public abstract string Schema { get; }
 
     /// <summary>Current user ID used by the global query filters (evaluated per query).</summary>
@@ -28,8 +28,7 @@ public abstract class ModuleDbContext(DbContextOptions options, ICurrentUser cur
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
-
-        modelBuilder.HasDefaultSchema(Schema);
+        SqlSearch.Map(modelBuilder);
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(type => type.BaseType is null))
         {
@@ -40,8 +39,10 @@ public abstract class ModuleDbContext(DbContextOptions options, ICurrentUser cur
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
-        configurationBuilder.Properties<DateTimeOffset>().HavePrecision(3);
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UnixMillisecondsConverter>();
+        configurationBuilder.Properties<decimal>().HaveConversion<double>();
         configurationBuilder.Properties<string>().HaveMaxLength(400);
+        configurationBuilder.Conventions.Add(_ => new TablePrefixConvention(Schema));
     }
 
     private void ApplyEntityConventions(ModelBuilder modelBuilder, IMutableEntityType entityType)
@@ -54,9 +55,7 @@ public abstract class ModuleDbContext(DbContextOptions options, ICurrentUser cur
             builder.Property(nameof(Entity.Id)).ValueGeneratedNever();
             builder.Property(nameof(Entity.CreatedAt));
             builder.Property(nameof(Entity.UpdatedAt));
-            builder.Property(nameof(Entity.RowVersion))
-                .IsRowVersion()
-                .HasConversion(new NumberToBytesConverter<ulong>());
+            RowVersionModel.Configure(builder);
         }
 
         if (typeof(IUserOwned).IsAssignableFrom(clrType))

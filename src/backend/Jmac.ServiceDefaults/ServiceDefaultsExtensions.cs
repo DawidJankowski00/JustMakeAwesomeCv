@@ -1,4 +1,3 @@
-using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,11 +65,6 @@ public static class ServiceDefaultsExtensions
             builder.Services.AddOpenTelemetry().UseOtlpExporter();
         }
 
-        if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
-        {
-            builder.Services.AddOpenTelemetry().UseAzureMonitor();
-        }
-
         return builder;
     }
 
@@ -84,9 +78,8 @@ public static class ServiceDefaultsExtensions
     }
 
     /// <summary>
-    /// Maps health endpoints. Liveness and readiness never touch the database: the Azure SQL free offer
-    /// auto-pauses, and probes that query it would keep it awake and burn the monthly vCore budget.
-    /// The database check is exposed separately for diagnostics and tests.
+    /// Maps health endpoints. Liveness and readiness check the host without touching the database;
+    /// the database check is exposed separately for diagnostics and tests.
     /// </summary>
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {

@@ -3,18 +3,21 @@ namespace Jmac.Desktop.Core.Accounts;
 /// <summary>How the user signed in.</summary>
 public enum SignInMethod
 {
-    /// <summary>Microsoft Entra External ID (deployed API).</summary>
+    /// <summary>External account sign-in (unused in the local edition).</summary>
     Microsoft,
 
     /// <summary>The local API's development sign-in (any e-mail address, Development environment only).</summary>
     Development,
+
+    /// <summary>The local edition's owner token exchanged from <c>server/local-client.key</c>.</summary>
+    Local,
 }
 
 /// <summary>The signed-in account as the sign-in provider knows it.</summary>
 public sealed record Account(string? Email, string? Name, SignInMethod Method);
 
 /// <summary>The sign-in methods this build offers (Microsoft needs an app registration in the settings).</summary>
-public sealed record SignInMethods(bool Microsoft, bool Development);
+public sealed record SignInMethods(bool Microsoft, bool Development, bool Local = false);
 
 /// <summary>Why a sign-in did not complete.</summary>
 public enum SignInFailure

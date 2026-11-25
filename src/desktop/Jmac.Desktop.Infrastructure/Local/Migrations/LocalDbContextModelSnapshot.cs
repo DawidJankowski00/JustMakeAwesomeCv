@@ -230,6 +230,9 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
                     b.Property<Guid>("OfferId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Reminder")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Stage")
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
@@ -261,6 +264,35 @@ namespace Jmac.Desktop.Infrastructure.Local.Migrations
                     b.HasKey("OfferId", "RelativePath");
 
                     b.ToTable("RefusedFiles", (string)null);
+                });
+
+            modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("DoneAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfferId");
+
+                    b.HasIndex("DoneAt", "DueAt");
+
+                    b.ToTable("Reminders", (string)null);
                 });
 
             modelBuilder.Entity("Jmac.Desktop.Infrastructure.Local.LocalRemoteFile", b =>

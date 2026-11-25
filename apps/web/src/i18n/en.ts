@@ -10,6 +10,7 @@ export const en = {
   'landing.cta': 'Create your CV',
   'landing.language': 'Language',
   'editor.home': 'Home',
+  'editor.title': 'CV editor',
   'editor.saveFailed': 'Could not save in this browser (storage full or blocked).',
   'nav.main': 'Main navigation',
   'nav.cvs': 'My CVs',
@@ -22,7 +23,7 @@ export const en = {
   'signin.continue': 'Continue to sign-in',
   'signin.dev.title': 'Development sign-in',
   'signin.dev.note':
-    'Local development only: the local API issues a token for any e-mail address. Production uses Microsoft Entra External ID.',
+    'Local development only: the local API issues a token for any e-mail address.',
   'signin.email': 'E-mail',
   'signin.name': 'Display name (optional)',
   'signin.submit': 'Sign in',
@@ -30,6 +31,13 @@ export const en = {
   'signin.unavailable':
     'Accounts are not available in this version yet. You can still create a CV in guest mode.',
   'signin.failed': 'Sign-in failed. Check that the API is running and try again.',
+  'signin.local.title': 'Open the web app from the desktop app',
+  'signin.local.body':
+    'This web app connects to your local JustMakeAwsomeCv desktop app. Use "Open web app" in the desktop app or tray menu to sign in automatically.',
+  'signin.local.expired':
+    'Your browser session expired or was signed out. Open the web app again from the desktop app to reconnect.',
+  'signin.local.ticketFailed':
+    'This sign-in link has expired or was already used. Open the web app again from the desktop app.',
   'signin.guest': 'Continue without an account',
   'cvs.title': 'My CVs',
   'cvs.new': 'New CV',
@@ -466,6 +474,26 @@ export const en = {
   'tailor.save': 'Save as a new CV',
   'error.profile_empty': 'Your profile library is empty: add positions, projects or skills first.',
   'error.tailoring_invalid_ids': 'The proposal names facts that are not in your profile.',
+  'error.invalid_api_key': 'The Gemini API key is invalid.',
+  'nav.settings': 'Settings',
+  'settings.title': 'Settings',
+  'settings.ai.title': 'AI (Gemini API key)',
+  'settings.ai.notLocal': 'Gemini API key settings are only available in the local edition.',
+  'settings.ai.statusSet': 'A Gemini API key is saved on this computer.',
+  'settings.ai.statusNotSet': 'No Gemini API key is configured.',
+  'settings.ai.quota': 'Daily AI request limit: {limit}.',
+  'settings.ai.keyLabel': 'Gemini API key',
+  'settings.ai.keyPlaceholder': 'Paste your Gemini API key',
+  'settings.ai.save': 'Save key',
+  'settings.ai.test': 'Test',
+  'settings.ai.remove': 'Remove',
+  'settings.ai.saved': 'Gemini API key saved.',
+  'settings.ai.removed': 'Gemini API key removed.',
+  'settings.ai.test.ok': 'Gemini API key works.',
+  'settings.ai.test.not_configured': 'Enter or save a Gemini API key first.',
+  'settings.ai.test.invalid_key': 'Gemini rejected this API key.',
+  'settings.ai.test.rate_limited': 'Gemini rate-limited the test request; try again shortly.',
+  'settings.ai.test.unavailable': 'Could not reach Gemini right now.',
 } as const;
 
 /** Shape every translation must follow (same keys as English, any string values). */

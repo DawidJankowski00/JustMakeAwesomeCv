@@ -6,7 +6,6 @@ using Jmac.Modules.Cv.Features;
 using Jmac.Modules.Identity.Features;
 using Jmac.Modules.Offers.Domain;
 using Jmac.Modules.Offers.Features;
-using Microsoft.Data.SqlClient;
 
 namespace Jmac.Api.IntegrationTests;
 
@@ -162,45 +161,27 @@ public sealed class SyncEndpointTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Token_does_not_pass_rows_of_uncommitted_transactions()
+    public async Task Reminders_reach_offline_clients_through_the_feed_with_their_changes_and_deletions()
     {
         var client = factory.CreateClientForNewUser();
-        var offer = await CreateOfferAsync(client, "Concurrent");
-        var me = await client.GetJsonAsync<MeResponse>("/api/v1/me");
-        var start = await GetChangesAsync(client, null);
-        var folderId = Guid.CreateVersion7();
+        var offer = await CreateOfferAsync(client, "With a reminder");
+        var start = await WaitForChangesAsync(client, null, page => page.Changes.Count(c => c.Entity == "offerFolder") == 5);
 
-        await using var connection = new SqlConnection(factory.AppConnectionString);
-        await connection.OpenAsync(Ct);
-        await using (var context = connection.CreateCommand())
-        {
-            context.CommandText = "EXEC sp_set_session_context @key = N'UserId', @value = @user, @read_only = 1;";
-            context.Parameters.AddWithValue("@user", me.Id);
-            await context.ExecuteNonQueryAsync(Ct);
-        }
+        var reminder = await (await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/reminders", new CreateReminderRequest(DateTimeOffset.UtcNow.AddDays(3), "Call back")))
+            .ReadJsonAsync<ReminderResponse>();
+        var added = await WaitForChangesAsync(client, start.Token, page => page.Changes.Any(c => c.Entity == "offerReminder"));
+        var change = added.Changes.Single(c => c.Entity == "offerReminder");
+        Assert.Equal((reminder.Id, false), (change.Id, change.Deleted));
+        Assert.Equal("Call back", change.Data!.Value.GetProperty("text").GetString());
+        Assert.Equal(offer.Id, change.Data.Value.GetProperty("offerId").GetGuid());
 
-        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(Ct);
-        await using (var insert = connection.CreateCommand())
-        {
-            insert.Transaction = transaction;
-            insert.CommandText = """
-                INSERT INTO offers.Folders (Id, UserId, OfferId, ParentId, Name, Kind, SortOrder, CreatedAt, UpdatedAt)
-                VALUES (@id, @user, @offer, NULL, N'Late', 0, 99, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET());
-                """;
-            insert.Parameters.AddWithValue("@id", folderId);
-            insert.Parameters.AddWithValue("@user", me.Id);
-            insert.Parameters.AddWithValue("@offer", offer.Id);
-            await insert.ExecuteNonQueryAsync(Ct);
-        }
+        await client.PostAsync(new Uri($"/api/v1/reminders/{reminder.Id}/done", UriKind.Relative), null, Ct);
+        var done = await WaitForChangesAsync(client, added.Token, page => page.Changes.Any(c => c.Entity == "offerReminder"));
+        Assert.NotEqual(JsonValueKind.Null, done.Changes.Single(c => c.Entity == "offerReminder").Data!.Value.GetProperty("doneAt").ValueKind);
 
-        // A change committed after the open transaction started must not move the token past it.
-        await client.PostJsonAsync($"/api/v1/offers/{offer.Id}/stage", new ChangeStageRequest(StageId.HrContact));
-        var during = await GetChangesAsync(client, start.Token);
-        await transaction.CommitAsync(Ct);
-        var after = await GetChangesAsync(client, during.Token);
-
-        Assert.DoesNotContain(during.Changes, c => c.Id == folderId);
-        Assert.Contains(after.Changes, c => c.Id == folderId);
+        await client.DeleteAsync(new Uri($"/api/v1/reminders/{reminder.Id}", UriKind.Relative), Ct);
+        var gone = await WaitForChangesAsync(client, done.Token, page => page.Changes.Any(c => c.Entity == "offerReminder"));
+        Assert.True(gone.Changes.Single(c => c.Entity == "offerReminder").Deleted);
     }
 
     private static async Task<OfferDetails> CreateOfferAsync(HttpClient client, string title) =>

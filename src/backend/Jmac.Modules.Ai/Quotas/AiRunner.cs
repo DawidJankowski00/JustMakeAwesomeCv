@@ -74,7 +74,9 @@ internal sealed partial class AiRunner(
     {
         var (day, _) = clock.Today();
         var used = await db.UsageDaily.Where(u => u.Day == day).SumAsync(u => (int?)u.Requests, cancellationToken) ?? 0;
-        return (used, await userQuota.GetDailyRequestQuotaAsync(cancellationToken));
+        var limit = options.CurrentValue.UserDailyRequestQuota
+            ?? await userQuota.GetDailyRequestQuotaAsync(cancellationToken);
+        return (used, limit);
     }
 
     /// <summary>

@@ -37,7 +37,8 @@ public sealed class OfferSync(
     INetworkStatus network,
     TimeProvider time,
     IFileSync? files = null,
-    ILocalLocks? locks = null) : IDisposable
+    ILocalLocks? locks = null,
+    IReminderStore? reminders = null) : IDisposable
 {
     /// <summary>Where the change feed continues (cleared with the local copy).</summary>
     public const string TokenKey = "sync.offers.token";
@@ -54,7 +55,7 @@ public sealed class OfferSync(
     /// </summary>
     public const string FeedVersionKey = "sync.feedVersion";
 
-    public const string FeedVersion = "2";
+    public const string FeedVersion = "3";
 
     private readonly SemaphoreSlim _running = new(1, 1);
     private readonly SemaphoreSlim _writing = new(1, 1);
@@ -175,6 +176,135 @@ public sealed class OfferSync(
         return updated!;
     }
 
+    /// <summary>Adds a reminder of an offer on this computer and queues it.</summary>
+    /// <exception cref="OfferNotFoundException">The offer is not in the local copy.</exception>
+    /// <exception cref="ArgumentException">The text is empty or too long.</exception>
+    public async Task<Reminder> AddReminderLocallyAsync(Guid offerId, DateTimeOffset dueAt, string text, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var trimmed = text.Trim();
+        if (trimmed.Length is 0 or > Reminder.MaxTextLength)
+        {
+            throw new ArgumentException($"A reminder has 1 to {Reminder.MaxTextLength} characters.", nameof(text));
+        }
+
+        var reminderStore = RemindersOrThrow();
+        Reminder? reminder = null;
+        await WriteAsync(
+            async () =>
+            {
+                _ = await store.GetOfferAsync(offerId, cancellationToken) ?? throw new OfferNotFoundException();
+                var now = time.GetUtcNow();
+                reminder = new Reminder(Guid.CreateVersion7(now), offerId, dueAt, trimmed, null);
+                await queue.AddAsync(
+                    new PendingChange(Guid.CreateVersion7(now), PendingKind.CreateReminder, offerId, null, null, Guid.CreateVersion7(now), now, Reminder: reminder),
+                    cancellationToken);
+                await reminderStore.SaveAsync(reminder, cancellationToken);
+            },
+            cancellationToken);
+        return reminder!;
+    }
+
+    /// <summary>Marks a reminder done on this computer and queues it; false when there is no such reminder.</summary>
+    public async Task<bool> CompleteReminderLocallyAsync(Guid reminderId, CancellationToken cancellationToken)
+    {
+        var reminderStore = RemindersOrThrow();
+        var completed = false;
+        await WriteAsync(
+            async () =>
+            {
+                if (await reminderStore.GetAsync(reminderId, cancellationToken) is not { DoneAt: null } open)
+                {
+                    return;
+                }
+
+                var now = time.GetUtcNow();
+                var done = open with { DoneAt = now };
+                await queue.AddAsync(
+                    new PendingChange(Guid.CreateVersion7(now), PendingKind.CompleteReminder, open.OfferId, null, null, Guid.CreateVersion7(now), now, Reminder: done),
+                    cancellationToken);
+                await reminderStore.SaveAsync(done, cancellationToken);
+                completed = true;
+            },
+            cancellationToken);
+        return completed;
+    }
+
+    private IReminderStore RemindersOrThrow() =>
+        reminders ?? throw new InvalidOperationException("This sync engine has no reminder store.");
+
+    /// <summary>
+    /// Sends a reminder change. Saved before (an answer lost after its idempotency key expired), or gone with its offer
+    /// elsewhere: it is done; refused: reported, and the local copy follows the server at the next pull.
+    /// </summary>
+    private async Task PushReminderAsync(PendingChange change, List<SyncProblem> problems, CancellationToken cancellationToken)
+    {
+        var reminder = change.Reminder ?? throw new InvalidOperationException("A waiting reminder change without its reminder.");
+        Reminder? saved = null;
+        var gone = false;
+        try
+        {
+            saved = change.Kind == PendingKind.CreateReminder
+                ? await client.CreateReminderAsync(reminder, change.IdempotencyKey, cancellationToken)
+                : await client.CompleteReminderAsync(reminder.Id, change.IdempotencyKey, cancellationToken);
+        }
+        catch (ApiRejectedException taken) when (taken.Code == ReminderIdTaken)
+        {
+            // Saved by an earlier attempt: the next pull brings the server's copy.
+        }
+        catch (OfferNotFoundException)
+        {
+            gone = true;
+        }
+        catch (ApiRejectedException)
+        {
+            var title = (await store.GetOfferAsync(change.OfferId, cancellationToken))?.Summary.Title ?? string.Empty;
+            problems.Add(new SyncProblem(SyncProblemKind.Refused, change.OfferId, title));
+            gone = change.Kind == PendingKind.CreateReminder;
+        }
+
+        await WriteAsync(
+            async () =>
+            {
+                await queue.CompleteAsync(change.Id, cancellationToken);
+                var reminderStore = RemindersOrThrow();
+                if (gone)
+                {
+                    await reminderStore.RemoveAsync(reminder.Id, cancellationToken);
+                }
+                else if (saved is not null && !(await queue.GetAsync(cancellationToken)).Any(c => c.Reminder?.Id == reminder.Id))
+                {
+                    await reminderStore.SaveAsync(saved, cancellationToken);
+                }
+            },
+            cancellationToken);
+    }
+
+    /// <summary>The server's reminders, except those with changes still waiting here (they keep the user's state).</summary>
+    private async Task ApplyRemindersAsync(IReadOnlyList<RemoteReminder> remote, CancellationToken cancellationToken)
+    {
+        if (reminders is null || remote.Count == 0)
+        {
+            return;
+        }
+
+        var waiting = (await queue.GetAsync(cancellationToken)).Where(c => c.Reminder is not null).Select(c => c.Reminder!.Id).ToHashSet();
+        foreach (var change in remote.Where(r => !waiting.Contains(r.Id)))
+        {
+            if (change.Reminder is { } reminder)
+            {
+                await reminders.SaveAsync(reminder, cancellationToken);
+            }
+            else
+            {
+                await reminders.RemoveAsync(change.Id, cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>The API's problem code for a reminder ID that is already used.</summary>
+    public const string ReminderIdTaken = "reminder_id_taken";
+
     /// <summary>
     /// Stops a running sync, then clears the local copy: the offers, the waiting changes and the sync position
     /// (another account, or signing out). A sync that was running writes nothing afterwards.
@@ -202,6 +332,10 @@ public sealed class OfferSync(
                 async () =>
                 {
                     await store.ClearAsync(cancellationToken);
+                    if (reminders is not null)
+                    {
+                        await reminders.ClearAsync(cancellationToken);
+                    }
                     await queue.ClearAsync(cancellationToken);
                     await settings.SetAsync(TokenKey, null, cancellationToken);
                     if (files is not null)
@@ -284,6 +418,13 @@ public sealed class OfferSync(
         {
             if (blocked.Contains(change.OfferId) || dropped.Contains(change.OfferId))
             {
+                continue;
+            }
+
+            if (change.Kind is PendingKind.CreateReminder or PendingKind.CompleteReminder)
+            {
+                // A reminder never blocks the offer's other changes, and they never block it.
+                await PushReminderAsync(change, problems, cancellationToken);
                 continue;
             }
 
@@ -374,6 +515,10 @@ public sealed class OfferSync(
             {
                 await queue.DiscardForOfferAsync(offerId, cancellationToken);
                 await store.RemoveAsync(offerId, cancellationToken);
+                if (reminders is not null)
+                {
+                    await reminders.RemoveForOfferAsync(offerId, cancellationToken);
+                }
                 if (readAgain)
                 {
                     await settings.SetAsync(TokenKey, null, cancellationToken);
@@ -466,6 +611,10 @@ public sealed class OfferSync(
                         else
                         {
                             await store.RemoveAsync(remote.Id, cancellationToken);
+                            if (reminders is not null)
+                            {
+                                await reminders.RemoveForOfferAsync(remote.Id, cancellationToken);
+                            }
                         }
                     }
 
@@ -473,6 +622,8 @@ public sealed class OfferSync(
                     {
                         await files.ApplyAsync(page.Folders, page.Files, cancellationToken);
                     }
+
+                    await ApplyRemindersAsync(page.Reminders, cancellationToken);
 
                     await settings.SetAsync(TokenKey, page.Token, cancellationToken);
                     await settings.SetAsync(FeedVersionKey, FeedVersion, cancellationToken);

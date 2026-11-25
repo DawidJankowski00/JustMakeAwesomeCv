@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
-import { config } from '../shared/config';
+import { config, localOrigin } from '../shared/config';
 import { formatDate, stageKey } from '../shared/i18n';
 import type { AccountState, QueueState, RecentOffer } from '../shared/messages';
 import { send } from '../shared/send';
@@ -9,11 +9,12 @@ import { SignIn } from '../ui/SignIn';
 
 /** Account, offers waiting to be sent and recently saved offers. */
 export function App() {
-  const { t, language } = useTranslation();
+  const { t, language, settings } = useTranslation();
   useDocumentLanguage(language);
   const [account, setAccount] = useState<AccountState | null>(null);
   const [queue, setQueue] = useState<QueueState | null>(null);
   const [recent, setRecent] = useState<RecentOffer[]>([]);
+  const webUrl = config.auth === 'local' ? localOrigin(settings.localPort) : config.webUrl;
 
   const load = useCallback(() => {
     void send({ type: 'account' }).then(setAccount);
@@ -45,7 +46,7 @@ export function App() {
               className="button-secondary"
               onClick={() => void send({ type: 'signOut' }).then(setAccount)}
             >
-              {t('account.signOut')}
+              {account.mode === 'local' ? t('local.disconnect') : t('account.signOut')}
             </button>
           </section>
         ) : (
@@ -101,7 +102,7 @@ export function App() {
               <li key={offer.id}>
                 <a
                   className="link"
-                  href={`${config.webUrl}/offers/${offer.id}`}
+                  href={`${webUrl}/offers/${offer.id}`}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -119,7 +120,7 @@ export function App() {
 
       <footer className="space-y-1 border-t border-slate-200 pt-3 text-xs text-slate-600">
         <p>{t('popup.shortcut')}</p>
-        <a className="link" href={config.webUrl} target="_blank" rel="noreferrer">
+        <a className="link" href={webUrl} target="_blank" rel="noreferrer">
           {t('popup.openApp')}
         </a>
       </footer>

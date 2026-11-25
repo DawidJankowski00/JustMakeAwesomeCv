@@ -1,4 +1,5 @@
 using Jmac.Desktop.Core.Updates;
+using Jmac.Desktop.Infrastructure.LocalApi;
 using Microsoft.Extensions.Logging;
 using Velopack;
 using Velopack.Locators;
@@ -17,11 +18,18 @@ public sealed partial class VelopackUpdates : IAppUpdates
     private readonly IUpdateSource? _source;
     private readonly IVelopackLocator? _locator;
     private readonly ILogger _logger;
+    private readonly LocalApiUpdateStop? _apiStop;
+    private readonly Action<UpdateManager, VelopackAsset> _apply;
     private readonly Lazy<UpdateManager?> _manager;
     private UpdateInfo? _found;
 
-    public VelopackUpdates(DesktopOptions options, ILogger<VelopackUpdates> logger)
-        : this(UpdateSources.Create(options?.UpdateUrl), locator: null, logger)
+    public VelopackUpdates(DesktopOptions options, ILogger<VelopackUpdates> logger, LocalApiUpdateStop? apiStop = null)
+        : this(
+            UpdateSources.Create(options?.UpdateUrl),
+            locator: null,
+            logger,
+            apiStop ?? DefaultApiStop(options, logger),
+            apply: null)
     {
         if (_source is null && !string.IsNullOrWhiteSpace(options?.UpdateUrl))
         {
@@ -32,11 +40,20 @@ public sealed partial class VelopackUpdates : IAppUpdates
     /// <param name="source">Where releases are read from; null: none in this build.</param>
     /// <param name="locator">Where the installed app is (tests); null: Velopack finds it.</param>
     /// <param name="logger">Failures are logged; the page only says that the check failed.</param>
-    internal VelopackUpdates(IUpdateSource? source, IVelopackLocator? locator, ILogger logger)
+    /// <param name="apiStop">Stops the local API before applying the update (and resumes it if applying fails).</param>
+    /// <param name="apply">Test seam replacing <see cref="UpdateManager.ApplyUpdatesAndRestart(VelopackAsset, string[])"/>.</param>
+    internal VelopackUpdates(
+        IUpdateSource? source,
+        IVelopackLocator? locator,
+        ILogger logger,
+        LocalApiUpdateStop? apiStop = null,
+        Action<UpdateManager, VelopackAsset>? apply = null)
     {
         _source = source;
         _locator = locator;
         _logger = logger;
+        _apiStop = apiStop;
+        _apply = apply ?? DefaultApply;
         _manager = new Lazy<UpdateManager?>(Create);
     }
 
@@ -87,7 +104,7 @@ public sealed partial class VelopackUpdates : IAppUpdates
         }
     }
 
-    public void ApplyAndRestart(AvailableUpdate update)
+    public async Task ApplyAndRestartAsync(AvailableUpdate update, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(update);
         var manager = Manager();
@@ -99,8 +116,40 @@ public sealed partial class VelopackUpdates : IAppUpdates
             throw new InvalidOperationException("The downloaded update is gone: check for updates again.");
         }
 
-        manager.ApplyUpdatesAndRestart(pending);
+        if (_apiStop is not null)
+        {
+            await _apiStop.StopAsync(cancellationToken);
+        }
+
+        try
+        {
+            _apply(manager, pending);
+        }
+        catch (Exception)
+        {
+            if (_apiStop is not null)
+            {
+                try
+                {
+                    await _apiStop.ResumeAsync(CancellationToken.None);
+                }
+                catch (Exception resumeException)
+                {
+                    Log.ResumeFailed(_logger, resumeException);
+                }
+            }
+
+            throw;
+        }
     }
+
+    private static void DefaultApply(UpdateManager manager, VelopackAsset pending) =>
+        manager.ApplyUpdatesAndRestart(pending);
+
+    private static LocalApiUpdateStop? DefaultApiStop(DesktopOptions? options, ILogger logger) =>
+        string.IsNullOrWhiteSpace(options?.DataDirectory)
+            ? null
+            : new LocalApiUpdateStop(new LocalApiOptions { DataDirectory = options.DataDirectory }, logger);
 
     private UpdateManager Manager() =>
         IsInstalled && _manager.Value is { } manager && _source is not null
@@ -123,7 +172,7 @@ public sealed partial class VelopackUpdates : IAppUpdates
     }
 
     /// <summary>Stands in when the build has no update source; never asked (<see cref="HasSource"/> is false).</summary>
-    private sealed class NoSource : IUpdateSource
+    internal sealed class NoSource : IUpdateSource
     {
         public Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel, Guid? stagingId = null, VelopackAsset? latestLocalRelease = null) =>
             throw new InvalidOperationException("This build has no update source.");
@@ -148,6 +197,9 @@ public sealed partial class VelopackUpdates : IAppUpdates
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Downloading version {Version} failed.")]
         public static partial void DownloadFailed(ILogger logger, string version, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Restarting the local API after a failed update apply failed.")]
+        public static partial void ResumeFailed(ILogger logger, Exception exception);
     }
 }
 

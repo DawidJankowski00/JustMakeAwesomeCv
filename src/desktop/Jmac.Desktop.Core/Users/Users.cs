@@ -18,10 +18,18 @@ public sealed class ApiRejectedException(string? code, string message, Exception
 /// <summary>The API no longer accepts the session: the user has to sign in again.</summary>
 public sealed class SessionExpiredException(string message, Exception? inner = null) : Exception(message, inner);
 
+/// <summary>What the local edition's first-run page saves: the name and e-mail for the CVs and the language.</summary>
+public sealed record OwnerProfile(string DisplayName, string? Email, string PreferredLanguage);
+
 /// <summary>Reads the signed-in user from the API.</summary>
 public interface IUserClient
 {
     /// <exception cref="ApiUnavailableException">The API could not be reached.</exception>
     /// <exception cref="SessionExpiredException">The session is no longer valid.</exception>
     Task<CurrentUser> GetCurrentUserAsync(CancellationToken cancellationToken);
+
+    /// <summary>Saves the local owner's profile (local edition only).</summary>
+    /// <exception cref="ApiUnavailableException">The API could not be reached.</exception>
+    /// <exception cref="ApiRejectedException">The API refused the values.</exception>
+    Task UpdateOwnerAsync(OwnerProfile profile, CancellationToken cancellationToken);
 }

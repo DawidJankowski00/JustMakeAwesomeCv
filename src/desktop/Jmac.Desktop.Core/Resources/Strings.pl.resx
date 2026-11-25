@@ -780,6 +780,57 @@
   <data name="ai.privacy" xml:space="preserve">
     <value>Przy Claude Code treść oferty przetwarza Anthropic na warunkach Twojego konta Claude. Działa bez narzędzi, w pustym folderze; dane kontaktowe ani zdjęcie nie są wysyłane.</value>
   </data>
+  <data name="ai.gemini.label" xml:space="preserve">
+    <value>Klucz API Gemini</value>
+  </data>
+  <data name="ai.gemini.placeholder" xml:space="preserve">
+    <value>Wklej swój klucz API Gemini</value>
+  </data>
+  <data name="ai.gemini.save" xml:space="preserve">
+    <value>Zapisz klucz</value>
+  </data>
+  <data name="ai.gemini.test" xml:space="preserve">
+    <value>Testuj</value>
+  </data>
+  <data name="ai.gemini.remove" xml:space="preserve">
+    <value>Usuń</value>
+  </data>
+  <data name="ai.gemini.set" xml:space="preserve">
+    <value>Klucz API Gemini jest zapisany na tym komputerze.</value>
+  </data>
+  <data name="ai.gemini.notSet" xml:space="preserve">
+    <value>Nie ustawiono klucza API Gemini.</value>
+  </data>
+  <data name="ai.gemini.saved" xml:space="preserve">
+    <value>Zapisano klucz API Gemini.</value>
+  </data>
+  <data name="ai.gemini.removed" xml:space="preserve">
+    <value>Usunięto klucz API Gemini.</value>
+  </data>
+  <data name="ai.gemini.testing" xml:space="preserve">
+    <value>Sprawdzanie klucza API Gemini…</value>
+  </data>
+  <data name="ai.gemini.invalid" xml:space="preserve">
+    <value>Klucz API Gemini jest nieprawidłowy.</value>
+  </data>
+  <data name="ai.gemini.unavailable" xml:space="preserve">
+    <value>Nie udało się połączyć z lokalnym API.</value>
+  </data>
+  <data name="ai.gemini.test.Ok" xml:space="preserve">
+    <value>Klucz API Gemini działa.</value>
+  </data>
+  <data name="ai.gemini.test.NotConfigured" xml:space="preserve">
+    <value>Najpierw wpisz lub zapisz klucz API Gemini.</value>
+  </data>
+  <data name="ai.gemini.test.InvalidKey" xml:space="preserve">
+    <value>Gemini odrzuciło ten klucz API.</value>
+  </data>
+  <data name="ai.gemini.test.RateLimited" xml:space="preserve">
+    <value>Gemini ograniczyło liczbę zapytań; spróbuj za chwilę.</value>
+  </data>
+  <data name="ai.gemini.test.Unavailable" xml:space="preserve">
+    <value>Nie udało się teraz połączyć z Gemini.</value>
+  </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Oferty</value>
   </data>
@@ -893,5 +944,263 @@
   </data>
   <data name="mcp.connect.noDesktop" xml:space="preserve">
     <value>Żadna aplikacja nie otworzyła rozszerzenia: najpierw zainstaluj Claude Desktop, potem spróbuj ponownie.</value>
+  </data>
+  <data name="tray.open" xml:space="preserve">
+    <value>Otwórz JustMakeAwsomeCv</value>
+  </data>
+  <data name="tray.newFromClipboard" xml:space="preserve">
+    <value>Nowa oferta ze schowka</value>
+  </data>
+  <data name="tray.quit" xml:space="preserve">
+    <value>Zakończ</value>
+  </data>
+  <data name="followUps.notice.title" xml:space="preserve">
+    <value>Czas się przypomnieć</value>
+  </data>
+  <data name="followUps.notice.one" xml:space="preserve">
+    <value>{0} w {1}: brak wiadomości od {2} dni.</value>
+  </data>
+  <data name="followUps.notice.many" xml:space="preserve">
+    <value>{0} aplikacje bez wiadomości od {1} dni: {2}.</value>
+  </data>
+  <data name="followUps.notice.manyMore" xml:space="preserve">
+    <value>{0} aplikacji bez wiadomości od {1} dni: {2} i {3} więcej.</value>
+  </data>
+  <data name="settings.reminderNotices" xml:space="preserve">
+    <value>Przypominaj powiadomieniem systemowym, gdy aplikacja czeka na przypomnienie się firmie</value>
+  </data>
+  <data name="reminders.notice.title" xml:space="preserve">
+    <value>Przypomnienie</value>
+  </data>
+  <data name="reminders.notice.one" xml:space="preserve">
+    <value>{0} ({1} w {2})</value>
+  </data>
+  <data name="reminders.notice.many" xml:space="preserve">
+    <value>Przypomnienia na dziś ({0}): {1}.</value>
+  </data>
+  <data name="reminders.notice.manyMore" xml:space="preserve">
+    <value>Przypomnienia na dziś ({0}): {1} i {2} więcej.</value>
+  </data>
+  <data name="reminders.title" xml:space="preserve">
+    <value>Przypomnienia</value>
+  </data>
+  <data name="reminders.add" xml:space="preserve">
+    <value>Dodaj przypomnienie</value>
+  </data>
+  <data name="reminders.placeholder" xml:space="preserve">
+    <value>Co zrobić (np. oddzwonić)</value>
+  </data>
+  <data name="reminders.date" xml:space="preserve">
+    <value>Data przypomnienia</value>
+  </data>
+  <data name="reminders.markDone" xml:space="preserve">
+    <value>Zrobione</value>
+  </data>
+  <data name="reminders.done" xml:space="preserve">
+    <value>zrobione</value>
+  </data>
+  <data name="reminders.invalid" xml:space="preserve">
+    <value>Wpisz, co zrobić, najwyżej {0} znaków.</value>
+  </data>
+  <data name="startup.title" xml:space="preserve">
+    <value>Uruchamianie</value>
+  </data>
+  <data name="startup.starting" xml:space="preserve">
+    <value>Uruchamianie JustMakeAwsomeCv…</value>
+  </data>
+  <data name="startup.failed" xml:space="preserve">
+    <value>Aplikacja nie mogła uruchomić swojego lokalnego serwera. {0}</value>
+  </data>
+  <data name="startup.signInFailed" xml:space="preserve">
+    <value>Lokalny serwer odrzucił klucz tego komputera. Spróbuj ponownie; jeśli to się powtarza, otwórz log.</value>
+  </data>
+  <data name="startup.retry" xml:space="preserve">
+    <value>Spróbuj ponownie</value>
+  </data>
+  <data name="startup.openLog" xml:space="preserve">
+    <value>Otwórz log</value>
+  </data>
+  <data name="firstRun.title" xml:space="preserve">
+    <value>Witaj</value>
+  </data>
+  <data name="firstRun.intro" xml:space="preserve">
+    <value>Wszystko zostaje na tym komputerze. Podaj, jak podpisywać Twoje CV; możesz to później zmienić w ustawieniach.</value>
+  </data>
+  <data name="firstRun.name" xml:space="preserve">
+    <value>Imię i nazwisko</value>
+  </data>
+  <data name="firstRun.email" xml:space="preserve">
+    <value>E-mail do CV (opcjonalnie)</value>
+  </data>
+  <data name="firstRun.language" xml:space="preserve">
+    <value>Język</value>
+  </data>
+  <data name="firstRun.save" xml:space="preserve">
+    <value>Zaczynamy</value>
+  </data>
+  <data name="firstRun.nameRequired" xml:space="preserve">
+    <value>Wpisz imię i nazwisko (najwyżej {0} znaków).</value>
+  </data>
+  <data name="tray.openWebApp" xml:space="preserve">
+    <value>Otwórz aplikację webową</value>
+  </data>
+  <data name="settings.startWithWindows" xml:space="preserve">
+    <value>Uruchamiaj z systemem Windows (zminimalizowane w zasobniku)</value>
+  </data>
+  <data name="settings.localPort" xml:space="preserve">
+    <value>Port lokalnego serwera</value>
+  </data>
+  <data name="error.localPort" xml:space="preserve">
+    <value>Podaj numer portu od 1024 do 65535.</value>
+  </data>
+  <data name="settings.portFailed" xml:space="preserve">
+    <value>Nie udało się uruchomić lokalnego serwera na porcie {0}: {1}</value>
+  </data>
+  <data name="settings.portChanged" xml:space="preserve">
+    <value>Zapisano. Lokalny serwer nasłuchuje teraz na porcie {0}.</value>
+  </data>
+  <data name="local.webApp.title" xml:space="preserve">
+    <value>Aplikacja webowa i rozszerzenie przeglądarki</value>
+  </data>
+  <data name="local.webApp.open" xml:space="preserve">
+    <value>Otwórz aplikację webową</value>
+  </data>
+  <data name="local.webApp.opened" xml:space="preserve">
+    <value>Otwarto w przeglądarce.</value>
+  </data>
+  <data name="local.webApp.failed" xml:space="preserve">
+    <value>Nie udało się teraz otworzyć aplikacji webowej.</value>
+  </data>
+  <data name="local.pairing.connect" xml:space="preserve">
+    <value>Połącz rozszerzenie przeglądarki</value>
+  </data>
+  <data name="local.pairing.copy" xml:space="preserve">
+    <value>Kopiuj kod</value>
+  </data>
+  <data name="local.pairing.copied" xml:space="preserve">
+    <value>Skopiowano kod parowania.</value>
+  </data>
+  <data name="local.pairing.countdown" xml:space="preserve">
+    <value>Ważny jeszcze {0}</value>
+  </data>
+  <data name="local.pairing.expired" xml:space="preserve">
+    <value>Kod parowania wygasł. Wygeneruj nowy.</value>
+  </data>
+  <data name="local.pairing.failed" xml:space="preserve">
+    <value>Nie udało się utworzyć kodu parowania.</value>
+  </data>
+  <data name="local.clients.title" xml:space="preserve">
+    <value>Połączone przeglądarki i rozszerzenia</value>
+  </data>
+  <data name="local.clients.empty" xml:space="preserve">
+    <value>Brak połączonych przeglądarek i rozszerzeń.</value>
+  </data>
+  <data name="local.clients.disconnect" xml:space="preserve">
+    <value>Rozłącz</value>
+  </data>
+  <data name="local.clients.signOutEverywhere" xml:space="preserve">
+    <value>Wyloguj wszędzie</value>
+  </data>
+  <data name="local.clients.disconnected" xml:space="preserve">
+    <value>Rozłączono.</value>
+  </data>
+  <data name="local.clients.signedOutEverywhere" xml:space="preserve">
+    <value>Wylogowano wszędzie (unieważniono: {0}).</value>
+  </data>
+  <data name="local.clients.failed" xml:space="preserve">
+    <value>Nie udało się zaktualizować połączonych klientów.</value>
+  </data>
+  <data name="local.client.Browser" xml:space="preserve">
+    <value>Przeglądarka</value>
+  </data>
+  <data name="local.client.Extension" xml:space="preserve">
+    <value>Rozszerzenie</value>
+  </data>
+  <data name="local.data.title" xml:space="preserve">
+    <value>Folder danych i kopie zapasowe</value>
+  </data>
+  <data name="local.data.openFolder" xml:space="preserve">
+    <value>Otwórz folder danych</value>
+  </data>
+  <data name="local.data.backupNow" xml:space="preserve">
+    <value>Utwórz kopię teraz</value>
+  </data>
+  <data name="local.data.restore" xml:space="preserve">
+    <value>Przywróć wybraną kopię</value>
+  </data>
+  <data name="local.data.noBackups" xml:space="preserve">
+    <value>Nie znaleziono jeszcze żadnych kopii zapasowych.</value>
+  </data>
+  <data name="local.data.backupCreated" xml:space="preserve">
+    <value>Utworzono kopię: {0}</value>
+  </data>
+  <data name="local.data.backupFailed" xml:space="preserve">
+    <value>Nie udało się teraz utworzyć kopii zapasowej.</value>
+  </data>
+  <data name="local.data.restoreTitle" xml:space="preserve">
+    <value>Przywrócić kopię zapasową?</value>
+  </data>
+  <data name="local.data.restoreConfirm" xml:space="preserve">
+    <value>Przywrócenie {0} najpierw zapisze kopię bieżącej bazy, zatrzyma lokalny serwer, podmieni bazę danych i ponownie zsynchronizuje kopię lokalną. Kontynuować?</value>
+  </data>
+  <data name="local.data.restoreAccept" xml:space="preserve">
+    <value>Przywróć</value>
+  </data>
+  <data name="local.data.restoreCancel" xml:space="preserve">
+    <value>Anuluj</value>
+  </data>
+  <data name="local.data.restored" xml:space="preserve">
+    <value>Przywrócono bazę danych z kopii {0}.</value>
+  </data>
+  <data name="local.data.restoreFailed" xml:space="preserve">
+    <value>Nie udało się przywrócić kopii: {0}</value>
+  </data>
+  <data name="local.backup.Daily" xml:space="preserve">
+    <value>Dzienna</value>
+  </data>
+  <data name="local.backup.PreMigration" xml:space="preserve">
+    <value>Przed aktualizacją</value>
+  </data>
+  <data name="local.extension.install" xml:space="preserve">
+    <value>Zainstaluj rozszerzenie</value>
+  </data>
+  <data name="local.extension.stepsTitle" xml:space="preserve">
+    <value>Jak zainstalować w Chrome lub Edge (tryb dewelopera)</value>
+  </data>
+  <data name="local.extension.steps" xml:space="preserve">
+    <value>1. Otwórz chrome://extensions w Chrome (lub edge://extensions w Edge).
+2. Włącz Tryb dewelopera (prawy górny róg).
+3. Kliknij „Załaduj rozpakowane” i wybierz folder rozszerzenia poniżej.
+4. Kliknij „Połącz rozszerzenie przeglądarki” powyżej i wpisz 8-znakowy kod w okienku rozszerzenia.</value>
+  </data>
+  <data name="local.extension.folderLabel" xml:space="preserve">
+    <value>Folder rozszerzenia (aktualizowany automatycznie):</value>
+  </data>
+  <data name="local.extension.openFolder" xml:space="preserve">
+    <value>Otwórz folder rozszerzenia</value>
+  </data>
+  <data name="local.extension.copyFolder" xml:space="preserve">
+    <value>Kopiuj ścieżkę folderu</value>
+  </data>
+  <data name="local.extension.copyUrl" xml:space="preserve">
+    <value>Kopiuj chrome://extensions</value>
+  </data>
+  <data name="local.extension.folderCopied" xml:space="preserve">
+    <value>Skopiowano ścieżkę folderu rozszerzenia.</value>
+  </data>
+  <data name="local.extension.urlCopied" xml:space="preserve">
+    <value>Skopiowano chrome://extensions — wklej adres w pasku przeglądarki Chrome.</value>
+  </data>
+  <data name="local.extension.missing" xml:space="preserve">
+    <value>Rozpakowane pliki rozszerzenia nie są dołączone w tej wersji deweloperskiej.</value>
+  </data>
+  <data name="local.extension.check" xml:space="preserve">
+    <value>Sprawdź połączenie</value>
+  </data>
+  <data name="local.extension.paired" xml:space="preserve">
+    <value>Rozszerzenie połączone ({0}).</value>
+  </data>
+  <data name="local.extension.notPaired" xml:space="preserve">
+    <value>Jeszcze nie sparowano. Załaduj rozszerzenie i wpisz kod parowania.</value>
   </data>
 </root>

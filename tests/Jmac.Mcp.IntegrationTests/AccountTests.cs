@@ -66,7 +66,7 @@ internal sealed class ApiServerHandlers(TestServer server) : IConfigureNamedOpti
 
 /// <summary>
 /// The server's work with the user's account (its own sync, the reads of the profile and the CVs), against the real API
-/// (SQL Server and Azurite in containers).
+/// (SQLite and local file storage).
 /// </summary>
 public sealed class AccountTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncLifetime
 {
@@ -170,6 +170,24 @@ public sealed class AccountTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal("Recruiter: Ola\n\nAsk about the team size.", (await Server.GetOfferAsync(offer.Summary.Id, Ct)).Notes);
         Assert.Equal("Recruiter: Ola\n\nAsk about the team size.", (await _data.Services.GetRequiredService<IOfferStore>().GetOfferAsync(offer.Summary.Id, Ct))!.Notes);
+        Assert.Empty(await Waiting.GetAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_reminder_claude_adds_reaches_the_account()
+    {
+        var offer = await Server.CreateAsync(new NewOffer(null, "Analyst", "Contoso", null, WorkMode.Remote, null, StageId.Applied), Guid.CreateVersion7(), Ct);
+        Assert.Equal(AccountSyncState.Synced, await Sync.RunOnceAsync(Ct));
+
+        var added = await _data.Services.GetRequiredService<WriteTools>().CreateReminderAsync(
+            offer.Summary.Id, DateTimeOffset.UtcNow.AddDays(2).ToString("O", System.Globalization.CultureInfo.InvariantCulture), "Ask about the decision", Ct);
+        Assert.Equal(AccountSyncState.Synced, await Sync.RunOnceAsync(Ct));
+
+        using var web = Web();
+        var reminders = await web.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/offers/{offer.Summary.Id}/reminders", UriKind.Relative), Ct);
+        var saved = Assert.Single(reminders.EnumerateArray());
+        Assert.Equal(added.Reminder.Id, saved.GetProperty("id").GetGuid());
+        Assert.Equal("Ask about the decision", saved.GetProperty("text").GetString());
         Assert.Empty(await Waiting.GetAsync(Ct));
     }
 

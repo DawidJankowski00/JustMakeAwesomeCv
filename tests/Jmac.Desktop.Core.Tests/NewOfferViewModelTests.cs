@@ -272,3 +272,66 @@ public sealed class NewOfferViewModelTests : IDisposable
         Assert.Equal(["offers"], _navigator.Visits);
     }
 }
+
+/// <summary>The form started from the clipboard (the tray icon's "New offer from the clipboard").</summary>
+public sealed class NewOfferDraftTests : IDisposable
+{
+    private readonly UiCulture _culture = new("en-US");
+    private readonly FakeOfferClient _client = new();
+    private readonly MemoryOfferStore _store = new();
+    private readonly FakeNetwork _network = new();
+    private readonly MemoryPendingChanges _queue = new();
+    private readonly NewOfferDraft _draft = new();
+    private readonly NewOfferViewModel _model;
+
+    public NewOfferDraftTests() =>
+        _model = new NewOfferViewModel(
+            _client, _store, TestSync.Create(_store, _queue, _client, _network), _network, new FakeNavigator(),
+            new FakeAuth { Current = new Account("ada@example.com", null, SignInMethod.Development) }, TimeProvider.System, draft: _draft);
+
+    public void Dispose()
+    {
+        _model.Dispose();
+        _culture.Dispose();
+    }
+
+    [Fact]
+    public void A_copied_link_becomes_the_offers_link_and_the_next_form_starts_empty()
+    {
+        _draft.Set("  https://justjoin.it/job-offer/contoso-dotnet-developer  ");
+
+        _model.Reset();
+
+        Assert.Equal("https://justjoin.it/job-offer/contoso-dotnet-developer", _model.Url);
+        Assert.Equal(string.Empty, _model.OfferText);
+
+        _model.Reset();
+        Assert.Equal(string.Empty, _model.Url);
+    }
+
+    [Theory]
+    [InlineData(".NET Developer at Contoso\nWe use C# and SQL.")]
+    [InlineData("https://justjoin.it/job-offer/contoso and more text")]
+    [InlineData("justjoin.it/job-offer/contoso")]
+    public void Any_other_copied_text_becomes_the_offers_text_to_fill_the_form_from(string copied)
+    {
+        _draft.Set(copied);
+
+        _model.Reset();
+
+        Assert.Equal(string.Empty, _model.Url);
+        Assert.Equal(copied.Trim(), _model.OfferText);
+    }
+
+    [Fact]
+    public void Empty_or_too_long_text_is_handled()
+    {
+        _draft.Set("   ");
+        _model.Reset();
+        Assert.Equal(string.Empty, _model.OfferText);
+
+        _draft.Set(new string('x', NewOfferViewModel.DescriptionMaxLength + 10));
+        _model.Reset();
+        Assert.Equal(NewOfferViewModel.DescriptionMaxLength, _model.OfferText.Length);
+    }
+}

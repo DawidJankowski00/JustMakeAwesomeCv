@@ -10,6 +10,12 @@ public enum PendingKind
     /// <summary>A note added after the offer's notes (<see cref="PendingChange.Note"/>).</summary>
     AppendNote,
 
+    /// <summary>A reminder added here (<see cref="PendingChange.Reminder"/>).</summary>
+    CreateReminder,
+
+    /// <summary>A reminder marked done here (<see cref="PendingChange.Reminder"/>).</summary>
+    CompleteReminder,
+
     /// <summary>
     /// A change a newer version of the app (or of the MCP server) made: this version cannot send it, so it is left waiting
     /// for that version and never read.
@@ -30,7 +36,8 @@ public sealed record PendingChange(
     StageId? Stage,
     Guid IdempotencyKey,
     DateTimeOffset CreatedAt,
-    string? Note = null);
+    string? Note = null,
+    Offers.Reminder? Reminder = null);
 
 /// <summary>The changes made on this computer that wait to be sent (the local database).</summary>
 public interface IPendingChanges
@@ -61,6 +68,8 @@ public sealed record ChangesPage(IReadOnlyList<RemoteOffer> Offers, string Token
     public IReadOnlyList<Files.RemoteFolder> Folders { get; init; } = [];
 
     public IReadOnlyList<Files.RemoteFile> Files { get; init; } = [];
+
+    public IReadOnlyList<Offers.RemoteReminder> Reminders { get; init; } = [];
 }
 
 /// <summary>The API's change feed (<c>GET /sync/changes</c>): offers, their folders and files.</summary>

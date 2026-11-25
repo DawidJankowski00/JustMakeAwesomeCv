@@ -1,8 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
-    <PackageReference Include="Testcontainers.MsSql" />
-    <PackageReference Include="Testcontainers.Azurite" />
     <PackageReference Include="WireMock.Net" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
@@ -14,5 +12,13 @@
   <ItemGroup>
     <None Include="..\fixtures\cvmaker\*.json" LinkBase="fixtures\cvmaker" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\fixtures\ai-evaluation\offers\*.json" LinkBase="fixtures\ai-evaluation\offers" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The API's own build output: the process tests start it as the desktop app does (real Kestrel, real port). -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>ApiDll</_Parameter1>
+      <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/backend/Jmac.Api/bin/$(Configuration)/$(TargetFramework)/Jmac.Api.dll'))</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 </Project>

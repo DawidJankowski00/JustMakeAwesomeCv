@@ -79,7 +79,10 @@ public sealed class OfferTools(LocalData data, TimeProvider time)
             offer.ApplyUrl,
             offer.ExpiresAt,
             days,
-            new UntrustedOfferContent(offer.DescriptionText, offer.Notes));
+            new UntrustedOfferContent(
+                offer.DescriptionText,
+                offer.Notes,
+                [.. (await data.Reminders.GetForOfferAsync(offerId, cancellationToken)).Select(r => new ReminderItem(r.Id, r.DueAt, r.Text, r.IsDone))]));
     }
 
     [McpServerTool(Name = "check_duplicate", Title = "Check for a saved offer", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]

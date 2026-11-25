@@ -2,6 +2,10 @@ using System.Reflection;
 using System.Text.Json.Serialization;
 using Jmac.Api;
 using Jmac.Api.Auth;
+using Jmac.Api.Local;
+using Jmac.Api.Pdf;
+using Jmac.Api.Storage;
+using Jmac.Api.WebApp;
 using Jmac.Infrastructure.Files;
 using Jmac.Infrastructure.Persistence;
 using Jmac.Modules.Ai;
@@ -13,32 +17,63 @@ using Jmac.Modules.Profile;
 using Jmac.Modules.Sync;
 using Jmac.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-builder.AddAzureBlobServiceClient("blobs", settings => settings.DisableHealthChecks = true);
+// The build writes the OpenAPI document by starting the app without configuration (GetDocument.Insider).
+var generatingDocument = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+var localMode = builder.Environment.IsLocal();
+
+// In the Local environment the local identity sets up Data Protection (server/keys, the same application name).
+// During build-time OpenAPI generation, keep Data Protection ephemeral so `dotnet build` never writes to disk.
+// Elsewhere (development, tests) local storage keeps its own key ring next to its resolved (non-default) root.
+if (generatingDocument)
+{
+    builder.Services.AddDataProtection()
+        .SetApplicationName("JustMakeAwsomeCv.Local")
+        .UseEphemeralDataProtectionProvider();
+}
+else if (!localMode)
+{
+    var storageRoot = FileStorageExtensions.ResolveRootPath(builder.Configuration, builder.Environment);
+    var keysDirectory = new DirectoryInfo(Path.Combine(Path.GetDirectoryName(storageRoot) ?? storageRoot, "keys"));
+    keysDirectory.Create();
+
+    var dataProtection = builder.Services.AddDataProtection()
+        .SetApplicationName("JustMakeAwsomeCv.Local")
+        .PersistKeysToFileSystem(keysDirectory);
+    if (OperatingSystem.IsWindows())
+    {
+        dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: false);
+    }
+}
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<IStorageSigningKey, DataProtectionStorageSigningKey>();
+builder.Services.AddSingleton<IStorageBaseUrl, HttpContextStorageBaseUrl>();
+
 builder.AddFileStorage();
 
 builder.AddIdentityModule();
 builder.AddOffersModule();
 builder.AddProfileModule();
 builder.AddCvModule();
+// The local edition prints PDFs with the browser installed on this computer instead of the renderer service.
+builder.AddInstalledBrowserPdf();
 builder.AddSyncModule();
 builder.AddAiModule();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database", tags: [ServiceDefaultsExtensions.DatabaseTag]);
 
-// The build writes the OpenAPI document by starting the app without configuration (GetDocument.Insider).
-var generatingDocument = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
-
 var authOptions = builder.Services.AddOptions<AuthOptions>()
     .Bind(builder.Configuration.GetSection(AuthOptions.SectionName))
     .ValidateDataAnnotations();
-if (!generatingDocument)
+if (!generatingDocument && !localMode)
 {
     authOptions.ValidateOnStart();
 }
@@ -47,12 +82,21 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         var auth = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions();
-        options.Authority = auth.Authority;
-        options.Audience = auth.Audience;
+        options.Authority = localMode ? null : auth.Authority;
+        options.Audience = localMode && string.IsNullOrWhiteSpace(auth.Audience)
+            ? LocalTokenIssuer.DefaultAudience
+            : auth.Audience;
         options.MapInboundClaims = false;
         options.TokenValidationParameters.NameClaimType = "name";
     });
 builder.Services.AddAuthorization();
+
+if (localMode)
+{
+    builder.AddLocalIdentity();
+    builder.AddLocalNetwork();
+    builder.AddLocalAiSettings();
+}
 
 var developmentSignIn = DevelopmentSignIn.IsEnabled(builder);
 if (developmentSignIn)
@@ -80,8 +124,7 @@ builder.Services.AddOpenApi(options => options.NormalizeLineEndings());
 
 var app = builder.Build();
 
-// `--migrate` applies database migrations and the row-level security policy, then exits.
-// Production runs it as a one-off job with the migration identity before a new revision starts.
+// `--migrate` applies the database migrations, then exits.
 if (args.Contains("--migrate", StringComparer.Ordinal))
 {
     await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync(CancellationToken.None);
@@ -93,10 +136,24 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await app.Services.GetRequiredService<DatabaseInitializer>().InitializeAsync(CancellationToken.None);
 }
 
+if (localMode && !generatingDocument)
+{
+    await app.Services.GetRequiredService<LocalIdentityInitializer>().InitializeAsync(CancellationToken.None);
+    await app.TryEnsureDailyBackupAtStartupAsync(CancellationToken.None);
+}
+
+app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+if (localMode)
+{
+    app.UseLocalNetwork();
+}
 
-if (!app.Environment.IsDevelopment())
+// The local edition serves the web app from the API's own origin (nothing happens without a built web app).
+app.UseWebApp();
+
+if (!app.Environment.IsDevelopment() && !localMode)
 {
     app.UseHsts();
 }
@@ -107,7 +164,11 @@ app.UseCurrentUser();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapOpenApi();
+// The local edition answers only what its clients need: no anonymous API description.
+if (!localMode)
+{
+    app.MapOpenApi();
+}
 if (app.Environment.IsDevelopment())
 {
     app.MapScalarApiReference();
@@ -122,9 +183,28 @@ api.MapProfileEndpoints();
 api.MapCvEndpoints();
 api.MapSyncEndpoints();
 api.MapAiEndpoints();
+if (localMode)
+{
+    api.MapLocalIdentityEndpoints();
+    api.MapLocalNetworkEndpoints();
+    api.MapLocalAiSettingsEndpoints();
+    api.MapLocalBackupEndpoints();
+}
+
+api.MapLocalStorageEndpoints();
+
 if (developmentSignIn)
 {
     api.MapDevelopmentSignIn();
 }
 
-await app.RunAsync();
+app.MapWebAppFallback();
+
+if (localMode)
+{
+    await app.RunLocalAsync();
+}
+else
+{
+    await app.RunAsync();
+}

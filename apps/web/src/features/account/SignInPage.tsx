@@ -2,6 +2,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../shared/auth';
+import { extractTicketFromHash } from '../../shared/auth/localAuth';
 import { safeReturnPath } from '../../shared/auth/returnPath';
 
 const input =
@@ -14,6 +15,7 @@ export function SignInPage({ redirect }: { redirect?: string | undefined }) {
   const status = useAuth((s) => s.status);
   const service = useAuth((s) => s.service);
   const expired = useAuth((s) => s.expired);
+  const ticketFailed = useAuth((s) => s.ticketFailed);
   const signIn = useAuth((s) => s.signIn);
   const navigate = useNavigate();
   const returnTo = safeReturnPath(redirect);
@@ -23,10 +25,26 @@ export function SignInPage({ redirect }: { redirect?: string | undefined }) {
   const [failed, setFailed] = useState(false);
   const emailId = useId();
   const nameId = useId();
+  const isLocal = service?.kind === 'local';
 
   useEffect(() => {
     void useAuth.getState().init();
   }, []);
+
+  useEffect(() => {
+    if (!isLocal || status === 'loading' || typeof window === 'undefined') {
+      return;
+    }
+
+    const hashTicket = extractTicketFromHash(window.location.hash);
+    if (!hashTicket) {
+      return;
+    }
+
+    void signIn(returnTo, undefined, hashTicket).catch(() => {
+      // Failure state is tracked in useAuth.ticketFailed.
+    });
+  }, [isLocal, status, signIn, returnTo]);
 
   useEffect(() => {
     if (status === 'signedIn') {
@@ -50,12 +68,18 @@ export function SignInPage({ redirect }: { redirect?: string | undefined }) {
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-16 text-slate-900">
       <main className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-2xl font-bold">{t('signin.title')}</h1>
-        <p className="mt-2 text-slate-600">{t('signin.intro')}</p>
+        <h1 className="text-2xl font-bold">{t(isLocal ? 'signin.local.title' : 'signin.title')}</h1>
+        <p className="mt-2 text-slate-600">{t(isLocal ? 'signin.local.body' : 'signin.intro')}</p>
 
         {expired && (
           <p role="status" className="mt-4 rounded-md bg-amber-50 p-3 text-amber-900">
-            {t('signin.expired')}
+            {t(isLocal ? 'signin.local.expired' : 'signin.expired')}
+          </p>
+        )}
+
+        {isLocal && ticketFailed && (
+          <p role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-red-800">
+            {t('signin.local.ticketFailed')}
           </p>
         )}
 
@@ -66,12 +90,6 @@ export function SignInPage({ redirect }: { redirect?: string | undefined }) {
         )}
 
         {status === 'unavailable' && <p className="mt-6">{t('signin.unavailable')}</p>}
-
-        {status === 'signedOut' && service?.kind === 'msal' && (
-          <button type="button" className={`${primary} mt-6 w-full`} onClick={() => void submit()}>
-            {t('signin.continue')}
-          </button>
-        )}
 
         {status === 'signedOut' && service?.kind === 'development' && (
           <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>
@@ -114,7 +132,7 @@ export function SignInPage({ redirect }: { redirect?: string | undefined }) {
           </form>
         )}
 
-        {failed && (
+        {!isLocal && failed && (
           <p role="alert" className="mt-4 text-red-700">
             {t('signin.failed')}
           </p>

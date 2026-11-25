@@ -3,8 +3,8 @@ using Jmac.SharedKernel.Domain;
 namespace Jmac.Modules.Identity.Domain;
 
 /// <summary>
-/// An application user, provisioned just in time on the first authenticated request. Passwords and
-/// sign-in methods live in Microsoft Entra External ID; only the subject identifier is stored here.
+/// An application user, provisioned just in time on the first authenticated request. Only the
+/// subject identifier and display profile are stored here.
 /// </summary>
 public sealed class User : Entity
 {
@@ -37,6 +37,14 @@ public sealed class User : Entity
     public DateTimeOffset LastSeenAt { get; private set; }
 
     public void ChangePreferredLanguage(string language) => PreferredLanguage = Languages.Normalize(language);
+
+    /// <summary>The name and e-mail the user typed (the local edition's first-run page); an empty e-mail clears it.</summary>
+    public void ChangeProfile(string displayName, string? email)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+        DisplayName = displayName.Trim();
+        Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+    }
 }
 
 /// <summary>Languages supported by the UI and CV content.</summary>

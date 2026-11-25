@@ -89,3 +89,27 @@ public sealed class OfferAi(AiSettings settings, IOfferReader server, ILocalAi l
         return await reader.ExtractAsync(text, url, cancellationToken);
     }
 }
+
+/// <summary>Status of the user's Gemini API key in the local API (never carries the key itself).</summary>
+public sealed record GeminiKeyStatus(bool Available, bool Configured, int DailyRequestQuota);
+
+public enum GeminiKeyTestState
+{
+    Ok,
+    NotConfigured,
+    InvalidKey,
+    RateLimited,
+    Unavailable,
+}
+
+public sealed record GeminiKeyTestResult(bool Ok, GeminiKeyTestState State);
+
+/// <summary>Manages the user's Gemini API key stored in the local API.</summary>
+public interface IGeminiKeyClient
+{
+    Task<GeminiKeyStatus> GetAsync(CancellationToken cancellationToken);
+
+    Task<GeminiKeyStatus> SaveAsync(string? apiKey, CancellationToken cancellationToken);
+
+    Task<GeminiKeyTestResult> TestAsync(string? apiKey, CancellationToken cancellationToken);
+}

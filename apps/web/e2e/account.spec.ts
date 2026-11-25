@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-// Runs against the real API (Development environment, SQL Server, Azurite): see the integration
+// Runs against the real API (Development environment, SQLite and local storage): see README.
 // workflow. Without E2E_API_URL the dev server has no API to proxy to.
 test.skip(!process.env.E2E_API_URL, 'Needs the API: set E2E_API_URL to its address.');
 

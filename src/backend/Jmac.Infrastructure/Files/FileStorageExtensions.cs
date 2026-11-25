@@ -1,3 +1,4 @@
+using Jmac.SharedKernel.Local;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -7,40 +8,60 @@ namespace Jmac.Infrastructure.Files;
 
 public static class FileStorageExtensions
 {
+    private const string LocalEnvironmentName = "Local";
+
     /// <summary>
-    /// Registers <see cref="IFileStorage"/> on top of a <c>BlobServiceClient</c> registered by the host. When
-    /// <c>Storage:EnsureContainer</c> is true (development, tests), the container is created at start-up, and
-    /// <c>Storage:CorsOrigins</c> (development) allows browser uploads to the local emulator.
+    /// Resolves the root directory for <see cref="LocalFileStorage"/>. Only the <c>Local</c> environment may
+    /// fall back to <see cref="LocalDataPaths.DefaultDataDirectory"/>; all other environments (development,
+    /// tests, build-time OpenAPI generation) use an explicit <c>Storage:RootPath</c> or a temporary folder so
+    /// they never write into the user's real data folder.
+    /// </summary>
+    public static string ResolveRootPath(IConfiguration configuration, IHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        var configuredRoot = configuration[$"{LocalStorageOptions.SectionName}:{nameof(LocalStorageOptions.RootPath)}"];
+        if (!string.IsNullOrWhiteSpace(configuredRoot))
+        {
+            return Path.GetFullPath(configuredRoot);
+        }
+
+        var localDataDirectory = configuration["Local:DataDirectory"];
+        if (!string.IsNullOrWhiteSpace(localDataDirectory))
+        {
+            return Path.GetFullPath(Path.Combine(LocalDataPaths.ServerDirectory(localDataDirectory), "files"));
+        }
+
+        if (environment.IsEnvironment(LocalEnvironmentName))
+        {
+            return Path.GetFullPath(Path.Combine(LocalDataPaths.ServerDirectory(LocalDataPaths.DefaultDataDirectory()), "files"));
+        }
+
+        return Path.GetFullPath(Path.Combine(Path.GetTempPath(), "jmac-dev", "files"));
+    }
+
+    /// <summary>
+    /// Registers <see cref="LocalFileStorage"/> as <see cref="IFileStorage"/>.
     /// </summary>
     public static IHostApplicationBuilder AddFileStorage(this IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.Services.TryAddSingleton(TimeProvider.System);
-        builder.Services.TryAddSingleton<BlobFileStorage>();
-        builder.Services.TryAddSingleton<IFileStorage>(sp => sp.GetRequiredService<BlobFileStorage>());
 
-        if (bool.TryParse(builder.Configuration["Storage:EnsureContainer"], out var ensure) && ensure)
+        var section = builder.Configuration.GetSection(LocalStorageOptions.SectionName);
+        var localOptions = new LocalStorageOptions
         {
-            var corsOrigins = builder.Configuration.GetSection("Storage:CorsOrigins").GetChildren()
-                .Select(origin => origin.Value).OfType<string>().ToArray();
-            builder.Services.AddHostedService(sp => new ContainerInitializer(sp.GetRequiredService<BlobFileStorage>(), corsOrigins));
-        }
+            RootPath = ResolveRootPath(builder.Configuration, builder.Environment),
+            BaseUrl = section[nameof(LocalStorageOptions.BaseUrl)],
+            SigningKeyPath = section[nameof(LocalStorageOptions.SigningKeyPath)],
+        };
 
+        builder.Services.TryAddSingleton(Microsoft.Extensions.Options.Options.Create(localOptions));
+        builder.Services.TryAddSingleton<LocalStorageSigner>();
+        builder.Services.TryAddSingleton<LocalFileStorage>();
+        builder.Services.TryAddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalFileStorage>());
         return builder;
-    }
-
-    private sealed class ContainerInitializer(BlobFileStorage storage, string[] corsOrigins) : IHostedService
-    {
-        public async Task StartAsync(CancellationToken cancellationToken)
-        {
-            await storage.EnsureContainerAsync(cancellationToken);
-            if (corsOrigins.Length > 0)
-            {
-                await storage.ConfigureCorsAsync(corsOrigins, cancellationToken);
-            }
-        }
-
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

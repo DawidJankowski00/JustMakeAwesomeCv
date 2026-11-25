@@ -27,4 +27,13 @@ void i18n.use(initReactI18next).init({
   returnNull: false,
 });
 
+// Screen readers pick the voice from the page language, so it follows the interface on every page.
+function setPageLanguage(language: string) {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = isSupportedLanguage(language) ? language : 'en';
+  }
+}
+i18n.on('languageChanged', setPageLanguage);
+setPageLanguage(i18n.language);
+
 export default i18n;

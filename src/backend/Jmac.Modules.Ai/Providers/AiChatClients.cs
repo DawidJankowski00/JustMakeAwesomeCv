@@ -11,22 +11,18 @@ namespace Jmac.Modules.Ai.Providers;
 /// <summary>
 /// Gives each AI feature the <see cref="IChatClient"/> of its configured provider and model. Features
 /// depend only on <see cref="IChatClient"/>, so switching a provider is a configuration change.
+/// Rebuilds the Gemini client automatically when <see cref="IGeminiApiKeyProvider"/> returns a new key.
 /// </summary>
-internal sealed class AiChatClients(IOptions<AiOptions> options, IHostEnvironment environment) : IDisposable
+internal sealed class AiChatClients(
+    IOptionsMonitor<AiOptions> options,
+    IGeminiApiKeyProvider keyProvider,
+    IHostEnvironment environment) : IGeminiKeyTester, IDisposable
 {
     private readonly ConcurrentDictionary<string, IChatClient> _clients = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// The Gemini client's own long-lived HTTP client, outside the HTTP client factory on purpose: the
-    /// factory's default resilience handler would retry a 429 at once, ignoring the provider's retry delay
-    /// and the daily limit. The runner retries in step with the provider's limits instead.
-    /// </summary>
-    private readonly HttpClient _http = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
-    {
-        Timeout = TimeSpan.FromSeconds(options.Value.Gemini.TimeoutSeconds + 5),
-    };
-
     private Client? _gemini;
+    private HttpClient? _geminiHttp;
+    private string? _geminiKey;
     private bool _geminiCreated;
 
     /// <summary>The client for the feature, or <c>ai_not_configured</c> when its provider cannot be used.</summary>
@@ -49,29 +45,112 @@ internal sealed class AiChatClients(IOptions<AiOptions> options, IHostEnvironmen
         }
     }
 
+    public async Task<GeminiKeyTestResult> TestAsync(string apiKey, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return new GeminiKeyTestResult(false, "not_configured");
+        }
+
+        var current = options.CurrentValue;
+        var model = !string.IsNullOrWhiteSpace(current.Extraction.Model)
+            ? current.Extraction.Model
+            : current.Tailoring.Model;
+        if (string.IsNullOrWhiteSpace(model))
+        {
+            return new GeminiKeyTestResult(false, "not_configured");
+        }
+
+        using var testHttp = CreateHttpClient(current.Gemini.TimeoutSeconds);
+        using var client = CreateGemini(current.Gemini, apiKey.Trim(), testHttp);
+        if (client is null)
+        {
+            return new GeminiKeyTestResult(false, "not_configured");
+        }
+
+        try
+        {
+            var chatClient = client.AsIChatClient(model);
+            var chatOptions = new ChatOptions { MaxOutputTokens = 8, Temperature = 0 };
+            GeminiSettings.Apply(chatOptions, current.Extraction);
+            await chatClient.GetResponseAsync([new ChatMessage(ChatRole.User, "Reply with OK.")], chatOptions, cancellationToken);
+            return new GeminiKeyTestResult(true, "ok");
+        }
+        catch (ApiException exception) when (exception.StatusCode is 400 or 401 or 403)
+        {
+            return new GeminiKeyTestResult(false, "invalid_key");
+        }
+        catch (ApiException exception) when (exception.StatusCode == 429)
+        {
+            return new GeminiKeyTestResult(false, "rate_limited");
+        }
+        catch (Exception exception) when (exception is ApiException or HttpRequestException
+            || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            return new GeminiKeyTestResult(false, "unavailable");
+        }
+    }
+
     public void Dispose()
     {
         _gemini?.Dispose();
-        _http.Dispose();
+        _geminiHttp?.Dispose();
     }
 
     private Client? Gemini()
     {
+        var currentKey = NormalizeKey(keyProvider.GetApiKey());
         lock (_clients)
         {
-            if (!_geminiCreated)
+            if (_geminiCreated && string.Equals(_geminiKey, currentKey, StringComparison.Ordinal))
             {
-                _gemini = CreateGemini(options.Value.Gemini, _http);
-                _geminiCreated = true;
+                return _gemini;
             }
+
+            foreach (var key in _clients.Keys.Where(k => k.StartsWith("gemini:", StringComparison.Ordinal)).ToList())
+            {
+                _clients.TryRemove(key, out _);
+            }
+
+            var previousClient = _gemini;
+            var previousHttp = _geminiHttp;
+            var currentGemini = options.CurrentValue.Gemini;
+
+            if (currentKey is null)
+            {
+                _gemini = null;
+                _geminiHttp = null;
+            }
+            else
+            {
+                _geminiHttp = CreateHttpClient(currentGemini.TimeoutSeconds);
+                _gemini = CreateGemini(currentGemini, currentKey, _geminiHttp);
+            }
+
+            _geminiKey = currentKey;
+            _geminiCreated = true;
+            previousClient?.Dispose();
+            previousHttp?.Dispose();
 
             return _gemini;
         }
     }
 
-    private static Client? CreateGemini(GeminiOptions gemini, HttpClient httpClient)
+    /// <summary>
+    /// Dedicated HTTP client outside the HTTP client factory on purpose: the factory's default resilience handler
+    /// would retry a 429 at once, ignoring the provider's retry delay and the daily limit.
+    /// </summary>
+    private static HttpClient CreateHttpClient(int timeoutSeconds) =>
+        new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+        {
+            Timeout = TimeSpan.FromSeconds(timeoutSeconds + 5),
+        };
+
+    private static string? NormalizeKey(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim();
+
+    private static Client? CreateGemini(GeminiOptions gemini, string? apiKey, HttpClient httpClient)
     {
-        if (string.IsNullOrWhiteSpace(gemini.ApiKey))
+        if (string.IsNullOrWhiteSpace(apiKey))
         {
             return null;
         }
@@ -88,7 +167,7 @@ internal sealed class AiChatClients(IOptions<AiOptions> options, IHostEnvironmen
         }
 
         return new Client(
-            apiKey: gemini.ApiKey,
+            apiKey: apiKey,
             httpOptions: http,
             clientOptions: new ClientOptions { HttpClientFactory = () => httpClient });
     }

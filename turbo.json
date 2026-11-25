@@ -5,6 +5,10 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**", "src/generated/**"]
     },
+    "build:local": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist-local/**"]
+    },
     "typecheck": {
       "dependsOn": ["^build"]
     },

@@ -7,6 +7,9 @@ public interface INavigator
 {
     Task ShowSignInAsync();
 
+    /// <summary>The local edition's first-run page (name, e-mail, language).</summary>
+    Task ShowFirstRunAsync();
+
     Task ShowMainAsync();
 
     Task ShowNewOfferAsync();

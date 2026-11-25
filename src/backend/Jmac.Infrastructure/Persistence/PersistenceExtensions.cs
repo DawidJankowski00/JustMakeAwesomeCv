@@ -25,14 +25,17 @@ public static class PersistenceExtensions
         builder.Services.TryAddScoped<CurrentUser>();
         builder.Services.TryAddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
         builder.Services.TryAddSingleton<AuditInterceptor>();
-        builder.Services.TryAddScoped<SessionContextInterceptor>();
+        builder.Services.TryAddSingleton<RowVersionInterceptor>();
+        builder.Services.TryAddSingleton<SqlitePragmaInterceptor>();
+        builder.Services.TryAddSingleton<SqliteFunctionsInterceptor>();
+        builder.Services.TryAddSingleton<DatabaseBackupService>();
         builder.Services.TryAddSingleton<DatabaseInitializer>();
         return builder;
     }
 
     /// <summary>
-    /// Registers a module context (not pooled, because it depends on the scoped current user) with SQL
-    /// Server, connection resiliency, the shared interceptors and a schema-specific migrations table.
+    /// Registers a module context (not pooled, because it depends on the scoped current user) on the shared SQLite
+    /// database file, with the shared interceptors and the module's own migrations history table.
     /// </summary>
     public static IHostApplicationBuilder AddModuleDbContext<TContext>(this IHostApplicationBuilder builder, string schema)
         where TContext : ModuleDbContext
@@ -46,15 +49,16 @@ public static class PersistenceExtensions
             var connectionString = builder.Configuration.GetConnectionString(ConnectionName)
                 ?? throw new InvalidOperationException($"Connection string '{ConnectionName}' is not configured.");
 
-            options.UseSqlServer(connectionString, sql =>
+            options.UseSqlite(connectionString, sqlite =>
             {
-                sql.MigrationsHistoryTable("__EFMigrationsHistory", schema);
-                sql.EnableRetryOnFailure(maxRetryCount: 6, maxRetryDelay: TimeSpan.FromSeconds(20), errorNumbersToAdd: null);
-                sql.CommandTimeout(60);
+                sqlite.MigrationsHistoryTable(DatabaseInitializer.HistoryTable(schema));
+                sqlite.CommandTimeout(60);
             });
             options.AddInterceptors(
                 services.GetRequiredService<AuditInterceptor>(),
-                services.GetRequiredService<SessionContextInterceptor>());
+                services.GetRequiredService<RowVersionInterceptor>(),
+                services.GetRequiredService<SqlitePragmaInterceptor>(),
+                services.GetRequiredService<SqliteFunctionsInterceptor>());
         });
 
         return builder;

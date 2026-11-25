@@ -2,4 +2,8 @@
   <PropertyGroup>
     <RootNamespace>Jmac.SharedKernel</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The local client secret is protected for the OS user (DPAPI on Windows). -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
 </Project>

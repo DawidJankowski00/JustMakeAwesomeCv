@@ -19,6 +19,8 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
     public DbSet<UserSettings> UserSettings => Set<UserSettings>();
 
+    public DbSet<LocalClient> LocalClients => Set<LocalClient>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -47,6 +49,14 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
                         (left, right) => left!.SequenceEqual(right!),
                         value => value.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode(StringComparison.Ordinal))),
                         value => value.ToList()));
+        });
+
+        modelBuilder.Entity<LocalClient>(client =>
+        {
+            client.Property(c => c.Kind).HasConversion<byte>();
+            client.Property(c => c.Name).HasMaxLength(LocalClient.MaxNameLength);
+            client.Property(c => c.Origin).HasMaxLength(LocalClient.MaxOriginLength);
+            client.HasIndex(c => c.RevokedAt);
         });
 
         base.OnModelCreating(modelBuilder);

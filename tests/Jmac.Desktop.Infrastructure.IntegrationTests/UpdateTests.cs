@@ -112,12 +112,12 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
-    public void A_restart_applies_only_the_downloaded_version()
+    public async Task A_restart_applies_only_the_downloaded_version()
     {
         // Nothing downloaded (or removed since): never handed to Velopack, which would restart into whatever it finds.
         var updates = Installed("1.0.0", new SimpleFileSource(new DirectoryInfo(_feed)));
 
-        Assert.Throws<InvalidOperationException>(() => updates.ApplyAndRestart(new AvailableUpdate("1.1.0")));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => updates.ApplyAndRestartAsync(new AvailableUpdate("1.1.0"), Ct));
     }
 
     [Fact]

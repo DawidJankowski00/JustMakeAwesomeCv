@@ -1,5 +1,5 @@
+using Jmac.Infrastructure.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -9,21 +9,17 @@ namespace Jmac.Infrastructure.Persistence;
 public sealed record ModuleDbContextRegistration(Type ContextType);
 
 /// <summary>
-/// Applies the migrations of every module and then (re)creates the row-level security policy, which
-/// covers every table with a <c>UserId</c> column. Must run with a principal that can alter the schema
-/// (the migration identity), never with the API's runtime identity.
+/// Prepares the one SQLite database file: creates its folder and the shared row version counter, then applies the
+/// migrations of every module (each module keeps its own history table, <see cref="HistoryTable"/>).
 /// </summary>
 public sealed partial class DatabaseInitializer(
     IServiceProvider services,
     IEnumerable<ModuleDbContextRegistration> registrations,
-    IConfiguration configuration,
+    DatabaseBackupService backupService,
     ILogger<DatabaseInitializer> logger)
 {
-    /// <summary>
-    /// Optional connection string with schema-change rights. When absent, the regular connection is used
-    /// (local development, where the developer is the database owner).
-    /// </summary>
-    public const string MigrationConnectionName = "jmacdb-migrations";
+    /// <summary>The migrations history table of a module (the tables of all modules share one file).</summary>
+    public static string HistoryTable(string schema) => $"__EFMigrationsHistory_{schema}";
 
     public async Task InitializeAsync(CancellationToken cancellationToken)
     {
@@ -36,72 +32,56 @@ public sealed partial class DatabaseInitializer(
             return;
         }
 
-        foreach (var context in contexts)
-        {
-            if (configuration.GetConnectionString(MigrationConnectionName) is { Length: > 0 } migrationConnection)
-            {
-                context.Database.SetConnectionString(migrationConnection);
-            }
-        }
-
         var first = contexts[0];
-        var pending = false;
+        var databasePath = backupService.GetDatabasePath();
+        if (databasePath is not null && Path.GetDirectoryName(databasePath) is { Length: > 0 } folder)
+        {
+            Directory.CreateDirectory(folder);
+        }
+
+        var hadExistingDatabase = databasePath is not null
+            && File.Exists(databasePath)
+            && new FileInfo(databasePath).Length > 0;
+
+        if (hadExistingDatabase)
+        {
+            var firstPending = await FindFirstPendingMigrationAsync(contexts, cancellationToken);
+            if (firstPending is not null)
+            {
+                await backupService.CreatePreMigrationBackupAsync(firstPending, cancellationToken);
+            }
+        }
+
+        // The counter belongs to no module: every module's saves raise it (see RowVersionInterceptor).
+        await first.Database.ExecuteSqlRawAsync(
+            $"""
+            CREATE TABLE IF NOT EXISTS "{RowVersionInterceptor.CounterTable}" ("Id" INTEGER NOT NULL PRIMARY KEY CHECK ("Id" = 1), "Value" INTEGER NOT NULL);
+            INSERT OR IGNORE INTO "{RowVersionInterceptor.CounterTable}" ("Id", "Value") VALUES (1, 0);
+            """,
+            cancellationToken);
+
         foreach (var context in contexts)
         {
-            pending |= (await context.Database.GetPendingMigrationsAsync(cancellationToken)).Any();
-        }
-
-        if (pending)
-        {
-            try
-            {
-                // The policy is schema-bound to the tables it protects, so it must be removed before migrations
-                // can alter or drop them. It is recreated in the finally block even when a migration fails.
-                if (await first.Database.CanConnectAsync(cancellationToken))
-                {
-                    await first.Database.ExecuteSqlRawAsync(RowLevelSecurity.DropPolicySql, cancellationToken);
-                }
-
-                foreach (var context in contexts)
-                {
-                    LogMigrating(context.GetType().Name);
-                    await context.Database.MigrateAsync(cancellationToken);
-                }
-
-                await first.Database.ExecuteSqlRawAsync(RowLevelSecurity.EnableReadCommittedSnapshotSql, cancellationToken);
-            }
-            finally
-            {
-                await ApplyPolicyAsync(first, CancellationToken.None);
-            }
-        }
-        else
-        {
-            await first.Database.ExecuteSqlRawAsync(RowLevelSecurity.EnableReadCommittedSnapshotSql, cancellationToken);
-            await ApplyPolicyAsync(first, cancellationToken);
+            LogMigrating(context.GetType().Name);
+            await context.Database.MigrateAsync(cancellationToken);
         }
     }
 
-    /// <summary>Rebuilds the policy atomically: either the new policy is active or the previous one stays.</summary>
-    private async Task ApplyPolicyAsync(DbContext context, CancellationToken cancellationToken)
+    private static async Task<string?> FindFirstPendingMigrationAsync(List<DbContext> contexts, CancellationToken cancellationToken)
     {
-        LogApplyingRls();
-        await context.Database.ExecuteSqlRawAsync(RowLevelSecurity.CreateSchemaSql, cancellationToken);
-
-        var strategy = context.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
+        foreach (var context in contexts)
         {
-            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(RowLevelSecurity.DropPolicySql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(RowLevelSecurity.CreateFunctionSql, cancellationToken);
-            await context.Database.ExecuteSqlRawAsync(RowLevelSecurity.CreatePolicySql, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        });
+            var pending = await context.Database.GetPendingMigrationsAsync(cancellationToken);
+            var first = pending.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(first))
+            {
+                return first;
+            }
+        }
+
+        return null;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Applying migrations for {Context}")]
     private partial void LogMigrating(string context);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Applying the row-level security policy")]
-    private partial void LogApplyingRls();
 }

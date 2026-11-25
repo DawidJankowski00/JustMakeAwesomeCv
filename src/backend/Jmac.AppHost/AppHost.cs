@@ -1,28 +1,13 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-// SQL Server 2025 matches the Azure SQL feature set used later (json, VECTOR, RLS, full-text).
-var sql = builder.AddSqlServer("sql")
-    .WithImageTag("2025-latest")
-    .WithDataVolume()
-    .WithLifetime(ContainerLifetime.Persistent);
-
-var database = sql.AddDatabase("jmacdb");
-
-var blobs = builder.AddAzureStorage("storage")
-    .RunAsEmulator(azurite => azurite.WithDataVolume().WithLifetime(ContainerLifetime.Persistent))
-    .AddBlobs("blobs");
-
-// Server-side PDFs: headless Chromium with the built render page of the web app (run
-// `pnpm turbo run build --filter @jmac/web` once, and after changing templates).
-var pdfRenderer = builder.AddDotnetProject("pdf-renderer", "../Jmac.PdfRenderer/Jmac.PdfRenderer.csproj")
-    .WithEnvironment("Renderer__PagesPath", Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "../../../apps/web/dist")));
+// The API's database and local file store live next to the AppHost during development (git-ignored).
+var dataDir = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, ".data"));
+var database = $"Data Source={Path.Combine(dataDir, "jmac.db")}";
+var files = Path.Combine(dataDir, "files");
 
 var api = builder.AddDotnetProject("api", "../Jmac.Api/Jmac.Api.csproj")
-    .WithReference(database)
-    .WithReference(blobs)
-    .WithReference(pdfRenderer)
-    .WaitFor(database)
-    .WaitFor(blobs)
+    .WithEnvironment("ConnectionStrings__jmacdb", database)
+    .WithEnvironment("Storage__RootPath", files)
     .WithExternalHttpEndpoints();
 
 builder.AddViteApp("web", "../../../apps/web")

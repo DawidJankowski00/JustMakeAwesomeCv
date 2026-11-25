@@ -4,14 +4,7 @@ The **Desktop release** workflow (`.github/workflows/desktop-release.yml`) build
 
 ## One-time setup
 
-### 1. Desktop app registration (sign-in)
-
-In the Entra External ID tenant (see [Azure setup](azure.md), step 2), register the **desktop** app:
-
-1. Add a new registration (a public client: the app has no secret), then **Authentication → Add a platform → Mobile and desktop applications**, with the redirect URI `http://localhost`. MSAL opens the system browser and listens on a loopback port.
-2. Under **API permissions**, add the API scopes (`api://jmac/...`), the same ones the web app uses.
-
-### 2. Where releases go
+### 1. Where releases go
 
 The installed app downloads updates without a token, so the update feed must be **public**. This repository is private, so either:
 
@@ -28,15 +21,9 @@ The installed app downloads updates without a token, so the update feed must be 
 
 The app also accepts an https folder (any static host, such as an Azure Blob container with public read access) as its update address, with the files `vpk pack` writes. The workflow does not upload there.
 
-### 3. Build settings
+### 2. Build settings
 
-```bash
-gh variable set DESKTOP_API_URL --body https://<api-fqdn>/
-gh variable set DESKTOP_WEB_URL --body https://<static-web-app-url>/   # optional: defaults to the API's address
-gh variable set AUTH_DESKTOP_CLIENT_ID --body <client ID of the desktop app registration>
-```
-
-`AUTH_AUTHORITY` and `AUTH_WEB_SCOPES` are shared with the web app (see [Azure setup](azure.md), step 6). `.github/scripts/desktop-build-settings.mjs` writes these values into the app's embedded `appsettings.json` at build time. They are public values, not secrets. A tagged release fails if the API address or the Microsoft sign-in is missing, because a release build has no development sign-in.
+The local edition packages the local API, web app, MCP server and unpacked extension directly with the desktop app (no external API URL or sign-in variables are required). See **Building a Windows release locally** below.
 
 ## Releasing a version
 
@@ -65,22 +52,40 @@ The packages are not signed:
 
 The macOS app is not sandboxed, because Velopack's updater replaces the app bundle and does not support the App Sandbox. A Mac App Store build would need the sandbox and the Store's own updates instead.
 
+## Building a Windows release locally
+
+To build the Windows installer locally without GitHub Actions, run `.github/scripts/desktop-release.ps1` from PowerShell:
+
+```powershell
+powershell -File .github/scripts/desktop-release.ps1 -Version 0.2.0
+```
+
+The script publishes all three components with the same `-p:Version` (so the desktop app and the local API report matching versions) into `artifacts/publish/` and packs them with Velopack into `artifacts/releases/` (`artifacts/` is git-ignored, so the build output stays outside git):
+
+- the desktop app (`Jmac.Desktop.exe`, self-contained with .NET and the Windows App SDK),
+- the local API and web app (`api/Jmac.Api.exe` + `api/wwwroot/`),
+- the MCP server (`mcp/Jmac.Mcp.exe`, which the desktop app copies into the user's data folder on start).
+
+If `artifacts/releases/` already contains the previous version, `vpk pack` also produces a small delta package (`JustMakeAwsomeCv-<version>-delta.nupkg`).
+
+## Data folder, updates and uninstall
+
+Velopack installs the application under `%LocalAppData%\JustMakeAwsomeCv` and replaces only that folder during updates. User data — the desktop SQLite database, the local API database (`server/jmac.db`), uploaded files (`server/files/`), keys, backups, logs and the installed MCP server — lives separately in `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data`.
+
+- **Updates:** clicking **Restart now** (or restarting the app when an update is pending) stops the local API gracefully before Velopack swaps the version folder, then starts the new version. User data is never touched.
+- **Uninstall:** running **Uninstall** from Windows Settings (or `%LocalAppData%\JustMakeAwsomeCv\Update.exe uninstall`) stops the local API and removes only the installation folder (`%LocalAppData%\JustMakeAwsomeCv`). **The data folder (`%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data`) is kept**, so reinstalling or upgrading later preserves all offers, CVs, files and settings. Delete that folder manually only if you want to erase all local data.
+
 ## Trying an update locally (Windows)
 
-To check the update path before a release:
+To check the update path before a release (back up `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data` first if you have real data there):
 
 ```powershell
 $feed = "$env:TEMP\jmac-feed"
 Remove-Item $feed -Recurse -Force -ErrorAction SilentlyContinue   # a fresh feed: vpk reads what is already there
-# 1. An update address for this test build: the local folder (put it back afterwards).
-#    In src/desktop/Jmac.Desktop/appsettings.json add: "updateUrl": "<the $feed path, with forward slashes>"
-dotnet tool restore
 foreach ($v in "0.1.0", "0.1.1") {
-  dotnet publish src/desktop/Jmac.Desktop/Jmac.Desktop.csproj -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained -p:WindowsAppSDKSelfContained=true -p:ApplicationDisplayVersion=$v -o "$env:TEMP\jmac-publish-$v"
-  dotnet vpk pack -u JustMakeAwsomeCv -v $v -p "$env:TEMP\jmac-publish-$v" -e Jmac.Desktop.exe -r win-x64 -o $feed
+  powershell -File .github/scripts/desktop-release.ps1 -Version $v -OutputDir $feed -PublishDir "$env:TEMP\jmac-publish-$v" -UpdateUrl $feed
   if ($v -eq "0.1.0") { Copy-Item "$feed\JustMakeAwsomeCv-win-Setup.exe" "$env:TEMP\jmac-setup-0.1.0.exe" }
 }
-git checkout src/desktop/Jmac.Desktop/appsettings.json
 ```
 
-Run `jmac-setup-0.1.0.exe`. The app starts as 0.1.0, downloads 0.1.1 from the folder (the banner appears after you sign in), and runs 0.1.1 after a restart. Velopack's own log is `%LocalAppData%\velopack\velopack_JustMakeAwsomeCv.log`. Uninstall the test with `%LocalAppData%\JustMakeAwsomeCv\Update.exe uninstall`.
+Run `jmac-setup-0.1.0.exe`. The app starts as 0.1.0, downloads 0.1.1 from the local feed folder, stops the local API when applying the update, and runs 0.1.1 after the restart. Velopack's own log is `%LocalAppData%\velopack\velopack_JustMakeAwsomeCv.log`. Uninstall the test with `%LocalAppData%\JustMakeAwsomeCv\Update.exe uninstall` (the data folder is kept).

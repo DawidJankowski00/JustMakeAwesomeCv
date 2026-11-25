@@ -13,6 +13,7 @@
         <views:HasValueConverter x:Key="HasValue" />
         <views:InvertedBoolConverter x:Key="Not" />
         <views:HexColorConverter x:Key="HexColor" />
+        <views:StrikeWhenTrueConverter x:Key="Strike" />
     </ContentPage.Resources>
 
     <!-- Menu bar with the shortcuts of Offers_administrator (Cmd on macOS). -->
@@ -231,6 +232,32 @@
                     <VerticalStackLayout Spacing="4" IsVisible="{Binding Selected.FollowUp, FallbackValue=False}">
                         <Label Text="{l:Text followUps.hint}" />
                         <Button Text="{l:Text followUps.snooze}" Command="{Binding SnoozeFollowUpCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start" />
+                    </VerticalStackLayout>
+
+                    <!-- The offer's reminders: a list (done ones crossed out) and a new one for a day -->
+                    <VerticalStackLayout Spacing="6" IsVisible="{Binding HasReminderStore}">
+                        <Label Text="{l:Text reminders.title}" Style="{StaticResource Subheading}" FontSize="15" SemanticProperties.HeadingLevel="Level3" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Reminders}" Spacing="4">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ReminderRow">
+                                    <HorizontalStackLayout Spacing="8" SemanticProperties.Description="{Binding AccessibleName}">
+                                        <Label Text="{Binding When}" Style="{StaticResource Muted}" FontSize="12" VerticalOptions="Center" />
+                                        <Label Text="{Binding Text}" FontSize="13" VerticalOptions="Center" LineBreakMode="WordWrap" MaximumWidthRequest="320"
+                                               TextDecorations="{Binding Done, Converter={StaticResource Strike}}" />
+                                        <Button Text="{l:Text reminders.markDone}" IsVisible="{Binding Open}" Style="{StaticResource Secondary}"
+                                                Command="{Binding CompleteReminderCommand, Source={RelativeSource AncestorType={x:Type vm:OffersViewModel}}, x:DataType=vm:OffersViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                    </HorizontalStackLayout>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <HorizontalStackLayout Spacing="8">
+                            <DatePicker Date="{Binding NewReminderDate}" SemanticProperties.Description="{l:Text reminders.date}" />
+                            <Entry Text="{Binding NewReminderText}" Placeholder="{l:Text reminders.placeholder}" WidthRequest="260" MaxLength="500"
+                                   SemanticProperties.Description="{l:Text reminders.placeholder}" ReturnCommand="{Binding AddReminderCommand}" />
+                            <Button Text="{l:Text reminders.add}" Command="{Binding AddReminderCommand}" Style="{StaticResource Secondary}" />
+                        </HorizontalStackLayout>
+                        <Label Text="{Binding ReminderMessage}" IsVisible="{Binding ReminderMessage, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" />
                     </VerticalStackLayout>
 
                     <!-- How well the profile matches the offer (the server's AI, on request) -->

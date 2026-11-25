@@ -1,130 +1,179 @@
 # JustMakeAwsomeCv desktop app — user guide
 
-The desktop app keeps your job offers and recruitment stages on your computer and in the cloud. It works offline, keeps a folder on disk for every offer (CV, recruitment tasks, correspondence, notes) and syncs everything with the web app. It runs on Windows 10 (version 2004 or later) and 11, and on macOS 13 or later.
+The desktop app is the all-in-one home for your job search. Everything stays on your computer — no cloud account, no external database and no subscription. When you start the desktop app, it starts a local server in the background (`http://127.0.0.1:47820`) that also serves the [web app](../web/user-guide.md), connects to the [browser extension](../extension/user-guide.md) and syncs with the local MCP server for Claude. Everything except the optional AI features works completely offline.
+
+The local edition currently runs on **Windows 10 (version 2004 or later) and 11**. macOS packaging for the local edition is not available yet.
 
 ## Install
 
-Download the installer from the releases page of the desktop app (the **Desktop x.y.z** release).
+Download the Windows installer from the releases page (or build it locally — see [desktop releases](../setup/desktop-release.md)).
 
 ### Windows
 
-1. Run `JustMakeAwsomeCv-win-Setup.exe`. It installs the app for your user only, so it needs no administrator rights. The app goes to `%LocalAppData%\JustMakeAwsomeCv`, with shortcuts on the desktop and in the Start menu, and starts when the installation ends.
+1. Run `JustMakeAwsomeCv-win-Setup.exe`. It installs for your user only, so it needs no administrator rights. The app goes to `%LocalAppData%\JustMakeAwsomeCv`, with shortcuts on the desktop and in the Start menu, and starts when installation finishes.
 2. The installer is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
-If you do not want to install anything, `JustMakeAwsomeCv-win-Portable.zip` holds the same app. Unpack it anywhere and run `JustMakeAwsomeCv.exe`. The portable copy updates itself in place.
-
-### macOS
-
-1. Open `JustMakeAwsomeCv-osx-Setup.pkg` and follow the installer. You can install for yourself (`~/Applications`) or for all users (`/Applications`).
-2. The app is not signed with an Apple Developer ID yet, so macOS blocks it the first time. Open **System Settings → Privacy & Security**, find the message about JustMakeAwsomeCv and choose **Open Anyway**. You need to do this once.
-
-`JustMakeAwsomeCv-osx-Portable.zip` holds the app bundle without an installer.
+If you prefer not to install, `JustMakeAwsomeCv-win-Portable.zip` contains the same app. Unpack it anywhere and run `JustMakeAwsomeCv.exe`.
 
 ## First start
 
-1. **Sign in** with your Microsoft, Google or e-mail account. This is the same account as in the web app. The sign-in opens in your browser and comes back to the app. You stay signed in on this computer until you sign out.
-2. The app downloads your offers and stages. Your offers are kept on the computer, so you can read them and work on them offline too.
-3. The **working folder** (by default `Documents/JustMakeAwsomeCv`) gets one folder for every offer. You can change it in **Settings**.
+1. The desktop app starts its local server automatically in the background (you briefly see **Starting JustMakeAwsomeCv…**).
+2. On the **Welcome** page, enter **Your name**, an optional **E-mail for the CVs**, choose your **Language** (English or Polish) and click **Start**. No cloud sign-in or password is needed.
+3. The app creates your **working folder** (by default `Documents/JustMakeAwsomeCv`), where each job offer gets its own folder. You can change the working folder later in **Settings**.
+
+## Web app and browser extension
+
+The local server serves the full web app (CV editor with 41 templates, profile library, CV tailoring and statistics) directly in your browser:
+
+- Choose **Open web app** in **Settings → Web app and browser extension** or from the tray icon menu. Your browser opens and signs you in automatically using a one-time link. See the [web app user guide](../web/user-guide.md).
+- To save job offers directly from JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn, open **Settings → Web app and browser extension**, click **Install the extension** for step-by-step setup, then click **Connect the browser extension** to generate an 8-character pairing code (valid for 5 minutes). See the [browser extension user guide](../extension/user-guide.md).
+- **Connected browsers and extensions** in the same section lists every browser and extension paired with your local server. You can **Disconnect** a single entry or choose **Sign out everywhere** to revoke all browser and extension tokens at once.
 
 ## Offers
 
-- **List and board.** The offers page shows a table with search, filters (stage, work mode, offers in progress, offers to follow up) and sorting. The **Board** switch shows one column per stage. To move an offer to another stage, drag its card or use the card's arrow buttons.
+- **List and board.** The offers page shows a table with search (including Polish letters), filters (stage, work mode, offers in progress, offers to follow up) and sorting. Switch to **Board** for one column per stage, and drag cards or use the arrow buttons to move offers.
 - **Details.** Select an offer to see its details, the history of its stages and its files.
-- **New offer** (Ctrl+N / Cmd+N). While you type, the app warns about an offer you already have with the same company, title or link. Under **Fill in from the offer's text**, paste the offer and choose **Fill in**: the AI fills in the empty fields and leaves what you typed (see [AI](#ai)).
-- **Follow-up reminders.** An offer still waiting for an answer (applied or in progress) that has not changed for 7 days is marked "to follow up". You can change the number of days in **Settings**. **Remind me in a week** in the details puts the reminder off.
-- **Match.** **Check match** compares the offer with your profile and main CV, using the server's AI. **Tailor CV in the web app** opens the tailoring page for that offer.
+- **New offer** (Ctrl+N / Cmd+N). While you type, the app warns about an existing offer with the same company, title or link. Under **Fill in from the offer's text**, paste the posting and choose **Fill in**: AI fills in the empty fields and leaves what you typed (see [AI](#ai)).
+- **Reminders.** In an offer's details, add a reminder for a date (e.g. "call back"); it arrives at 9:00 that day as a Windows notification, and clicking it opens the offer. **Done** marks it completed. Claude can add reminders too.
+- **Follow-up reminders.** An offer still waiting for a reply (applied or in progress) with no changes for 7 days is marked "to follow up" (configurable in **Settings**). **Remind me in a week** postpones the reminder. On Windows, a system notification alerts you (turn off in **Settings**).
+- **Match and CV tailoring.** **Check match** compares the offer with your profile and main CV. **Tailor CV in the web app** opens the tailoring page for that offer in your browser.
 
-## Offline work and sync
+## Local sync and offline work
 
-Everything you change is saved on your computer at once and sent to the server in the background, every two minutes and as soon as the network comes back. If the same offer changed in two places, the later stage change wins and both stages stay in the history.
+The desktop app keeps its own local SQLite copy and outbox so every edit is saved immediately and synced with the local API in the background. If the same offer changed in both the web app and the desktop app, the later stage change wins and both stages stay in the history.
 
 ## Offer folders and files
 
-Each offer has a folder in the working folder, with the subfolders of your folder template (by default `CV`, `Recruitment tasks`, `Correspondence`, `Notes` and `Other`). You can add your own subfolders as well. Files you put there are uploaded to the cloud, and files added in the web app or on another computer are downloaded. If one file changed both here and elsewhere, the app keeps both copies. The copy from this computer gets its name and the date. A deleted file goes to the recycle bin (Windows) or the bin (macOS). A folder marked **Only on this computer** is never uploaded.
+Each offer has a folder in the working folder with the subfolders of your template (by default `CV`, `Recruitment tasks`, `Correspondence`, `Notes` and `Other`), plus any custom subfolders you add. Files you place there are synced with the local API so they are also visible in the web app, and files added in the web app appear in the offer's folder. If a file changed in both places, both copies are kept. Deleted files go to the recycle bin (Windows) or Bin (macOS). A subfolder marked **Only on this computer** stays in the working folder and is never synced or shown to Claude.
 
 ## Main CVs
 
-**Main CVs** shows your main CV for each language (Polish and English) and its versions. You can open any version as a PDF, choose which CV is the main one, and add the main CV to an offer's `CV` folder.
+**Main CVs** shows your main CV for Polish and English and their versions. You can open any version as a PDF (rendered locally by your installed Microsoft Edge or Google Chrome), choose which CV is the main one, and copy the main CV into an offer's `CV` folder.
 
 ## Import from Offers_administrator
 
-**Import** reads the folders of the previous Offers_administrator app: offer folders with `info.txt`, their files and CVMaker CVs, and the old main CVs. Nothing in the old folders changes. If you run the import again, it adds only what is missing.
+**Import** reads folders from the previous Offers_administrator app: offer folders with `info.txt`, their files and CVMaker CVs, and the old main CVs. Nothing in the old folders is modified, and running the import again adds only what is missing.
 
 ## AI
 
-**Fill in** in a new offer reads the offer's fields from its text. **Settings → Where the AI runs** decides who reads it:
+AI features are optional — without AI configured, every other feature in the desktop app, web app, extension and MCP server works normally.
 
-- **On the server** (default): the server's AI reads it, which counts against your daily AI limit.
-- **Claude Code on this computer**: your own [Claude Code](https://claude.com/claude-code) reads it, using your Claude account, so it does not count against the daily limit. Install Claude Code, run `claude` once and sign in. Then choose **Test Claude Code** in Settings. Claude Code runs without any tools, in an empty temporary folder, and the server checks its answer by the same rules as its own. The offer's text goes to Anthropic under the terms of your Claude account.
+### Gemini API key (used for offer extraction, match score and CV tailoring)
+
+1. Get a free-tier API key from [Google AI Studio](https://aistudio.google.com/apikey).
+2. In the desktop app, open **Settings → AI** (or **Settings** in the web app).
+3. Paste the key into **Gemini API key**, click **Save key**, then click **Test** to verify it works.
+4. Click **Remove** at any time to delete the stored key.
+
+The key is stored encrypted on your computer (Windows DPAPI or macOS Keychain), is never logged and is never shown again after saving. Only the offer text or profile data needed for an AI action you trigger is sent to Google Gemini.
+
+### Claude Code on this computer (optional, for offer extraction)
+
+In **Settings → Where the AI runs**, you can choose **Claude Code on this computer** for **Fill in** on new offers instead of your Gemini key. Install [Claude Code](https://claude.com/claude-code), run `claude` once to sign in, then click **Test Claude Code** in Settings. Claude Code runs without tools in an empty temporary folder, and the local server validates its answer by the same rules.
 
 ## Claude (MCP server)
 
-The app comes with a local MCP server, so [Claude Code](https://claude.com/claude-code) and Claude Desktop can work with your data: your offers, their stages, notes and files on this computer, and, while you are signed in to this app, your profile and CVs. Nothing leaves this computer except what Claude reads in a conversation.
+The desktop app ships a local MCP server so [Claude Code](https://claude.com/claude-code) and Claude Desktop can work with your offers, stages, notes, offer files, profile and CVs. It syncs directly with your local server using the local computer key — no cloud sign-in is required.
 
 Connect it in **Settings → Claude (MCP server)**:
 
 - **Copy the command for Claude Code** copies `claude mcp add --scope user jmac -- "<the server's path>"`. Run it once in a terminal; Claude Code then has the server in every folder.
-- **Add to Claude Desktop** prepares an extension (`jmac.mcpb`) and opens it: confirm the installation in Claude Desktop. Claude Desktop keeps its own copy of the server, so after an update of this app add it again.
+- **Add to Claude Desktop** prepares an extension (`jmac.mcpb`) and opens it: confirm the installation in Claude Desktop. After an app update, add it again so Claude Desktop receives the updated copy.
 
 What Claude can do:
 
-- **Read**: search offers, read an offer and its files (PDF, DOCX and text files), check whether a posting is already saved, recruitment statistics, your profile and your CVs. Folders kept only on this computer are never shown. The contact data and the photo of your CVs are left out.
-- **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change an offer's stage, add a note after an offer's notes, save a text file in an offer's folder. Nothing is ever deleted or overwritten; at most 5 changes a minute and 20 a session. Changes reach your account at the next sync: the server syncs by itself while you are signed in to this app, also with the app closed.
-- **Ready-made scenarios** (prompts in Claude): prepare for an interview, follow up on applications, write a cover letter, analyse an offer, the weekly summary. They ask Claude to use only facts from your profile.
+- **Read:** search offers, read an offer and its files (PDF, DOCX and text files), check duplicates, read recruitment statistics, your profile and your CVs. Folders marked **Only on this computer** are never exposed, and CV contact details and photos are left out.
+- **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change a stage, append a note, add a reminder, or save a new text file in an offer folder. Nothing is ever deleted or overwritten; rate-limited to 5 changes per minute and 20 per session.
+- **Ready-made scenarios** (prompts in Claude): prepare for an interview, follow up on applications, write a cover letter, analyse an offer, weekly summary.
+- **What Claude did recently** lists every MCP call without storing the content of offers, notes or files.
 
-**What Claude did recently** in the same settings lists every call (without the content of offers, notes or files).
+The MCP executable is installed in `<data folder>\mcp`, outside the app's version folder, so app updates do not interrupt an active Claude conversation.
 
-The server is installed in the `mcp` folder of the data folder, outside the app's own folder, so an update of the app never stops a conversation. A server Claude is running is replaced the next time Claude starts it.
+## Tray icon (Windows)
+
+While the app runs, its icon sits in the notification area of the taskbar. Closing the main window hides the window to the tray so the local server, web app and browser extension keep working.
+
+Click the tray icon to bring the window back. Right-click menu:
+
+- **Open JustMakeAwsomeCv:** shows the desktop window.
+- **Open web app:** opens the web app in your browser, signed in automatically.
+- **New offer from the clipboard:** copies a job link (checks duplicates immediately) or offer text (ready for **Fill in**) into a new offer.
+- **Quit:** stops the local server cleanly and exits the app.
+
+Tick **Start with Windows (minimized to the tray)** in **Settings** if you want the local server ready automatically when you sign in to Windows.
 
 ## Keyboard shortcuts
 
-On macOS, use Cmd instead of Ctrl.
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+N | New offer |
+| Ctrl+F | Search offers |
+| F5 | Refresh |
+| Ctrl+K | Command palette: actions, jump to an offer, move the selected offer to a stage |
 
-| Shortcut | Action                                                                             |
-| -------- | ---------------------------------------------------------------------------------- |
-| Ctrl+N   | New offer                                                                          |
-| Ctrl+F   | Search the offers                                                                  |
-| F5       | Refresh                                                                            |
-| Ctrl+K   | Command palette: actions, jump to an offer, move the selected offer to a stage     |
+## Backups and your data on this computer
+
+Everything you own lives in your **data folder** and **working folder**, never inside the installation folder:
+
+| What | Where |
+| --- | --- |
+| Offer folders and files | Your working folder (default: `Documents\JustMakeAwsomeCv`; configurable in **Settings**) |
+| User data folder | `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data` |
+| Installed application | `%LocalAppData%\JustMakeAwsomeCv` |
+
+Inside the user data folder:
+
+- `jmac-desktop.db` — desktop offline copy, outbox and settings
+- `server/jmac.db` — local API SQLite database (profile, CVs, offers, stages, file metadata)
+- `server/files/` — stored offer files and rendered CV PDFs
+- `server/backups/` — automatic SQLite backups (`jmac-YYYYMMDD-HHmm.db`)
+- `server/keys/` and `server/local-client.key` — signing key, local client secret and encrypted Gemini API key (protected by Windows DPAPI)
+- `server/logs/` and `logs/` — daily log files (kept for 7 days; never contain file contents, storage links or API keys)
+- `mcp/` — installed MCP server
+- `extension/` — unpacked browser extension (kept up to date automatically)
+
+### Backups and restore
+
+The local server automatically creates a **daily backup** (keeping the last 7) and a **pre-upgrade backup** before every database migration.
+
+In **Settings → Data folder and backups**:
+
+- **Open data folder** opens the folder in File Explorer (copy it to an external drive or cloud backup if you want an off-device copy).
+- **Back up now** creates an immediate backup in `server/backups/`.
+- **Restore selected backup** saves a safety backup of your current database first, stops the local server, restores the chosen backup and re-syncs the desktop copy.
 
 ## Updates
 
-The installed app checks for a new version each time it starts and downloads it in the background. Usually it downloads only the changes. When the download ends, a banner on the offers page says **Version x.y.z is ready**:
+The installed app checks for a new version on start (if configured with an update feed) and downloads delta updates in the background. When ready, a banner shows **Version x.y.z is ready**:
 
-- the update is installed the next time you start the app, or
-- **Restart now** installs it at once and starts the new version.
+- it installs automatically on the next start, or
+- **Restart now** stops the local server, installs the update and restarts the app without touching your data folder.
 
-**Settings → Updates** shows your version and has **Check now**. To stop the automatic check, clear **Check for updates when the app starts** and choose **Save**. A build without an update address (or one run from the source code) says so there, and you then download new versions from the releases page yourself.
+Manage update checks under **Settings → Updates** (**Check for updates when the app starts**, **Check now**).
 
-## Settings
+## Settings overview
 
-- **Theme** and **Language** (English or Polish). A language change applies after a restart.
-- **Server address** and **Web app address**: where your data lives. You only need to change them for your own server. They apply after a restart.
-- **Working folder**: where the offer folders are kept.
-- **Where the AI runs** and the Claude Code program.
-- **Check for updates when the app starts**.
-- **Claude (MCP server)**: connecting Claude Code and Claude Desktop, the permission for changes and the call log (see [Claude](#claude-mcp-server)).
-
-## Your data on this computer
-
-| What                                                                  | Where                                                                                     |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Offer folders and files                                                | the working folder (Settings)                                                              |
-| Local database (offers, changes waiting to be sent, settings) and logs | Windows: `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data`; macOS: the app's folder in `~/Library` |
-| The app itself                                                         | Windows: `%LocalAppData%\JustMakeAwsomeCv`; macOS: where you installed it                    |
-
-The sign-in is kept encrypted (Windows: DPAPI, macOS: the keychain). When something goes wrong, the logs are in the `logs` folder of the data folder, one file a day, kept for 7 days. Log entries contain no file contents and no storage links.
+- **Theme** and **Language** (English or Polish; language change applies after restart).
+- **Start with Windows (minimized to the tray)** (Windows).
+- **Local server port** (default `47820`; change only if another program uses that port).
+- **Working folder** (where offer folders are kept).
+- **Web app and browser extension** (open web app, install/pair extension, connected clients, sign out everywhere).
+- **AI** (Gemini API key, test/remove, where offer extraction runs, Claude Code path).
+- **Data folder and backups** (open folder, back up now, restore backup).
+- **Remind me with a system notification** for follow-ups (Windows).
+- **Claude (MCP server)** (connect Claude Code / Claude Desktop, allow changes, recent call log).
+- **Updates** (current version, automatic check, check now).
 
 ## Uninstall
 
-- **Windows:** **Settings → Apps → Installed apps → JustMakeAwsomeCv → Uninstall**. This removes the app and its shortcuts.
-- **macOS:** move the app to the Bin.
+Open **Settings → Apps → Installed apps → JustMakeAwsomeCv → Uninstall** (stops the local server and removes only `%LocalAppData%\JustMakeAwsomeCv` and shortcuts).
 
-Uninstalling leaves your working folder and your local data in place. Delete the data folder listed above if you want to remove them too. Your data in the cloud stays in your account.
+**Uninstalling never deletes your data folder or your working folder.** Reinstalling later picks up all your offers, CVs, files and settings. Delete the data folder and working folder manually only if you want to erase all local data.
 
 ## Troubleshooting
 
-- **"Server unavailable".** The server may be waking up after a quiet period, which takes up to a minute. The app retries on its own, and you can keep working offline meanwhile.
-- **"Your session has ended".** Sign in again. Changes you made are kept and sent after you sign in.
-- **The update did not work.** Check the connection and choose **Check now** in Settings, or download the new version from the releases page.
-- **Claude Code is not found or not signed in.** Run `claude` in a terminal once and sign in, or enter the program's full path in Settings.
+- **"The app could not start its local server" or port `47820` is busy.** Choose **Open the log** to see the cause. If another program uses port `47820`, change **Local server port** in **Settings** (choose any free port between `1024` and `65535`) and update the port in the browser extension popup if paired.
+- **PDF generation says no browser is available.** Server-side CV PDF rendering uses your installed Microsoft Edge or Google Chrome in headless mode. Install Edge or Chrome, or use **Download PDF** (browser print dialog) in the web app.
+- **AI buttons say no key is configured or key is invalid.** Open **Settings → AI**, enter a valid Gemini API key from Google AI Studio and click **Save key** and **Test**.
+- **Claude Code is not found or not signed in.** Run `claude` once in a terminal and sign in, or enter its full path in **Settings → AI**.
+- **The web app or extension cannot connect.** Make sure the desktop app is running (check the system tray icon on Windows).

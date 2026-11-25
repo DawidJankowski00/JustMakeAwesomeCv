@@ -10,7 +10,17 @@ const apiTarget =
   process.env.services__api__http__0 ??
   'https://localhost:7180';
 
-export default defineConfig({
+/**
+ * The local edition's build (`pnpm build:local`, mode `local-edition`): served by the API from its own origin,
+ * so the API address stays the page's origin and sign-in uses the local edition's method.
+ */
+const localEdition = 'local-edition';
+
+export default defineConfig(({ mode }) => ({
+  define:
+    mode === localEdition || mode === 'local'
+      ? { 'import.meta.env.VITE_AUTH_MODE': JSON.stringify('local') }
+      : {},
   plugins: [
     react(),
     tailwindcss(),
@@ -78,4 +88,4 @@ export default defineConfig({
     restoreMocks: true,
     exclude: ['e2e/**', 'node_modules/**'],
   },
-});
+}));

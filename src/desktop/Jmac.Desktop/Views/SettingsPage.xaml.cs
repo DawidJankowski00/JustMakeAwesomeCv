@@ -17,4 +17,10 @@ public partial class SettingsPage : ContentPage
         base.OnAppearing();
         _model.LoadCommand.Execute(null);
     }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _model.Dispose();
+    }
 }
