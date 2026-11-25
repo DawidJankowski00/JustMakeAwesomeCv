@@ -81,7 +81,7 @@ test('CVs made in guest mode move to the account after signing in', async ({ pag
   await page.getByRole('button', { name: 'EN', exact: true }).click();
   await page.getByLabel('Full name').fill('Guest Person');
   // Leaving the editor writes the pending change to IndexedDB at once.
-  await page.getByRole('link', { name: 'Sign in to keep CVs in the cloud' }).click();
+  await page.getByRole('link', { name: 'Sign in to keep CVs in the app' }).click();
 
   await signIn(page, uniqueEmail('guest'));
   await expect(page.getByText(/CVs saved in this browser \(guest mode\): 1\./)).toBeVisible();
