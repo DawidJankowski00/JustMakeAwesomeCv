@@ -1,4 +1,4 @@
-﻿using Jmac.SharedKernel.Local;
+using Jmac.SharedKernel.Local;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
