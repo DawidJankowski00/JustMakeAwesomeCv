@@ -88,12 +88,11 @@ public sealed class LocalFileStorage : IFileStorage
         return Task.FromResult<StoredObject?>(new StoredObject(info.Length, null));
     }
 
-    public async Task PutAsync(string key, BinaryData content, string contentType, CancellationToken cancellationToken)
+    public async Task PutAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(content);
         ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
 
-        await using var stream = content.ToStream();
+        await using var stream = new MemoryStream(content.ToArray(), writable: false);
         var outcome = await WriteStreamAsync(key, stream, FileRules.MaxSizeBytes, cancellationToken);
         if (outcome == LocalUploadOutcome.TooLarge)
         {

@@ -2,7 +2,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
-    <PackageReference Include="Testcontainers.Azurite" />
     <PackageReference Include="WireMock.Net" />
   </ItemGroup>
 
@@ -27,7 +26,7 @@
     </AssemblyAttribute>
   </ItemGroup>
 
-  <!-- The API test host (SQL Server and Azurite in containers, test tokens) shared with the API tests. -->
+  <!-- The API test host (SQLite and local file storage, test tokens) shared with the API tests. -->
   <ItemGroup>
     <Compile Include="..\Jmac.Api.IntegrationTests\Infrastructure\*.cs" LinkBase="ApiHost" />
   </ItemGroup>

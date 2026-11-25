@@ -29,7 +29,6 @@ jobs:
       web: ${{ steps.areas.outputs.web }}
       browser: ${{ steps.areas.outputs.browser }}
       extension: ${{ steps.areas.outputs.extension }}
-      infra: ${{ steps.areas.outputs.infra }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,20 +106,6 @@ jobs:
 
       - name: Check formatting
         run: dotnet format src/desktop/Jmac.Desktop.slnx --verify-no-changes --no-restore
-
-  infra:
-    needs: changes
-    if: needs.changes.outputs.infra == 'true'
-    name: Bicep build and lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Build and lint Bicep
-        run: |
-          az bicep install
-          az bicep build --file infra/main.bicep --stdout > /dev/null
-          az bicep lint --file infra/main.bicep
 
   web:
     needs: changes

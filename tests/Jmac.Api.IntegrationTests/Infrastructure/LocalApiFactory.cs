@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Jmac.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Boots the real API in the <c>Local</c> environment without any Entra or test-token overrides,
+/// Boots the real API in the <c>Local</c> environment without any test-token overrides,
 /// sharing only the container database and storage already migrated by <see cref="ApiFactory"/>.
 /// </summary>
 internal sealed class LocalApiFactory(
@@ -26,8 +26,6 @@ internal sealed class LocalApiFactory(
         builder.UseSetting("Local:DataDirectory", dataDirectory);
         builder.UseSetting("Database:MigrateOnStartup", "false");
         builder.UseSetting("ConnectionStrings:jmacdb", shared.DatabaseConnectionString);
-        builder.UseSetting("ConnectionStrings:blobs", shared.BlobsConnectionString);
-        builder.UseSetting("PdfRenderer:BaseUrl", shared.PdfRenderer.Url);
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {
             builder.UseSetting(key, value);

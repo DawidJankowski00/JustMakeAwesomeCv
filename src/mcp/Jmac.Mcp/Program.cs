@@ -39,7 +39,6 @@ if (location.Available)
     if (connection is not null)
     {
         options.ApiBaseUrl = connection.ApiBaseUrl;
-        options.MicrosoftSignIn = connection.SignIn();
     }
 
     builder.Services.AddDesktopInfrastructure(options);

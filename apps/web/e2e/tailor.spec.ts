@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-// Runs against the real API, SQL Server and Azurite: see the integration workflow and README.
+// Runs against the real API (SQLite and local storage): see README.
 test.skip(!process.env.E2E_API_URL, 'Needs the API: set E2E_API_URL to its address.');
 
 /** The CVMaker sample shared with the API import tests. */

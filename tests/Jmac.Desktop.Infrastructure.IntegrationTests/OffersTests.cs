@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 namespace Jmac.Desktop.Infrastructure.IntegrationTests;
 
 /// <summary>
-/// Offers in the desktop app against the real API (in-process, SQL Server and Azurite in containers) and
+/// Offers in the desktop app against the real API (in-process, SQLite and local file storage) and
 /// the local SQLite copy on a real file.
 /// </summary>
 public sealed class OffersTests(ApiFactory factory) : IAsyncLifetime

@@ -224,9 +224,9 @@ describe('offers', { timeout: 20_000 }, () => {
       sizeBytes: 13,
       sha256: expect.stringMatching(/^[0-9a-f]{64}$/) as unknown,
     });
-    const blob = api.requests.find((r) => r.url.host === 'storage.test');
-    expect(blob?.headers.get('x-ms-blob-type')).toBe('BlockBlob');
-    expect(blob?.headers.has('Authorization')).toBe(false);
+    const uploaded = api.requests.find((r) => r.url.host === 'storage.test');
+    expect(uploaded?.headers.get('Content-Type')).toBe('application/pdf');
+    expect(uploaded?.headers.has('Authorization')).toBe(false);
     expect(api.requests.some((r) => r.url.pathname.endsWith('/confirm'))).toBe(true);
 
     await user.click(within(folder).getByRole('button', { name: 'Delete: task.pdf' }));

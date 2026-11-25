@@ -186,7 +186,7 @@ export interface Account {
 }
 
 export interface AccountState {
-  mode: 'development' | 'entra' | 'local';
+  mode: 'development' | 'local';
   /** The signed-in user, or null. */
   user: Account | null;
   /** The last user, kept after the session ended so the form can be prefilled. */

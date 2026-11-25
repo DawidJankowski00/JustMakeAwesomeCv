@@ -13,9 +13,8 @@ export function readBuildConfig(env: NodeJS.ProcessEnv = process.env): Extension
     return text.length > 0 ? text : fallback;
   };
   const rawAuth = value('JMAC_AUTH', 'development');
-  const auth: ExtensionConfig['auth'] =
-    rawAuth === 'entra' ? 'entra' : rawAuth === 'local' ? 'local' : 'development';
-  const config: ExtensionConfig = {
+  const auth: ExtensionConfig['auth'] = rawAuth === 'local' ? 'local' : 'development';
+  return {
     apiUrl: origin(
       value('JMAC_API_URL', auth === 'local' ? DEFAULT_LOCAL_API_URL : 'http://localhost:5180'),
     ),
@@ -23,19 +22,7 @@ export function readBuildConfig(env: NodeJS.ProcessEnv = process.env): Extension
       value('JMAC_WEB_URL', auth === 'local' ? DEFAULT_LOCAL_API_URL : 'http://localhost:5173'),
     ),
     auth,
-    entraClientId: value('JMAC_ENTRA_CLIENT_ID'),
-    // https://<subdomain>.ciamlogin.com/<tenant-id>; a trailing /v2.0 (the issuer form) is dropped.
-    entraAuthority: value('JMAC_ENTRA_AUTHORITY')
-      .replace(/\/+$/, '')
-      .replace(/\/v2\.0$/, ''),
-    entraScopes: value('JMAC_ENTRA_SCOPES'),
   };
-
-  if (config.auth === 'entra' && (!config.entraClientId || !config.entraAuthority)) {
-    throw new Error('JMAC_AUTH=entra needs JMAC_ENTRA_CLIENT_ID and JMAC_ENTRA_AUTHORITY.');
-  }
-
-  return config;
 }
 
 export const defineBuildConfig = (config: ExtensionConfig) => ({

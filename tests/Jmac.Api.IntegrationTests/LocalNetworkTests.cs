@@ -70,7 +70,6 @@ public sealed class LocalNetworkTests(ApiFactory factory) : IDisposable
         File.WriteAllText(Path.Combine(webApp, "index.html"), "<!doctype html><title>web app</title>");
         var host = new LocalApiFactory(factory, _dataDirectory, new Dictionary<string, string>
         {
-            ["Storage:Provider"] = "Local",
             ["Storage:RootPath"] = Path.Combine(_dataDirectory, "server", "files"),
             ["WebApp:RootPath"] = webApp,
         });

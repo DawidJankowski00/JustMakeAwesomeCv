@@ -152,8 +152,7 @@ public sealed class SyncRowVersionTests(ApiFactory factory)
     {
         var client = factory.CreateClientForNewUser();
         var marker = $"pdf-{Guid.NewGuid():N}";
-        factory.PdfRenderer.Given(Request.Create().UsingPost().WithPath("/render").WithBody(new WildcardMatcher($"*{marker}*")))
-            .RespondWith(Response.Create().WithStatusCode(200).WithHeader("Content-Type", "application/pdf").WithBody(Encoding.ASCII.GetBytes($"%PDF-1.7 {marker}")));
+        factory.PdfRenderer.Register(marker, (_, _) => Task.FromResult(Jmac.SharedKernel.Results.Result<byte[]>.Success(Encoding.ASCII.GetBytes($"%PDF-1.7 {marker}"))));
         var cv = await (await client.PostJsonAsync("/api/v1/cvs", new CreateCvRequest("CV", Content(marker)))).ReadJsonAsync<CvResponse>();
         var before = await VersionRowVersionAsync(cv.VersionId!.Value);
 

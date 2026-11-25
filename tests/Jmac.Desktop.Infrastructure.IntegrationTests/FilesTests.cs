@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Jmac.Desktop.Infrastructure.IntegrationTests;
 
 /// <summary>
-/// Offer files in the working folder against the real API and Azurite: two desktop apps of the same user, each
+/// Offer files in the working folder against the real API and local file storage: two desktop apps of the same user, each
 /// with its own working folder, and the web app.
 /// </summary>
 public sealed class FilesTests(ApiFactory factory) : IAsyncLifetime

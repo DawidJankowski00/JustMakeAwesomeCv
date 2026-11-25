@@ -4,14 +4,7 @@ The **Desktop release** workflow (`.github/workflows/desktop-release.yml`) build
 
 ## One-time setup
 
-### 1. Desktop app registration (sign-in)
-
-In the Entra External ID tenant (see [Azure setup](azure.md), step 2), register the **desktop** app:
-
-1. Add a new registration (a public client: the app has no secret), then **Authentication → Add a platform → Mobile and desktop applications**, with the redirect URI `http://localhost`. MSAL opens the system browser and listens on a loopback port.
-2. Under **API permissions**, add the API scopes (`api://jmac/...`), the same ones the web app uses.
-
-### 2. Where releases go
+### 1. Where releases go
 
 The installed app downloads updates without a token, so the update feed must be **public**. This repository is private, so either:
 
@@ -28,15 +21,9 @@ The installed app downloads updates without a token, so the update feed must be 
 
 The app also accepts an https folder (any static host, such as an Azure Blob container with public read access) as its update address, with the files `vpk pack` writes. The workflow does not upload there.
 
-### 3. Build settings
+### 2. Build settings
 
-```bash
-gh variable set DESKTOP_API_URL --body https://<api-fqdn>/
-gh variable set DESKTOP_WEB_URL --body https://<static-web-app-url>/   # optional: defaults to the API's address
-gh variable set AUTH_DESKTOP_CLIENT_ID --body <client ID of the desktop app registration>
-```
-
-`AUTH_AUTHORITY` and `AUTH_WEB_SCOPES` are shared with the web app (see [Azure setup](azure.md), step 6). `.github/scripts/desktop-build-settings.mjs` writes these values into the app's embedded `appsettings.json` at build time. They are public values, not secrets. A tagged release fails if the API address or the Microsoft sign-in is missing, because a release build has no development sign-in.
+The local edition packages the local API, web app, MCP server and unpacked extension directly with the desktop app (no external API URL or sign-in variables are required). See **Building a Windows release locally** below.
 
 ## Releasing a version
 

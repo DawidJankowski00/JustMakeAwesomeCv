@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import { apiUrl } from '../config';
 import { createDevAuth } from './devAuth';
 import { createLocalAuth, LocalTicketExchangeError } from './localAuth';
-import { createMsalAuth } from './msalAuth';
 import type { AuthService, AuthUser, DevSignInInput } from './types';
 
 export type { AuthService, AuthUser, DevSignInInput };
@@ -11,14 +10,6 @@ export type { AuthService, AuthUser, DevSignInInput };
 export function createAuthService(env: ImportMetaEnv = import.meta.env): AuthService | null {
   if (env.VITE_AUTH_MODE === 'local' || env.MODE === 'local' || env.MODE === 'local-edition') {
     return createLocalAuth(apiUrl);
-  }
-
-  if (env.VITE_AUTH_CLIENT_ID && env.VITE_AUTH_AUTHORITY) {
-    return createMsalAuth({
-      clientId: env.VITE_AUTH_CLIENT_ID,
-      authority: env.VITE_AUTH_AUTHORITY,
-      scopes: (env.VITE_AUTH_SCOPES ?? '').split(/\s+/).filter(Boolean),
-    });
   }
 
   return env.DEV || env.VITE_DEV_SIGN_IN === 'true' ? createDevAuth(apiUrl) : null;

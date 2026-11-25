@@ -5,16 +5,12 @@ export const localOrigin = (port: number): string => `http://127.0.0.1:${String(
 
 /** Build configuration, set from environment variables in wxt.config.ts. */
 export interface ExtensionConfig {
-  /** API origin; the only host the extension calls besides the sign-in authority. */
+  /** API origin; the only host the extension calls. */
   apiUrl: string;
   /** Web app origin, for links to saved offers. */
   webUrl: string;
-  /** `development`: Development API; `entra`: Entra External ID; `local`: local edition pairing. */
-  auth: 'development' | 'entra' | 'local';
-  entraClientId: string;
-  entraAuthority: string;
-  /** Space-separated API scopes requested at sign-in. */
-  entraScopes: string;
+  /** `development`: Development API; `local`: local edition pairing. */
+  auth: 'development' | 'local';
 }
 
 declare const __JMAC_CONFIG__: ExtensionConfig;

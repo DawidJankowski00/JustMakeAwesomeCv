@@ -45,7 +45,7 @@ interface Result {
 
 /**
  * Runs an API call with the current token. When the API rejects the token, the token is renewed once
- * (Entra) and the call repeated; 'signedOut' when there is no valid session. Network errors are thrown.
+ * The call returns 'signedOut' when there is no valid session. Network errors are thrown.
  */
 export async function withSession<T extends Result>(
   call: () => Promise<T>,

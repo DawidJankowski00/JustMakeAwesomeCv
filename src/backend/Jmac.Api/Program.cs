@@ -24,38 +24,30 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-var localStorage = FileStorageExtensions.IsLocalStorage(builder.Configuration);
-if (localStorage)
+// In the Local environment the local identity sets up Data Protection (server/keys, the same application name);
+// elsewhere (development, tests) local storage keeps its own key ring next to the storage root.
+if (!builder.Environment.IsLocal())
 {
-    // In the Local environment the local identity sets up Data Protection (server/keys, the same application name);
-    // elsewhere (development, tests) local storage keeps its own key ring next to the storage root.
-    if (!builder.Environment.IsLocal())
+    var storageSection = builder.Configuration.GetSection(LocalStorageOptions.SectionName);
+    var storageRoot = new LocalStorageOptions
     {
-        var storageSection = builder.Configuration.GetSection(LocalStorageOptions.SectionName);
-        var storageRoot = new LocalStorageOptions
-        {
-            RootPath = storageSection[nameof(LocalStorageOptions.RootPath)],
-        }.ResolveRootPath();
-        var keysDirectory = new DirectoryInfo(Path.Combine(Path.GetDirectoryName(storageRoot) ?? storageRoot, "keys"));
-        keysDirectory.Create();
+        RootPath = storageSection[nameof(LocalStorageOptions.RootPath)],
+    }.ResolveRootPath();
+    var keysDirectory = new DirectoryInfo(Path.Combine(Path.GetDirectoryName(storageRoot) ?? storageRoot, "keys"));
+    keysDirectory.Create();
 
-        var dataProtection = builder.Services.AddDataProtection()
-            .SetApplicationName("JustMakeAwsomeCv.Local")
-            .PersistKeysToFileSystem(keysDirectory);
-        if (OperatingSystem.IsWindows())
-        {
-            dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: false);
-        }
+    var dataProtection = builder.Services.AddDataProtection()
+        .SetApplicationName("JustMakeAwsomeCv.Local")
+        .PersistKeysToFileSystem(keysDirectory);
+    if (OperatingSystem.IsWindows())
+    {
+        dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: false);
     }
+}
 
-    builder.Services.AddHttpContextAccessor();
-    builder.Services.AddSingleton<IStorageSigningKey, DataProtectionStorageSigningKey>();
-    builder.Services.AddSingleton<IStorageBaseUrl, HttpContextStorageBaseUrl>();
-}
-else
-{
-    builder.AddAzureBlobServiceClient("blobs", settings => settings.DisableHealthChecks = true);
-}
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<IStorageSigningKey, DataProtectionStorageSigningKey>();
+builder.Services.AddSingleton<IStorageBaseUrl, HttpContextStorageBaseUrl>();
 
 builder.AddFileStorage();
 
@@ -196,10 +188,7 @@ if (localMode)
     api.MapLocalBackupEndpoints();
 }
 
-if (localStorage)
-{
-    api.MapLocalStorageEndpoints();
-}
+api.MapLocalStorageEndpoints();
 
 if (developmentSignIn)
 {

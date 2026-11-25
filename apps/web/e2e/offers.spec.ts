@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-// Runs against the real API, SQL Server and Azurite: see the integration workflow and README.
+// Runs against the real API (SQLite and local storage): see README.
 test.skip(!process.env.E2E_API_URL, 'Needs the API: set E2E_API_URL to its address.');
 
 /** A 1×1 PNG, small enough for a test and with a real PNG signature (the API checks it). */
@@ -49,7 +49,7 @@ test('offers: add, spot a duplicate, attach a file, move on the board, see stati
   await expect(page.getByRole('heading', { name: '.NET Developer' })).toBeVisible();
   await expectNoSeriousViolations(page);
 
-  // A file goes straight from the browser to Blob Storage (Azurite), then the API checks it.
+  // A file uploads through a signed local storage URL, then the API checks it.
   await page.getByLabel('Add files to Recruitment tasks').setInputFiles({
     name: 'diagram.png',
     mimeType: 'image/png',

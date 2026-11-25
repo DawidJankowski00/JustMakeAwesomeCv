@@ -3,8 +3,8 @@ using Jmac.SharedKernel.Domain;
 namespace Jmac.Modules.Identity.Domain;
 
 /// <summary>
-/// An application user, provisioned just in time on the first authenticated request. Passwords and
-/// sign-in methods live in Microsoft Entra External ID; only the subject identifier is stored here.
+/// An application user, provisioned just in time on the first authenticated request. Only the
+/// subject identifier and display profile are stored here.
 /// </summary>
 public sealed class User : Entity
 {

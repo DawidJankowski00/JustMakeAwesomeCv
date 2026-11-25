@@ -13,7 +13,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Jmac.Desktop.Infrastructure.IntegrationTests;
 
 /// <summary>
-/// The desktop sign-in and API client against the real API (in-process, SQL Server and Azurite in
+/// The desktop sign-in and API client against the real API (in-process, SQLite and local file storage)
 /// containers): the same requests, JSON and errors as in production, without a network.
 /// </summary>
 public sealed class ApiClientTests(ApiFactory factory) : IDisposable
@@ -136,14 +136,5 @@ public sealed class ApiClientTests(ApiFactory factory) : IDisposable
         var failure = await Assert.ThrowsAsync<SignInException>(() =>
             desktop.GetRequiredService<IAuthService>().SignInForDevelopmentAsync("ada@example.com", Ct));
         Assert.Equal(SignInFailure.Unavailable, failure.Failure);
-    }
-
-    [Theory]
-    [InlineData("https://contoso.ciamlogin.com/tenant-id/v2.0", "https://contoso.ciamlogin.com/tenant-id")]
-    [InlineData("https://contoso.ciamlogin.com/tenant-id/v2.0/", "https://contoso.ciamlogin.com/tenant-id")]
-    [InlineData("https://contoso.ciamlogin.com/tenant-id", "https://contoso.ciamlogin.com/tenant-id")]
-    public void Gives_msal_the_authority_without_the_issuer_version(string configured, string expected)
-    {
-        Assert.Equal(expected, Auth.AuthService.Authority(configured));
     }
 }

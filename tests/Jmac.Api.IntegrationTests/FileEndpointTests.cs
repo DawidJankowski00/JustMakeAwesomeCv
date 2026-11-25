@@ -9,7 +9,7 @@ using Jmac.SharedKernel.Files;
 
 namespace Jmac.Api.IntegrationTests;
 
-/// <summary>Upload and download through signed URLs against Azurite (Blob Storage emulator).</summary>
+/// <summary>Upload and download through HMAC-signed URLs against <see cref="Jmac.Infrastructure.Files.LocalFileStorage"/>.</summary>
 public sealed class FileEndpointTests(ApiFactory factory)
 {
     private static readonly byte[] Pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n% test document\n%%EOF\n");
@@ -24,11 +24,11 @@ public sealed class FileEndpointTests(ApiFactory factory)
         var folder = offer.Folders.Single(f => f.Kind == FolderKind.RecruitmentTask);
 
         var upload = await RequestUploadAsync(client, offer.Id, folder.Id, "Zadanie rekrutacyjne.pdf", Pdf);
-        await PutBlobAsync(upload, Pdf);
+        await PutFileAsync(upload, Pdf);
         var confirm = await client.PostJsonAsync<object?>($"/api/v1/files/{upload.FileId}/confirm", null);
         var files = await client.GetJsonAsync<List<FileResponse>>($"/api/v1/offers/{offer.Id}/files");
         var download = await client.GetJsonAsync<DownloadUrlResponse>($"/api/v1/files/{upload.FileId}/download-url");
-        using var storage = new HttpClient();
+        using var storage = factory.CreateClient();
         var content = await storage.GetByteArrayAsync(download.Url, Ct);
         var delete = await client.DeleteAsync(new Uri($"/api/v1/files/{upload.FileId}", UriKind.Relative), Ct);
         var afterDelete = await client.GetJsonAsync<List<FileResponse>>($"/api/v1/offers/{offer.Id}/files");
@@ -52,7 +52,7 @@ public sealed class FileEndpointTests(ApiFactory factory)
         var notAPdf = Encoding.UTF8.GetBytes("MZ this is actually an executable");
 
         var upload = await RequestUploadAsync(client, offer.Id, offer.Folders[0].Id, "cv.pdf", notAPdf);
-        await PutBlobAsync(upload, notAPdf);
+        await PutFileAsync(upload, notAPdf);
         var confirm = await client.PostJsonAsync<object?>($"/api/v1/files/{upload.FileId}/confirm", null);
 
         Assert.Equal(HttpStatusCode.BadRequest, confirm.StatusCode);
@@ -94,7 +94,7 @@ public sealed class FileEndpointTests(ApiFactory factory)
         var owner = factory.CreateClientForNewUser();
         var offer = await CreateOfferAsync(owner);
         var upload = await RequestUploadAsync(owner, offer.Id, offer.Folders[0].Id, "cv.pdf", Pdf);
-        await PutBlobAsync(upload, Pdf);
+        await PutFileAsync(upload, Pdf);
         await owner.PostJsonAsync<object?>($"/api/v1/files/{upload.FileId}/confirm", null);
         var stranger = factory.CreateClientForNewUser();
 
@@ -110,17 +110,17 @@ public sealed class FileEndpointTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Upload_url_only_allows_writing_that_single_blob()
+    public async Task Upload_url_only_allows_writing_that_single_object()
     {
         var client = factory.CreateClientForNewUser();
         var offer = await CreateOfferAsync(client);
         var upload = await RequestUploadAsync(client, offer.Id, offer.Folders[0].Id, "cv.pdf", Pdf);
-        using var storage = new HttpClient();
+        using var storage = factory.CreateClient();
 
         var read = await storage.GetAsync(upload.UploadUrl, Ct);
-        var otherBlob = new UriBuilder(upload.UploadUrl) { Path = upload.UploadUrl.AbsolutePath + "-other" }.Uri;
-        using var request = new HttpRequestMessage(HttpMethod.Put, otherBlob) { Content = new ByteArrayContent(Pdf) };
-        request.Headers.Add("x-ms-blob-type", "BlockBlob");
+        var otherObject = new UriBuilder(upload.UploadUrl) { Path = upload.UploadUrl.AbsolutePath + "-other" }.Uri;
+        using var request = new HttpRequestMessage(HttpMethod.Put, otherObject) { Content = new ByteArrayContent(Pdf) };
+        request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(upload.RequiredHeaders["Content-Type"]);
         var writeElsewhere = await storage.SendAsync(request, Ct);
 
         Assert.False(read.IsSuccessStatusCode);
@@ -154,11 +154,11 @@ public sealed class FileEndpointTests(ApiFactory factory)
         var offer = await CreateOfferAsync(client);
 
         var empty = await RequestUploadAsync(client, offer.Id, offer.Folders[0].Id, "empty.pdf", Pdf);
-        await PutBlobAsync(empty, []);
+        await PutFileAsync(empty, []);
         var emptyConfirm = await client.PostJsonAsync<object?>($"/api/v1/files/{empty.FileId}/confirm", null);
 
         var shorter = await RequestUploadAsync(client, offer.Id, offer.Folders[0].Id, "short.pdf", Pdf);
-        await PutBlobAsync(shorter, Pdf[..10]);
+        await PutFileAsync(shorter, Pdf[..10]);
         var shorterConfirm = await client.PostJsonAsync<object?>($"/api/v1/files/{shorter.FileId}/confirm", null);
 
         Assert.Equal("file_content_invalid", (await emptyConfirm.ReadProblemAsync()).Code);
@@ -172,21 +172,21 @@ public sealed class FileEndpointTests(ApiFactory factory)
         var offer = await CreateOfferAsync(client);
         var inFolder = await UploadAsync(client, offer.Id, offer.Folders[1].Id, "task.pdf");
         var inOffer = await UploadAsync(client, offer.Id, offer.Folders[0].Id, "cv.pdf");
-        var folderBlob = await client.GetJsonAsync<DownloadUrlResponse>($"/api/v1/files/{inFolder}/download-url");
-        var offerBlob = await client.GetJsonAsync<DownloadUrlResponse>($"/api/v1/files/{inOffer}/download-url");
+        var folderFile = await client.GetJsonAsync<DownloadUrlResponse>($"/api/v1/files/{inFolder}/download-url");
+        var offerFile = await client.GetJsonAsync<DownloadUrlResponse>($"/api/v1/files/{inOffer}/download-url");
 
         await client.DeleteAsync(new Uri($"/api/v1/folders/{offer.Folders[1].Id}", UriKind.Relative), Ct);
         await client.DeleteAsync(new Uri($"/api/v1/offers/{offer.Id}", UriKind.Relative), Ct);
 
-        using var storage = new HttpClient();
-        Assert.Equal(HttpStatusCode.NotFound, (await storage.GetAsync(folderBlob.Url, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await storage.GetAsync(offerBlob.Url, Ct)).StatusCode);
+        using var storage = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await storage.GetAsync(folderFile.Url, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await storage.GetAsync(offerFile.Url, Ct)).StatusCode);
     }
 
-    private static async Task<Guid> UploadAsync(HttpClient client, Guid offerId, Guid folderId, string fileName)
+    private async Task<Guid> UploadAsync(HttpClient client, Guid offerId, Guid folderId, string fileName)
     {
         var upload = await RequestUploadAsync(client, offerId, folderId, fileName, Pdf);
-        await PutBlobAsync(upload, Pdf);
+        await PutFileAsync(upload, Pdf);
         (await client.PostJsonAsync<object?>($"/api/v1/files/{upload.FileId}/confirm", null)).EnsureSuccessStatusCode();
         return upload.FileId;
     }
@@ -203,12 +203,22 @@ public sealed class FileEndpointTests(ApiFactory factory)
         return await response.ReadJsonAsync<UploadUrlResponse>();
     }
 
-    private static async Task PutBlobAsync(UploadUrlResponse upload, byte[] content)
+    private async Task PutFileAsync(UploadUrlResponse upload, byte[] content)
     {
-        using var storage = new HttpClient();
+        using var storage = factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Put, upload.UploadUrl) { Content = new ByteArrayContent(content) };
-        request.Headers.Add("x-ms-blob-type", upload.RequiredHeaders["x-ms-blob-type"]);
-        request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(upload.RequiredHeaders["Content-Type"]);
+        foreach (var (name, value) in upload.RequiredHeaders)
+        {
+            if (string.Equals(name, "Content-Type", StringComparison.OrdinalIgnoreCase))
+            {
+                request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(value);
+            }
+            else
+            {
+                request.Headers.Add(name, value);
+            }
+        }
+
         var response = await storage.SendAsync(request, Ct);
         response.EnsureSuccessStatusCode();
     }

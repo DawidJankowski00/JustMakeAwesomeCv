@@ -45,12 +45,11 @@ public sealed class CrossUserIsolationTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, uploadResponse.StatusCode);
         var upload = await uploadResponse.ReadJsonAsync<UploadUrlResponse>();
 
-        using (var storage = new HttpClient())
+        using (var storage = factory.CreateClient())
         using (var content = new ByteArrayContent(SamplePdf))
         {
             content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
             using var put = new HttpRequestMessage(HttpMethod.Put, upload.UploadUrl) { Content = content };
-            put.Headers.Add("x-ms-blob-type", "BlockBlob");
             Assert.Equal(HttpStatusCode.Created, (await storage.SendAsync(put, Ct)).StatusCode);
         }
 

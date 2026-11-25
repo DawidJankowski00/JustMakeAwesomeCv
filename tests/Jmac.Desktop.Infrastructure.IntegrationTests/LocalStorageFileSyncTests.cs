@@ -39,7 +39,6 @@ public sealed class LocalStorageFileSyncTests(ApiFactory factory) : IAsyncLifeti
 
         _localApi = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("Storage:Provider", LocalStorageOptions.LocalProviderName);
             builder.UseSetting("Storage:RootPath", _storageRoot);
             builder.UseSetting("Storage:EnsureContainer", "false");
             builder.UseSetting("Database:MigrateOnStartup", "false");

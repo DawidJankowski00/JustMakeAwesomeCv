@@ -47,20 +47,15 @@ public sealed class SharedDataTests : IDisposable
     {
         Assert.Null(SharedConnection.Read(_folder));
 
-        var signIn = new MicrosoftSignInOptions { ClientId = "client", Authority = "https://contoso.ciamlogin.com/tenant/v2.0", Scopes = ["api://jmac/cv.readwrite"] };
-        SharedConnection.From(new Uri("https://api.example.com/"), signIn).Save(_folder);
+        SharedConnection.From(new Uri("http://127.0.0.1:47820/")).Save(_folder);
 
         var read = SharedConnection.Read(_folder)!;
-        Assert.Equal(new Uri("https://api.example.com/"), read.ApiBaseUrl);
-        var options = read.SignIn();
-        Assert.True(options.IsConfigured);
-        Assert.Equal(("client", "https://contoso.ciamlogin.com/tenant/v2.0", "http://localhost"), (options.ClientId, options.Authority, options.RedirectUri));
-        Assert.Equal(["api://jmac/cv.readwrite"], options.Scopes);
+        Assert.Equal(new Uri("http://127.0.0.1:47820/"), read.ApiBaseUrl);
         Assert.False(File.Exists(Path.Combine(_folder, SharedConnection.FileName + ".tmp")));
 
         File.WriteAllText(Path.Combine(_folder, SharedConnection.FileName), "{ not json");
         Assert.Null(SharedConnection.Read(_folder));
-        File.WriteAllText(Path.Combine(_folder, SharedConnection.FileName), "{\"apiBaseUrl\":\"file:///C:/x\",\"scopes\":[],\"redirectUri\":\"http://localhost\"}");
+        File.WriteAllText(Path.Combine(_folder, SharedConnection.FileName), "{\"apiBaseUrl\":\"file:///C:/x\"}");
         Assert.Null(SharedConnection.Read(_folder));
     }
 }

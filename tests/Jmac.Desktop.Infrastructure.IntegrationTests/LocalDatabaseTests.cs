@@ -66,17 +66,6 @@ public sealed class LocalDatabaseTests : IAsyncLifetime
     }
 
     [Fact]
-    public void A_sign_in_that_cannot_get_a_token_is_an_expired_session_or_an_unreachable_service_never_a_raw_failure()
-    {
-        Assert.IsType<Jmac.Desktop.Core.Users.SessionExpiredException>(
-            Jmac.Desktop.Infrastructure.Api.ApiFailures.Classify(new Microsoft.Identity.Client.MsalUiRequiredException("invalid_grant", "Sign in again."), Ct));
-        Assert.IsType<Jmac.Desktop.Core.Users.ApiUnavailableException>(
-            Jmac.Desktop.Infrastructure.Api.ApiFailures.Classify(new Microsoft.Identity.Client.MsalServiceException("service_not_available", "Offline."), Ct));
-        Assert.IsType<Jmac.Desktop.Core.Users.ApiUnavailableException>(
-            Jmac.Desktop.Infrastructure.Api.ApiFailures.Classify(new Microsoft.Identity.Client.MsalClientException("unknown_error", "The cache could not be read."), Ct));
-    }
-
-    [Fact]
     public async Task Migrating_again_changes_nothing()
     {
         var store = _services.GetRequiredService<ISettingsStore>();

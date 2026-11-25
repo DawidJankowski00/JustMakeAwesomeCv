@@ -11,7 +11,7 @@ interface Props {
   onSignedIn: (user: Account) => void;
 }
 
-/** Sign-in: Entra External ID, development sign-in, or local-edition pairing code + port. */
+/** Sign-in: development sign-in or local-edition pairing code + port. */
 export function SignIn({ t, account, onSignedIn }: Props) {
   const [email, setEmail] = useState(account.lastEmail ?? '');
   const [name, setName] = useState('');

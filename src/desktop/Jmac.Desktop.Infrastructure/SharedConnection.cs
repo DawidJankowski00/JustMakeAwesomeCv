@@ -4,21 +4,14 @@ using System.Text.Json.Serialization;
 namespace Jmac.Desktop.Infrastructure;
 
 /// <summary>
-/// What the local MCP server needs to use the desktop app's account: the API's address and the Microsoft sign-in
-/// registration. These are public values (the sign-in itself stays in the system-encrypted token cache both read). The
-/// desktop app writes them at every start, so the server follows the app's build and the server address the user chose.
+/// What the local MCP server needs to reach the desktop app's local API: the API's address. The desktop app writes it
+/// at every start (and when the local port changes), so the MCP server follows the configured port.
 /// </summary>
-public sealed record SharedConnection(Uri ApiBaseUrl, string? ClientId, string? Authority, IReadOnlyList<string> Scopes, string RedirectUri)
+public sealed record SharedConnection(Uri ApiBaseUrl)
 {
     public const string FileName = "connection.json";
 
-    public static SharedConnection From(Uri apiBaseUrl, MicrosoftSignInOptions signIn)
-    {
-        ArgumentNullException.ThrowIfNull(signIn);
-        return new SharedConnection(apiBaseUrl, signIn.ClientId, signIn.Authority, signIn.Scopes, signIn.RedirectUri);
-    }
-
-    public MicrosoftSignInOptions SignIn() => new() { ClientId = ClientId, Authority = Authority, Scopes = Scopes, RedirectUri = RedirectUri };
+    public static SharedConnection From(Uri apiBaseUrl) => new(apiBaseUrl);
 
     /// <summary>Writes the file whole (a reader never sees half of it).</summary>
     public void Save(string dataDirectory)

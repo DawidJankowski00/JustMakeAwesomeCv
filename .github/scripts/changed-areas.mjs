@@ -20,7 +20,6 @@ export const areas = {
   // The web app's browser tests (editor, accessibility, visual regression).
   browser: [/^apps\/web\//, /^packages\/(cv-engine|api-client)\//],
   extension: [/^apps\/extension\//, /^packages\/(offer-url|job-adapters)\//],
-  infra: [/^infra\//],
   // Integration tests: the .NET projects, and the web app's render page the PDF renderer prints.
   integration: [
     /^src\/(backend|desktop|mcp)\//,
