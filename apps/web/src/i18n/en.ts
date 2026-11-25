@@ -22,8 +22,7 @@ export const en = {
   'signin.intro': 'Sign in to keep your CVs in the cloud and use them on every device.',
   'signin.continue': 'Continue to sign-in',
   'signin.dev.title': 'Development sign-in',
-  'signin.dev.note':
-    'Local development only: the local API issues a token for any e-mail address.',
+  'signin.dev.note': 'Local development only: the local API issues a token for any e-mail address.',
   'signin.email': 'E-mail',
   'signin.name': 'Display name (optional)',
   'signin.submit': 'Sign in',
