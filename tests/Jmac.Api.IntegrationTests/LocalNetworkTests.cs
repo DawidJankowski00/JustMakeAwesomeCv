@@ -24,15 +24,14 @@ public sealed class LocalNetworkTests(ApiFactory factory) : IDisposable
     /// <summary>
     /// The only endpoints anyone may call without a token in the local edition: the health probes, the token, ticket
     /// and pairing exchanges (all rate-limited), the stage list (reference data: stage names, colours and icons, no
-    /// user data), the file transfers (authorised by their short-lived HMAC signature instead of a token) and the
-    /// web app's pages. Adding one here needs a reason.
+    /// user data) and the file transfers (authorised by their short-lived HMAC signature instead of a token). Adding one
+    /// here needs a reason. The web app's files and pages are no endpoints; they too are behind the host and origin rules.
     /// </summary>
     private static readonly string[] AnonymousAllowlist =
     [
         "* /health/live",
         "* /health/ready",
         "* /health/db",
-        "* /{*path:nonfile}",
         "GET /api/v1/stages",
         "GET /api/v1/storage/{**key}",
         "PUT /api/v1/storage/{**key}",
@@ -106,6 +105,18 @@ public sealed class LocalNetworkTests(ApiFactory factory) : IDisposable
         var response = await client.PostJsonAsync(TokenUri, new LocalTokenRequest(Secret()));
         response.EnsureSuccessStatusCode();
         return (await response.ReadJsonAsync<LocalTokenResponse>()).AccessToken;
+    }
+
+    [Theory]
+    [InlineData("/editor")]
+    [InlineData("/index.html")]
+    public async Task The_web_apps_pages_and_files_are_behind_the_host_and_origin_rules(string path)
+    {
+        using var client = Host().CreateClient();
+
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Request(HttpMethod.Get, path, host: "127.0.0.1"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(Request(HttpMethod.Get, path, host: "evil.example"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Request(HttpMethod.Get, path, host: "127.0.0.1", origin: "https://evil.example"), Ct)).StatusCode);
     }
 
     [Theory]

@@ -2,12 +2,14 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Text;
 using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Local;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Sync;
 using Jmac.Desktop.Core.Users;
+using Jmac.Desktop.Infrastructure.LocalApi;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -75,6 +77,56 @@ public sealed class LocalEditionStartTests : IDisposable
 
         Assert.NotNull(apiPid);
         Assert.False(IsAlive(apiPid.Value), $"The local API (PID {apiPid}) is still running after the app stopped it.");
+    }
+
+    [Fact]
+    public async Task Opens_the_web_app_and_pairs_the_extension_when_the_api_serves_the_web_app()
+    {
+        var port = FreePort();
+        var webApp = Directory.CreateDirectory(Path.Combine(_folder, "wwwroot")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(webApp, "index.html"), "<!doctype html><title>web app</title>", Ct);
+        var services = new ServiceCollection().AddDesktopInfrastructure(new DesktopOptions
+        {
+            DataDirectory = _folder,
+            DefaultWorkingFolder = Path.Combine(_folder, "work"),
+            ApiBaseUrl = new Uri($"http://127.0.0.1:{port}/"),
+            LocalEdition = true,
+            LocalApiPort = port,
+            LocalApiExecutable = ApiDll,
+        });
+        services.AddSingleton<INetworkStatus, SwitchableNetwork>();
+        services.AddSingleton(new LocalApiOptions
+        {
+            DataDirectory = _folder,
+            Port = port,
+            ExecutablePath = ApiDll,
+            ExtraEnvironment = new Dictionary<string, string> { ["WebApp__RootPath"] = webApp },
+        });
+        await using var app = services.BuildServiceProvider();
+        await app.MigrateLocalDatabaseAsync(Ct);
+        var localApi = app.GetRequiredService<ILocalApi>();
+        try
+        {
+            var started = await localApi.StartAsync(Ct);
+            Assert.True(started.Ready, started.Message);
+            Assert.True(await app.GetRequiredService<IAuthService>().RestoreAsync(Ct));
+            var admin = app.GetRequiredService<ILocalAdminClient>();
+
+            var ticket = await admin.CreateBrowserTicketAsync(Ct);
+            var pairing = await admin.CreatePairingCodeAsync(Ct);
+
+            Assert.Equal(8, pairing.Code.Length);
+            using var browser = new HttpClient { BaseAddress = localApi.BaseAddress };
+            Assert.Contains("web app", await browser.GetStringAsync(new Uri("signin", UriKind.Relative), Ct), StringComparison.Ordinal);
+            using var exchange = new StringContent($$"""{"ticket":"{{ticket.Ticket}}","name":"Test"}""", Encoding.UTF8, "application/json");
+            var token = await browser.PostAsync(new Uri("api/v1/local/tickets/exchange", UriKind.Relative), exchange, Ct);
+            Assert.Equal(HttpStatusCode.OK, token.StatusCode);
+            Assert.Single(await admin.ListClientsAsync(Ct));
+        }
+        finally
+        {
+            await localApi.StopAsync(CancellationToken.None);
+        }
     }
 
     public void Dispose()

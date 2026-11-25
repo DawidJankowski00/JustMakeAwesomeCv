@@ -17,6 +17,9 @@ public sealed record LocalClientDto(
     DateTimeOffset LastSeenAt,
     DateTimeOffset? RevokedAt);
 
+/// <summary>Always sent, even empty: the API of 0.3.0 answers 404 to these requests without a body.</summary>
+public sealed record LocalClientRequestDto(string? Name = null);
+
 public sealed record SignOutEverywhereDto(int RevokedCount);
 
 public sealed record LocalBackupDto(
@@ -29,10 +32,10 @@ public sealed record LocalBackupDto(
 public interface ILocalAdminApi
 {
     [Post("/api/v1/local/tickets")]
-    Task<LocalTicketDto> CreateTicketAsync(CancellationToken cancellationToken);
+    Task<LocalTicketDto> CreateTicketAsync([Body] LocalClientRequestDto request, CancellationToken cancellationToken);
 
     [Post("/api/v1/local/pairing-codes")]
-    Task<LocalPairingCodeDto> CreatePairingCodeAsync(CancellationToken cancellationToken);
+    Task<LocalPairingCodeDto> CreatePairingCodeAsync([Body] LocalClientRequestDto request, CancellationToken cancellationToken);
 
     [Get("/api/v1/local/clients")]
     Task<IReadOnlyList<LocalClientDto>> ListClientsAsync(CancellationToken cancellationToken);
@@ -56,7 +59,7 @@ internal sealed class LocalAdminClient(ILocalAdminApi api) : ILocalAdminClient
     {
         try
         {
-            var dto = await api.CreateTicketAsync(cancellationToken);
+            var dto = await api.CreateTicketAsync(new LocalClientRequestDto(), cancellationToken);
             return new LocalBrowserTicket(dto.Ticket, dto.ExpiresAt);
         }
         catch (Exception failure) when (ApiFailures.Classify(failure, cancellationToken) is { } classified)
@@ -69,7 +72,7 @@ internal sealed class LocalAdminClient(ILocalAdminApi api) : ILocalAdminClient
     {
         try
         {
-            var dto = await api.CreatePairingCodeAsync(cancellationToken);
+            var dto = await api.CreatePairingCodeAsync(new LocalClientRequestDto(), cancellationToken);
             return new LocalPairingCode(dto.Code, dto.ExpiresAt);
         }
         catch (Exception failure) when (ApiFailures.Classify(failure, cancellationToken) is { } classified)

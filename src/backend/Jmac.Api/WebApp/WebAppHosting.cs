@@ -47,8 +47,11 @@ public static class WebAppHosting
         return app;
     }
 
-    /// <summary>Answers page addresses (deep links) with the web app's <c>index.html</c>.</summary>
-    public static WebApplication MapWebAppFallback(this WebApplication app)
+    /// <summary>
+    /// Answers page addresses (deep links) with the web app's <c>index.html</c>. Not an endpoint: a fallback endpoint takes
+    /// part in the matching, and won over an endpoint with an optional body when the request had none.
+    /// </summary>
+    public static WebApplication UseWebAppPages(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
         if (FindRoot(app) is not { } root)
@@ -57,14 +60,16 @@ public static class WebAppHosting
         }
 
         var index = Path.Combine(root, "index.html");
-        app.MapFallback(context =>
+        app.Use((context, next) =>
         {
-            // API addresses that matched nothing stay 404s of the API, never the web app.
-            if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method)
-                || IsReserved(context.Request.Path))
+            // What the API knows is the API's, and so is everything under its prefixes; a missing file is not a page.
+            var page = context.GetEndpoint() is null
+                && (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+                && !IsReserved(context.Request.Path)
+                && !Path.HasExtension(context.Request.Path.Value);
+            if (!page)
             {
-                context.Response.StatusCode = StatusCodes.Status404NotFound;
-                return Task.CompletedTask;
+                return next(context);
             }
 
             ApplyHeaders(context.Response, "/index.html");
