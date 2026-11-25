@@ -32,9 +32,13 @@ If you created guest CVs before connecting to the desktop app, **My CVs** offers
 - **Main CVs:** pick one main CV in Polish and one in English (**Make main**). They serve as the default base for AI tailoring and can be copied into an offer's `CV` folder from the desktop app.
 - If the same CV was changed in another tab or window, saving asks whether to save yours as a new version or load the latest one.
 
-## Profile library
+## My skills
 
-**Profile** holds the facts your CVs are built from: skills (from a technology catalogue), positions with separate bullets, projects with their elements, certificates, education and languages. AI only ever selects from these facts.
+**My skills** is everything the AI may choose from when it prepares a CV for an offer: skills (from a technology catalogue), certificates, education, languages, projects with their elements and positions with separate bullets. AI only ever selects from these entries. The desktop app edits the same data on its **My skills** page.
+
+- **Overview** shows all of it at a glance: skills grouped by category with their level and years, certificates (those past their date are marked), education, languages, projects and experience, each with a count.
+- **Find in everything** filters every section at once (any case, Polish letters optional) and shows the bullets it found.
+- **Add a skill** on the overview looks a name or an alias up in the catalogue ("k8s" finds Kubernetes) and saves it at once. Click an entry to edit it, or **Edit all** to manage a whole section (levels, years, order).
 
 To get started quickly, **Import** reads a CVMaker JSON file (or one exported from the editor) and adds its positions, projects, skills, certificates, education and languages to the library; personal details and the photo are not imported. **Replace the current library** clears the library first without affecting existing CVs.
 
@@ -53,7 +57,7 @@ To get started quickly, **Import** reads a CVMaker JSON file (or one exported fr
 On an offer's page choose **Tailor CV**.
 
 1. Pick the base CV (defaults to your main CV in the offer's language) and the CV language.
-2. Click **Propose a tailored CV.** AI chooses positions, bullets, projects, skills and certificates from your profile library and writes a short headline and summary. It never adds facts outside your profile; the local server validates every proposal.
+2. Click **Propose a tailored CV.** AI chooses positions, bullets, projects, skills and certificates from **My skills** and writes a short headline and summary. It never adds facts outside your profile; the local server validates every proposal.
 3. Review the result:
    - **Match with the offer:** skills you have, required skills missing from your profile, and missing nice-to-haves;
    - **Check these sentences:** any sentence mentioning a technology not present in your profile;
@@ -84,9 +88,9 @@ The key is shared with the desktop app, stored encrypted on your computer (DPAPI
 
 ## Keyboard
 
-| Keys | Where | Action |
-| --- | --- | --- |
-| `Ctrl+N` | Offers | New offer |
-| `Ctrl+V` | Offers | Add an offer from a job link |
+| Keys                | Where       | Action                        |
+| ------------------- | ----------- | ----------------------------- |
+| `Ctrl+N`            | Offers      | New offer                     |
+| `Ctrl+V`            | Offers      | Add an offer from a job link  |
 | `Space`, arrow keys | Offer board | Pick up, move and drop a card |
-| `Escape` | Offer board | Cancel moving a card |
+| `Escape`            | Offer board | Cancel moving a card          |
