@@ -26,8 +26,6 @@ internal sealed class LocalApiFactory(
         builder.UseSetting("Local:DataDirectory", dataDirectory);
         builder.UseSetting("Database:MigrateOnStartup", "false");
         builder.UseSetting("ConnectionStrings:jmacdb", shared.DatabaseConnectionString);
-        builder.UseSetting("ConnectionStrings:blobs", shared.BlobsConnectionString);
-        builder.UseSetting("PdfRenderer:BaseUrl", shared.PdfRenderer.Url);
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {
             builder.UseSetting(key, value);

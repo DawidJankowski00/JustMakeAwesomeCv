@@ -93,13 +93,7 @@ describe('sign-in', () => {
 
     expect(createAuthService(env({}))).toBeNull();
     expect(createAuthService(env({ VITE_DEV_SIGN_IN: 'true' }))?.kind).toBe('development');
-    expect(
-      createAuthService(
-        env({
-          VITE_AUTH_CLIENT_ID: '00000000-0000-0000-0000-000000000001',
-          VITE_AUTH_AUTHORITY: 'https://tenant.ciamlogin.com/tenant-id/v2.0',
-        }),
-      )?.kind,
-    ).toBe('msal');
+    expect(createAuthService(env({ VITE_AUTH_MODE: 'local' }))?.kind).toBe('local');
+    expect(createAuthService(env({ MODE: 'local-edition' }))?.kind).toBe('local');
   });
 });

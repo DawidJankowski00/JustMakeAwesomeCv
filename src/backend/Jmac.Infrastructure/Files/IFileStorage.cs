@@ -19,7 +19,7 @@ public interface IFileStorage
     Task<StoredObject?> GetAsync(string key, CancellationToken cancellationToken);
 
     /// <summary>Stores a file the server made itself (e.g. a rendered PDF), replacing an older one.</summary>
-    Task PutAsync(string key, BinaryData content, string contentType, CancellationToken cancellationToken);
+    Task PutAsync(string key, ReadOnlyMemory<byte> content, string contentType, CancellationToken cancellationToken);
 
     /// <summary>Reads the first bytes of an object (file signature checks).</summary>
     Task<byte[]> ReadHeaderAsync(string key, int length, CancellationToken cancellationToken);

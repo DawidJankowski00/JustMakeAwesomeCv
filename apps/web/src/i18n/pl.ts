@@ -25,7 +25,7 @@ export const pl: Translation = {
   'signin.continue': 'Przejdź do logowania',
   'signin.dev.title': 'Logowanie deweloperskie',
   'signin.dev.note':
-    'Tylko lokalne środowisko deweloperskie: lokalne API wydaje token dla dowolnego adresu e-mail. Wersja produkcyjna używa Microsoft Entra External ID.',
+    'Tylko lokalne środowisko deweloperskie: lokalne API wydaje token dla dowolnego adresu e-mail.',
   'signin.email': 'E-mail',
   'signin.name': 'Wyświetlana nazwa (opcjonalnie)',
   'signin.submit': 'Zaloguj się',

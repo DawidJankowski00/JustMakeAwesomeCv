@@ -91,12 +91,6 @@ export function SignInPage({ redirect }: { redirect?: string | undefined }) {
 
         {status === 'unavailable' && <p className="mt-6">{t('signin.unavailable')}</p>}
 
-        {status === 'signedOut' && service?.kind === 'msal' && (
-          <button type="button" className={`${primary} mt-6 w-full`} onClick={() => void submit()}>
-            {t('signin.continue')}
-          </button>
-        )}
-
         {status === 'signedOut' && service?.kind === 'development' && (
           <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>
             <div className="rounded-md bg-slate-100 p-3 text-sm text-slate-700">

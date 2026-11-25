@@ -1,25 +1,25 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using Jmac.Infrastructure.Persistence;
+using Jmac.Modules.Cv.Features;
+using Jmac.SharedKernel.Results;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
-using Testcontainers.Azurite;
-using WireMock.Server;
 
 namespace Jmac.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Hosts the real API against a real SQLite database file in a temporary folder. Only the boundaries are
-/// replaced: the database file, the blob emulator and the token issuer. Tests isolate data by using a new
-/// user (token subject) per test; each fixture gets its own database file.
+/// Hosts the real API against a real SQLite database file and local file store in a temporary folder.
+/// Only the external boundaries are replaced: the database file, local storage root, fake PDF renderer
+/// (overridden in <see cref="InstalledBrowserPdfTests"/>), Gemini fake and token issuer.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "jmac-tests", Guid.NewGuid().ToString("N"));
-    private readonly AzuriteContainer _azurite = new AzuriteBuilder("mcr.microsoft.com/azure-storage/azurite:latest").Build();
     private readonly string? _liveGeminiKey;
 
     /// <summary>The API with the Gemini fake (every test in this project).</summary>
@@ -37,28 +37,22 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>The Gemini API as the API's real Google client sees it in tests.</summary>
     public GeminiFake Gemini { get; } = new();
 
-    /// <summary>The PDF renderer service (its own tests run it with real Chromium).</summary>
-    public WireMockServer PdfRenderer { get; } = WireMockServer.Start();
+    /// <summary>Controllable fake PDF renderer for CV endpoint tests.</summary>
+    public FakePdfRenderer PdfRenderer { get; } = new();
 
     /// <summary>The API's database file (tests read and change it directly where they must).</summary>
     public string DatabaseConnectionString => new SqliteConnectionStringBuilder { DataSource = Path.Combine(_folder, "jmac.db") }.ConnectionString;
 
-    /// <summary>Connection string of the Azurite emulator.</summary>
-    public string BlobsConnectionString => _azurite.GetConnectionString();
-
     public async ValueTask InitializeAsync()
     {
         Directory.CreateDirectory(_folder);
-        await _azurite.StartAsync();
         await Services.GetRequiredService<DatabaseInitializer>().InitializeAsync(CancellationToken.None);
     }
 
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        await _azurite.DisposeAsync();
         Gemini.Dispose();
-        PdfRenderer.Dispose();
         SqliteConnection.ClearAllPools();
         try
         {
@@ -87,10 +81,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:jmacdb", DatabaseConnectionString);
         builder.UseSetting("Auth:Audience", TestTokens.Audience);
-        builder.UseSetting("ConnectionStrings:blobs", _azurite.GetConnectionString());
-        builder.UseSetting("Storage:EnsureContainer", "true");
-        builder.UseSetting("PdfRenderer:BaseUrl", PdfRenderer.Url);
-        builder.UseSetting("PdfRenderer:TimeoutSeconds", "10");
+        builder.UseSetting("Storage:RootPath", Path.Combine(_folder, "files"));
 
         if (_liveGeminiKey is not null)
         {
@@ -106,6 +97,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
 
         builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<IPdfRenderer>(PdfRenderer);
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 options.Authority = null;
@@ -113,7 +106,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 options.TokenValidationParameters.IssuerSigningKey = TestTokens.SigningKey;
                 options.TokenValidationParameters.ValidIssuer = TestTokens.Issuer;
                 options.TokenValidationParameters.ValidAudience = TestTokens.Audience;
-            }));
+            });
+        });
     }
 
     /// <summary>AI: the real Gemini provider against the local fake, with limits the tests do not reach by chance.</summary>
@@ -134,5 +128,30 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Ai:Tailoring:RequestsPerDay", "100000");
         builder.UseSetting("Ai:Tailoring:MaxWaitSeconds", "10");
     }
+}
 
+/// <summary>In-memory programmable <see cref="IPdfRenderer"/> for endpoint tests.</summary>
+public sealed class FakePdfRenderer : IPdfRenderer
+{
+    private readonly ConcurrentDictionary<string, Func<string, CancellationToken, Task<Result<byte[]>>>> _handlers = new(StringComparer.Ordinal);
+    private readonly ConcurrentQueue<string> _calls = new();
+
+    public IReadOnlyCollection<string> Calls => [.. _calls];
+
+    public void Register(string marker, Func<string, CancellationToken, Task<Result<byte[]>>> handler) =>
+        _handlers[marker] = handler;
+
+    public async Task<Result<byte[]>> RenderAsync(string content, CancellationToken cancellationToken)
+    {
+        _calls.Enqueue(content);
+        foreach (var (marker, handler) in _handlers)
+        {
+            if (content.Contains(marker, StringComparison.Ordinal))
+            {
+                return await handler(content, cancellationToken);
+            }
+        }
+
+        return Error.Unavailable("pdf_unavailable", "No fake PDF handler registered for this test marker.", TimeSpan.FromSeconds(30));
+    }
 }

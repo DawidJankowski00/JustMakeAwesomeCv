@@ -9,21 +9,19 @@ Saves the job offer the user has open on JustJoinIT, theprotocol.it, OLX, praca.
 
 Signing out removes everything the extension keeps for the user (waiting offers, recently saved offers, drafts, cached checks and the account). When another account signs in after a session expired, it starts clean, so offers are never sent under the wrong account.
 
-Permissions: `storage`, `identity`, `sidePanel`, `contextMenus`, `alarms`; hosts: the API (and the sign-in authority in Entra builds). On LinkedIn the extension reads only the job that is open, after the user asks, and sends nothing to LinkedIn.
+Permissions: `storage`, `sidePanel`, `contextMenus`, `alarms`; hosts: `http://127.0.0.1/*` (local edition) or the configured API origin. On LinkedIn the extension reads only the job that is open, after the user asks, and sends nothing to LinkedIn.
 
 ## Build configuration
 
-Set as environment variables when building (`pnpm --filter @jmac/extension build`):
+Set as environment variables when building (`pnpm --filter @jmac/extension build:local` for the local edition, or `pnpm --filter @jmac/extension build` for development):
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `JMAC_API_URL` | `http://localhost:5180` | API origin |
-| `JMAC_WEB_URL` | `http://localhost:5173` | Web app origin (links to saved offers) |
-| `JMAC_AUTH` | `development` | `development`: the development sign-in of a local API; `entra`: Microsoft Entra External ID |
-| `JMAC_ENTRA_CLIENT_ID`, `JMAC_ENTRA_AUTHORITY`, `JMAC_ENTRA_SCOPES` | | Entra builds: the app registration, `https://<subdomain>.ciamlogin.com/<tenant-id>` and the API scopes (space-separated) |
-| `JMAC_STORE` | | `1` leaves out the development key (store packages) |
+| `JMAC_AUTH` | `development` | `local`: local edition pairing (`--mode local-edition`); `development`: development sign-in of a local API |
+| `JMAC_API_URL` | `http://127.0.0.1:47820` (`local`) / `http://localhost:5180` | API origin |
+| `JMAC_WEB_URL` | `http://127.0.0.1:47820` (`local`) / `http://localhost:5173` | Web app origin (links to saved offers) |
 
-Development builds have a fixed ID (`jcjjajnknigjogdgigefgijfmhfccgha`), so the Entra redirect URI `https://jcjjajnknigjogdgigefgijfmhfccgha.chromiumapp.org/` stays the same (see `docs/setup/azure.md`). Load `.output/chrome-mv3` with "Load unpacked" on `chrome://extensions`.
+Unpacked builds carry a fixed ID (`jcjjajnknigjogdgigefgijfmhfccgha`). Load `.output/chrome-mv3` with "Load unpacked" on `chrome://extensions`.
 
 ## Tests
 

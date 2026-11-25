@@ -236,8 +236,6 @@ public sealed class LocalApiHostTests(ApiFactory factory) : IClassFixture<ApiFac
             {
                 ["Database__MigrateOnStartup"] = "false",
                 ["ConnectionStrings__jmacdb"] = factory.DatabaseConnectionString,
-                ["ConnectionStrings__blobs"] = factory.BlobsConnectionString,
-                ["PdfRenderer__BaseUrl"] = factory.PdfRenderer.Url!,
             },
         };
 
@@ -298,8 +296,6 @@ public sealed class LocalApiHostTests(ApiFactory factory) : IClassFixture<ApiFac
             {
                 ["Database__MigrateOnStartup"] = "false",
                 ["ConnectionStrings__jmacdb"] = factory.DatabaseConnectionString,
-                ["ConnectionStrings__blobs"] = factory.BlobsConnectionString,
-                ["PdfRenderer__BaseUrl"] = factory.PdfRenderer.Url!,
             });
 
         var process = launcher.Start(spec);

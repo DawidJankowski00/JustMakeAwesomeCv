@@ -18,7 +18,7 @@ namespace Jmac.Desktop;
 /// <param name="LocalEdition">The app starts its own API on 127.0.0.1 and signs in with this computer's key.</param>
 /// <param name="LocalApiPort">The local API's port (default 47820).</param>
 internal sealed record BuildSettings(
-    Uri ApiBaseUrl, MicrosoftSignInOptions? MicrosoftSignIn, Uri? WebBaseUrl = null, string? UpdateUrl = null, bool LocalEdition = false, int? LocalApiPort = null);
+    Uri ApiBaseUrl, Uri? WebBaseUrl = null, string? UpdateUrl = null, bool LocalEdition = false, int? LocalApiPort = null);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(BuildSettings))]
@@ -45,7 +45,6 @@ public static class MauiProgram
             // Development: a built Jmac.Api.dll instead of the api/ folder of the installed app.
             LocalApiExecutable = Environment.GetEnvironmentVariable("JMAC_LOCAL_API_EXE"),
             UpdateUrl = build.UpdateUrl,
-            MicrosoftSignIn = build.MicrosoftSignIn ?? new MicrosoftSignInOptions(),
 #if DEBUG
             // Debug builds talk to the local API, which has the development sign-in.
             DevelopmentSignIn = true,
@@ -138,11 +137,8 @@ public static class MauiProgram
 
         try
         {
-            // The local MCP server uses the same account and server.
-            // The local edition points it at the local API, without a Microsoft registration.
-            (options.LocalEdition
-                ? SharedConnection.From(effectiveLocalUrl, new MicrosoftSignInOptions())
-                : SharedConnection.From(settings.ApiBaseUrl, options.MicrosoftSignIn)).Save(options.DataDirectory);
+            // The local MCP server talks to the same local API.
+            SharedConnection.From(options.LocalEdition ? effectiveLocalUrl : settings.ApiBaseUrl).Save(options.DataDirectory);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

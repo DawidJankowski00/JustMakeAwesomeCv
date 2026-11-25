@@ -7,6 +7,7 @@ using Jmac.Api.Pdf;
 using Jmac.Modules.Cv.Features;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -245,8 +246,9 @@ public sealed class InstalledBrowserPdfTests(ApiFactory factory) : IAsyncDisposa
         SkipWithoutBrowser();
         using var api = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("PdfRenderer:Mode", InstalledBrowserPdfOptions.InstalledBrowserMode);
             builder.UseSetting("PdfRenderer:PagesPath", Pages);
+            builder.ConfigureServices(services =>
+                services.AddSingleton<IPdfRenderer>(sp => sp.GetRequiredService<InstalledBrowserPdfRenderer>()));
         });
         var client = api.CreateClient();
         client.DefaultRequestHeaders.Authorization = new("Bearer", TestTokens.For($"pdf-{Guid.NewGuid():N}"));
@@ -256,7 +258,7 @@ public sealed class InstalledBrowserPdfTests(ApiFactory factory) : IAsyncDisposa
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var link = await response.ReadJsonAsync<CvPdfResponse>();
-        using var storage = new HttpClient();
+        using var storage = api.CreateClient();
         var pdf = await storage.GetByteArrayAsync(link.Url, Ct);
         Assert.StartsWith("%PDF", Encoding.Latin1.GetString(pdf), StringComparison.Ordinal);
     }

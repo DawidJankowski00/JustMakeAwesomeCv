@@ -268,8 +268,6 @@ public sealed class LocalAiSettingsTests(ApiFactory factory) : IDisposable
             builder.UseSetting("Local:DataDirectory", dataDirectory);
             builder.UseSetting("Database:MigrateOnStartup", "false");
             builder.UseSetting("ConnectionStrings:jmacdb", shared.DatabaseConnectionString);
-            builder.UseSetting("ConnectionStrings:blobs", shared.BlobsConnectionString);
-            builder.UseSetting("PdfRenderer:BaseUrl", shared.PdfRenderer.Url);
             builder.UseSetting("Ai:Gemini:ApiKey", string.Empty);
             builder.UseSetting("Ai:Gemini:BaseUrl", shared.Gemini.Url);
             builder.UseSetting("Ai:Extraction:Provider", "Gemini");

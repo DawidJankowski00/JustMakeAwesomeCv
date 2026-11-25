@@ -46,18 +46,6 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
     }
 
     [Fact]
-    public async Task Local_storage_endpoints_are_not_mapped_when_blob_provider_is_active()
-    {
-        var client = factory.CreateClient();
-
-        var put = await client.PutAsync(new Uri("/api/v1/storage/users/a/b", UriKind.Relative), new ByteArrayContent(Pdf), Ct);
-        var get = await client.GetAsync(new Uri("/api/v1/storage/users/a/b", UriKind.Relative), Ct);
-
-        Assert.Equal(HttpStatusCode.NotFound, put.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
-    }
-
-    [Fact]
     public async Task Offer_file_round_trip_with_local_provider_returns_only_content_type_header()
     {
         var root = CreateTempStorageRoot();
@@ -355,7 +343,6 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
         var root = CreateTempStorageRoot();
         using var local = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("Storage:Provider", LocalStorageOptions.LocalProviderName);
             builder.UseSetting("Storage:RootPath", root);
             builder.UseSetting("Storage:EnsureContainer", "false");
             builder.UseSetting("Database:MigrateOnStartup", "false");
@@ -394,7 +381,6 @@ public sealed class StorageTests(ApiFactory factory) : IDisposable
     private WebApplicationFactory<Program> CreateLocalStorageHost(string filesRoot, TimeProvider? timeProvider = null) =>
         factory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("Storage:Provider", LocalStorageOptions.LocalProviderName);
             builder.UseSetting("Storage:RootPath", filesRoot);
             builder.UseSetting("Storage:EnsureContainer", "false");
             builder.UseSetting("Database:MigrateOnStartup", "false");

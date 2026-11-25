@@ -33,7 +33,7 @@ internal sealed class LocalApiService(LocalApiHost host, ApiEndpoint endpoint, D
         endpoint.BaseUrl = host.BaseAddress;
         try
         {
-            SharedConnection.From(host.BaseAddress, new MicrosoftSignInOptions()).Save(options.DataDirectory);
+            SharedConnection.From(host.BaseAddress).Save(options.DataDirectory);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

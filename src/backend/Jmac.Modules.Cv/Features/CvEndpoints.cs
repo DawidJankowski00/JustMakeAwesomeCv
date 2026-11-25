@@ -245,7 +245,7 @@ internal static class CvEndpoints
             }
 
             var key = $"users/{version.UserId}/cv/{version.Id}.pdf";
-            await storage.PutAsync(key, BinaryData.FromBytes(pdf.Value), "application/pdf", cancellationToken);
+            await storage.PutAsync(key, pdf.Value, "application/pdf", cancellationToken);
             await db.Versions
                 .Where(v => v.Id == version.Id && v.PdfBlobKey == null)
                 .ExecuteUpdateWithNewVersionAsync(db, set => set.SetProperty(v => v.PdfBlobKey, key), cancellationToken);

@@ -269,9 +269,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@azure/msal-browser':
-        specifier: ^5.29.1
-        version: 5.29.1
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -558,14 +555,6 @@ packages:
     engines: {node: '>=22.12.0'}
     peerDependencies:
       playwright-core: '>= 1.0.0'
-
-  '@azure/msal-browser@5.29.1':
-    resolution: {integrity: sha512-+TMoU/4h3KYUvQKZH+p1/9/iDaepDlVJQ7UMUAB6q8prPsMfsOoqA9m2alpPqLUQ48Bp7sXqN2wdhA9rOg9q1A==}
-    engines: {node: '>=0.8.0'}
-
-  '@azure/msal-common@16.16.2':
-    resolution: {integrity: sha512-IVoPgAup0hnpzwC8esxPxrrnDDVe0n3mmK+UU3JRmKWySKxBQrl+a30tTP3okmJ9Wc7dh+IgoNaUXkCxb2DBSg==}
-    engines: {node: '>=0.8.0'}
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -4141,12 +4130,6 @@ snapshots:
     dependencies:
       axe-core: 4.14.1
       playwright-core: 1.65.1
-
-  '@azure/msal-browser@5.29.1':
-    dependencies:
-      '@azure/msal-common': 16.16.2
-
-  '@azure/msal-common@16.16.2': {}
 
   '@babel/code-frame@7.29.7':
     dependencies:

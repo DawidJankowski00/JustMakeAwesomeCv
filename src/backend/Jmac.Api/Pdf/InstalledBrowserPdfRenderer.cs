@@ -20,10 +20,6 @@ public sealed class InvalidDocumentException(string reason) : Exception(reason)
 public sealed class InstalledBrowserPdfOptions
 {
     public const string SectionName = "PdfRenderer";
-    public const string InstalledBrowserMode = "InstalledBrowser";
-
-    /// <summary><c>Service</c> (default: the Jmac.PdfRenderer service) or <c>InstalledBrowser</c> (the local edition).</summary>
-    public string Mode { get; set; } = "Service";
 
     /// <summary>The browser program; empty: the installed Microsoft Edge, else Google Chrome.</summary>
     public string? BrowserPath { get; set; }
@@ -42,9 +38,6 @@ public sealed class InstalledBrowserPdfOptions
 
     /// <summary>The largest CV document accepted (a photo is embedded as a data URL).</summary>
     public int MaxDocumentBytes { get; set; } = 8 * 1024 * 1024;
-
-    public static bool IsEnabled(IConfiguration configuration) =>
-        string.Equals(configuration[$"{SectionName}:{nameof(Mode)}"], InstalledBrowserMode, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
@@ -616,20 +609,15 @@ internal sealed partial class InstalledBrowserPdfRenderer(
     }
 }
 
-/// <summary>Registration of the installed-browser PDF renderer (replaces the renderer service's client).</summary>
+/// <summary>Registration of the installed-browser PDF renderer.</summary>
 internal static class InstalledBrowserPdfExtensions
 {
     public static IHostApplicationBuilder AddInstalledBrowserPdf(this IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        if (!InstalledBrowserPdfOptions.IsEnabled(builder.Configuration))
-        {
-            return builder;
-        }
 
         builder.Services.AddOptions<InstalledBrowserPdfOptions>().Bind(builder.Configuration.GetSection(InstalledBrowserPdfOptions.SectionName));
         builder.Services.AddSingleton<InstalledBrowserPdfRenderer>();
-        // Registered after the Cv module: the last IPdfRenderer wins over the renderer service's client.
         builder.Services.AddSingleton<IPdfRenderer>(services => services.GetRequiredService<InstalledBrowserPdfRenderer>());
         return builder;
     }

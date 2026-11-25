@@ -3,7 +3,7 @@ namespace Jmac.Desktop.Core.Accounts;
 /// <summary>How the user signed in.</summary>
 public enum SignInMethod
 {
-    /// <summary>Microsoft Entra External ID (deployed API).</summary>
+    /// <summary>External account sign-in (unused in the local edition).</summary>
     Microsoft,
 
     /// <summary>The local API's development sign-in (any e-mail address, Development environment only).</summary>

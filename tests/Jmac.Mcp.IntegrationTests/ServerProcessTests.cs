@@ -239,15 +239,11 @@ public sealed class ServerProcessTests : IAsyncLifetime
         // No connection from the desktop app: the server works on the local data only.
         Assert.Equal("NotConfigured", await FirstSyncStateAsync());
 
-        // The desktop app's server and Microsoft sign-in, and nobody in the shared sign-in cache: the server does not open a
-        // sign-in of its own, it waits for the user to sign in to the desktop app. Where the system does not encrypt the
-        // cache (Linux: no desktop app there) the sign-in is off and only the local data is used.
-        Jmac.Desktop.Infrastructure.SharedConnection.From(
-            new Uri("https://api.example.invalid/"),
-            new() { ClientId = "00000000-0000-0000-0000-000000000001", Authority = "https://contoso.ciamlogin.com/contoso.onmicrosoft.com/v2.0", Scopes = ["api://jmac/cv.readwrite"] })
+        // With a connection.json pointing at a server but no local-client.key, the MCP server stays NotConfigured
+        // and works on the local data only (never opens an interactive sign-in).
+        Jmac.Desktop.Infrastructure.SharedConnection.From(new Uri("http://127.0.0.1:47820/"))
             .Save(_data.DataDirectory);
-        var encryptedCache = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
-        Assert.Equal(encryptedCache ? "SignedOut" : "NotConfigured", await FirstSyncStateAsync());
+        Assert.Equal("NotConfigured", await FirstSyncStateAsync());
     }
 
     [Fact]

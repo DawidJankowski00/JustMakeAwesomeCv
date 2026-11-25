@@ -241,8 +241,7 @@ public sealed class ImportTests(ApiFactory factory) : IAsyncLifetime
         var client = _app.Services.GetRequiredService<ICvClient>();
         var cv = Assert.Single(await client.GetCvsAsync(Ct));
         var marker = $"pdf-{Guid.NewGuid():N}";
-        factory.PdfRenderer.Given(Request.Create().UsingPost().WithPath("/render").WithBody(new WildcardMatcher("*Jan Testowy*")))
-            .RespondWith(Response.Create().WithStatusCode(200).WithHeader("Content-Type", "application/pdf").WithBody($"%PDF-1.7\n{marker}\n%%EOF"));
+        factory.PdfRenderer.Register("Jan Testowy", (_, _) => Task.FromResult(Jmac.SharedKernel.Results.Result<byte[]>.Success(System.Text.Encoding.UTF8.GetBytes($"%PDF-1.7\n{marker}\n%%EOF"))));
 
         await client.SetMainAsync(cv.Language, cv.Id, Ct);
         var version = Assert.Single(await client.GetVersionsAsync(cv.Id, Ct));

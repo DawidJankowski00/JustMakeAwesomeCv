@@ -49,9 +49,8 @@ public sealed class LocalTokenSyncTests(ApiFactory factory) : IClassFixture<ApiF
         localApi.StartServer();
         var apiBaseUrl = localApi.ClientOptions.BaseAddress;
 
-        // Point connection.json at the real Kestrel local API with NO Microsoft sign-in registration.
-        new SharedConnection(apiBaseUrl, ClientId: null, Authority: null, Scopes: [], RedirectUri: string.Empty)
-            .Save(data.DataDirectory);
+        // Point connection.json at the real Kestrel local API.
+        SharedConnection.From(apiBaseUrl).Save(data.DataDirectory);
 
         var uniqueTitle = $"Local MCP Offer {Guid.NewGuid():N}";
         await using var mcp = await McpClient.CreateAsync(
@@ -265,8 +264,6 @@ public sealed class LocalTokenSyncTests(ApiFactory factory) : IClassFixture<ApiF
             builder.UseSetting("Local:DataDirectory", dataDirectory);
             builder.UseSetting("Database:MigrateOnStartup", "false");
             builder.UseSetting("ConnectionStrings:jmacdb", shared.DatabaseConnectionString);
-            builder.UseSetting("ConnectionStrings:blobs", shared.BlobsConnectionString);
-            builder.UseSetting("PdfRenderer:BaseUrl", shared.PdfRenderer.Url);
         }
     }
 }

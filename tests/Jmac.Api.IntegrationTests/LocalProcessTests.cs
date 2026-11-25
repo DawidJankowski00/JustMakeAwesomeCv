@@ -70,8 +70,6 @@ public sealed class LocalProcessTests(ApiFactory factory) : IDisposable
         info.Environment["Local__Port"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
         info.Environment["Database__MigrateOnStartup"] = "false";
         info.Environment["ConnectionStrings__jmacdb"] = factory.DatabaseConnectionString;
-        info.Environment["ConnectionStrings__blobs"] = factory.BlobsConnectionString;
-        info.Environment["PdfRenderer__BaseUrl"] = factory.PdfRenderer.Url;
         var process = Process.Start(info)!;
         process.OutputDataReceived += (_, line) => { lock (_output) { _output.AppendLine(line.Data); } };
         process.ErrorDataReceived += (_, line) => { lock (_output) { _output.AppendLine(line.Data); } };

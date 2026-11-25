@@ -11,14 +11,14 @@ export interface DevSignInInput {
 }
 
 /**
- * A sign-in method. `msal` signs in through Microsoft Entra External ID (redirect); `development` asks
- * the local API for a token in Development; `local` exchanges a one-time ticket from the desktop app.
+ * A sign-in method. `local` exchanges a one-time ticket from the desktop app; `development` asks
+ * the local API for a token in Development.
  */
 export interface AuthService {
-  readonly kind: 'msal' | 'development' | 'local';
-  /** Restores the session from storage (and completes a pending sign-in redirect or local ticket). */
+  readonly kind: 'development' | 'local';
+  /** Restores the session from storage (and completes a pending local ticket). */
   restore: () => Promise<AuthUser | null>;
-  /** Signs in. MSAL leaves the page (redirect); development sign-in returns the user. */
+  /** Signs in with development credentials or a one-time local ticket. */
   signIn: (input: {
     returnTo: string;
     dev?: DevSignInInput;

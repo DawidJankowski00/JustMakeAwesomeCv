@@ -2,7 +2,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
-    <PackageReference Include="Testcontainers.Azurite" />
     <PackageReference Include="WireMock.Net" />
   </ItemGroup>
 
