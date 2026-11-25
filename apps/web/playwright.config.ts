@@ -13,6 +13,9 @@ export default defineConfig({
   testDir: './e2e',
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   fullyParallel: true,
+  // Cap parallel browsers against one local API and one Vite dev server so slow-machine contention
+  // does not push tests past the 30 s timeout.
+  workers: 4,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
