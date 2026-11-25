@@ -28,12 +28,12 @@ test('profile: import a CVMaker file, edit a position, add a skill by its alias'
   await page.goto('/profile');
   await page.getByLabel('E-mail').fill(`profile-${suffix}@example.com`);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Profile library' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My skills', level: 1 })).toBeVisible();
   await expect(page.getByText(/No skills yet/)).toBeVisible();
   await expectNoSeriousViolations(page);
 
   // Import the sample CV into the empty library.
-  const sections = page.getByRole('navigation', { name: 'Profile sections' });
+  const sections = page.getByRole('navigation', { name: 'Sections of My skills' });
   await sections.getByRole('link', { name: 'Import from CVMaker' }).click();
   await page.getByLabel('CVMaker JSON file').setInputFiles({
     name: 'sample-pl.json',
@@ -84,6 +84,61 @@ test('profile: import a CVMaker file, edit a position, add a skill by its alias'
   await expect(page.getByLabel('Years of TypeScript')).toHaveValue('3');
 
   // On a phone the wide skills table scrolls inside its box; the page itself does not scroll sideways.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(375);
+});
+
+test('my skills: add from the overview, edit an entry and filter everything', async ({ page }) => {
+  const suffix = `${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}`;
+
+  await page.goto('/profile');
+  await page.getByLabel('E-mail').fill(`skills-${suffix}@example.com`);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Skills (0)' })).toBeVisible();
+  await expectNoSeriousViolations(page);
+
+  // A skill in two clicks, found by its alias and saved at once.
+  await page.getByLabel('Add a skill').fill('k8s');
+  await page.getByRole('button', { name: /^Add Kubernetes/ }).click();
+  await expect(page.getByText('"Kubernetes" added.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Skills (1)' })).toBeVisible();
+
+  // A certificate that is past its date.
+  await page.getByRole('link', { name: 'Add certificate' }).click();
+  const form = page.getByRole('form', { name: 'New certificate' });
+  await form.getByLabel('Certificate').fill('AZ-204');
+  await form.getByLabel('Issuer').fill('Microsoft');
+  await form.getByLabel('Expires').fill('2020-05-31');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('"AZ-204" saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('form')).toHaveCount(0);
+
+  const sections = page.getByRole('navigation', { name: 'Sections of My skills' });
+  await sections.getByRole('link', { name: 'Overview' }).click();
+  await expect(page.getByText('expired 2020-05-31')).toBeVisible();
+  await expectNoSeriousViolations(page);
+
+  // Its form opens right from the overview.
+  await page.getByRole('link', { name: 'Edit AZ-204' }).click();
+  const edit = page.getByRole('form', { name: 'Edit: AZ-204' });
+  await edit.getByLabel('Issuer').fill('Microsoft Łódź');
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('"AZ-204" saved.')).toBeVisible();
+  await sections.getByRole('link', { name: 'Overview' }).click();
+
+  await page.getByLabel('Find in everything').fill('lodz');
+  await expect(page.getByText('Found: 1.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit AZ-204' })).toBeVisible();
+  await expect(page.getByText('Kubernetes')).toBeHidden();
+  await page.getByLabel('Find in everything').fill('kub');
+  await expect(page.getByText('Kubernetes')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit AZ-204' })).toBeHidden();
+  await expectNoSeriousViolations(page);
+  await page.getByLabel('Find in everything').fill('');
+
   await page.setViewportSize({ width: 375, height: 812 });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))

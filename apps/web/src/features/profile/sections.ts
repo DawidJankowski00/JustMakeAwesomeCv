@@ -1,5 +1,6 @@
-/** Sections of the profile page, in the order of its tabs (`/profile?section=…`). */
+/** Sections of the My skills page, in the order of its tabs (`/profile?section=…`). */
 export const PROFILE_SECTIONS = [
+  'overview',
   'skills',
   'experiences',
   'projects',

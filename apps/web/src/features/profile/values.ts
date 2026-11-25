@@ -33,6 +33,9 @@ export interface EntryValues {
   items: ItemValues[];
 }
 
+/** The kinds of entries (an alias, so the screens need not import the API types). */
+export type EntryKindName = EntryKind;
+
 export interface FieldSpec {
   name: string;
   /** Translation key of the label. */

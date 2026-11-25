@@ -338,10 +338,11 @@ describe('tailoring a CV to an offer', { timeout: 20_000 }, () => {
     );
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Your profile library is empty');
-    expect(
-      within(alert).getByRole('link', { name: 'Fill in your profile library' }),
-    ).toHaveAttribute('href', '/profile');
+    expect(alert).toHaveTextContent('“My skills” is empty');
+    expect(within(alert).getByRole('link', { name: 'Fill in My skills' })).toHaveAttribute(
+      'href',
+      '/profile',
+    );
   });
 
   it('says when AI can be used again after the daily limit', async () => {

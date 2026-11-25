@@ -15,6 +15,10 @@ import type { EntrySpec, EntryValues } from './values';
 interface EntrySectionProps<K extends EntryKind> {
   spec: EntrySpec<K>;
   entries: EntryTypes[K]['entry'][];
+  /** Opened at once: the form of a new entry ('new') or of the entry with this ID. */
+  open?: string | undefined;
+  /** The opened form was closed. */
+  onClosed?: (() => void) | undefined;
 }
 
 type Editing = { mode: 'new' } | { mode: 'edit'; id: string } | null;
@@ -23,9 +27,21 @@ type Editing = { mode: 'new' } | { mode: 'edit'; id: string } | null;
  * One kind of library entries: the list in CV order, with add, edit, delete and reorder. Each entry
  * is saved on its own; IDs of kept bullets and elements stay the same, so tailored CVs still find them.
  */
-export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectionProps<K>) {
+export function EntrySection<K extends EntryKind>({
+  spec,
+  entries,
+  open,
+  onClosed,
+}: EntrySectionProps<K>) {
   const { t } = useTranslation();
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editing, setEditing] = useState<Editing>(() => {
+    if (open === 'new') {
+      return { mode: 'new' };
+    }
+
+    // An entry that is gone meanwhile opens nothing.
+    return entries.some((entry) => entry.id === open) && open ? { mode: 'edit', id: open } : null;
+  });
   const [message, setMessage] = useState('');
   const save = useSaveEntry(spec.kind);
   const remove = useDeleteEntry(spec.kind);
@@ -52,6 +68,7 @@ export function EntrySection<K extends EntryKind>({ spec, entries }: EntrySectio
     save.reset();
     setEditing(null);
     focusNext.current = focus;
+    onClosed?.();
   };
 
   const submit = (entry: EntryTypes[K]['entry'] | undefined, value: EntryValues) => {
