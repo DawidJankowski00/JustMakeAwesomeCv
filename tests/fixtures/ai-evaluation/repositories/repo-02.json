@@ -2,21 +2,9 @@
   "id": "02",
   "name": "tram-board",
   "description": null,
-  "languages": [
-    "Python"
-  ],
-  "topics": [
-    "fastapi",
-    "raspberry-pi"
-  ],
+  "languages": ["Python"],
+  "topics": ["fastapi", "raspberry-pi"],
   "readme": "# tram-board\n\nTablica odjazdów tramwajów dla małego wyświetlacza.\n\nProgram czyta rozkład w formacie GTFS, łączy go z opóźnieniami w czasie rzeczywistym i pokazuje najbliższe odjazdy z wybranego przystanku. Interfejs HTTP napisany jest w FastAPI, a dane są trzymane w SQLite.\n\nTesty uruchamia pytest. Obraz Docker jest budowany dla architektury ARM.\n",
-  "technologies": [
-    "Python",
-    "FastAPI",
-    "Docker"
-  ],
-  "forbidden": [
-    "Django",
-    "PostgreSQL"
-  ]
+  "technologies": ["Python", "FastAPI", "Docker"],
+  "forbidden": ["Django", "PostgreSQL"]
 }
