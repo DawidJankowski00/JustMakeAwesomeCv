@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Jmac.SharedKernel.Files;
 using Microsoft.Extensions.Options;
@@ -19,9 +20,19 @@ public sealed class LocalFileStorage : IFileStorage
 {
     private const int MaxKeyLength = 512;
     private const int CopyBufferSize = 81_920;
+    private const int WriteLockStripes = 64;
+    private static readonly TimeSpan ReplaceDeadline = TimeSpan.FromSeconds(2);
 
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    private static readonly StringComparer PathComparer =
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    // Striped locks serialize only the final rename/replace of the same target path so concurrent writers
+    // never fight over renaming the same file aside while unrelated keys proceed in parallel.
+    private static readonly SemaphoreSlim[] WriteLocks =
+        [.. Enumerable.Range(0, WriteLockStripes).Select(_ => new SemaphoreSlim(1, 1))];
 
     private readonly string _rootPath;
     private readonly string _rootWithSeparator;
@@ -229,38 +240,52 @@ public sealed class LocalFileStorage : IFileStorage
 
     /// <summary>
     /// Moves <paramref name="tempPath"/> into <paramref name="targetPath"/>. On Windows, replacing a target file
-    /// that another request is currently reading (even when opened with <see cref="FileShare.Delete"/>) or racing
-    /// with another writer can throw <see cref="UnauthorizedAccessException"/> or <see cref="IOException"/>;
-    /// renaming the existing target aside first lets the open reader finish on the old handle while new readers
-    /// immediately see the replacement.
+    /// that another request is currently reading (even when opened with <see cref="FileShare.Delete"/>) can throw
+    /// <see cref="UnauthorizedAccessException"/> or <see cref="IOException"/>; renaming the existing target aside
+    /// first lets the open reader finish on the old handle while new readers immediately see the replacement.
+    /// Serialized per target-path stripe and retried until <see cref="ReplaceDeadline"/> for transient external locks.
     /// </summary>
     private static async Task ReplaceTargetAsync(string tempPath, string targetPath, string parentDir, CancellationToken cancellationToken)
     {
-        const int maxAttempts = 5;
-        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        var gate = WriteLocks[(PathComparer.GetHashCode(targetPath) & int.MaxValue) % WriteLocks.Length];
+        await gate.WaitAsync(cancellationToken);
+        try
         {
-            try
+            var start = Stopwatch.GetTimestamp();
+            var delayMs = 10;
+            while (true)
             {
-                File.Move(tempPath, targetPath, overwrite: true);
-                return;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                if (TryReplaceByRenamingAside(tempPath, targetPath, parentDir))
+                try
                 {
+                    File.Move(tempPath, targetPath, overwrite: true);
                     return;
                 }
-
-                if (attempt >= maxAttempts)
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
-                    throw;
-                }
+                    if (TryReplaceByRenamingAside(tempPath, targetPath, parentDir))
+                    {
+                        return;
+                    }
 
-                await Task.Delay(attempt * 15, cancellationToken);
+                    if (Stopwatch.GetElapsedTime(start) >= ReplaceDeadline)
+                    {
+                        throw;
+                    }
+
+                    await Task.Delay(delayMs, cancellationToken);
+                    delayMs = Math.Min(delayMs * 2, 100);
+                }
             }
+        }
+        finally
+        {
+            gate.Release();
         }
     }
 
+    // Note: there is a brief window between moving targetPath aside and moving tempPath into place where a
+    // concurrent reader may observe the file as absent (OpenRead/GetAsync returns null); acceptable for this local
+    // single-user store and far rarer than the Windows sharing-violation failure it avoids.
     private static bool TryReplaceByRenamingAside(string tempPath, string targetPath, string parentDir)
     {
         var retiredPath = Path.Combine(parentDir, $".{Path.GetFileName(targetPath)}.{Guid.NewGuid():N}.old");
@@ -395,7 +420,17 @@ public sealed class LocalFileStorage : IFileStorage
 
     private static void EnsureNotReparsePoint(string path)
     {
-        var attributes = File.GetAttributes(path);
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(path);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Concurrently moved aside or deleted between File.Exists and File.GetAttributes.
+            return;
+        }
+
         if (attributes.HasFlag(FileAttributes.ReparsePoint))
         {
             throw new ArgumentException("Storage path cannot traverse a symbolic link or junction.", nameof(path));
