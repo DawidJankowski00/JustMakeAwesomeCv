@@ -66,7 +66,7 @@ internal sealed class ApiServerHandlers(TestServer server) : IConfigureNamedOpti
 
 /// <summary>
 /// The server's work with the user's account (its own sync, the reads of the profile and the CVs), against the real API
-/// (SQL Server and Azurite in containers).
+/// (SQLite and local file storage).
 /// </summary>
 public sealed class AccountTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncLifetime
 {

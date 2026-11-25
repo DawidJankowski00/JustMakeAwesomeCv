@@ -16,7 +16,7 @@ using WireMock.ResponseBuilders;
 namespace Jmac.Desktop.Infrastructure.IntegrationTests;
 
 /// <summary>
-/// The import of the old app (an anonymized copy of its folders) and the main CVs, against the real API, Azurite and
+/// The import of the old app (an anonymized copy of its folders) and the main CVs, against the real API, local file storage and
 /// the faked PDF renderer.
 /// </summary>
 public sealed class ImportTests(ApiFactory factory) : IAsyncLifetime

@@ -15,7 +15,7 @@
     <None Include="..\fixtures\offers-admin\**\*" LinkBase="fixtures\offers-admin" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The API test host (SQL Server and Azurite in containers, test tokens) shared with the API tests. -->
+  <!-- The API test host (SQLite and local file storage, test tokens) shared with the API tests. -->
   <ItemGroup>
     <Compile Include="..\Jmac.Api.IntegrationTests\Infrastructure\*.cs" LinkBase="ApiHost" />
   </ItemGroup>

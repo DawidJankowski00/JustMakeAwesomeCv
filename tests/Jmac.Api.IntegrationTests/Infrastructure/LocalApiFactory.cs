@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Jmac.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Boots the real API in the <c>Local</c> environment without any Entra or test-token overrides,
+/// Boots the real API in the <c>Local</c> environment without any test-token overrides,
 /// sharing only the container database and storage already migrated by <see cref="ApiFactory"/>.
 /// </summary>
 internal sealed class LocalApiFactory(

@@ -13,7 +13,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Jmac.Desktop.Infrastructure.IntegrationTests;
 
 /// <summary>
-/// The desktop sign-in and API client against the real API (in-process, SQL Server and Azurite in
+/// The desktop sign-in and API client against the real API (in-process, SQLite and local file storage)
 /// containers): the same requests, JSON and errors as in production, without a network.
 /// </summary>
 public sealed class ApiClientTests(ApiFactory factory) : IDisposable
