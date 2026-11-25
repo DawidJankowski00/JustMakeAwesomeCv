@@ -21,7 +21,7 @@ export function AppLayout() {
           <Link to="/" className="font-semibold">
             JustMakeAwsomeCv
           </Link>
-          <nav aria-label={t('nav.main')} className="flex flex-1 gap-1">
+          <nav aria-label={t('nav.main')} className="flex flex-1 flex-wrap gap-1">
             <Link
               to="/cvs"
               className={navLink}

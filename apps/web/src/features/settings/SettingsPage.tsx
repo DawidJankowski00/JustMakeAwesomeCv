@@ -29,9 +29,7 @@ export function SettingsPage() {
       queryClient.setQueryData(settingsQueryKey, updated);
       setApiKeyInput('');
       setStatusTone('ok');
-      setStatusMessage(
-        nextKey === null ? t('settings.ai.removed') : t('settings.ai.saved'),
-      );
+      setStatusMessage(nextKey === null ? t('settings.ai.removed') : t('settings.ai.saved'));
     },
     onError: (error) => {
       setStatusTone('error');

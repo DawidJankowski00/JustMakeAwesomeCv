@@ -70,11 +70,19 @@ jobs:
       - name: Build .NET solution
         run: dotnet build JustMakeAwsomeCv.slnx --configuration Release
 
+      # Ubuntu restricts the user namespaces the browser's sandbox needs; the PDF tests run the installed browser
+      # with its sandbox on, as the app does.
+      - name: Allow the browser sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # Every project runs even when an earlier one fails, so one run shows all the failures.
       - name: Run integration tests
         run: |
+          failed=0
           for project in tests/*IntegrationTests/*.csproj; do
-            dotnet test --project "$project" --configuration Release --no-build -- --report-trx --results-directory "$GITHUB_WORKSPACE/test-results"
+            dotnet test --project "$project" --configuration Release --no-build -- --report-trx --results-directory "$GITHUB_WORKSPACE/test-results" || failed=1
           done
+          exit "$failed"
 
       - name: Upload test results
         if: failure()
@@ -113,6 +121,8 @@ jobs:
           data_dir="$(mktemp -d)"
           export ConnectionStrings__jmacdb="Data Source=$data_dir/jmac.db"
           export Storage__RootPath="$data_dir/files"
+          # File links go through the web dev server (the page's own origin), as in the app.
+          export Storage__BaseUrl="http://localhost:5199"
           dotnet build src/backend/Jmac.Api/Jmac.Api.csproj --configuration Release
           nohup dotnet run --project src/backend/Jmac.Api --configuration Release --no-build --no-launch-profile --urls http://localhost:5080 > api.log 2>&1 &
           for i in $(seq 1 90); do

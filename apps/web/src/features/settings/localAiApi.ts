@@ -9,11 +9,7 @@ export interface LocalAiSettings {
 }
 
 export type GeminiKeyTestStatus =
-  | 'ok'
-  | 'not_configured'
-  | 'invalid_key'
-  | 'rate_limited'
-  | 'unavailable';
+  'ok' | 'not_configured' | 'invalid_key' | 'rate_limited' | 'unavailable';
 
 export interface LocalAiKeyTestResult {
   ok: boolean;

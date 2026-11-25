@@ -57,6 +57,8 @@ public sealed class InstalledBrowserPdfTests(ApiFactory factory) : IAsyncDisposa
 
     private InstalledBrowserPdfRenderer Renderer(InstalledBrowserPdfOptions options)
     {
+        // The first start of a browser on a busy machine (a CI runner) can take longer than the app allows.
+        options.StartTimeoutSeconds = 60;
         var renderer = new InstalledBrowserPdfRenderer(
             Options.Create(options),
             new ConfigurationBuilder().Build(),
@@ -164,15 +166,22 @@ public sealed class InstalledBrowserPdfTests(ApiFactory factory) : IAsyncDisposa
             Path.Combine(hanging, "render.html"),
             "<!doctype html><body><script>window.jmacRenderDocument = () => { for (;;) {} };</script></body>",
             Ct);
-        var options = new InstalledBrowserPdfOptions { PagesPath = hanging, RenderTimeoutSeconds = 5, MaxConcurrency = 1 };
+        var options = new InstalledBrowserPdfOptions { PagesPath = Pages, RenderTimeoutSeconds = 60, MaxConcurrency = 1 };
         var renderer = Renderer(options);
 
+        // The browser runs already, so the time limit below ends a hanging page, not a slow start.
+        var warm = await renderer.RenderAsync(Sample().ToJsonString(), Ct);
+        Assert.True(warm.IsSuccess, warm.IsSuccess ? null : warm.Error.Code);
+
+        options.PagesPath = hanging;
+        options.RenderTimeoutSeconds = 5;
         var clock = Stopwatch.StartNew();
         var stuck = await renderer.RenderAsync(Sample().ToJsonString(), Ct);
 
         Assert.False(stuck.IsSuccess);
         Assert.Equal("pdf_unavailable", stuck.Error.Code);
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(20), $"Took {clock.Elapsed}.");
+        Assert.False(renderer.BrowserRunning, "The browser with the hanging page was still running.");
 
         // The same renderer (its only slot, a fresh browser) prints the real page afterwards.
         options.PagesPath = Pages;
@@ -247,6 +256,8 @@ public sealed class InstalledBrowserPdfTests(ApiFactory factory) : IAsyncDisposa
         using var api = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("PdfRenderer:PagesPath", Pages);
+            builder.UseSetting("PdfRenderer:StartTimeoutSeconds", "60");
+            builder.UseSetting("PdfRenderer:RenderTimeoutSeconds", "90");
             builder.ConfigureServices(services =>
                 services.AddSingleton<IPdfRenderer>(sp => sp.GetRequiredService<InstalledBrowserPdfRenderer>()));
         });

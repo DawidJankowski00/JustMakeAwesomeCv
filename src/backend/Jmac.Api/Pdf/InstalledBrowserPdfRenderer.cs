@@ -30,6 +30,9 @@ public sealed class InstalledBrowserPdfOptions
     /// <summary>The longest one document may take, including the wait for a free slot and the browser's start.</summary>
     public int RenderTimeoutSeconds { get; set; } = 30;
 
+    /// <summary>Time limit for starting the browser, within the document's own limit.</summary>
+    public int StartTimeoutSeconds { get; set; } = 20;
+
     /// <summary>Documents printed at the same time (each in its own browser context).</summary>
     public int MaxConcurrency { get; set; } = 2;
 
@@ -55,8 +58,6 @@ internal sealed partial class InstalledBrowserPdfRenderer(
 {
     /// <summary>The made-up origin of the render page inside the browser; it never reaches the network.</summary>
     internal const string PageOrigin = "https://render.invalid";
-
-    private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(20);
 
     private readonly InstalledBrowserPdfOptions _options = options.Value;
     private readonly SemaphoreSlim _slots = new(Math.Max(1, options.Value.MaxConcurrency));
@@ -361,7 +362,7 @@ internal sealed partial class InstalledBrowserPdfRenderer(
             }
 
             using var startLimit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            startLimit.CancelAfter(StartTimeout);
+            startLimit.CancelAfter(TimeSpan.FromSeconds(_options.StartTimeoutSeconds));
             _browser = await Browser.StartAsync(program, startLimit.Token);
             return _browser;
         }
