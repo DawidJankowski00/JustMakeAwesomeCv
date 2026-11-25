@@ -556,7 +556,7 @@ internal sealed partial class InstalledBrowserPdfRenderer(
             }
             catch
             {
-                Kill(process);
+                ProcessTree.Kill(process);
                 process.Dispose();
                 DeleteQuietly(profile);
                 throw;
@@ -566,25 +566,9 @@ internal sealed partial class InstalledBrowserPdfRenderer(
         public async ValueTask DisposeAsync()
         {
             await DevTools.DisposeAsync();
-            Kill(_process);
+            ProcessTree.Kill(_process);
             _process.Dispose();
             DeleteQuietly(_profile);
-        }
-
-        private static void Kill(Process process)
-        {
-            try
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                    process.WaitForExit(5000);
-                }
-            }
-            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
-            {
-                // Already gone.
-            }
         }
 
         private static void DeleteQuietly(string directory)
