@@ -141,7 +141,7 @@ internal static class AiEndpoints
         var (day, resetsAt) = clock.Today();
         var (used, limit) = await runner.UserUsageAsync(cancellationToken);
         var features = new List<AiFeatureStatus>();
-        foreach (var (feature, settings) in new[] { (AiFeatures.Extraction, options.CurrentValue.Extraction), (AiFeatures.Tailoring, options.CurrentValue.Tailoring), (AiFeatures.Projects, options.CurrentValue.Projects) })
+        foreach (var (feature, settings) in new[] { (AiFeatures.Extraction, options.CurrentValue.Extraction), (AiFeatures.Tailoring, options.CurrentValue.Tailoring), (AiFeatures.Projects, options.CurrentValue.Projects), (AiFeatures.Translation, options.CurrentValue.Translation) })
         {
             var error = await runner.CheckAvailabilityAsync(feature, settings, cancellationToken);
             var availableAt = error?.Details?.TryGetValue("availableAt", out var at) == true ? at as DateTimeOffset? : null;

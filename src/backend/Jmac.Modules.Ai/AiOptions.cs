@@ -43,6 +43,10 @@ public sealed class AiOptions
     /// <summary>Describing a public repository as a project of the profile library.</summary>
     [ValidateObjectMembers]
     public AiFeatureOptions Projects { get; set; } = new();
+
+    /// <summary>Proposing the other language (Polish or English) of a profile entry's text.</summary>
+    [ValidateObjectMembers]
+    public AiFeatureOptions Translation { get; set; } = new();
 }
 
 /// <summary>
@@ -118,4 +122,6 @@ public static class AiFeatures
     public const string Tailoring = "tailoring";
 
     public const string Projects = "projects";
+
+    public const string Translation = "translation";
 }

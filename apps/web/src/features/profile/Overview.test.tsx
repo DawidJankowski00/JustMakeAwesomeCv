@@ -164,7 +164,10 @@ describe('the overview of My skills', { timeout: 20_000 }, () => {
 
     await user.type(screen.getByLabelText('Find in everything'), ' zzz');
     expect(screen.getByText('Nothing matches.')).toBeVisible();
-    expect(screen.queryAllByRole('region')).toHaveLength(0);
+    // No section card is left (the panel of missing languages is not a section).
+    expect(
+      screen.queryAllByRole('region', { name: (name) => name !== 'Missing languages' }),
+    ).toHaveLength(0);
   });
 
   it('adds a skill found by its alias and saves it at once', async () => {

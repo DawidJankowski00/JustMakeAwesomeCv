@@ -356,6 +356,32 @@ export const pl: Translation = {
   'profile.elementCount': 'Elementy: {n}',
   'profile.save': 'Zapisz',
   'profile.cancel': 'Anuluj',
+  'profile.translate.proposeEn': 'Zaproponuj po angielsku',
+  'profile.translate.proposePl': 'Zaproponuj po polsku',
+  'profile.translate.proposeFor': 'Zaproponuj z AI: {name}',
+  'profile.translate.proposed': 'Propozycja AI z drugiego języka. Sprawdź ją przed zapisaniem.',
+  'profile.translate.changed':
+    'Brak propozycji: tłumaczenie zmieniło {facts}. Wpisz tekst sam albo spróbuj ponownie.',
+  'profile.translate.none':
+    'Brak propozycji: AI nie podało tłumaczenia. Wpisz tekst sam albo spróbuj ponownie.',
+  'profile.translate.asking': 'Proszę AI o propozycje…',
+  'profile.translate.done':
+    'Propozycje: {filled} z {total}. Nic się nie zapisze, dopóki nie zapiszesz.',
+  'profile.translate.setup':
+    'AI nie jest skonfigurowane: zapisz klucz API Gemini w aplikacji desktopowej (Ustawienia), aby dostać propozycje. Bez niego wpisz drugi język sam.',
+  'profile.translate.fillAll': 'Uzupełnij brakujące języki ({n})',
+  'profile.translate.title': 'Brakujące języki',
+  'profile.translate.intro':
+    'Teksty stanowisk i projektów w jednym języku: {n}. CV w drugim języku może użyć tylko tekstów w nim napisanych. AI może zaproponować brakujący język; sprawdzasz każdą propozycję i zapisują się tylko wybrane.',
+  'profile.translate.start': 'Uzupełnij brakujące języki',
+  'profile.translate.review':
+    'Sprawdź każdą propozycję, popraw ją w razie potrzeby i wybierz te do zapisania.',
+  'profile.translate.proposal': 'Propozycja ({lang}): {name}',
+  'profile.translate.use': 'Użyj propozycji: {name}',
+  'profile.translate.saveChosen': 'Zapisz wybrane ({n})',
+  'profile.translate.saved': 'Zapisano we wpisach: {n}.',
+  'profile.translate.lang.pl': 'po polsku',
+  'profile.translate.lang.en': 'po angielsku',
   'profile.remove': 'Usuń',
   'profile.bullets': 'Osiągnięcia (punkty)',
   'profile.elements': 'Elementy projektu',
@@ -628,6 +654,7 @@ export const pl: Translation = {
   'settings.ai.models.feature.extraction': 'Odczytywanie ofert',
   'settings.ai.models.feature.tailoring': 'Dopasowywanie CV',
   'settings.ai.models.feature.projects': 'Opisywanie projektów',
+  'settings.ai.models.feature.translation': 'Tłumaczenie tekstów profilu',
   'settings.ai.models.default': 'Domyślny ({model})',
   'settings.ai.models.refresh': 'Odśwież listę',
   'settings.ai.models.saved': '{feature}: {model}.',

@@ -1,6 +1,16 @@
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAiError } from '../../shared/aiErrors';
 import { ELEMENT_KINDS, type ProjectElementKind } from './api';
+import {
+  applyProposal,
+  missingTexts,
+  notProposed,
+  targetOf,
+  translateError,
+  useTranslate,
+  type MissingText,
+} from './translation';
 import { buttonClass, inputClass, primaryClass } from '../../shared/ui/styles';
 import {
   emptyItem,
@@ -51,6 +61,66 @@ export function EntryForm({
   const [value, setValue] = useState(initial);
   const [errors, setErrors] = useState<EntryErrors>({});
   const id = (name: string) => `${prefix}-${name}`;
+  const translate = useTranslate();
+  const aiError = useAiError();
+  /** What happened to each proposal, by the field it is for (a field name or `items.<n>.pl|en`). */
+  const [proposals, setProposals] = useState<Record<string, string>>({});
+  const [translateStatus, setTranslateStatus] = useState<string | null>(null);
+  const missing = missingTexts(value);
+
+  const propose = (texts: MissingText[]) => {
+    setTranslateStatus(t('profile.translate.asking'));
+    translate.mutate(texts, {
+      onSuccess: (results) => {
+        const notes: Record<string, string> = {};
+        for (const result of results) {
+          const target = targetOf(value, result.key);
+          if (target) {
+            notes[target] =
+              result.text === null ? notProposed(t, result) : t('profile.translate.proposed');
+          }
+        }
+
+        setValue((current) =>
+          results.reduce(
+            (next, result) =>
+              result.text === null ? next : applyProposal(next, result.key, result.text),
+            current,
+          ),
+        );
+        setProposals((current) => ({ ...current, ...notes }));
+        const filled = results.filter((result) => result.text !== null).length;
+        setTranslateStatus(t('profile.translate.done', { filled, total: results.length }));
+      },
+      onError: (failure) => {
+        setTranslateStatus(translateError(aiError, t, failure));
+      },
+    });
+  };
+
+  /** "Propose English" under an empty field whose other language has text. */
+  const proposeFor = (target: string, name: string) => {
+    const text = missing.find((m) => targetOf(value, m.key) === target);
+    const note = proposals[target];
+    return (
+      <>
+        {text && (
+          <button
+            type="button"
+            className={`${buttonClass} mt-1 text-sm`}
+            disabled={translate.isPending}
+            aria-label={t('profile.translate.proposeFor', { name })}
+            onClick={() => {
+              propose([text]);
+            }}
+          >
+            {t(text.from === 'pl' ? 'profile.translate.proposeEn' : 'profile.translate.proposePl')}
+          </button>
+        )}
+        {note && <p className="mt-1 text-sm text-slate-600">{note}</p>}
+      </>
+    );
+  };
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -172,6 +242,7 @@ export function EntryForm({
         {label}
         {control}
         {fieldError(field.name)}
+        {field.type === 'textarea' && proposeFor(field.name, t(field.label))}
       </div>
     );
   };
@@ -225,6 +296,10 @@ export function EntryForm({
                   }}
                 />
                 {fieldError(`items.${String(index)}.pl`)}
+                {proposeFor(
+                  `items.${String(index)}.pl`,
+                  t('profile.itemPl', { name: itemName(index) }),
+                )}
               </div>
               <div>
                 <label htmlFor={id(`items.${String(index)}.en`)} className="text-sm">
@@ -245,6 +320,10 @@ export function EntryForm({
                   }}
                 />
                 {fieldError(`items.${String(index)}.en`)}
+                {proposeFor(
+                  `items.${String(index)}.en`,
+                  t('profile.itemEn', { name: itemName(index) }),
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                 {items.withKind && (
@@ -322,6 +401,24 @@ export function EntryForm({
           </div>
         </fieldset>
       )}
+
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        {missing.length > 1 && (
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={translate.isPending}
+            onClick={() => {
+              propose(missing);
+            }}
+          >
+            {t('profile.translate.fillAll', { n: missing.length })}
+          </button>
+        )}
+        <p role="status" className="text-sm text-slate-700">
+          {translateStatus}
+        </p>
+      </div>
 
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <button type="submit" className={primaryClass} disabled={busy}>

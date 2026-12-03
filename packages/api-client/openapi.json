@@ -3846,6 +3846,179 @@
           }
         }
       }
+    },
+    "/api/v1/ai/translate": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Proposes the other language (Polish or English) of profile texts; a proposal that changes a number, technology or name is not used, and nothing is saved.",
+        "operationId": "TranslateProfileTexts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranslateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/translate/prompt": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "The prompt and answer schema for profile texts, for a model run elsewhere (a local AI provider); no model call.",
+        "operationId": "GetTranslationPrompt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranslateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractionPrompt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/translate/validate": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Checks translations made elsewhere (a local AI provider) with the same rules and no model call.",
+        "operationId": "ValidateTranslation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateTranslationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7307,6 +7480,142 @@
           }
         }
       },
+      "TranslatedText": {
+        "required": [
+          "key",
+          "to",
+          "text",
+          "missing",
+          "added"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "The proposal for one text. string? TranslatedText.Text is null when it was not used: the model gave none, or it does not keep\nevery number, technology and name of the source (IReadOnlyList&lt;string&gt; TranslatedText.Missing) or adds one (IReadOnlyList&lt;string&gt; TranslatedText.Added)."
+      },
+      "TranslateRequest": {
+        "required": [
+          "texts"
+        ],
+        "type": "object",
+        "properties": {
+          "texts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TranslateText"
+            }
+          }
+        },
+        "description": "The texts to translate at once (one entry, or every entry missing a language)."
+      },
+      "TranslateText": {
+        "required": [
+          "key",
+          "from",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The caller's name for the text (e.g. an entry ID and field), given back with its translation."
+          },
+          "from": {
+            "type": "string",
+            "description": "The language of Text: pl or en; the translation is in the other one."
+          },
+          "text": {
+            "type": "string",
+            "description": "The text as the user wrote it."
+          }
+        },
+        "description": "A text of a profile entry to propose in the other language."
+      },
+      "TranslationOutput": {
+        "required": [
+          "texts"
+        ],
+        "type": "object",
+        "properties": {
+          "texts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TranslationOutputText"
+            },
+            "description": "One translation per text, with the text's key."
+          }
+        },
+        "description": "Translations of the texts, each into the language given by its \"to\"."
+      },
+      "TranslationOutputText": {
+        "required": [
+          "key",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the text, as given."
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The translation: the same facts, plain text."
+          }
+        }
+      },
+      "TranslationResponse": {
+        "required": [
+          "texts",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "texts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TranslatedText"
+            }
+          },
+          "source": {
+            "$ref": "#/components/schemas/ExtractionSource"
+          }
+        },
+        "description": "The proposals, in the order of the request; nothing is saved."
+      },
       "UpdateCvRequest": {
         "required": [
           "name",
@@ -7731,6 +8040,37 @@
           }
         },
         "description": "A proposal from another provider (e.g. Claude Code on the user's computer) to check and assemble."
+      },
+      "ValidateTranslationRequest": {
+        "required": [
+          "request",
+          "output",
+          "provider",
+          "model",
+          "promptVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "request": {
+            "$ref": "#/components/schemas/TranslateRequest"
+          },
+          "output": {
+            "$ref": "#/components/schemas/TranslationOutput"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "promptVersion": {
+            "type": "string"
+          }
+        },
+        "description": "An answer to the translation prompt made elsewhere (Claude Code), checked with the server's rules."
       },
       "WorkMode": {
         "enum": [
