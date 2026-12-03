@@ -7,6 +7,7 @@ export const PROFILE_SECTIONS = [
   'certifications',
   'educations',
   'languages',
+  'proposals',
   'import',
 ] as const;
 

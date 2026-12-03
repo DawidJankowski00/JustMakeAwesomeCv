@@ -7,6 +7,8 @@ import { EntrySection } from './EntrySection';
 import { GitHubImport } from './GitHubPanel';
 import { ImportSection } from './ImportSection';
 import { OverviewSection } from './OverviewSection';
+import { useProposalsInbox } from './proposalsApi';
+import { ProposalsSection } from './ProposalsSection';
 import { isProfileSection, PROFILE_SECTIONS, type ProfileSection } from './sections';
 import { SkillsSection } from './SkillsSection';
 import {
@@ -32,12 +34,16 @@ export function ProfilePage({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const profile = useProfile();
+  const proposalsInbox = useProposalsInbox();
+  const pendingProposalsCount = proposalsInbox.data?.pending.length ?? 0;
   const tab = (active: boolean) =>
     `rounded-md px-3 py-1.5 text-sm font-medium ${active ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`;
 
   let content;
   if (section === 'import') {
     content = <ImportSection />;
+  } else if (section === 'proposals') {
+    content = <ProposalsSection />;
   } else if (profile.isPending) {
     content = <p>{t('cvs.loading')}</p>;
   } else if (profile.isError) {
@@ -100,7 +106,9 @@ export function ProfilePage({
             className={tab(section === key)}
             aria-current={section === key ? 'page' : undefined}
           >
-            {t(`profile.section.${key}`)}
+            {key === 'proposals' && pendingProposalsCount > 0
+              ? `${t(`profile.section.${key}`)} (${String(pendingProposalsCount)})`
+              : t(`profile.section.${key}`)}
           </Link>
         ))}
       </nav>

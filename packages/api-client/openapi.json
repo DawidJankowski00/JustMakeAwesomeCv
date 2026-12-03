@@ -2380,6 +2380,361 @@
         }
       }
     },
+    "/api/v1/profile/proposals": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Returns pending profile proposals, auto-saved items, recent decisions and settings.",
+        "operationId": "GetProfileProposals",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalsInboxResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/proposals/settings": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Returns the user's profile proposal preferences.",
+        "operationId": "GetProposalSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Updates the user's profile proposal preferences (e.g. automatic saving of new proposals and own GitHub login).",
+        "operationId": "UpdateProposalSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProposalSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/proposals/from-github": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Scans public GitHub repositories and creates profile proposals (or auto-saves new ones when enabled).",
+        "operationId": "ProposeProfileFromGitHub",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeFromGitHubRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposeFromGitHubResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/proposals/{id}/approve": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Approves a pending proposal (optionally with edited fields) and adds it to the profile library.",
+        "operationId": "ApproveProfileProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ApproveProposalRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileProposalResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/proposals/{id}/merge": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Merges a duplicate or similar pending proposal into the matched profile entry without overwriting user fields.",
+        "operationId": "MergeProfileProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileProposalResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/proposals/{id}/drop": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Drops a pending proposal without modifying the profile library.",
+        "operationId": "DropProfileProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileProposalResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/proposals/approve-new": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Approves all pending proposals marked as New.",
+        "operationId": "ApproveAllNewProfileProposals",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveAllNewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cvs": {
       "get": {
         "tags": [
@@ -3931,6 +4286,49 @@
           }
         },
         "description": "A note added after the offer's notes (the desktop app, the MCP server for Claude)."
+      },
+      "ApproveAllNewResponse": {
+        "required": [
+          "approved",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "approved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ApproveProposalRequest": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SkillProposalPayload"
+              }
+            ]
+          },
+          "project": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectProposalPayload"
+              }
+            ]
+          }
+        },
+        "description": "Optional edits supplied when approving a pending proposal."
       },
       "CertificationRequest": {
         "required": [
@@ -6137,6 +6535,118 @@
           }
         }
       },
+      "ProfileProposalResponse": {
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "match",
+          "matchedEntryId",
+          "matchedEntryName",
+          "savedEntryId",
+          "sourceKind",
+          "sourceLabel",
+          "sourceUrl",
+          "title",
+          "evidence",
+          "skill",
+          "project",
+          "warnings",
+          "createdAt",
+          "resolvedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProposalKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus"
+          },
+          "match": {
+            "$ref": "#/components/schemas/ProposalMatch"
+          },
+          "matchedEntryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "matchedEntryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "savedEntryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "sourceKind": {
+            "type": "string"
+          },
+          "sourceLabel": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "skill": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SkillProposalPayload"
+              }
+            ]
+          },
+          "project": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectProposalPayload"
+              }
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalWarningItem"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "ProfileResponse": {
         "required": [
           "skills",
@@ -6407,6 +6917,95 @@
         },
         "description": "A proposed project: nothing is saved until the user approves it, and every field can be changed first."
       },
+      "ProjectProposalElementPayload": {
+        "required": [
+          "textPl",
+          "textEn",
+          "kind",
+          "source",
+          "evidence"
+        ],
+        "type": "object",
+        "properties": {
+          "textPl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "textEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProjectElementKind"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "evidence": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProjectProposalPayload": {
+        "required": [
+          "name",
+          "link",
+          "descriptionPl",
+          "descriptionEn",
+          "tech",
+          "isPublic",
+          "elements"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionPl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tech": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isPublic": {
+            "type": "boolean"
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectProposalElementPayload"
+            }
+          }
+        }
+      },
       "ProjectRequest": {
         "required": [
           "name",
@@ -6542,6 +7141,84 @@
           }
         }
       },
+      "ProposalKind": {
+        "enum": [
+          "Skill",
+          "Project",
+          "Certification",
+          "Experience",
+          "Education",
+          "Language"
+        ],
+        "description": "Which profile library section a proposal targets. Extensible for file/document sources."
+      },
+      "ProposalMatch": {
+        "enum": [
+          "New",
+          "Duplicate",
+          "Similar"
+        ],
+        "description": "How a proposal compares against what the user already has in their profile library."
+      },
+      "ProposalSettingsResponse": {
+        "required": [
+          "autoSaveNew",
+          "gitHubAccount"
+        ],
+        "type": "object",
+        "properties": {
+          "autoSaveNew": {
+            "type": "boolean"
+          },
+          "gitHubAccount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProposalsInboxResponse": {
+        "required": [
+          "pending",
+          "autoSaved",
+          "recentResolved",
+          "settings"
+        ],
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileProposalResponse"
+            }
+          },
+          "autoSaved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileProposalResponse"
+            }
+          },
+          "recentResolved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileProposalResponse"
+            }
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ProposalSettingsResponse"
+          }
+        }
+      },
+      "ProposalStatus": {
+        "enum": [
+          "Pending",
+          "Approved",
+          "AutoSaved",
+          "Merged",
+          "Dropped"
+        ]
+      },
       "ProposalWarning": {
         "required": [
           "code",
@@ -6557,6 +7234,21 @@
           }
         },
         "description": "Something the model proposed and the server left out: the reason's code and the text."
+      },
+      "ProposalWarningItem": {
+        "required": [
+          "kind",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
       },
       "ProposedElement": {
         "required": [
@@ -6600,6 +7292,83 @@
           "Deployment"
         ],
         "description": "The kinds of project elements a repository can prove (a result of the user's work is never one of them)."
+      },
+      "ProposeFromGitHubRequest": {
+        "required": [
+          "account"
+        ],
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "repositories": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "useAi": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "ProposeFromGitHubResponse": {
+        "required": [
+          "account",
+          "created",
+          "autoSaved",
+          "skippedIdentical",
+          "skippedPending",
+          "truncated",
+          "notices",
+          "remainingRepositories"
+        ],
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "created": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileProposalResponse"
+            }
+          },
+          "autoSaved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileProposalResponse"
+            }
+          },
+          "skippedIdentical": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skippedPending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "remainingRepositories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "ReminderResponse": {
         "required": [
@@ -6829,6 +7598,39 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "SkillProposalPayload": {
+        "required": [
+          "skillId",
+          "name",
+          "category",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "skillId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7473,6 +8275,23 @@
               "integer"
             ],
             "format": "uint8"
+          }
+        }
+      },
+      "UpdateProposalSettingsRequest": {
+        "required": [
+          "autoSaveNew"
+        ],
+        "type": "object",
+        "properties": {
+          "autoSaveNew": {
+            "type": "boolean"
+          },
+          "gitHubAccount": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

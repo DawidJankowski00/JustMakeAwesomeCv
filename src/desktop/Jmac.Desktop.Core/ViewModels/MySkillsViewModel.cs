@@ -10,8 +10,8 @@ using Jmac.Desktop.Core.Users;
 
 namespace Jmac.Desktop.Core.ViewModels;
 
-/// <summary>A section of the page: the skills (no <see cref="Kind"/>) or a kind of entries, with how many there are.</summary>
-public sealed record ProfileSectionTab(EntryKind? Kind, string Title, int Count, bool IsSelected)
+/// <summary>A section of the page: the skills (no <see cref="Kind"/>), a kind of entries, or the Proposals inbox.</summary>
+public sealed record ProfileSectionTab(EntryKind? Kind, string Title, int Count, bool IsSelected, bool IsProposals = false)
 {
     public string Text => $"{Title} ({Count})";
 
@@ -67,7 +67,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 
     private Action? _useTheirs;
 
-    public MySkillsViewModel(ProfileEditor editor, IUserConfirmation confirmation, IAuthService auth, INavigator navigator, TimeProvider time, IGitHubProjects? github = null)
+    public MySkillsViewModel(ProfileEditor editor, IUserConfirmation confirmation, IAuthService auth, INavigator navigator, TimeProvider time, IGitHubProjects? github = null, IProfileProposalsClient? proposals = null)
     {
         _editor = editor;
         _confirmation = confirmation;
@@ -80,6 +80,18 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
             GitHub = new GitHubImportViewModel(github, auth, navigator) { Open = OpenProposalAsync };
         }
 
+        if (proposals is not null)
+        {
+            Proposals = new ProposalsInboxViewModel(proposals)
+            {
+                OnProfileChanged = async ct =>
+                {
+                    await RunAsync(async () => Show(await _editor.GetAsync(ct)));
+                    ShowSections();
+                },
+            };
+        }
+
         ShowSections();
     }
 
@@ -88,21 +100,29 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
     /// <summary>Projects from GitHub (shown in the projects section).</summary>
     public GitHubImportViewModel? GitHub { get; }
 
-    public bool CanImportProjects => GitHub is not null && Section == EntryKind.Projects && Editor is null;
+    /// <summary>Profile proposals inbox (shown in the Proposals tab).</summary>
+    public ProposalsInboxViewModel? Proposals { get; }
+
+    public bool CanImportProjects => !IsProposals && GitHub is not null && Section == EntryKind.Projects && Editor is null;
 
     [ObservableProperty]
     public partial IReadOnlyList<ProfileSectionTab> Sections { get; set; } = [];
+
+    /// <summary>True when the Proposals inbox tab is active.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSkills), nameof(IsEntryList), nameof(CanImportProjects), nameof(SectionTitle))]
+    public partial bool IsProposals { get; set; }
 
     /// <summary>The selected section's kind of entries; null: the skills.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSkills), nameof(IsEntryList), nameof(CanImportProjects), nameof(SectionTitle), nameof(AddText), nameof(EmptyText))]
     public partial EntryKind? Section { get; set; }
 
-    public bool IsSkills => Section is null;
+    public bool IsSkills => !IsProposals && Section is null;
 
-    public bool IsEntryList => Section is not null && Editor is null;
+    public bool IsEntryList => !IsProposals && Section is not null && Editor is null;
 
-    public string SectionTitle => SectionName(Section);
+    public string SectionTitle => IsProposals ? Texts.Get("proposals.title") : SectionName(Section);
 
     public string AddText => Section is { } kind ? Texts.Get($"mySkills.add.{kind}") : string.Empty;
 
@@ -157,20 +177,29 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
             _shownFor = account;
         }
 
-        await RunAsync(async () => Show(await _editor.GetAsync(cancellationToken)));
+        await RunAsync(async () =>
+        {
+            Show(await _editor.GetAsync(cancellationToken));
+            if (Proposals is not null)
+            {
+                await Proposals.LoadAsync(cancellationToken);
+                ShowSections();
+            }
+        });
     }
 
     /// <summary>Shows another section; an open form with changes asks first (unsaved skills stay).</summary>
     [RelayCommand]
     private async Task SelectSectionAsync(ProfileSectionTab? tab)
     {
-        if (tab is null || tab.Kind == Section || !await LeaveFormAsync())
+        if (tab is null || (tab.IsProposals == IsProposals && tab.Kind == Section) || !await LeaveFormAsync())
         {
             return;
         }
 
         Status = null;
-        Section = tab.Kind;
+        IsProposals = tab.IsProposals;
+        Section = tab.IsProposals ? null : tab.Kind;
         ShowSections();
         ShowEntries();
     }
@@ -481,10 +510,22 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
         ShowEntries();
     }
 
-    private void ShowSections() => Sections =
-    [
-        .. Order.Select(kind => new ProfileSectionTab(kind, SectionName(kind), kind is { } entries ? _profile.Of(entries).Count : _profile.Skills.Count, kind == Section)),
-    ];
+    private void ShowSections()
+    {
+        var tabs = Order
+            .Select(kind => new ProfileSectionTab(
+                kind,
+                SectionName(kind),
+                kind is { } entries ? _profile.Of(entries).Count : _profile.Skills.Count,
+                !IsProposals && kind == Section))
+            .ToList();
+        if (Proposals is not null)
+        {
+            tabs.Add(new ProfileSectionTab(null, Texts.Get("proposals.tab"), Proposals.PendingCount, IsProposals, IsProposals: true));
+        }
+
+        Sections = tabs;
+    }
 
     private void ShowEntries()
     {

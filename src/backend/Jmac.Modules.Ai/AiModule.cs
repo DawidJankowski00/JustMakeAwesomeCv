@@ -6,6 +6,7 @@ using Jmac.Modules.Ai.GitHub;
 using Jmac.Modules.Ai.Persistence;
 using Jmac.Modules.Ai.Providers;
 using Jmac.Modules.Ai.Quotas;
+using Jmac.SharedKernel.Contracts;
 using Jmac.SharedKernel.Results;
 using Jmac.SharedKernel.Users;
 using Microsoft.AspNetCore.Builder;
@@ -48,6 +49,7 @@ public static class AiModule
         builder.Services.AddOptions<GitHubOptions>().Bind(builder.Configuration.GetSection(GitHubOptions.SectionName));
         builder.Services.AddSingleton<GitHubClient>();
         builder.Services.AddScoped<ProjectDescriber>();
+        builder.Services.AddScoped<IGitHubProfileSource, GitHubProfileSource>();
         builder.Services.AddValidatorsFromAssemblyContaining<ExtractOfferRequestValidator>(includeInternalTypes: true);
 
         builder.Services.AddRateLimiter(limiter =>

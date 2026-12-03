@@ -41,7 +41,8 @@ public sealed partial class SettingsViewModel(
     Local.LocalPortSettings? portSettings = null,
     Local.IExtensionSetup? extensionSetup = null,
     TimeProvider? time = null,
-    GeminiModelsViewModel? geminiModels = null)
+    GeminiModelsViewModel? geminiModels = null,
+    Profile.IProfileProposalsClient? proposals = null)
     : ObservableObject, IDisposable
 {
     /// <summary>The Gemini model of each AI feature; null where the app has none (tests, the cloud edition).</summary>
@@ -281,6 +282,16 @@ public sealed partial class SettingsViewModel(
     /// <summary>Claude may make changes through the MCP server (saved with the other settings).</summary>
     [ObservableProperty]
     public partial bool AllowClaudeChanges { get; set; }
+
+    /// <summary>New profile proposals from Claude are saved automatically without waiting for approval (off by default).</summary>
+    [ObservableProperty]
+    public partial bool AutoSaveProposals { get; set; }
+
+    /// <summary>The user's own GitHub login; automatic saving applies only when scanning this account.</summary>
+    [ObservableProperty]
+    public partial string ProposalGitHubAccount { get; set; } = string.Empty;
+
+    public bool HasProposalAutoSave => proposals is not null;
 
     /// <summary>Whether this app has the MCP server's settings (not in tests that leave them out).</summary>
     public bool HasClaude => mcpSettings is not null;
@@ -873,6 +884,21 @@ public sealed partial class SettingsViewModel(
             AllowClaudeChanges = await mcpSettings.GetWritesAllowedAsync(cancellationToken);
         }
 
+        if (proposals is not null)
+        {
+            try
+            {
+                var proposalSettings = await proposals.GetSettingsAsync(cancellationToken);
+                AutoSaveProposals = proposalSettings.AutoSaveNew;
+                ProposalGitHubAccount = proposalSettings.GitHubAccount ?? string.Empty;
+            }
+            catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException or Users.ApiRejectedException)
+            {
+                AutoSaveProposals = false;
+                ProposalGitHubAccount = string.Empty;
+            }
+        }
+
         if (reminderNotices is not null)
         {
             ReminderNotices = await reminderNotices.GetEnabledAsync(cancellationToken);
@@ -952,6 +978,19 @@ public sealed partial class SettingsViewModel(
         if (mcpSettings is not null)
         {
             await mcpSettings.SetWritesAllowedAsync(AllowClaudeChanges, cancellationToken);
+        }
+
+        if (proposals is not null)
+        {
+            try
+            {
+                var account = string.IsNullOrWhiteSpace(ProposalGitHubAccount) ? null : ProposalGitHubAccount.Trim();
+                await proposals.UpdateSettingsAsync(AutoSaveProposals, account, cancellationToken);
+            }
+            catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException or Users.ApiRejectedException)
+            {
+                // API unavailable while saving settings; local settings still saved.
+            }
         }
 
         if (reminderNotices is not null)

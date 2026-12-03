@@ -57,6 +57,9 @@ public sealed class LocalData(IServiceProvider services, LocalDataLocation locat
     /// <summary>The user's profile library in the account (not kept on this computer).</summary>
     public Jmac.Desktop.Core.Profile.IProfileClient Profile => Get<Jmac.Desktop.Core.Profile.IProfileClient>();
 
+    /// <summary>Profile proposals inbox and GitHub repository scanning.</summary>
+    public Jmac.Desktop.Core.Profile.IProfileProposalsClient Proposals => Get<Jmac.Desktop.Core.Profile.IProfileProposalsClient>();
+
     /// <summary>The user's CVs in the account.</summary>
     public ICvClient Cvs => Get<ICvClient>();
 

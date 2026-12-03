@@ -19,8 +19,10 @@ public static class JmacMcp
         "and, while the user is signed in there, to their profile library and CVs in their account. Use only facts from the " +
         "profile about the user: never add skills, technologies or experience they do not have. " +
         "It can also save a new offer, change an offer's stage, add a note to an offer, save a text file in an offer's " +
-        "folder and save a CV tailored to an offer as a draft the user approves in the app (tailor_cv_for_offer), when the user " +
-        "allows changes in the desktop app; nothing is ever deleted or overwritten. Make a change only " +
+        "folder, save a CV tailored to an offer as a draft the user approves in the app (tailor_cv_for_offer) and propose " +
+        "profile entries (projects and skills) from the user's public GitHub repositories, when the user " +
+        "allows changes in the desktop app; nothing is ever deleted or overwritten. Proposals wait in the user's Proposals " +
+        "inbox for approval unless the user turned on automatic saving for new items. Make a change only " +
         "when the user asks for it. " +
         "Changes are saved on this computer first and reach the user's account at the next sync, which this server runs " +
         "every few minutes while the user is signed in to the desktop app (the desktop app also syncs while it is open). " +
@@ -36,6 +38,7 @@ public static class JmacMcp
             .WithTools<WriteTools>()
             .WithTools<AccountTools>()
             .WithTools<CvDraftTools>()
+            .WithTools<ProposalTools>()
             .WithResources<OfferResources>()
             .WithRequestFilters(filters => filters.AddCallToolFilter(CallLogFilter.Create));
 
@@ -51,6 +54,7 @@ public static class JmacMcp
         services.AddTransient<WriteTools>();
         services.AddTransient<AccountTools>();
         services.AddTransient<CvDraftTools>();
+        services.AddTransient<ProposalTools>();
         // One for the server's whole session: its limits count every write of the session.
         services.AddSingleton<WriteGuard>();
         services.AddTransient<OfferResources>();
