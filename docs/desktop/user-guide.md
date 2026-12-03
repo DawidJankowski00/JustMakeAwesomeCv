@@ -77,6 +77,8 @@ AI features are optional — without AI configured, every other feature in the d
 
 The key is stored encrypted on your computer (Windows DPAPI or macOS Keychain), is never logged and is never shown again after saving. Only the offer text or profile data needed for an AI action you trigger is sent to Google Gemini.
 
+**AI models.** Under the key, **AI models** shows the model of each AI feature (reading offers, tailoring CVs, describing projects). Each one uses the recommended **Default** model. You can choose another model from the list Gemini gives for your key (**Refresh the list** reads it again); the choice is saved at once and kept in `server/ai-models.json`. Choose **Default** to go back: the default follows the app's updates. Other models were not checked with the app: their answers may be slower or worse, and their free daily limits differ.
+
 ### Claude Code on this computer (optional, for offer extraction)
 
 In **Settings → Where the AI runs**, you can choose **Claude Code on this computer** for **Fill in** on new offers and for describing GitHub projects instead of your Gemini key. Install [Claude Code](https://claude.com/claude-code), run `claude` once to sign in, then click **Test Claude Code** in Settings. On Windows the app also finds the copy of Claude Code that comes with Claude Desktop (the newest one in `%LocalAppData%\Claude-Data`); that copy is not signed in on its own: the test names the program to run once in a terminal to sign in. Claude Code runs without tools in an empty temporary folder, and the local server validates its answer by the same rules.
@@ -177,7 +179,7 @@ Manage update checks under **Settings → Updates** (**Check for updates when th
 - **Local server port** (default `47820`; change only if another program uses that port).
 - **Working folder** (where offer folders are kept).
 - **Web app and browser extension** (open web app, install/pair extension, connected clients, sign out everywhere).
-- **AI** (Gemini API key, test/remove, where offer extraction runs, Claude Code path).
+- **AI** (Gemini API key, test/remove, the model of each AI feature, where offer extraction runs, Claude Code path).
 - **Data folder and backups** (open folder, back up now, restore backup).
 - **Remind me with a system notification** for follow-ups (Windows).
 - **Claude (MCP server)** (connect Claude Code / Claude Desktop, allow changes, recent call log).

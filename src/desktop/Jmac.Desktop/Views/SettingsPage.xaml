@@ -65,6 +65,35 @@
                                IsVisible="{Binding GeminiKeyStatus, Converter={StaticResource HasValue}}"
                                Style="{StaticResource Muted}"
                                SemanticProperties.Description="{Binding GeminiKeyStatus}" />
+
+                        <VerticalStackLayout Spacing="8" Margin="0,8,0,0"
+                                             BindingContext="{Binding GeminiModels}"
+                                             x:DataType="vm:GeminiModelsViewModel"
+                                             IsVisible="{Binding ., Converter={StaticResource HasValue}}">
+                            <Label Text="{l:Text ai.models.title}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" />
+                            <Label Text="{l:Text ai.models.hint}" Style="{StaticResource Muted}" FontSize="12" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="8">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:GeminiModelRow">
+                                        <VerticalStackLayout Spacing="2">
+                                            <Label Text="{Binding Label}" />
+                                            <Picker ItemsSource="{Binding Choices}"
+                                                    SelectedItem="{Binding Selected}"
+                                                    SemanticProperties.Description="{Binding Label}" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <HorizontalStackLayout Spacing="8">
+                                <Button Text="{l:Text ai.models.refresh}" Command="{Binding RefreshCommand}" Style="{StaticResource Secondary}" />
+                                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="18" WidthRequest="18" />
+                            </HorizontalStackLayout>
+                            <Label Text="{Binding Status}"
+                                   IsVisible="{Binding Status, Converter={StaticResource HasValue}}"
+                                   Style="{StaticResource Muted}"
+                                   SemanticProperties.Description="{Binding Status}" />
+                            <Label Text="{l:Text ai.models.note}" IsVisible="{Binding HasChosenModel}" Style="{StaticResource Muted}" FontSize="12" />
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
 
                     <Label Text="{l:Text settings.web}" Margin="0,8,0,0" IsVisible="{Binding CanChangeServer}" />

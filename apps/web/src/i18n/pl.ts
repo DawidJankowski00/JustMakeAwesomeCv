@@ -614,4 +614,21 @@ export const pl: Translation = {
   'settings.ai.test.request_rejected':
     'Gemini odrzuciło zapytanie testowe, a nie klucz. Szczegóły są w logu (folder logs).',
   'settings.ai.test.provider_error': 'Gemini nie mogło teraz odpowiedzieć; spróbuj później.',
+  'settings.ai.models.title': 'Modele AI',
+  'settings.ai.models.hint':
+    'Każda funkcja AI używa zalecanego modelu, chyba że wybierzesz inny, który Gemini udostępnia Twojemu kluczowi.',
+  'settings.ai.models.feature.extraction': 'Odczytywanie ofert',
+  'settings.ai.models.feature.tailoring': 'Dopasowywanie CV',
+  'settings.ai.models.feature.projects': 'Opisywanie projektów',
+  'settings.ai.models.default': 'Domyślny ({model})',
+  'settings.ai.models.refresh': 'Odśwież listę',
+  'settings.ai.models.saved': '{feature}: {model}.',
+  'settings.ai.models.needKey': 'Zapisz klucz API Gemini, żeby wybrać inne modele.',
+  'settings.ai.models.listFailed': 'Nie udało się odczytać listy modeli: {reason}',
+  'settings.ai.models.unknown':
+    'Gemini nie udostępnia już tego modelu Twojemu kluczowi; zostaje poprzedni wybór.',
+  'settings.ai.models.notListed':
+    'Nie udało się teraz odczytać listy modeli, więc model się nie zmienił.',
+  'settings.ai.models.note':
+    'Modele inne niż domyślny nie były sprawdzane z aplikacją: mogą odpowiadać wolniej lub gorzej, a ich darmowe limity są inne.',
 };

@@ -38,6 +38,7 @@ public static class AiModule
         builder.Services.TryAddSingleton<IGeminiApiKeyProvider, OptionsGeminiApiKeyProvider>();
         builder.Services.AddSingleton<AiChatClients>();
         builder.Services.AddSingleton<IGeminiKeyTester>(services => services.GetRequiredService<AiChatClients>());
+        builder.Services.AddSingleton<IGeminiModels>(services => services.GetRequiredService<AiChatClients>());
         builder.Services.AddSingleton<AiQuotaGate>();
         builder.Services.AddSingleton<AiUserLocks>();
         builder.Services.AddSingleton<AiQuotaClock>();

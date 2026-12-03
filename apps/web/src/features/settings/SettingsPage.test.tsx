@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import i18n from '../../i18n';
@@ -105,5 +105,130 @@ describe('settings page (Gemini API key)', () => {
     await user.click(await screen.findByRole('button', { name: 'Test' }));
 
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  describe('AI models', () => {
+    const features = (chosen: Record<string, string | null> = {}) => [
+      {
+        feature: 'extraction',
+        defaultModel: 'gemini-flash-lite-latest',
+        chosenModel: chosen.extraction ?? null,
+      },
+      {
+        feature: 'tailoring',
+        defaultModel: 'gemini-flash-latest',
+        chosenModel: chosen.tailoring ?? null,
+      },
+      {
+        feature: 'projects',
+        defaultModel: 'gemini-flash-latest',
+        chosenModel: chosen.projects ?? null,
+      },
+    ];
+    const available = [
+      { id: 'gemini-a', displayName: 'Gemini A', thinking: false },
+      { id: 'gemini-b', displayName: 'gemini-b', thinking: true },
+    ];
+
+    function serveSettings() {
+      server.use(
+        http.get('*/api/v1/local/settings/ai', () =>
+          HttpResponse.json({ configured: true, dailyRequestQuota: 1000 }),
+        ),
+      );
+    }
+
+    it('chooses a model per feature and goes back to the default', async () => {
+      const user = userEvent.setup();
+      const chosen: Record<string, string | null> = {};
+      const sent: unknown[] = [];
+      serveSettings();
+      server.use(
+        http.get('*/api/v1/local/settings/ai/models', () =>
+          HttpResponse.json({ status: 'ok', available, features: features(chosen) }),
+        ),
+        http.put('*/api/v1/local/settings/ai/models', async ({ request }) => {
+          const body = (await request.json()) as { feature: string; model: string | null };
+          sent.push(body);
+          chosen[body.feature] = body.model;
+          return HttpResponse.json({ status: 'ok', available, features: features(chosen) });
+        }),
+      );
+
+      await renderApp('/settings');
+
+      const reading = await screen.findByLabelText('Reading offers');
+      expect(reading).toHaveValue('');
+      expect(
+        within(reading)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['Default (gemini-flash-lite-latest)', 'Gemini A (gemini-a)', 'gemini-b']);
+      expect(screen.queryByText(/were not checked with the app/)).not.toBeInTheDocument();
+
+      await user.selectOptions(reading, 'gemini-a');
+      expect(await screen.findByText('Reading offers: Gemini A (gemini-a).')).toBeInTheDocument();
+      expect(screen.getByLabelText('Reading offers')).toHaveValue('gemini-a');
+      expect(screen.getByText(/were not checked with the app/)).toBeInTheDocument();
+
+      await user.selectOptions(screen.getByLabelText('Reading offers'), '');
+      expect(
+        await screen.findByText('Reading offers: Default (gemini-flash-lite-latest).'),
+      ).toBeInTheDocument();
+      expect(sent).toEqual([
+        { feature: 'extraction', model: 'gemini-a' },
+        { feature: 'extraction', model: null },
+      ]);
+    });
+
+    it('says why the list is empty and keeps a saved model visible', async () => {
+      serveSettings();
+      server.use(
+        http.get('*/api/v1/local/settings/ai/models', () =>
+          HttpResponse.json({
+            status: 'invalid_key',
+            available: [],
+            features: features({ projects: 'gemini-gone' }),
+          }),
+        ),
+      );
+
+      await renderApp('/settings');
+
+      expect(
+        await screen.findByText(
+          'The list of models could not be read: Gemini rejected this API key.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('Describing projects')).toHaveValue('gemini-gone');
+    });
+
+    it('shows a refused choice and reads the list again', async () => {
+      const user = userEvent.setup();
+      let reads = 0;
+      serveSettings();
+      server.use(
+        http.get('*/api/v1/local/settings/ai/models', () => {
+          reads += 1;
+          return HttpResponse.json({ status: 'ok', available, features: features() });
+        }),
+        http.put('*/api/v1/local/settings/ai/models', () =>
+          HttpResponse.json({ code: 'unknown_ai_model', detail: 'no' }, { status: 400 }),
+        ),
+      );
+
+      await renderApp('/settings');
+      await user.selectOptions(await screen.findByLabelText('Tailoring CVs'), 'gemini-b');
+
+      expect(
+        await screen.findByText(
+          'Gemini no longer offers this model to your key; the previous choice stays.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('Tailoring CVs')).toHaveValue('');
+      await waitFor(() => {
+        expect(reads).toBe(2);
+      });
+    });
   });
 });

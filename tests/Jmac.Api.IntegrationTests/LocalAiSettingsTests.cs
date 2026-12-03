@@ -25,6 +25,7 @@ public sealed class LocalAiSettingsTests(ApiFactory factory) : IDisposable
     private const string TokenUri = "/api/v1/local/token";
     private const string ExtractUri = "/api/v1/ai/extract-offer";
     private const string UsageUri = "/api/v1/ai/usage";
+    private const string ModelsUri = "/api/v1/local/settings/ai/models";
 
     private readonly string _dataDirectory = Directory.CreateTempSubdirectory("jmac-local-ai-").FullName;
     private readonly List<LocalAiHost> _hosts = [];
@@ -332,6 +333,164 @@ public sealed class LocalAiSettingsTests(ApiFactory factory) : IDisposable
         Assert.False(result.Ok);
         Assert.Equal("unavailable", result.Status);
         Assert.Single(logCapture.Lines, l => l.Contains("could not reach Gemini", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Models_list_only_text_gemini_models_of_the_key_and_the_default_of_each_feature()
+    {
+        var apiKey = $"AIzaSy-models-{Guid.NewGuid():N}";
+        factory.Gemini.ListModels(
+            apiKey,
+            GeminiFake.ListedModel("gemini-b-flash", thinking: true),
+            GeminiFake.ListedModel("gemini-a-pro"),
+            GeminiFake.ListedModel("gemini-embedding-001", false, "embedContent"),
+            GeminiFake.ListedModel("gemini-b-flash-preview-tts"),
+            GeminiFake.ListedModel("gemini-b-flash-image"),
+            GeminiFake.ListedModel("imagen-4.0-generate-001", false, "predict"),
+            GeminiFake.ListedModel("gemini-a-counter", false, "countTokens"),
+            GeminiFake.ListedModel("gemma-3-27b-it"));
+        var logCapture = new LogCapture();
+        var host = StartHost(logCapture);
+        using var client = await CreateAuthorizedClientAsync(host);
+
+        var none = await (await client.GetAsync(new Uri(ModelsUri, UriKind.Relative), Ct)).ReadJsonAsync<LocalAiModelsResponse>();
+        Assert.Equal("not_configured", none.Status);
+        Assert.Empty(none.Available);
+        Assert.Equal(
+            [("extraction", GeminiFake.Model, (string?)null), ("tailoring", GeminiFake.TailoringModel, null), ("projects", "gemini-flash-latest", null)],
+            none.Features.Select(f => (f.Feature, f.DefaultModel, f.ChosenModel)));
+
+        await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(apiKey));
+        var listed = await (await client.GetAsync(new Uri(ModelsUri, UriKind.Relative), Ct)).ReadJsonAsync<LocalAiModelsResponse>();
+
+        Assert.Equal("ok", listed.Status);
+        Assert.Equal(["gemini-a-pro", "gemini-b-flash"], listed.Available.Select(m => m.Id));
+        Assert.Equal(("Display gemini-b-flash", true), (listed.Available[1].DisplayName, listed.Available[1].Thinking));
+        Assert.DoesNotContain(logCapture.Lines, line => line.Contains(apiKey, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_chosen_model_is_used_at_once_with_its_own_thinking_survives_a_restart_and_goes_back_to_the_default()
+    {
+        var apiKey = $"AIzaSy-choose-{Guid.NewGuid():N}";
+        factory.Gemini.ListModels(apiKey, GeminiFake.ListedModel("gemini-chosen-flash", thinking: true));
+        var host = StartHost();
+        using (var client = await CreateAuthorizedClientAsync(host))
+        {
+            await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(apiKey));
+
+            var chosen = await client.PutJsonAsync(ModelsUri, new ChooseLocalAiModelRequest("extraction", "gemini-chosen-flash"));
+            Assert.Equal(HttpStatusCode.OK, chosen.StatusCode);
+            Assert.Equal("gemini-chosen-flash", (await chosen.ReadJsonAsync<LocalAiModelsResponse>()).Features[0].ChosenModel);
+            Assert.True(File.Exists(Path.Combine(_dataDirectory, "server", "ai-models.json")));
+
+            var marker = GeminiFake.NewMarker();
+            factory.Gemini.AnswerWith("gemini-chosen-flash", marker, SampleOfferOutput());
+            var extracted = await client.PostJsonAsync(ExtractUri, new ExtractOfferRequest($"Offer {marker}"));
+            Assert.Equal(HttpStatusCode.OK, extracted.StatusCode);
+            var request = Assert.Single(factory.Gemini.RequestsTo("gemini-chosen-flash", marker));
+            var generation = request.GetProperty("generationConfig");
+            Assert.False(generation.TryGetProperty("thinkingConfig", out _));
+            Assert.True(generation.GetProperty("maxOutputTokens").GetInt32() >= 8192);
+        }
+
+        await host.DisposeAsync();
+        var restarted = StartHost();
+        using (var client = await CreateAuthorizedClientAsync(restarted))
+        {
+            var after = await (await client.GetAsync(new Uri(ModelsUri, UriKind.Relative), Ct)).ReadJsonAsync<LocalAiModelsResponse>();
+            Assert.Equal("gemini-chosen-flash", after.Features[0].ChosenModel);
+
+            var reset = await client.PutJsonAsync(ModelsUri, new ChooseLocalAiModelRequest("extraction", null));
+            Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+            Assert.Null((await reset.ReadJsonAsync<LocalAiModelsResponse>()).Features[0].ChosenModel);
+
+            var marker = GeminiFake.NewMarker();
+            factory.Gemini.Answer(marker, SampleOfferOutput());
+            Assert.Equal(HttpStatusCode.OK, (await client.PostJsonAsync(ExtractUri, new ExtractOfferRequest($"Offer {marker}"))).StatusCode);
+            var request = Assert.Single(factory.Gemini.RequestsTo(GeminiFake.Model, marker));
+            Assert.Equal(0, request.GetProperty("generationConfig").GetProperty("thinkingConfig").GetProperty("thinkingBudget").GetInt32());
+        }
+    }
+
+    [Fact]
+    public async Task The_key_test_uses_the_chosen_model_of_extraction()
+    {
+        var apiKey = $"AIzaSy-test-chosen-{Guid.NewGuid():N}";
+        factory.Gemini.ListModels(apiKey, GeminiFake.ListedModel("gemini-tested-flash"));
+        var host = StartHost();
+        using var client = await CreateAuthorizedClientAsync(host);
+        await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(apiKey));
+        await client.PutJsonAsync(ModelsUri, new ChooseLocalAiModelRequest("extraction", "gemini-tested-flash"));
+        factory.Gemini.AnswerWith("gemini-tested-flash", "Reply with OK.", new { ok = true });
+
+        var result = await (await client.PostJsonAsync(TestKeyUri, new TestLocalAiKeyRequest(null))).ReadJsonAsync<TestLocalAiKeyResponse>();
+
+        Assert.Equal("ok", result.Status);
+    }
+
+    [Fact]
+    public async Task A_model_the_key_does_not_offer_or_an_unknown_feature_is_refused()
+    {
+        var apiKey = $"AIzaSy-refuse-{Guid.NewGuid():N}";
+        factory.Gemini.ListModels(apiKey, GeminiFake.ListedModel("gemini-offered"));
+        var host = StartHost();
+        using var client = await CreateAuthorizedClientAsync(host);
+        await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(apiKey));
+
+        var unknownModel = await client.PutJsonAsync(ModelsUri, new ChooseLocalAiModelRequest("tailoring", "gemini-not-offered"));
+        Assert.Equal(HttpStatusCode.BadRequest, unknownModel.StatusCode);
+        Assert.Equal("unknown_ai_model", (await unknownModel.ReadProblemAsync()).Code);
+
+        var embedding = await client.PutJsonAsync(ModelsUri, new ChooseLocalAiModelRequest("tailoring", "gemini-embedding-001"));
+        Assert.Equal("unknown_ai_model", (await embedding.ReadProblemAsync()).Code);
+
+        var unknownFeature = await client.PutJsonAsync(ModelsUri, new ChooseLocalAiModelRequest("cooking", "gemini-offered"));
+        Assert.Equal(HttpStatusCode.BadRequest, unknownFeature.StatusCode);
+        Assert.Equal("unknown_ai_feature", (await unknownFeature.ReadProblemAsync()).Code);
+
+        Assert.False(File.Exists(Path.Combine(_dataDirectory, "server", "ai-models.json")));
+    }
+
+    [Fact]
+    public async Task Without_a_model_list_nothing_can_be_chosen_but_the_default_can()
+    {
+        var apiKey = $"AIzaSy-nolist-{Guid.NewGuid():N}";
+        factory.Gemini.RejectModelList(apiKey, 403, "PERMISSION_DENIED");
+        var logCapture = new LogCapture();
+        var host = StartHost(logCapture);
+        using var client = await CreateAuthorizedClientAsync(host);
+        await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(apiKey));
+
+        var listed = await (await client.GetAsync(new Uri(ModelsUri, UriKind.Relative), Ct)).ReadJsonAsync<LocalAiModelsResponse>();
+        Assert.Equal("invalid_key", listed.Status);
+
+        var chosen = await client.PutJsonAsync(ModelsUri, new ChooseLocalAiModelRequest("extraction", "gemini-anything"));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, chosen.StatusCode);
+        Assert.Equal("ai_models_unavailable", (await chosen.ReadProblemAsync()).Code);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PutJsonAsync(ModelsUri, new ChooseLocalAiModelRequest("extraction", GeminiFake.Model))).StatusCode);
+        // A failed listing is not kept: each request asks Gemini again (the user may have fixed the key).
+        Assert.Contains(logCapture.Lines, line => line.Contains("Listing the Gemini models failed", StringComparison.Ordinal) && line.Contains("[key]", StringComparison.Ordinal));
+        Assert.DoesNotContain(logCapture.Lines, line => line.Contains(apiKey, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_broken_choices_file_means_the_default_models()
+    {
+        var serverDir = Path.Combine(_dataDirectory, "server");
+        Directory.CreateDirectory(serverDir);
+        await File.WriteAllTextAsync(Path.Combine(serverDir, "ai-models.json"), "{ not json", Ct);
+        var host = StartHost();
+        using var client = await CreateAuthorizedClientAsync(host);
+
+        var listed = await (await client.GetAsync(new Uri(ModelsUri, UriKind.Relative), Ct)).ReadJsonAsync<LocalAiModelsResponse>();
+        Assert.All(listed.Features, feature => Assert.Null(feature.ChosenModel));
+
+        var marker = GeminiFake.NewMarker();
+        factory.Gemini.Answer(marker, SampleOfferOutput());
+        await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest("some-key"));
+        Assert.Equal(HttpStatusCode.OK, (await client.PostJsonAsync(ExtractUri, new ExtractOfferRequest($"Offer {marker}"))).StatusCode);
     }
 
     [Fact]
