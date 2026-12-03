@@ -68,6 +68,20 @@ internal sealed class MauiDesktopShell : IDesktopShell
     public Task CopyAsync(string text) => Clipboard.Default.SetTextAsync(text);
 }
 
+/// <summary>The system dialog for choosing a PDF.</summary>
+internal sealed class MauiFileChooser : IFileChooser
+{
+    private static readonly FilePickerFileType Pdf = new(new Dictionary<DevicePlatform, IEnumerable<string>>
+    {
+        [DevicePlatform.WinUI] = [".pdf"],
+        [DevicePlatform.MacCatalyst] = ["com.adobe.pdf"],
+    });
+
+    public Task<string?> ChoosePdfAsync() =>
+        MainThread.InvokeOnMainThreadAsync(async () =>
+            (await FilePicker.Default.PickAsync(new PickOptions { FileTypes = Pdf }))?.FullPath);
+}
+
 /// <summary>Shows a modal confirmation dialog on the active MAUI window.</summary>
 internal sealed class MauiUserConfirmation : Jmac.Desktop.Core.Local.IUserConfirmation
 {

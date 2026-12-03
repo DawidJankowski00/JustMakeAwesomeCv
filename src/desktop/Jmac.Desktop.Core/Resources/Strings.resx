@@ -2064,4 +2064,52 @@
   <data name="ai.models.feature.translation" xml:space="preserve">
     <value>Translating profile texts</value>
   </data>
+  <data name="proposals.addFromPdf" xml:space="preserve">
+    <value>Add from a PDF</value>
+  </data>
+  <data name="proposals.addFromPdfHint" xml:space="preserve">
+    <value>Choose your CV or the PDF of your LinkedIn profile (LinkedIn: More → Save to PDF). The text is read on this computer; the AI lists your positions, projects, schools, certificates, languages and skills, and only what is written in the file is proposed.</value>
+  </data>
+  <data name="proposals.bulletCount" xml:space="preserve">
+    <value>{0} bullet(s)</value>
+  </data>
+  <data name="proposals.pdf.reading" xml:space="preserve">
+    <value>Reading the PDF…</value>
+  </data>
+  <data name="proposals.pdf.done" xml:space="preserve">
+    <value>From the PDF: {0} proposal(s) to review, {1} saved, {2} you already have, {3} not used (not written in the file or about someone else).</value>
+  </data>
+  <data name="proposals.pdf.unknownSkills" xml:space="preserve">
+    <value>Not in the technology list (add them in Skills if you want): {0}.</value>
+  </data>
+  <data name="proposals.pdf.document_too_large" xml:space="preserve">
+    <value>The PDF is larger than 5 MB.</value>
+  </data>
+  <data name="proposals.pdf.document_not_pdf" xml:space="preserve">
+    <value>The file is not a PDF.</value>
+  </data>
+  <data name="proposals.pdf.document_too_many_pages" xml:space="preserve">
+    <value>The PDF has more than 20 pages.</value>
+  </data>
+  <data name="proposals.pdf.document_too_long" xml:space="preserve">
+    <value>The PDF has too much text for one CV.</value>
+  </data>
+  <data name="proposals.pdf.document_no_text" xml:space="preserve">
+    <value>This PDF has no text to read (a scanned page?). Save the CV as a PDF with text, e.g. from Word or with LinkedIn's "Save to PDF".</value>
+  </data>
+  <data name="proposals.pdf.document_unreadable" xml:space="preserve">
+    <value>The PDF could not be read.</value>
+  </data>
+  <data name="proposals.pdf.cannotOpen" xml:space="preserve">
+    <value>The file could not be opened.</value>
+  </data>
+  <data name="proposals.pdf.failed" xml:space="preserve">
+    <value>The PDF could not be read now. Try again.</value>
+  </data>
+  <data name="proposals.pdf.unavailable" xml:space="preserve">
+    <value>The app's server is not responding. Try again in a moment.</value>
+  </data>
+  <data name="ai.models.feature.documents" xml:space="preserve">
+    <value>Reading CVs (PDF)</value>
+  </data>
 </root>

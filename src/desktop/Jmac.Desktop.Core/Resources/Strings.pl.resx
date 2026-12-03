@@ -2064,4 +2064,52 @@
   <data name="ai.models.feature.translation" xml:space="preserve">
     <value>Tłumaczenie tekstów profilu</value>
   </data>
+  <data name="proposals.addFromPdf" xml:space="preserve">
+    <value>Dodaj z PDF</value>
+  </data>
+  <data name="proposals.addFromPdfHint" xml:space="preserve">
+    <value>Wybierz swoje CV albo PDF profilu LinkedIn (LinkedIn: Więcej → Zapisz jako PDF). Tekst jest czytany na tym komputerze; AI wypisuje stanowiska, projekty, szkoły, certyfikaty, języki i umiejętności, a proponowane jest tylko to, co jest napisane w pliku.</value>
+  </data>
+  <data name="proposals.bulletCount" xml:space="preserve">
+    <value>punkty: {0}</value>
+  </data>
+  <data name="proposals.pdf.reading" xml:space="preserve">
+    <value>Czytam PDF…</value>
+  </data>
+  <data name="proposals.pdf.done" xml:space="preserve">
+    <value>Z PDF: propozycje do przejrzenia: {0}, zapisane: {1}, już je masz: {2}, pominięte (nie ma ich w pliku albo dotyczą kogoś innego): {3}.</value>
+  </data>
+  <data name="proposals.pdf.unknownSkills" xml:space="preserve">
+    <value>Spoza listy technologii (dodaj je w Umiejętnościach, jeśli chcesz): {0}.</value>
+  </data>
+  <data name="proposals.pdf.document_too_large" xml:space="preserve">
+    <value>PDF jest większy niż 5 MB.</value>
+  </data>
+  <data name="proposals.pdf.document_not_pdf" xml:space="preserve">
+    <value>Ten plik nie jest PDF-em.</value>
+  </data>
+  <data name="proposals.pdf.document_too_many_pages" xml:space="preserve">
+    <value>PDF ma więcej niż 20 stron.</value>
+  </data>
+  <data name="proposals.pdf.document_too_long" xml:space="preserve">
+    <value>PDF ma za dużo tekstu jak na jedno CV.</value>
+  </data>
+  <data name="proposals.pdf.document_no_text" xml:space="preserve">
+    <value>Ten PDF nie ma tekstu do odczytania (skan?). Zapisz CV jako PDF z tekstem, np. z Worda albo przez „Zapisz jako PDF” w LinkedIn.</value>
+  </data>
+  <data name="proposals.pdf.document_unreadable" xml:space="preserve">
+    <value>Nie udało się odczytać tego PDF-a.</value>
+  </data>
+  <data name="proposals.pdf.cannotOpen" xml:space="preserve">
+    <value>Nie udało się otworzyć pliku.</value>
+  </data>
+  <data name="proposals.pdf.failed" xml:space="preserve">
+    <value>Nie udało się teraz odczytać PDF-a. Spróbuj ponownie.</value>
+  </data>
+  <data name="proposals.pdf.unavailable" xml:space="preserve">
+    <value>Serwer aplikacji nie odpowiada. Spróbuj za chwilę.</value>
+  </data>
+  <data name="ai.models.feature.documents" xml:space="preserve">
+    <value>Czytanie CV (PDF)</value>
+  </data>
 </root>

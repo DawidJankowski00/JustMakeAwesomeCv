@@ -54,3 +54,10 @@ public interface IThemeApplier
 {
     void Apply(AppTheme theme);
 }
+
+/// <summary>Lets the user choose a file (platform dialog).</summary>
+public interface IFileChooser
+{
+    /// <summary>The chosen PDF's path, or null when the user cancelled.</summary>
+    Task<string?> ChoosePdfAsync();
+}

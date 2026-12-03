@@ -70,7 +70,8 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 
     public MySkillsViewModel(
         ProfileEditor editor, IUserConfirmation confirmation, IAuthService auth, INavigator navigator, TimeProvider time,
-        IGitHubProjects? github = null, IProfileProposalsClient? proposals = null, IProfileTranslator? translator = null)
+        IGitHubProjects? github = null, IProfileProposalsClient? proposals = null, IProfileTranslator? translator = null,
+        IProfileDocuments? documents = null, Platform.IFileChooser? files = null)
     {
         _translator = translator;
         if (translator is not null)
@@ -92,7 +93,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 
         if (proposals is not null)
         {
-            Proposals = new ProposalsInboxViewModel(proposals)
+            Proposals = new ProposalsInboxViewModel(proposals, documents, files)
             {
                 OnProfileChanged = async ct =>
                 {

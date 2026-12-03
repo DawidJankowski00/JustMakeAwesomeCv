@@ -76,6 +76,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<INetworkStatus, MauiNetworkStatus>();
         builder.Services.AddSingleton<IThemeApplier, MauiThemeApplier>();
         builder.Services.AddSingleton<IDesktopShell, MauiDesktopShell>();
+        builder.Services.AddSingleton<IFileChooser, MauiFileChooser>();
         builder.Services.AddSingleton<Jmac.Desktop.Core.Local.IUserConfirmation, MauiUserConfirmation>();
         builder.Services.AddSingleton<Jmac.Desktop.Core.Files.IRecycleBin, SystemRecycleBin>();
         // The tray icon and the new offer it starts from the clipboard.
