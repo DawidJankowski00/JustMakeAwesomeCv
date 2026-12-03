@@ -93,7 +93,8 @@ Connect it in **Settings → Claude (MCP server)**:
 What Claude can do:
 
 - **Read:** search offers, read an offer (with the name of its CV) and its files (PDF, DOCX and text files), check duplicates, read recruitment statistics, your profile and your CVs. Folders marked **Only on this computer** are never exposed, and CV contact details and photos are left out.
-- **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change a stage, append a note, add a reminder, or save a new text file in an offer folder. Nothing is ever deleted or overwritten; rate-limited to 5 changes per minute and 20 per session.
+- **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change a stage, append a note, add a reminder, save a new text file in an offer folder, or propose profile skills and projects from your public GitHub repositories. Nothing is ever deleted or overwritten; rate-limited to 5 changes per minute and 20 per session.
+- **Profile proposals:** when Claude scans your public GitHub repositories, the local server reads GitHub directly and places verified skills and projects in **My skills → Proposals** with evidence and duplicate/similarity checks (**Approve**, **Edit**, **Merge**, **Drop**, **Approve all new**). By default every proposal waits for your approval; you can optionally enable **Automatically save new profile proposals from Claude** in **Settings** (duplicates and similar items still wait for approval; auto-saved items appear under **Saved by Claude**).
 - **Ready-made scenarios** (prompts in Claude): prepare for an interview, follow up on applications, write a cover letter, analyse an offer, weekly summary.
 - **What Claude did recently** lists every MCP call without storing the content of offers, notes or files.
 

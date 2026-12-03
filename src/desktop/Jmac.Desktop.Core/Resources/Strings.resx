@@ -1839,4 +1839,106 @@
   <data name="sync.cvPdf" xml:space="preserve">
     <value>The PDF of the CV for "{0}" could not be made. Choose the CV again later to try once more.</value>
   </data>
+  <data name="mcp.autoSaveProposals" xml:space="preserve">
+    <value>Automatically save new profile proposals from Claude (duplicates and similar items still wait for your approval)</value>
+  </data>
+  <data name="proposals.tab" xml:space="preserve">
+    <value>Proposals</value>
+  </data>
+  <data name="proposals.title" xml:space="preserve">
+    <value>Profile proposals</value>
+  </data>
+  <data name="proposals.intro" xml:space="preserve">
+    <value>Review skills and projects proposed from your public GitHub repositories. Nothing is added to your profile until you approve or merge it, unless automatic saving is turned on in Settings.</value>
+  </data>
+  <data name="proposals.empty" xml:space="preserve">
+    <value>No proposals waiting for review.</value>
+  </data>
+  <data name="proposals.approveAllNew" xml:space="preserve">
+    <value>Approve all new</value>
+  </data>
+  <data name="proposals.approve" xml:space="preserve">
+    <value>Approve</value>
+  </data>
+  <data name="proposals.edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="proposals.merge" xml:space="preserve">
+    <value>Merge</value>
+  </data>
+  <data name="proposals.drop" xml:space="preserve">
+    <value>Drop</value>
+  </data>
+  <data name="proposals.saveAndApprove" xml:space="preserve">
+    <value>Save and approve</value>
+  </data>
+  <data name="proposals.cancelEdit" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="proposals.kind.Skill" xml:space="preserve">
+    <value>Skill</value>
+  </data>
+  <data name="proposals.kind.Project" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="proposals.kind.Certification" xml:space="preserve">
+    <value>Certification</value>
+  </data>
+  <data name="proposals.kind.Experience" xml:space="preserve">
+    <value>Experience</value>
+  </data>
+  <data name="proposals.kind.Education" xml:space="preserve">
+    <value>Education</value>
+  </data>
+  <data name="proposals.kind.Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="proposals.match.New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="proposals.match.Duplicate" xml:space="preserve">
+    <value>You have it</value>
+  </data>
+  <data name="proposals.match.Similar" xml:space="preserve">
+    <value>Similar to {0}</value>
+  </data>
+  <data name="proposals.savedByClaude" xml:space="preserve">
+    <value>Saved by Claude</value>
+  </data>
+  <data name="proposals.savedByClaudeHint" xml:space="preserve">
+    <value>New proposals saved automatically. To undo, remove the entry from your profile section.</value>
+  </data>
+  <data name="proposals.editTitle" xml:space="preserve">
+    <value>Edit before approving: {0}</value>
+  </data>
+  <data name="proposals.field.name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="proposals.field.note" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="proposals.field.link" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="proposals.field.tech" xml:space="preserve">
+    <value>Technologies</value>
+  </data>
+  <data name="proposals.field.descriptionEn" xml:space="preserve">
+    <value>Description (English)</value>
+  </data>
+  <data name="proposals.field.descriptionPl" xml:space="preserve">
+    <value>Description (Polish)</value>
+  </data>
+  <data name="proposals.approved" xml:space="preserve">
+    <value>Approved: {0}.</value>
+  </data>
+  <data name="proposals.merged" xml:space="preserve">
+    <value>Merged into existing entry: {0}.</value>
+  </data>
+  <data name="proposals.dropped" xml:space="preserve">
+    <value>Dropped: {0}.</value>
+  </data>
+  <data name="proposals.approvedAllNew" xml:space="preserve">
+    <value>Approved {0} new proposals.</value>
+  </data>
 </root>

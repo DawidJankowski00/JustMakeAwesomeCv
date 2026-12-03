@@ -606,6 +606,48 @@ export const en = {
   'settings.ai.test.request_rejected':
     'Gemini refused the test request, not the key. The details are in the log (logs folder).',
   'settings.ai.test.provider_error': 'Gemini could not answer right now; try again later.',
+  'settings.proposals.title': 'Profile proposals (Claude)',
+  'settings.proposals.hint':
+    'By default, every skill or project proposed from your public GitHub repositories waits for your approval in My skills -> Proposals.',
+  'settings.proposals.autoSaveLabel':
+    'Automatically save new proposals from Claude (duplicates and similar items still wait for your approval)',
+  'settings.proposals.autoSaveOn': 'Automatic saving of new proposals is enabled.',
+  'settings.proposals.autoSaveOff': 'Automatic saving is off; all proposals wait for approval.',
+  'profile.section.proposals': 'Proposals',
+  'proposals.title': 'Profile proposals',
+  'proposals.intro':
+    'Review skills and projects proposed from your public GitHub repositories. Nothing enters your profile until you approve or merge it, unless automatic saving is turned on in Settings.',
+  'proposals.empty': 'No proposals waiting for review.',
+  'proposals.approveAllNew': 'Approve all new',
+  'proposals.approve': 'Approve',
+  'proposals.edit': 'Edit',
+  'proposals.merge': 'Merge',
+  'proposals.drop': 'Drop',
+  'proposals.saveAndApprove': 'Save and approve',
+  'proposals.cancelEdit': 'Cancel',
+  'proposals.kind.Skill': 'Skill',
+  'proposals.kind.Project': 'Project',
+  'proposals.kind.Certification': 'Certification',
+  'proposals.kind.Experience': 'Experience',
+  'proposals.kind.Education': 'Education',
+  'proposals.kind.Language': 'Language',
+  'proposals.match.New': 'New',
+  'proposals.match.Duplicate': 'You have it',
+  'proposals.match.Similar': 'Similar to {name}',
+  'proposals.savedByClaude': 'Saved by Claude',
+  'proposals.savedByClaudeHint':
+    'New proposals saved automatically. To undo, delete the entry from the matching profile section.',
+  'proposals.editTitle': 'Edit before approving: {name}',
+  'proposals.field.name': 'Name',
+  'proposals.field.note': 'Note',
+  'proposals.field.link': 'Link',
+  'proposals.field.tech': 'Technologies',
+  'proposals.field.descriptionEn': 'Description (English)',
+  'proposals.field.descriptionPl': 'Description (Polish)',
+  'proposals.approved': 'Approved: {name}.',
+  'proposals.merged': 'Merged into existing entry: {name}.',
+  'proposals.dropped': 'Dropped: {name}.',
+  'proposals.approvedAllNew': 'Approved {count} new proposals.',
 } as const;
 
 /** Shape every translation must follow (same keys as English, any string values). */

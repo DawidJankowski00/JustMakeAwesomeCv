@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { errorKey } from '../../shared/api';
+import { api, errorKey, unwrap } from '../../shared/api';
 import {
   getLocalAiSettings,
   testLocalAiKey,
@@ -10,6 +10,7 @@ import {
 } from './localAiApi';
 
 const settingsQueryKey = ['local-ai-settings'] as const;
+const proposalSettingsQueryKey = ['profile', 'proposals', 'settings'] as const;
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -21,6 +22,28 @@ export function SettingsPage() {
   const query = useQuery<LocalAiSettings>({
     queryKey: settingsQueryKey,
     queryFn: getLocalAiSettings,
+  });
+
+  const proposalSettings = useQuery({
+    queryKey: proposalSettingsQueryKey,
+    queryFn: () => unwrap(api.GET('/api/v1/profile/proposals/settings')),
+  });
+
+  const [proposalStatus, setProposalStatus] = useState<string | null>(null);
+  const updateProposalSettings = useMutation({
+    mutationFn: (autoSaveNew: boolean) =>
+      unwrap(api.PUT('/api/v1/profile/proposals/settings', { body: { autoSaveNew } })),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(proposalSettingsQueryKey, updated);
+      setProposalStatus(
+        updated.autoSaveNew
+          ? t('settings.proposals.autoSaveOn')
+          : t('settings.proposals.autoSaveOff'),
+      );
+    },
+    onError: (error) => {
+      setProposalStatus(t(errorKey(error), { defaultValue: t('error.network') }));
+    },
   });
 
   const saveMutation = useMutation({
@@ -166,6 +189,42 @@ export function SettingsPage() {
                 }
               >
                 {statusMessage}
+              </p>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section
+        aria-labelledby="proposals-settings-heading"
+        className="rounded-lg border border-slate-200 bg-white p-6 shadow-xs"
+      >
+        <h2 id="proposals-settings-heading" className="text-lg font-semibold text-slate-900">
+          {t('settings.proposals.title')}
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">{t('settings.proposals.hint')}</p>
+
+        {proposalSettings.isPending && (
+          <p className="mt-3 text-sm text-slate-600">{t('cvs.loading')}</p>
+        )}
+
+        {proposalSettings.isSuccess && (
+          <div className="mt-4 space-y-2">
+            <label className="flex items-start gap-2.5 text-sm text-slate-800">
+              <input
+                type="checkbox"
+                checked={proposalSettings.data.autoSaveNew}
+                disabled={updateProposalSettings.isPending}
+                onChange={(event) => {
+                  updateProposalSettings.mutate(event.target.checked);
+                }}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+              />
+              <span>{t('settings.proposals.autoSaveLabel')}</span>
+            </label>
+            {proposalStatus && (
+              <p role="status" aria-live="polite" className="text-sm text-slate-600">
+                {proposalStatus}
               </p>
             )}
           </div>

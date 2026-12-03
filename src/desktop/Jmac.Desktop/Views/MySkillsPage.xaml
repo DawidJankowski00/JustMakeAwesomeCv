@@ -308,6 +308,107 @@
                     </HorizontalStackLayout>
                 </VerticalStackLayout>
             </Border>
+
+            <!-- Proposals inbox: pending items from Claude / GitHub + recent auto-saved entries -->
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding IsProposals}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Label Text="{l:Text proposals.title}" FontAttributes="Bold" FontSize="18" SemanticProperties.HeadingLevel="Level2" />
+                    <Button Grid.Column="1" Text="{l:Text proposals.approveAllNew}"
+                            Command="{Binding Proposals.ApproveAllNewCommand}"
+                            IsVisible="{Binding Proposals.CanApproveAllNew, FallbackValue=False}"
+                            SemanticProperties.Description="{l:Text proposals.approveAllNew}" />
+                </Grid>
+                <Label Text="{l:Text proposals.intro}" Style="{StaticResource Muted}" LineBreakMode="WordWrap" />
+                <Label Text="{Binding Proposals.Status}"
+                       IsVisible="{Binding Proposals.Status, Converter={StaticResource HasValue}, FallbackValue=False}"
+                       Style="{StaticResource Muted}"
+                       SemanticProperties.Description="{Binding Proposals.Status}" />
+
+                <!-- Inline editor before approving -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding Proposals.Editing, Converter={StaticResource HasValue}, FallbackValue=False}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{Binding Proposals.Editing.Title}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" />
+                        <Label Text="{l:Text proposals.field.name}" />
+                        <Entry Text="{Binding Proposals.Editing.Name}" MaxLength="200" SemanticProperties.Description="{l:Text proposals.field.name}" />
+                        <VerticalStackLayout Spacing="6" IsVisible="{Binding Proposals.Editing.IsSkill, FallbackValue=False}">
+                            <Label Text="{l:Text proposals.field.note}" />
+                            <Entry Text="{Binding Proposals.Editing.Note}" MaxLength="300" SemanticProperties.Description="{l:Text proposals.field.note}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="6" IsVisible="{Binding Proposals.Editing.IsProject, FallbackValue=False}">
+                            <Label Text="{l:Text proposals.field.link}" />
+                            <Entry Text="{Binding Proposals.Editing.Link}" MaxLength="500" SemanticProperties.Description="{l:Text proposals.field.link}" />
+                            <Label Text="{l:Text proposals.field.tech}" />
+                            <Entry Text="{Binding Proposals.Editing.Tech}" MaxLength="1000" SemanticProperties.Description="{l:Text proposals.field.tech}" />
+                            <Label Text="{l:Text proposals.field.descriptionEn}" />
+                            <Editor Text="{Binding Proposals.Editing.DescriptionEn}" HeightRequest="70" MaxLength="2000" SemanticProperties.Description="{l:Text proposals.field.descriptionEn}" />
+                            <Label Text="{l:Text proposals.field.descriptionPl}" />
+                            <Editor Text="{Binding Proposals.Editing.DescriptionPl}" HeightRequest="70" MaxLength="2000" SemanticProperties.Description="{l:Text proposals.field.descriptionPl}" />
+                        </VerticalStackLayout>
+                        <HorizontalStackLayout Spacing="8">
+                            <Button Text="{l:Text proposals.saveAndApprove}" Command="{Binding Proposals.SaveEditAndApproveCommand}" />
+                            <Button Text="{l:Text proposals.cancelEdit}" Command="{Binding Proposals.CancelEditCommand}" Style="{StaticResource Secondary}" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="{l:Text proposals.empty}" Style="{StaticResource Muted}" IsVisible="{Binding Proposals.HasNoPending, FallbackValue=True}" />
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Proposals.Pending}" Spacing="10">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ProposalRow">
+                            <Border Style="{StaticResource Card}" Padding="12" SemanticProperties.Description="{Binding AccessibleName}">
+                                <VerticalStackLayout Spacing="6">
+                                    <HorizontalStackLayout Spacing="8">
+                                        <Label Text="{Binding KindLabel}" Style="{StaticResource Muted}" FontSize="12" />
+                                        <Label Text="{Binding MatchBadge}" FontAttributes="Bold" FontSize="12" />
+                                        <Label Text="{Binding SourceLabel}" Style="{StaticResource Muted}" FontSize="12" />
+                                    </HorizontalStackLayout>
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
+                                    <Label Text="{Binding Evidence}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
+                                    <Label Text="{Binding Details}" IsVisible="{Binding Details, Converter={StaticResource HasValue}}" FontSize="13" LineBreakMode="WordWrap" />
+                                    <Label Text="{Binding WarningsSummary}" IsVisible="{Binding WarningsSummary, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
+                                    <FlexLayout Wrap="Wrap">
+                                        <Button Text="{l:Text proposals.approve}" Margin="0,4,8,0"
+                                                Command="{Binding Proposals.ApproveCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                        <Button Text="{l:Text proposals.edit}" Margin="0,4,8,0" Style="{StaticResource Secondary}"
+                                                Command="{Binding Proposals.EditCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                        <Button Text="{l:Text proposals.merge}" Margin="0,4,8,0" Style="{StaticResource Secondary}"
+                                                IsVisible="{Binding CanMerge}"
+                                                Command="{Binding Proposals.MergeCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                        <Button Text="{l:Text proposals.drop}" Margin="0,4,8,0" Style="{StaticResource Secondary}"
+                                                Command="{Binding Proposals.DropCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                    </FlexLayout>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <!-- Auto-saved by Claude -->
+                <VerticalStackLayout Spacing="8" Margin="0,12,0,0" IsVisible="{Binding Proposals.HasAutoSaved, FallbackValue=False}">
+                    <Label Text="{l:Text proposals.savedByClaude}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" />
+                    <Label Text="{l:Text proposals.savedByClaudeHint}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Proposals.AutoSaved}" Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProposalRow">
+                                <Border Style="{StaticResource Card}" Padding="10" SemanticProperties.Description="{Binding AccessibleName}">
+                                    <VerticalStackLayout Spacing="2">
+                                        <HorizontalStackLayout Spacing="8">
+                                            <Label Text="{Binding KindLabel}" Style="{StaticResource Muted}" FontSize="12" />
+                                            <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="13" />
+                                        </HorizontalStackLayout>
+                                        <Label Text="{Binding Evidence}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

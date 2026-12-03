@@ -105,6 +105,10 @@
                             <CheckBox IsChecked="{Binding AllowClaudeChanges}" SemanticProperties.Description="{l:Text mcp.writes}" />
                             <Label Text="{l:Text mcp.writes}" VerticalOptions="Center" LineBreakMode="WordWrap" MaximumWidthRequest="480" />
                         </HorizontalStackLayout>
+                        <HorizontalStackLayout Spacing="4" IsVisible="{Binding HasProposalAutoSave}">
+                            <CheckBox IsChecked="{Binding AutoSaveProposals}" SemanticProperties.Description="{l:Text mcp.autoSaveProposals}" />
+                            <Label Text="{l:Text mcp.autoSaveProposals}" VerticalOptions="Center" LineBreakMode="WordWrap" MaximumWidthRequest="480" />
+                        </HorizontalStackLayout>
                     </VerticalStackLayout>
                     <Button Text="{l:Text settings.save}" Command="{Binding SaveCommand}" HorizontalOptions="Start" Margin="0,8,0,0" />
                     <Label Text="{Binding Error}"

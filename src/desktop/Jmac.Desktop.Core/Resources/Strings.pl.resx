@@ -1839,4 +1839,106 @@
   <data name="sync.cvPdf" xml:space="preserve">
     <value>Nie udało się utworzyć pliku PDF z CV do oferty „{0}”. Wybierz CV ponownie później, aby spróbować jeszcze raz.</value>
   </data>
+  <data name="mcp.autoSaveProposals" xml:space="preserve">
+    <value>Automatycznie zapisuj nowe propozycje do profilu od Claude (duplikaty i podobne wpisy nadal czekają na Twoje zatwierdzenie)</value>
+  </data>
+  <data name="proposals.tab" xml:space="preserve">
+    <value>Propozycje</value>
+  </data>
+  <data name="proposals.title" xml:space="preserve">
+    <value>Propozycje do profilu</value>
+  </data>
+  <data name="proposals.intro" xml:space="preserve">
+    <value>Przejrzyj umiejętności i projekty zaproponowane z Twoich publicznych repozytoriów na GitHubie. Nic nie trafia do profilu bez zatwierdzenia lub scalenia, chyba że włączysz automatyczny zapis w Ustawieniach.</value>
+  </data>
+  <data name="proposals.empty" xml:space="preserve">
+    <value>Brak propozycji czekających na zatwierdzenie.</value>
+  </data>
+  <data name="proposals.approveAllNew" xml:space="preserve">
+    <value>Zatwierdź wszystkie nowe</value>
+  </data>
+  <data name="proposals.approve" xml:space="preserve">
+    <value>Zatwierdź</value>
+  </data>
+  <data name="proposals.edit" xml:space="preserve">
+    <value>Edytuj</value>
+  </data>
+  <data name="proposals.merge" xml:space="preserve">
+    <value>Scal</value>
+  </data>
+  <data name="proposals.drop" xml:space="preserve">
+    <value>Odrzuć</value>
+  </data>
+  <data name="proposals.saveAndApprove" xml:space="preserve">
+    <value>Zapisz i zatwierdź</value>
+  </data>
+  <data name="proposals.cancelEdit" xml:space="preserve">
+    <value>Anuluj</value>
+  </data>
+  <data name="proposals.kind.Skill" xml:space="preserve">
+    <value>Umiejętność</value>
+  </data>
+  <data name="proposals.kind.Project" xml:space="preserve">
+    <value>Projekt</value>
+  </data>
+  <data name="proposals.kind.Certification" xml:space="preserve">
+    <value>Certyfikat</value>
+  </data>
+  <data name="proposals.kind.Experience" xml:space="preserve">
+    <value>Doświadczenie</value>
+  </data>
+  <data name="proposals.kind.Education" xml:space="preserve">
+    <value>Wykształcenie</value>
+  </data>
+  <data name="proposals.kind.Language" xml:space="preserve">
+    <value>Język</value>
+  </data>
+  <data name="proposals.match.New" xml:space="preserve">
+    <value>Nowe</value>
+  </data>
+  <data name="proposals.match.Duplicate" xml:space="preserve">
+    <value>Już masz</value>
+  </data>
+  <data name="proposals.match.Similar" xml:space="preserve">
+    <value>Podobne do: {0}</value>
+  </data>
+  <data name="proposals.savedByClaude" xml:space="preserve">
+    <value>Zapisane przez Claude</value>
+  </data>
+  <data name="proposals.savedByClaudeHint" xml:space="preserve">
+    <value>Nowe propozycje zapisane automatycznie. Aby cofnąć, usuń wpis z odpowiedniej sekcji profilu.</value>
+  </data>
+  <data name="proposals.editTitle" xml:space="preserve">
+    <value>Edytuj przed zatwierdzeniem: {0}</value>
+  </data>
+  <data name="proposals.field.name" xml:space="preserve">
+    <value>Nazwa</value>
+  </data>
+  <data name="proposals.field.note" xml:space="preserve">
+    <value>Notatka</value>
+  </data>
+  <data name="proposals.field.link" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="proposals.field.tech" xml:space="preserve">
+    <value>Technologie</value>
+  </data>
+  <data name="proposals.field.descriptionEn" xml:space="preserve">
+    <value>Opis (po angielsku)</value>
+  </data>
+  <data name="proposals.field.descriptionPl" xml:space="preserve">
+    <value>Opis (po polsku)</value>
+  </data>
+  <data name="proposals.approved" xml:space="preserve">
+    <value>Zatwierdzono: {0}.</value>
+  </data>
+  <data name="proposals.merged" xml:space="preserve">
+    <value>Scalono z istniejącym wpisem: {0}.</value>
+  </data>
+  <data name="proposals.dropped" xml:space="preserve">
+    <value>Odrzucono: {0}.</value>
+  </data>
+  <data name="proposals.approvedAllNew" xml:space="preserve">
+    <value>Zatwierdzono nowe propozycje: {0}.</value>
+  </data>
 </root>

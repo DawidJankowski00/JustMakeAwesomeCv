@@ -33,6 +33,10 @@ public sealed class ProfileDbContext(DbContextOptions<ProfileDbContext> options,
 
     public DbSet<SpokenLanguage> Languages => Set<SpokenLanguage>();
 
+    public DbSet<ProfileProposal> Proposals => Set<ProfileProposal>();
+
+    public DbSet<ProposalSettings> ProposalSettings => Set<ProposalSettings>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -121,6 +125,29 @@ public sealed class ProfileDbContext(DbContextOptions<ProfileDbContext> options,
             language.ToTable("Languages");
             language.Property(l => l.Name).HasMaxLength(100);
             language.Property(l => l.Level).HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<ProfileProposal>(proposal =>
+        {
+            proposal.ToTable("Proposals");
+            proposal.Property(p => p.Kind).HasConversion<byte>();
+            proposal.Property(p => p.Status).HasConversion<byte>();
+            proposal.Property(p => p.Match).HasConversion<byte>();
+            proposal.Property(p => p.MatchedEntryName).HasMaxLength(200);
+            proposal.Property(p => p.SourceKind).HasMaxLength(40).IsUnicode(false);
+            proposal.Property(p => p.SourceLabel).HasMaxLength(200);
+            proposal.Property(p => p.SourceUrl).HasMaxLength(500);
+            proposal.Property(p => p.Title).HasMaxLength(200);
+            proposal.Property(p => p.Evidence).HasMaxLength(2000);
+            proposal.Property(p => p.DedupKey).HasMaxLength(250);
+            proposal.HasIndex(p => new { p.UserId, p.Status, p.CreatedAt });
+            proposal.HasIndex(p => new { p.UserId, p.Status, p.DedupKey });
+        });
+
+        modelBuilder.Entity<ProposalSettings>(settings =>
+        {
+            settings.ToTable("ProposalSettings");
+            settings.HasIndex(s => s.UserId).IsUnique();
         });
 
         base.OnModelCreating(modelBuilder);

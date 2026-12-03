@@ -57,6 +57,14 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(GitHubRepositories))]
 [JsonSerializable(typeof(GitHubDraftDto))]
 [JsonSerializable(typeof(GitHubProposalDto))]
+[JsonSerializable(typeof(ProposalsInbox))]
+[JsonSerializable(typeof(ProposalSettingsModel))]
+[JsonSerializable(typeof(UpdateProposalSettingsDto))]
+[JsonSerializable(typeof(ProposeFromGitHubDto))]
+[JsonSerializable(typeof(ProposeFromGitHubResult))]
+[JsonSerializable(typeof(ProfileProposalItem))]
+[JsonSerializable(typeof(ApproveProposalInput))]
+[JsonSerializable(typeof(ApproveAllNewResult))]
 [JsonSerializable(typeof(ReplaceSkillsDto))]
 [JsonSerializable(typeof(List<EditSkillDto>))]
 [JsonSerializable(typeof(List<CatalogSkill>))]
@@ -208,6 +216,12 @@ public static class DesktopInfrastructure
             .AddResilience(retryChanges: false);
         services.AddTransient<IProfileEditClient, ProfileEditClient>();
         services.AddTransient<ProfileEditor>();
+
+        services.AddRefitGeneratedClient<IProfileProposalsApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(100))
+            .AddHttpMessageHandler<AccessTokenHandler>();
+        services.AddTransient<IProfileProposalsClient, ProfileProposalsClient>();
 
         // Projects from repositories. Nothing is tried again by itself: a limit (GitHub's or the AI's) is told to the user at
         // once, and a model's answer may take a while.
