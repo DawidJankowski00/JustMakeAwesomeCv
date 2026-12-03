@@ -78,6 +78,44 @@ public sealed class GeminiFake : IDisposable
     public void BreakKey(string apiKey, FaultType fault) =>
         _server.Given(KeyRequest(apiKey)).AtPriority(1).RespondWith(Response.Create().WithFault(fault));
 
+    /// <summary>The model list for <paramref name="apiKey"/>: each model as Gemini lists it (name, methods, thinking).</summary>
+    public void ListModels(string apiKey, params object[] models) =>
+        _server.Given(Request.Create().UsingGet().WithPath(new WildcardMatcher("*/models")).WithHeader("x-goog-api-key", apiKey))
+            .AtPriority(1)
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody(JsonSerializer.Serialize(new { models })));
+
+    /// <summary>The model list for <paramref name="apiKey"/> is refused with <paramref name="status"/>.</summary>
+    public void RejectModelList(string apiKey, int status, string googleStatus) =>
+        _server.Given(Request.Create().UsingGet().WithPath(new WildcardMatcher("*/models")).WithHeader("x-goog-api-key", apiKey))
+            .AtPriority(1)
+            .RespondWith(Response.Create()
+                .WithStatusCode(status)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody(JsonSerializer.Serialize(new { error = new { code = status, message = $"Simulated {googleStatus} ({apiKey})", status = googleStatus } })));
+
+    /// <summary>A model as Gemini's list gives it.</summary>
+    public static object ListedModel(string id, bool thinking = false, params string[] methods) => new
+    {
+        name = $"models/{id}",
+        displayName = $"Display {id}",
+        supportedGenerationMethods = methods.Length == 0 ? new[] { "generateContent", "countTokens" } : methods,
+        inputTokenLimit = 1_048_576,
+        outputTokenLimit = 65_536,
+        thinking,
+    };
+
+    /// <summary>Answers requests to <paramref name="model"/> containing <paramref name="marker"/> with <paramref name="output"/>.</summary>
+    public void AnswerWith(string model, string marker, object output) =>
+        _server.Given(Request.Create().UsingPost().WithPath(new WildcardMatcher($"*/{model}:generateContent")).WithBody(new WildcardMatcher($"*{marker}*")))
+            .AtPriority(10)
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody(Candidate(JsonSerializer.Serialize(output, HttpJson.Options), "STOP")));
+
     /// <summary>Requests sent with <paramref name="apiKey"/> are answered after <paramref name="delay"/>.</summary>
     public void DelayKey(string apiKey, TimeSpan delay) =>
         _server.Given(KeyRequest(apiKey)).AtPriority(1).RespondWith(Response.Create()

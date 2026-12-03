@@ -118,6 +118,71 @@ const knownStatuses = new Set<GeminiKeyTestStatus>([
   'provider_error',
 ]);
 
+export const modelsQueryKey = ['local-ai-models'] as const;
+
+export type AiFeature = 'extraction' | 'tailoring' | 'projects';
+
+export interface LocalAiModel {
+  id: string;
+  displayName: string;
+  thinking: boolean;
+}
+
+export interface LocalAiFeatureModel {
+  feature: AiFeature;
+  defaultModel: string;
+  chosenModel: string | null;
+}
+
+export interface LocalAiModels {
+  status: GeminiKeyTestStatus;
+  available: LocalAiModel[];
+  features: LocalAiFeatureModel[];
+}
+
+interface RawLocalAiModels {
+  status: string;
+  available: LocalAiModel[];
+  features: LocalAiFeatureModel[];
+}
+
+function readModels(data: RawLocalAiModels): LocalAiModels {
+  const status: GeminiKeyTestStatus = knownStatuses.has(data.status as GeminiKeyTestStatus)
+    ? (data.status as GeminiKeyTestStatus)
+    : 'unavailable';
+  return { status, available: data.available, features: data.features };
+}
+
+/** The Gemini models of the stored key and the model of each AI feature. */
+export async function getLocalAiModels(): Promise<LocalAiModels> {
+  const response = await globalThis.fetch(buildUrl('/api/v1/local/settings/ai/models'), {
+    method: 'GET',
+    headers: await authHeaders(),
+  });
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return readModels((await response.json()) as RawLocalAiModels);
+}
+
+/** Chooses the model of a feature; null goes back to the default one. */
+export async function chooseLocalAiModel(
+  feature: AiFeature,
+  model: string | null,
+): Promise<LocalAiModels> {
+  const headers = await authHeaders();
+  headers['Content-Type'] = 'application/json';
+  const response = await globalThis.fetch(buildUrl('/api/v1/local/settings/ai/models'), {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ feature, model }),
+  });
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return readModels((await response.json()) as RawLocalAiModels);
+}
+
 export async function testLocalAiKey(apiKey: string | null): Promise<LocalAiKeyTestResult> {
   const headers = await authHeaders();
   headers['Content-Type'] = 'application/json';

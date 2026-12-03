@@ -1839,4 +1839,43 @@
   <data name="sync.cvPdf" xml:space="preserve">
     <value>The PDF of the CV for "{0}" could not be made. Choose the CV again later to try once more.</value>
   </data>
+  <data name="ai.models.title" xml:space="preserve">
+    <value>AI models</value>
+  </data>
+  <data name="ai.models.hint" xml:space="preserve">
+    <value>Each AI feature uses the recommended model unless you choose another one that Gemini offers to your key.</value>
+  </data>
+  <data name="ai.models.feature.extraction" xml:space="preserve">
+    <value>Reading offers</value>
+  </data>
+  <data name="ai.models.feature.tailoring" xml:space="preserve">
+    <value>Tailoring CVs</value>
+  </data>
+  <data name="ai.models.feature.projects" xml:space="preserve">
+    <value>Describing projects</value>
+  </data>
+  <data name="ai.models.default" xml:space="preserve">
+    <value>Default ({0})</value>
+  </data>
+  <data name="ai.models.refresh" xml:space="preserve">
+    <value>Refresh the list</value>
+  </data>
+  <data name="ai.models.saved" xml:space="preserve">
+    <value>{0}: {1}.</value>
+  </data>
+  <data name="ai.models.needKey" xml:space="preserve">
+    <value>Save a Gemini API key to choose other models.</value>
+  </data>
+  <data name="ai.models.listFailed" xml:space="preserve">
+    <value>The list of models could not be read: {0}</value>
+  </data>
+  <data name="ai.models.unknown" xml:space="preserve">
+    <value>Gemini no longer offers this model to your key; the previous choice stays.</value>
+  </data>
+  <data name="ai.models.notListed" xml:space="preserve">
+    <value>The list of models could not be read now, so the model was not changed.</value>
+  </data>
+  <data name="ai.models.note" xml:space="preserve">
+    <value>Models other than the default were not checked with the app: their answers may be slower or worse, and their free limits differ.</value>
+  </data>
 </root>

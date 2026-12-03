@@ -18,9 +18,18 @@ internal sealed partial class AiChatClients(
     IOptionsMonitor<AiOptions> options,
     IGeminiApiKeyProvider keyProvider,
     IHostEnvironment environment,
-    ILogger<AiChatClients> logger) : IGeminiKeyTester, IDisposable
+    ILogger<AiChatClients> logger) : IGeminiKeyTester, IGeminiModels, IDisposable
 {
+    /// <summary>How long a listing of the models is reused (the list changes when Google adds or retires a model).</summary>
+    private static readonly TimeSpan ModelListLifetime = TimeSpan.FromMinutes(10);
+
+    /// <summary>More models than this are not offered (Gemini lists a few dozen).</summary>
+    private const int MaxModels = 200;
+
     private readonly ConcurrentDictionary<string, IChatClient> _clients = new(StringComparer.Ordinal);
+    private readonly Lock _modelGate = new();
+
+    private (string Key, long At, GeminiModelList List)? _models;
 
     private Client? _gemini;
     private HttpClient? _geminiHttp;
@@ -98,6 +107,71 @@ internal sealed partial class AiChatClients(
         }
     }
 
+    public async Task<GeminiModelList> ListAsync(CancellationToken cancellationToken)
+    {
+        var key = NormalizeKey(keyProvider.GetApiKey());
+        if (key is null || Gemini() is not { } client)
+        {
+            return new GeminiModelList("not_configured", []);
+        }
+
+        lock (_modelGate)
+        {
+            if (_models is { } cached && string.Equals(cached.Key, key, StringComparison.Ordinal)
+                && System.Environment.TickCount64 - cached.At < (long)ModelListLifetime.TotalMilliseconds)
+            {
+                return cached.List;
+            }
+        }
+
+        GeminiModelList list;
+        try
+        {
+            var models = new List<GeminiModel>();
+            var pager = await client.Models.ListAsync(new ListModelsConfig { PageSize = 100, QueryBase = true }, cancellationToken);
+            await foreach (var model in pager.WithCancellation(cancellationToken))
+            {
+                if (GeminiModelFilter.TextModelId(model.Name, model.SupportedActions) is { } id)
+                {
+                    models.Add(new GeminiModel(id, string.IsNullOrWhiteSpace(model.DisplayName) ? id : model.DisplayName, model.InputTokenLimit, model.OutputTokenLimit, model.Thinking == true));
+                }
+
+                if (models.Count >= MaxModels)
+                {
+                    break;
+                }
+            }
+
+            list = new GeminiModelList("ok", [.. models.DistinctBy(model => model.Id, StringComparer.Ordinal).OrderBy(model => model.Id, StringComparer.Ordinal)]);
+        }
+        catch (ApiException exception)
+        {
+            var failure = GeminiFailure.Read(exception.StatusCode, exception.Status, exception.Message, key);
+            LogListRejected(logger, exception.StatusCode, exception.Status, failure.Message);
+
+            // A model listing has no model: a 404 means the listing itself is not there.
+            return new GeminiModelList(failure.TestStatus == "model_unavailable" ? "provider_error" : failure.TestStatus, []);
+        }
+        catch (System.Text.Json.JsonException exception)
+        {
+            LogListUnreachable(logger, nameof(System.Text.Json.JsonException), GeminiFailure.Redact(exception.Message, key));
+            return new GeminiModelList("provider_error", []);
+        }
+        catch (Exception exception) when (exception is HttpRequestException
+            || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            LogListUnreachable(logger, exception.GetType().Name, GeminiFailure.Redact(exception.Message, key));
+            return new GeminiModelList("unavailable", []);
+        }
+
+        lock (_modelGate)
+        {
+            _models = (key, System.Environment.TickCount64, list);
+        }
+
+        return list;
+    }
+
     public void Dispose()
     {
         _gemini?.Dispose();
@@ -165,6 +239,12 @@ internal sealed partial class AiChatClients(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Testing the Gemini key could not reach Gemini for model {Model}: {Failure}: {Detail}")]
     private static partial void LogTestUnreachable(ILogger logger, string model, string failure, string detail);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Listing the Gemini models failed: HTTP {StatusCode} {GoogleStatus}: {GoogleMessage}")]
+    private static partial void LogListRejected(ILogger logger, int statusCode, string? googleStatus, string googleMessage);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Listing the Gemini models could not reach Gemini: {Failure}: {Detail}")]
+    private static partial void LogListUnreachable(ILogger logger, string failure, string detail);
 
     private static Client? CreateGemini(GeminiOptions gemini, string? apiKey, HttpClient httpClient)
     {

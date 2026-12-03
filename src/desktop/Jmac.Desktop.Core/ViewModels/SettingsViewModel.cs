@@ -40,9 +40,13 @@ public sealed partial class SettingsViewModel(
     Local.IUserConfirmation? confirmation = null,
     Local.LocalPortSettings? portSettings = null,
     Local.IExtensionSetup? extensionSetup = null,
-    TimeProvider? time = null)
+    TimeProvider? time = null,
+    GeminiModelsViewModel? geminiModels = null)
     : ObservableObject, IDisposable
 {
+    /// <summary>The Gemini model of each AI feature; null where the app has none (tests, the cloud edition).</summary>
+    public GeminiModelsViewModel? GeminiModels => geminiModels;
+
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private AppSettings? _saved;
     private int _savedPort = Local.LocalPortSettings.DefaultPort;
@@ -159,6 +163,7 @@ public sealed partial class SettingsViewModel(
             GeminiKeyInput = string.Empty;
             GeminiKeyConfigured = status.Configured;
             GeminiKeyStatus = Texts.Get(status.Configured ? "ai.gemini.saved" : "ai.gemini.notSet");
+            await RefreshModelsAsync(cancellationToken);
         }
         catch (Users.ApiRejectedException)
         {
@@ -202,6 +207,9 @@ public sealed partial class SettingsViewModel(
         }
     }
 
+    private Task RefreshModelsAsync(CancellationToken cancellationToken) =>
+        geminiModels is null ? Task.CompletedTask : geminiModels.RefreshAsync(cancellationToken);
+
     private bool CanTestGeminiKey() => !IsGeminiKeyBusy && geminiKey is not null;
 
     [RelayCommand(CanExecute = nameof(CanRemoveGeminiKey))]
@@ -219,6 +227,7 @@ public sealed partial class SettingsViewModel(
             GeminiKeyInput = string.Empty;
             GeminiKeyConfigured = status.Configured;
             GeminiKeyStatus = Texts.Get("ai.gemini.removed");
+            await RefreshModelsAsync(cancellationToken);
         }
         catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException or Users.ApiRejectedException)
         {
@@ -253,6 +262,7 @@ public sealed partial class SettingsViewModel(
             else
             {
                 GeminiKeyStatus = Texts.Get(status.Configured ? "ai.gemini.set" : "ai.gemini.notSet");
+                await RefreshModelsAsync(cancellationToken);
             }
         }
         catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException or Users.ApiRejectedException)

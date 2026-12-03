@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
+import { GeminiModels } from './GeminiModels';
 import {
   getLocalAiSettings,
+  modelsQueryKey,
   testLocalAiKey,
   updateLocalAiKey,
   type LocalAiSettings,
@@ -27,6 +29,7 @@ export function SettingsPage() {
     mutationFn: (nextKey: string | null) => updateLocalAiKey(nextKey),
     onSuccess: (updated, nextKey) => {
       queryClient.setQueryData(settingsQueryKey, updated);
+      void queryClient.invalidateQueries({ queryKey: modelsQueryKey });
       setApiKeyInput('');
       setStatusTone('ok');
       setStatusMessage(nextKey === null ? t('settings.ai.removed') : t('settings.ai.saved'));
@@ -168,6 +171,8 @@ export function SettingsPage() {
                 {statusMessage}
               </p>
             )}
+
+            <GeminiModels />
           </div>
         )}
       </section>

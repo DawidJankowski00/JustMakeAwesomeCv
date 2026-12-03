@@ -606,6 +606,23 @@ export const en = {
   'settings.ai.test.request_rejected':
     'Gemini refused the test request, not the key. The details are in the log (logs folder).',
   'settings.ai.test.provider_error': 'Gemini could not answer right now; try again later.',
+  'settings.ai.models.title': 'AI models',
+  'settings.ai.models.hint':
+    'Each AI feature uses the recommended model unless you choose another one that Gemini offers to your key.',
+  'settings.ai.models.feature.extraction': 'Reading offers',
+  'settings.ai.models.feature.tailoring': 'Tailoring CVs',
+  'settings.ai.models.feature.projects': 'Describing projects',
+  'settings.ai.models.default': 'Default ({model})',
+  'settings.ai.models.refresh': 'Refresh the list',
+  'settings.ai.models.saved': '{feature}: {model}.',
+  'settings.ai.models.needKey': 'Save a Gemini API key to choose other models.',
+  'settings.ai.models.listFailed': 'The list of models could not be read: {reason}',
+  'settings.ai.models.unknown':
+    'Gemini no longer offers this model to your key; the previous choice stays.',
+  'settings.ai.models.notListed':
+    'The list of models could not be read now, so the model was not changed.',
+  'settings.ai.models.note':
+    'Models other than the default were not checked with the app: their answers may be slower or worse, and their free limits differ.',
 } as const;
 
 /** Shape every translation must follow (same keys as English, any string values). */

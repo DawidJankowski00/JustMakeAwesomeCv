@@ -172,6 +172,7 @@ internal static class LocalAiSettingsExtensions
         ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddSingleton<LocalGeminiKeyStore>();
         builder.Services.AddSingleton<IGeminiApiKeyProvider>(services => services.GetRequiredService<LocalGeminiKeyStore>());
+        builder.AddLocalAiModels();
         return builder;
     }
 
@@ -193,6 +194,8 @@ internal static class LocalAiSettingsExtensions
         settings.MapPost("/test", TestAsync)
             .WithName("TestLocalAiKey")
             .WithSummary("Tests a candidate or stored Gemini API key with a minimal request.");
+
+        api.MapLocalAiModelsEndpoints();
     }
 
     private static async Task<Ok<LocalAiSettingsResponse>> GetAsync(

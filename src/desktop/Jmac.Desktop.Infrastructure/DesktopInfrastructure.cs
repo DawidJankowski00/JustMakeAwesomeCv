@@ -242,6 +242,8 @@ public static class DesktopInfrastructure
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
         services.AddTransient<Jmac.Desktop.Core.Ai.IGeminiKeyClient, Jmac.Desktop.Infrastructure.Ai.LocalAiSettingsClient>();
+        services.AddTransient<Jmac.Desktop.Core.Ai.IGeminiModelClient, Jmac.Desktop.Infrastructure.Ai.LocalAiSettingsClient>();
+        services.AddTransient<Jmac.Desktop.Core.ViewModels.GeminiModelsViewModel>();
         services.AddSingleton<Jmac.Desktop.Core.Ai.AiSettings>();
         services.AddSingleton<Jmac.Desktop.Infrastructure.Ai.ICliRunner, Jmac.Desktop.Infrastructure.Ai.ProcessCliRunner>();
         services.AddTransient<Jmac.Desktop.Infrastructure.Ai.ServerOfferReader>();

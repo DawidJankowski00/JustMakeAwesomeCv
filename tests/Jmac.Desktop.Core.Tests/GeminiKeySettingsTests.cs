@@ -79,11 +79,55 @@ public sealed class GeminiKeySettingsTests
         Assert.Null(model.GeminiKeyStatus);
     }
 
-    private static SettingsViewModel CreateModel(IGeminiKeyClient geminiKey)
+    [Fact]
+    public async Task The_models_are_read_with_the_key_and_again_after_saving_or_removing_it()
+    {
+        var models = new CountingModels();
+        var model = CreateModel(new FakeGeminiKeyClient(available: true, configured: false), new GeminiModelsViewModel(models));
+
+        await model.LoadCommand.ExecuteAsync(null);
+        Assert.Equal(1, models.Reads);
+        Assert.Equal(3, model.GeminiModels!.Rows.Count);
+
+        model.GeminiKeyInput = "key";
+        await model.SaveGeminiKeyCommand.ExecuteAsync(null);
+        await model.RemoveGeminiKeyCommand.ExecuteAsync(null);
+        Assert.Equal(3, models.Reads);
+    }
+
+    [Fact]
+    public async Task The_models_are_not_read_where_the_api_is_not_local()
+    {
+        var models = new CountingModels();
+        var model = CreateModel(new FakeGeminiKeyClient(available: false, configured: false), new GeminiModelsViewModel(models));
+
+        await model.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, models.Reads);
+    }
+
+    private static SettingsViewModel CreateModel(IGeminiKeyClient geminiKey, GeminiModelsViewModel? geminiModels = null)
     {
         var store = new InMemorySettingsStore();
         var settings = new SettingsService(store, new Uri("http://127.0.0.1:47820/"), Path.GetTempPath(), new Uri("http://127.0.0.1:47820/"));
-        return new SettingsViewModel(settings, new NoOpThemeApplier(), geminiKey: geminiKey);
+        return new SettingsViewModel(settings, new NoOpThemeApplier(), geminiKey: geminiKey, geminiModels: geminiModels);
+    }
+
+    private sealed class CountingModels : IGeminiModelClient
+    {
+        public int Reads { get; private set; }
+
+        public Task<GeminiModelsState> GetModelsAsync(CancellationToken cancellationToken)
+        {
+            Reads++;
+            return Task.FromResult(new GeminiModelsState(
+                GeminiKeyTestState.NotConfigured,
+                [],
+                [new("extraction", "a", null), new("tailoring", "b", null), new("projects", "c", null)]));
+        }
+
+        public Task<GeminiModelsState> ChooseModelAsync(string feature, string? model, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeGeminiKeyClient(bool available, bool configured) : IGeminiKeyClient
