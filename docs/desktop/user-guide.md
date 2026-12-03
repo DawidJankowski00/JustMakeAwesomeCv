@@ -37,7 +37,7 @@ The local server serves the full web app (CV editor with 41 templates, profile l
 - **CV for this offer.** Choose one of your saved CVs in the new offer form or in an offer's details (the CVs tailored to the offer come first). The offer remembers the version you chose and its PDF is added to the offer's `CV` folder. Offline, the choice waits on this computer and is sent by the next sync. If the PDF cannot be made, the choice stays; choose the CV again later. Removing the choice keeps the files.
 - **Reminders.** In an offer's details, add a reminder for a date (e.g. "call back"); it arrives at 9:00 that day as a Windows notification, and clicking it opens the offer. **Done** marks it completed. Claude can add reminders too.
 - **Follow-up reminders.** An offer still waiting for a reply (applied or in progress) with no changes for 7 days is marked "to follow up" (configurable in **Settings**). **Remind me in a week** postpones the reminder. On Windows, a system notification alerts you (turn off in **Settings**).
-- **Match and CV tailoring.** **Check match** compares the offer with your profile and main CV. **Tailor CV in the web app** opens the tailoring page for that offer in your browser.
+- **Match and CV tailoring.** **Check match** compares the offer with your profile and main CV. **Tailor CV in the web app** opens the tailoring page for that offer in your browser. A CV Claude prepared for the offer shows here as **CV draft from Claude** (see [Claude](#claude-mcp-server)).
 
 ## Local sync and offline work
 
@@ -93,8 +93,9 @@ Connect it in **Settings → Claude (MCP server)**:
 What Claude can do:
 
 - **Read:** search offers, read an offer (with the name of its CV) and its files (PDF, DOCX and text files), check duplicates, read recruitment statistics, your profile and your CVs. Folders marked **Only on this computer** are never exposed, and CV contact details and photos are left out.
-- **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change a stage, append a note, add a reminder, or save a new text file in an offer folder. Nothing is ever deleted or overwritten; rate-limited to 5 changes per minute and 20 per session.
-- **Ready-made scenarios** (prompts in Claude): prepare for an interview, follow up on applications, write a cover letter, analyse an offer, weekly summary.
+- **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change a stage, append a note, add a reminder, save a new text file in an offer folder, or prepare a CV draft for an offer. Nothing is ever deleted or overwritten; rate-limited to 5 changes per minute and 20 per session.
+- **CV for an offer.** Ask, for example: *"Prepare a CV from my skills for the .NET Developer offer at Acme"* (or use the **Prepare a CV for an offer** scenario). Claude reads the offer and your profile and chooses your positions, bullets, projects, skills and certificates by their IDs, plus a title and a summary. The server checks the choice the same way as the app's own tailoring: only facts from your profile, no technology your profile does not have, at most one page; when it refuses, it tells Claude why and Claude fixes it. The result is a **draft**: it never replaces a CV. The offer's details in the desktop app show **CV draft from Claude**; **Review the draft** opens the offer's tailoring page in the web app, which shows what changes against your CV, section by section. **Save as a new CV** keeps it (and removes the draft); **Discard** removes it. An offer keeps at most 5 drafts. An offer saved on this computer reaches your account at the next sync; until then Claude cannot make a draft for it.
+- **Ready-made scenarios** (prompts in Claude): prepare for an interview, follow up on applications, write a cover letter, prepare a CV for an offer, analyse an offer, weekly summary.
 - **What Claude did recently** lists every MCP call without storing the content of offers, notes or files.
 
 The MCP executable is installed in `<data folder>\mcp`, outside the app's version folder, so app updates do not interrupt an active Claude conversation.

@@ -39,6 +39,12 @@ internal sealed partial class CvTailor(
 
     public const string SchemaName = "cv_tailoring";
 
+    /// <summary>The most CV drafts that may wait for one offer (text in an offer could talk a model into many).</summary>
+    public const int MaxDraftsPerOffer = 5;
+
+    /// <summary>Where a draft comes from: Claude Code on the user's computer, through the MCP server.</summary>
+    public const string DraftSource = "claude-code";
+
     private static readonly string Instructions = AiText.ReadPrompt("tailor-cv.v1.md");
 
     private static readonly ChatResponseFormat Format = ChatResponseFormat.ForJsonSchema(
@@ -124,6 +130,123 @@ internal sealed partial class CvTailor(
 
         return await RespondAsync(offer, baseCv, library, selection, extraction: null, new ExtractionSource("external", "external", PromptVersion, Cached: false), cancellationToken);
     }
+
+    /// <summary>
+    /// Saves a proposal made outside the app (Claude through the MCP server) as a draft for the user to review. Stricter
+    /// than <see cref="ValidateAsync"/>: a proposal longer than one page or a title or summary naming a technology the
+    /// profile does not have is refused with the reason, not trimmed or flagged, so the one who made it can fix it. The
+    /// match comes from a stored extraction of the offer only (no model call, no quota). Nothing is ever overwritten.
+    /// </summary>
+    public async Task<Result<TailoringDraftResponse>> CreateDraftAsync(Guid offerId, ValidateTailoringRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var context = await LoadAsync(offerId, request.BaseCvId, request.Language, cancellationToken);
+        if (!context.IsSuccess)
+        {
+            return context.Error;
+        }
+
+        var (offer, library, baseCv) = context.Value;
+        var tooLong = TailoringRules.TooLong(request.Selection);
+        if (tooLong.Count > 0)
+        {
+            return new Error(
+                "tailoring_too_long",
+                "The CV would be longer than one page: choose fewer facts.",
+                ErrorType.Validation,
+                new Dictionary<string, object?> { ["limits"] = tooLong });
+        }
+
+        var (selection, invalid) = TailoringRules.Normalize(request.Selection, library.Library);
+        if (invalid.Count > 0)
+        {
+            return new Error(
+                "tailoring_invalid_ids",
+                "The proposal names facts that are not in the profile library (or not of their position or project).",
+                ErrorType.Validation,
+                new Dictionary<string, object?> { ["invalidIds"] = invalid.Distinct().ToList() });
+        }
+
+        var waiting = await db.TailoringDrafts.CountAsync(d => d.OfferId == offerId, cancellationToken);
+        if (waiting >= MaxDraftsPerOffer)
+        {
+            return Error.Conflict(
+                "tailoring_drafts_full",
+                $"The offer already has {MaxDraftsPerOffer} CV drafts waiting: the user should review or discard them in the app first.");
+        }
+
+        var extraction = await extractor.CachedAsync(new ExtractOfferRequest(OfferText(offer), ValidUrl(offer.SourceUrl)), cancellationToken);
+        var response = await RespondAsync(offer, baseCv, library, selection, extraction, new ExtractionSource(DraftSource, DraftSource, PromptVersion, Cached: false), cancellationToken);
+        if (response.Value.Warnings.Count > 0)
+        {
+            return new Error(
+                "tailoring_unknown_technologies",
+                "The title or summary names technologies the profile does not have: write it with facts from the profile only.",
+                ErrorType.Validation,
+                new Dictionary<string, object?>
+                {
+                    ["sentences"] = response.Value.Warnings.Select(w => new { w.Field, w.Text, w.Technologies }).ToList(),
+                });
+        }
+
+        var draft = new AiTailoringDraft(
+            ids.NewId(), currentUser.RequiredUserId, offerId, baseCv?.Id, library.Language, DraftSource, JsonSerializer.Serialize(selection, AiRunner.Json));
+        db.TailoringDrafts.Add(draft);
+        await db.SaveChangesAsync(cancellationToken);
+
+        // Read back as stored, so the draft looks the same here as in every later read (its time is kept to the millisecond).
+        var saved = await db.TailoringDrafts.AsNoTracking().SingleAsync(d => d.Id == draft.Id, cancellationToken);
+        return new TailoringDraftResponse(Summary(saved), response.Value);
+    }
+
+    /// <summary>The CV drafts waiting for the offer, newest first.</summary>
+    public async Task<IReadOnlyList<TailoringDraftSummary>> ListDraftsAsync(Guid offerId, CancellationToken cancellationToken) =>
+        (await db.TailoringDrafts.AsNoTracking().Where(d => d.OfferId == offerId).ToListAsync(cancellationToken))
+            .OrderByDescending(d => d.CreatedAt)
+            .Select(d => Summary(d))
+            .ToList();
+
+    /// <summary>
+    /// A draft assembled again on the profile and the base CV as they are now (facts removed from the profile since are
+    /// left out), with the match of a stored extraction.
+    /// </summary>
+    public async Task<Result<TailoringDraftResponse>> GetDraftAsync(Guid draftId, CancellationToken cancellationToken)
+    {
+        var draft = await db.TailoringDrafts.AsNoTracking().FirstOrDefaultAsync(d => d.Id == draftId, cancellationToken);
+        if (draft is null || JsonSerializer.Deserialize<TailoringSelection>(draft.Selection, AiRunner.Json) is not { } stored)
+        {
+            return Error.NotFound("tailoring_draft_not_found", $"The CV draft {draftId} was not found.");
+        }
+
+        var context = await LoadAsync(draft.OfferId, draft.BaseCvId, draft.Language, cancellationToken);
+        if (!context.IsSuccess)
+        {
+            return context.Error;
+        }
+
+        var (offer, library, baseCv) = context.Value;
+        var selection = TailoringRules.Normalize(stored, library.Library).Selection;
+        var extraction = await extractor.CachedAsync(new ExtractOfferRequest(OfferText(offer), ValidUrl(offer.SourceUrl)), cancellationToken);
+        var response = await RespondAsync(offer, baseCv, library, selection, extraction, new ExtractionSource(draft.Source, draft.Source, PromptVersion, Cached: true), cancellationToken);
+        return new TailoringDraftResponse(Summary(draft), response.Value);
+    }
+
+    /// <summary>Removes a draft the user approved (saved as a CV) or discarded.</summary>
+    public async Task<Result<bool>> DeleteDraftAsync(Guid draftId, CancellationToken cancellationToken)
+    {
+        var draft = await db.TailoringDrafts.FirstOrDefaultAsync(d => d.Id == draftId, cancellationToken);
+        if (draft is null)
+        {
+            return Error.NotFound("tailoring_draft_not_found", $"The CV draft {draftId} was not found.");
+        }
+
+        db.TailoringDrafts.Remove(draft);
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    private static TailoringDraftSummary Summary(AiTailoringDraft draft) =>
+        new(draft.Id, draft.OfferId, draft.BaseCvId, draft.Language, draft.Source, draft.CreatedAt);
 
     private async Task<Result<(OfferForAi Offer, TailoringLibrary Library, CvForAi? BaseCv)>> LoadAsync(
         Guid offerId, Guid? baseCvId, string? language, CancellationToken cancellationToken)

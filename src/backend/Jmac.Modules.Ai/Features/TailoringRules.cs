@@ -18,6 +18,44 @@ internal static partial class TailoringRules
     public const int MaxSkillGroups = 8;
     public const int MaxSkills = 40;
     public const int MaxCertifications = 10;
+    public const int MaxTitleLength = 120;
+    public const int MaxSummaryLength = 1500;
+
+    /// <summary>
+    /// What makes a proposal longer than one page, as "what: how many (at most N)". The server's own model is trimmed to
+    /// these limits; a proposal saved as a draft is refused instead, so the one who made it shortens it.
+    /// </summary>
+    public static List<string> TooLong(TailoringSelection proposal)
+    {
+        ArgumentNullException.ThrowIfNull(proposal);
+        var problems = new List<string>();
+        void Check(string what, int count, int max)
+        {
+            if (count > max)
+            {
+                problems.Add($"{what}: {count} (at most {max})");
+            }
+        }
+
+        Check("title characters", proposal.Title?.Trim().Length ?? 0, MaxTitleLength);
+        Check("summary characters", proposal.Summary?.Trim().Length ?? 0, MaxSummaryLength);
+        Check("positions", proposal.Experiences.Select(e => e.ExperienceId).Distinct().Count(), MaxExperiences);
+        foreach (var position in proposal.Experiences.GroupBy(e => e.ExperienceId))
+        {
+            Check($"bullets of position {position.Key}", position.SelectMany(e => e.BulletIds).Distinct().Count(), MaxBulletsPerExperience);
+        }
+
+        Check("projects", proposal.Projects.Select(p => p.ProjectId).Distinct().Count(), MaxProjects);
+        foreach (var project in proposal.Projects.GroupBy(p => p.ProjectId))
+        {
+            Check($"elements of project {project.Key}", project.SelectMany(p => p.ElementIds).Distinct().Count(), MaxElementsPerProject);
+        }
+
+        Check("skill groups", proposal.SkillGroups.Count, MaxSkillGroups);
+        Check("skills", proposal.SkillGroups.SelectMany(g => g.SkillIds).Distinct().Count(), MaxSkills);
+        Check("certificates", proposal.CertificationIds.Distinct().Count(), MaxCertifications);
+        return problems;
+    }
 
     /// <summary>
     /// The model's answer in library IDs. Short IDs the library does not have are listed and left out (a
@@ -153,8 +191,8 @@ internal static partial class TailoringRules
         var certifications = library.Certifications.Where(c => certificationIds.Contains(c.Id)).Select(c => c.Id).Take(MaxCertifications).ToList();
 
         var selection = new TailoringSelection(
-            AiText.Plain(proposal.Title, 120),
-            AiText.Plain(proposal.Summary, 1500),
+            AiText.Plain(proposal.Title, MaxTitleLength),
+            AiText.Plain(proposal.Summary, MaxSummaryLength),
             skillGroups,
             experiences,
             projects,

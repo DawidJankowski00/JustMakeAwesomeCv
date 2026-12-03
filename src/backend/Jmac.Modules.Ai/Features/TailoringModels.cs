@@ -55,6 +55,12 @@ public sealed record TailoringResponse(
     IReadOnlyList<TailoringWarning> Warnings,
     ExtractionSource Source);
 
+/// <summary>A CV draft waiting for the user's review.</summary>
+public sealed record TailoringDraftSummary(Guid Id, Guid OfferId, Guid? BaseCvId, string Language, string Source, DateTimeOffset CreatedAt);
+
+/// <summary>A CV draft and the tailored CV it makes, to review like the server's own tailoring.</summary>
+public sealed record TailoringDraftResponse(TailoringDraftSummary Draft, TailoringResponse Tailoring);
+
 /// <summary>The model's answer: the short library IDs of the prompt, mapped back to library IDs on the server.</summary>
 [Description("Facts chosen from the profile library for a CV tailored to the offer.")]
 public sealed record TailoringOutput(

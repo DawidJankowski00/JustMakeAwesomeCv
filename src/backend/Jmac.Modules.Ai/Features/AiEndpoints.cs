@@ -65,6 +65,34 @@ internal static class AiEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
+        ai.MapPost("/offers/{offerId:guid}/tailor-cv/drafts", CreateDraftAsync)
+            .WithName("CreateTailoringDraft")
+            .WithSummary("Checks a tailoring proposal made outside the app (Claude through the MCP server) and saves it as a CV draft for the user to review; a proposal longer than one page or naming technologies outside the profile is refused.")
+            .Validate<ValidateTailoringRequest>()
+            .RequireRateLimiting(RateLimitPolicy)
+            .Produces<TailoringDraftResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        ai.MapGet("/offers/{offerId:guid}/tailor-cv/drafts", ListDraftsAsync)
+            .WithName("ListTailoringDrafts")
+            .WithSummary("The CV drafts waiting for the user's review for the offer, newest first.");
+
+        ai.MapGet("/tailor-cv/drafts/{draftId:guid}", GetDraftAsync)
+            .WithName("GetTailoringDraft")
+            .WithSummary("A CV draft assembled on the profile and the base CV as they are now, to review.")
+            .Produces<TailoringDraftResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        ai.MapDelete("/tailor-cv/drafts/{draftId:guid}", DeleteDraftAsync)
+            .WithName("DeleteTailoringDraft")
+            .WithSummary("Removes a CV draft the user approved or discarded.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         ai.MapGet("/usage", UsageAsync)
             .WithName("GetAiUsage")
             .WithSummary("Today's AI requests of the user, the daily quota and whether each feature is available.");
@@ -90,6 +118,22 @@ internal static class AiEndpoints
     private static async Task<IResult> ValidateTailoringAsync(
         Guid offerId, ValidateTailoringRequest request, CvTailor tailor, CancellationToken cancellationToken) =>
         (await tailor.ValidateAsync(offerId, request, cancellationToken)).Match(TypedResults.Ok);
+
+    private static async Task<IResult> CreateDraftAsync(
+        Guid offerId, ValidateTailoringRequest request, CvTailor tailor, CancellationToken cancellationToken) =>
+        (await tailor.CreateDraftAsync(offerId, request, cancellationToken)).Match(TypedResults.Ok);
+
+    private static async Task<Ok<IReadOnlyList<TailoringDraftSummary>>> ListDraftsAsync(
+        Guid offerId, CvTailor tailor, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await tailor.ListDraftsAsync(offerId, cancellationToken));
+
+    private static async Task<IResult> GetDraftAsync(
+        Guid draftId, CvTailor tailor, CancellationToken cancellationToken) =>
+        (await tailor.GetDraftAsync(draftId, cancellationToken)).Match(TypedResults.Ok);
+
+    private static async Task<IResult> DeleteDraftAsync(
+        Guid draftId, CvTailor tailor, CancellationToken cancellationToken) =>
+        (await tailor.DeleteDraftAsync(draftId, cancellationToken)).Match(_ => TypedResults.NoContent());
 
     private static async Task<Ok<AiUsageResponse>> UsageAsync(
         AiRunner runner, AiQuotaClock clock, IOptionsMonitor<AiOptions> options, CancellationToken cancellationToken)

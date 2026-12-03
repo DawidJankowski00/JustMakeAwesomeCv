@@ -60,6 +60,25 @@ internal sealed class OfferExtractor(
         return await ToResponseAsync(Clean(request.Output), new ExtractionSource(request.Provider, model, PromptVersion, Cached: false), cancellationToken);
     }
 
+    /// <summary>The newest stored extraction of this offer text by any model, or null: no model call, no quota.</summary>
+    public async Task<OfferExtractionResponse?> CachedAsync(ExtractOfferRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var hash = Hash(request);
+        var cached = await db.Extractions.AsNoTracking()
+            .Where(e => e.InputHash == hash && e.PromptVersion == PromptVersion)
+            .OrderByDescending(e => e.CreatedAt)
+            .Select(e => new { e.Output, e.Provider, e.Model })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (cached is null || JsonSerializer.Deserialize<ExtractionOutput>(cached.Output, AiRunner.Json) is not { } stored)
+        {
+            return null;
+        }
+
+        var response = await ToResponseAsync(stored, new ExtractionSource(cached.Provider, cached.Model, PromptVersion, Cached: true), cancellationToken);
+        return response.IsSuccess ? response.Value : null;
+    }
+
     public async Task<Result<OfferExtractionResponse>> ExtractAsync(ExtractOfferRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

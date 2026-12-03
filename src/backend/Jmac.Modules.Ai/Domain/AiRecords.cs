@@ -149,3 +149,37 @@ public sealed class AiModelUsageDaily
     /// <summary>Set when the provider itself reported the daily limit as reached.</summary>
     public bool Exhausted { get; }
 }
+
+/// <summary>
+/// A tailored CV proposed outside the app (Claude through the MCP server) and already checked by the server: only IDs of
+/// the profile library. It waits for the user to review it in the app; approving it saves a new CV, and the draft goes.
+/// </summary>
+public sealed class AiTailoringDraft : UserOwnedEntity
+{
+    private AiTailoringDraft()
+    {
+    }
+
+    public AiTailoringDraft(Guid id, Guid userId, Guid offerId, Guid? baseCvId, string language, string source, string selection)
+        : base(id, userId)
+    {
+        OfferId = offerId;
+        BaseCvId = baseCvId;
+        Language = language;
+        Source = source;
+        Selection = selection;
+    }
+
+    public Guid OfferId { get; private set; }
+
+    public Guid? BaseCvId { get; private set; }
+
+    /// <summary>The CV language (<c>pl</c> or <c>en</c>).</summary>
+    public string Language { get; private set; } = string.Empty;
+
+    /// <summary>Who proposed it (e.g. <c>claude-code</c>).</summary>
+    public string Source { get; private set; } = string.Empty;
+
+    /// <summary>The checked selection (library IDs) as JSON.</summary>
+    public string Selection { get; private set; } = string.Empty;
+}

@@ -60,6 +60,9 @@ public sealed class LocalData(IServiceProvider services, LocalDataLocation locat
     /// <summary>The user's CVs in the account.</summary>
     public ICvClient Cvs => Get<ICvClient>();
 
+    /// <summary>CV drafts in the account (Claude prepares them; the user approves them in the app).</summary>
+    public ICvDraftClient CvDrafts => Get<ICvDraftClient>();
+
     /// <summary>The desktop app's sign-in (read from its shared token cache; the server never signs in by itself).</summary>
     public IAuthService Auth => Get<IAuthService>();
 

@@ -17,6 +17,8 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options, ICurrentU
 
     public DbSet<AiTailoring> Tailorings => Set<AiTailoring>();
 
+    public DbSet<AiTailoringDraft> TailoringDrafts => Set<AiTailoringDraft>();
+
     public DbSet<AiUsageDaily> UsageDaily => Set<AiUsageDaily>();
 
     public DbSet<AiModelUsageDaily> ModelUsageDaily => Set<AiModelUsageDaily>();
@@ -81,6 +83,14 @@ public sealed class AiDbContext(DbContextOptions<AiDbContext> options, ICurrentU
             tailoring.Property(t => t.Model).HasMaxLength(100);
             tailoring.Property(t => t.PromptVersion).HasMaxLength(40);
             tailoring.HasIndex(t => new { t.UserId, t.OfferId, t.InputHash, t.PromptVersion, t.Provider, t.Model });
+        });
+
+        modelBuilder.Entity<AiTailoringDraft>(draft =>
+        {
+            draft.ToTable("TailoringDrafts");
+            draft.Property(d => d.Language).HasMaxLength(2).IsUnicode(false);
+            draft.Property(d => d.Source).HasMaxLength(40);
+            draft.HasIndex(d => new { d.UserId, d.OfferId });
         });
 
         modelBuilder.Entity<AiUsageDaily>(usage =>
