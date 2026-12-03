@@ -47,6 +47,7 @@ namespace Jmac.Modules.Profile.Persistence.Migrations
                 {
                     Id = table.Column<Guid>(type: "TEXT", nullable: false),
                     AutoSaveNew = table.Column<bool>(type: "INTEGER", nullable: false),
+                    GitHubAccount = table.Column<string>(type: "TEXT", unicode: false, maxLength: 40, nullable: true),
                     CreatedAt = table.Column<long>(type: "INTEGER", nullable: false),
                     UpdatedAt = table.Column<long>(type: "INTEGER", nullable: false),
                     RowVersion = table.Column<long>(type: "INTEGER", nullable: false),

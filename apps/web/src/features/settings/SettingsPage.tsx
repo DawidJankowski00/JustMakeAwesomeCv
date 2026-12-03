@@ -30,11 +30,15 @@ export function SettingsPage() {
   });
 
   const [proposalStatus, setProposalStatus] = useState<string | null>(null);
+  const [gitHubAccountInput, setGitHubAccountInput] = useState<string | null>(null);
+  const effectiveGitHubAccount = gitHubAccountInput ?? proposalSettings.data?.gitHubAccount ?? '';
+
   const updateProposalSettings = useMutation({
-    mutationFn: (autoSaveNew: boolean) =>
-      unwrap(api.PUT('/api/v1/profile/proposals/settings', { body: { autoSaveNew } })),
+    mutationFn: (payload: { autoSaveNew: boolean; gitHubAccount: string | null }) =>
+      unwrap(api.PUT('/api/v1/profile/proposals/settings', { body: payload })),
     onSuccess: (updated) => {
       queryClient.setQueryData(proposalSettingsQueryKey, updated);
+      setGitHubAccountInput(null);
       setProposalStatus(
         updated.autoSaveNew
           ? t('settings.proposals.autoSaveOn')
@@ -209,19 +213,60 @@ export function SettingsPage() {
         )}
 
         {proposalSettings.isSuccess && (
-          <div className="mt-4 space-y-2">
+          <div className="mt-4 space-y-3">
             <label className="flex items-start gap-2.5 text-sm text-slate-800">
               <input
                 type="checkbox"
                 checked={proposalSettings.data.autoSaveNew}
                 disabled={updateProposalSettings.isPending}
                 onChange={(event) => {
-                  updateProposalSettings.mutate(event.target.checked);
+                  updateProposalSettings.mutate({
+                    autoSaveNew: event.target.checked,
+                    gitHubAccount: effectiveGitHubAccount.trim() || null,
+                  });
                 }}
                 className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
               />
               <span>{t('settings.proposals.autoSaveLabel')}</span>
             </label>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                updateProposalSettings.mutate({
+                  autoSaveNew: proposalSettings.data.autoSaveNew,
+                  gitHubAccount: effectiveGitHubAccount.trim() || null,
+                });
+              }}
+              className="flex flex-wrap items-end gap-2"
+            >
+              <div className="min-w-48 flex-1">
+                <label
+                  htmlFor="proposal-github-account"
+                  className="block text-sm font-medium text-slate-700"
+                >
+                  {t('settings.proposals.githubAccountLabel')}
+                </label>
+                <input
+                  id="proposal-github-account"
+                  type="text"
+                  maxLength={40}
+                  spellCheck={false}
+                  placeholder="octocat"
+                  value={effectiveGitHubAccount}
+                  onChange={(event) => {
+                    setGitHubAccountInput(event.target.value);
+                  }}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={updateProposalSettings.isPending}
+                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                {t('settings.proposals.saveAccount')}
+              </button>
+            </form>
             {proposalStatus && (
               <p role="status" aria-live="polite" className="text-sm text-slate-600">
                 {proposalStatus}

@@ -57,7 +57,7 @@ internal sealed class ProposalService(
     public async Task<ProposalSettingsResponse> GetSettingsAsync(CancellationToken cancellationToken)
     {
         var settings = await db.ProposalSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
-        return new ProposalSettingsResponse(settings?.AutoSaveNew ?? false);
+        return new ProposalSettingsResponse(settings?.AutoSaveNew ?? false, settings?.GitHubAccount);
     }
 
     public async Task<ProposalSettingsResponse> UpdateSettingsAsync(
@@ -66,16 +66,16 @@ internal sealed class ProposalService(
         var settings = await db.ProposalSettings.FirstOrDefaultAsync(cancellationToken);
         if (settings is null)
         {
-            settings = new ProposalSettings(ids.NewId(), currentUser.RequiredUserId, request.AutoSaveNew);
+            settings = new ProposalSettings(ids.NewId(), currentUser.RequiredUserId, request.AutoSaveNew, request.GitHubAccount);
             db.ProposalSettings.Add(settings);
         }
         else
         {
-            settings.Update(request.AutoSaveNew);
+            settings.Update(request.AutoSaveNew, request.GitHubAccount);
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return new ProposalSettingsResponse(settings.AutoSaveNew);
+        return new ProposalSettingsResponse(settings.AutoSaveNew, settings.GitHubAccount);
     }
 
     public async Task<Result<ProposeFromGitHubResponse>> ProposeFromGitHubAsync(
@@ -89,7 +89,18 @@ internal sealed class ProposalService(
 
         var userId = currentUser.RequiredUserId;
         var now = time.GetUtcNow();
-        var autoSaveNew = (await db.ProposalSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken))?.AutoSaveNew ?? false;
+        var storedSettings = await db.ProposalSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+        var autoSaveRequested = storedSettings?.AutoSaveNew ?? false;
+        var configuredAccount = storedSettings?.GitHubAccount;
+        var autoSaveNew = autoSaveRequested
+            && !string.IsNullOrWhiteSpace(configuredAccount)
+            && string.Equals(configuredAccount.Trim(), scan.Value.Account, StringComparison.OrdinalIgnoreCase);
+
+        var notices = new List<string>(scan.Value.Notices);
+        if (autoSaveRequested && !autoSaveNew)
+        {
+            notices.Add("auto_save_skipped_other_account");
+        }
 
         var existingSkills = await LoadExistingSkillsAsync(cancellationToken);
         var existingProjects = await LoadExistingProjectsAsync(cancellationToken);
@@ -252,7 +263,7 @@ internal sealed class ProposalService(
 
             db.Proposals.Add(proposal);
 
-            if (autoSaveNew && outcome.Match == ProposalMatch.New)
+            if (autoSaveNew && outcome.Match == ProposalMatch.New && candidate.HasStructuredSource)
             {
                 var userSkill = new UserSkill(ids.NewId(), userId, candidate.SkillId);
                 db.UserSkills.Add(userSkill);
@@ -276,7 +287,8 @@ internal sealed class ProposalService(
             skippedIdentical,
             skippedPending,
             scan.Value.Truncated,
-            scan.Value.Notices);
+            notices,
+            scan.Value.RemainingRepositories);
     }
 
     public async Task<Result<ProfileProposalResponse>> ApproveAsync(
@@ -741,6 +753,11 @@ internal sealed class ProposalService(
         public string PrimarySourceLabel => _sources[0].Repo;
 
         public string PrimarySourceUrl => _sources[0].Url;
+
+        /// <summary>True when the skill came from GitHub Languages or Topics (not only free-text Description prose).</summary>
+        public bool HasStructuredSource => _sources.Exists(s =>
+            string.Equals(s.Source, "Languages", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(s.Source, "Topics", StringComparison.OrdinalIgnoreCase));
 
         public void AddSource(string repo, string url, string source)
         {

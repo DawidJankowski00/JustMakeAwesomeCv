@@ -27,8 +27,10 @@ public sealed class ProposalTools(LocalData data, WriteGuard guard)
         UseStructuredContent = true)]
     [Description(
         "Reads public repositories of a GitHub account directly on the server and creates profile proposals " +
-        "(projects and technologies) in the user's Proposals inbox. Duplicates and similar items always wait for " +
-        "the user's approval; New items wait by default unless the user turned on automatic saving in Settings. " +
+        "(projects and technologies) in the user's Proposals inbox. With AI enabled, at most 3 repositories are " +
+        "described per call; any remaining repository names are returned in remainingRepositories so you can call " +
+        "again for the next batch. Duplicates and similar items always wait for the user's approval; New items wait " +
+        "by default unless the user turned on automatic saving and configured their own GitHub login in Settings. " +
         "Public repositories only. Needs \"Let Claude make changes\" turned on in the desktop app and the user signed in.")]
     public async Task<GitHubProposalsToolResult> ProposeProfileFromGitHubAsync(
         [Description("The GitHub account login (public repositories only).")] string account,
@@ -96,6 +98,7 @@ public sealed class ProposalTools(LocalData data, WriteGuard guard)
                     result.SkippedPending,
                     result.Truncated,
                     result.Notices,
+                    result.RemainingRepositories,
                     [.. result.Created.Select(ToSummary)],
                     [.. result.AutoSaved.Select(ToSummary)]);
             }
@@ -154,5 +157,6 @@ public sealed record GitHubProposalsToolResult(
     int SkippedPending,
     bool Truncated,
     IReadOnlyList<string> Notices,
+    IReadOnlyList<string> RemainingRepositories,
     IReadOnlyList<ProposedItemSummary> PendingCreated,
     IReadOnlyList<ProposedItemSummary> AutoSaved);

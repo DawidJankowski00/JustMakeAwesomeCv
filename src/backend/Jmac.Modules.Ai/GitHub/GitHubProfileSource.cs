@@ -24,6 +24,8 @@ internal sealed class GitHubProfileSource(GitHubClient github, ProjectDescriber 
         var notices = new List<string>();
         var truncated = false;
         List<string> selectedNames;
+        List<string> remainingNames = [];
+        var batchLimit = useAi ? IGitHubProfileSource.MaxAiRepositoriesPerScan : IGitHubProfileSource.MaxRepositoriesPerScan;
 
         if (repositories is { Count: > 0 })
         {
@@ -49,6 +51,14 @@ internal sealed class GitHubProfileSource(GitHubClient github, ProjectDescriber 
                     "github_too_many_repositories",
                     $"At most {IGitHubProfileSource.MaxRepositoriesPerScan} repositories can be scanned in one request.");
             }
+
+            if (selectedNames.Count > batchLimit)
+            {
+                remainingNames = selectedNames.Skip(batchLimit).ToList();
+                selectedNames = selectedNames.Take(batchLimit).ToList();
+                truncated = true;
+                notices.Add("ai_batch_limited");
+            }
         }
         else
         {
@@ -67,8 +77,13 @@ internal sealed class GitHubProfileSource(GitHubClient github, ProjectDescriber 
                 candidates = list.Value.Repositories.Where(r => !r.IsFork).ToList();
             }
 
-            truncated = list.Value.Truncated || candidates.Count > IGitHubProfileSource.MaxRepositoriesPerScan;
-            selectedNames = [.. candidates.Take(IGitHubProfileSource.MaxRepositoriesPerScan).Select(r => r.Name)];
+            truncated = list.Value.Truncated || candidates.Count > batchLimit;
+            selectedNames = [.. candidates.Take(batchLimit).Select(r => r.Name)];
+            remainingNames = [.. candidates.Skip(batchLimit).Take(IGitHubProfileSource.MaxRepositoriesPerScan - batchLimit).Select(r => r.Name)];
+            if (useAi && remainingNames.Count > 0)
+            {
+                notices.Add("ai_batch_limited");
+            }
         }
 
         var projects = new List<GitHubProjectCandidate>(selectedNames.Count);
@@ -117,7 +132,7 @@ internal sealed class GitHubProfileSource(GitHubClient github, ProjectDescriber 
             break;
         }
 
-        return new GitHubProfileScan(trimmedAccount, projects, truncated, notices);
+        return new GitHubProfileScan(trimmedAccount, projects, truncated, notices, remainingNames);
     }
 
     private static bool IsGitHubError(Error error) =>

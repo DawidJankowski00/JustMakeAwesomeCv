@@ -11,6 +11,8 @@ internal sealed class InMemoryProposalsClient : IProfileProposalsClient
 {
     public bool AutoSaveNew { get; set; }
 
+    public string? GitHubAccount { get; set; }
+
     public List<ProfileProposalItem> Pending { get; } = [];
 
     public List<ProfileProposalItem> AutoSaved { get; } = [];
@@ -24,15 +26,16 @@ internal sealed class InMemoryProposalsClient : IProfileProposalsClient
     public ApproveProposalInput? LastEdit { get; private set; }
 
     public Task<ProposalsInbox> GetInboxAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(new ProposalsInbox([.. Pending], [.. AutoSaved], [], new ProposalSettingsModel(AutoSaveNew)));
+        Task.FromResult(new ProposalsInbox([.. Pending], [.. AutoSaved], [], new ProposalSettingsModel(AutoSaveNew, GitHubAccount)));
 
     public Task<ProposalSettingsModel> GetSettingsAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(new ProposalSettingsModel(AutoSaveNew));
+        Task.FromResult(new ProposalSettingsModel(AutoSaveNew, GitHubAccount));
 
-    public Task<ProposalSettingsModel> UpdateSettingsAsync(bool autoSaveNew, CancellationToken cancellationToken = default)
+    public Task<ProposalSettingsModel> UpdateSettingsAsync(bool autoSaveNew, string? gitHubAccount = null, CancellationToken cancellationToken = default)
     {
         AutoSaveNew = autoSaveNew;
-        return Task.FromResult(new ProposalSettingsModel(AutoSaveNew));
+        GitHubAccount = gitHubAccount;
+        return Task.FromResult(new ProposalSettingsModel(AutoSaveNew, GitHubAccount));
     }
 
     public Task<ProposeFromGitHubResult> ProposeFromGitHubAsync(
@@ -175,7 +178,9 @@ public sealed class ProfileProposalsTests
         Assert.False(vm.AutoSaveProposals);
 
         vm.AutoSaveProposals = true;
+        vm.ProposalGitHubAccount = "octocat";
         await vm.SaveCommand.ExecuteAsync(Ct);
         Assert.True(proposals.AutoSaveNew);
+        Assert.Equal("octocat", proposals.GitHubAccount);
     }
 }

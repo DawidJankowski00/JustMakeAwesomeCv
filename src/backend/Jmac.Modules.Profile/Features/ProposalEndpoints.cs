@@ -26,8 +26,10 @@ internal static class ProposalEndpoints
 
         proposals.MapPut("/settings", UpdateSettingsAsync)
             .WithName("UpdateProposalSettings")
-            .WithSummary("Updates the user's profile proposal preferences (e.g. automatic saving of new proposals).")
-            .Produces<ProposalSettingsResponse>();
+            .WithSummary("Updates the user's profile proposal preferences (e.g. automatic saving of new proposals and own GitHub login).")
+            .Produces<ProposalSettingsResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Validate<UpdateProposalSettingsRequest>();
 
         proposals.MapPost("/from-github", ProposeFromGitHubAsync)
             .WithName("ProposeProfileFromGitHub")

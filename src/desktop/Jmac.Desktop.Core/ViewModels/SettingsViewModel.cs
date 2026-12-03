@@ -277,6 +277,10 @@ public sealed partial class SettingsViewModel(
     [ObservableProperty]
     public partial bool AutoSaveProposals { get; set; }
 
+    /// <summary>The user's own GitHub login; automatic saving applies only when scanning this account.</summary>
+    [ObservableProperty]
+    public partial string ProposalGitHubAccount { get; set; } = string.Empty;
+
     public bool HasProposalAutoSave => proposals is not null;
 
     /// <summary>Whether this app has the MCP server's settings (not in tests that leave them out).</summary>
@@ -874,11 +878,14 @@ public sealed partial class SettingsViewModel(
         {
             try
             {
-                AutoSaveProposals = (await proposals.GetSettingsAsync(cancellationToken)).AutoSaveNew;
+                var proposalSettings = await proposals.GetSettingsAsync(cancellationToken);
+                AutoSaveProposals = proposalSettings.AutoSaveNew;
+                ProposalGitHubAccount = proposalSettings.GitHubAccount ?? string.Empty;
             }
             catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException or Users.ApiRejectedException)
             {
                 AutoSaveProposals = false;
+                ProposalGitHubAccount = string.Empty;
             }
         }
 
@@ -967,7 +974,8 @@ public sealed partial class SettingsViewModel(
         {
             try
             {
-                await proposals.UpdateSettingsAsync(AutoSaveProposals, cancellationToken);
+                var account = string.IsNullOrWhiteSpace(ProposalGitHubAccount) ? null : ProposalGitHubAccount.Trim();
+                await proposals.UpdateSettingsAsync(AutoSaveProposals, account, cancellationToken);
             }
             catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException or Users.ApiRejectedException)
             {

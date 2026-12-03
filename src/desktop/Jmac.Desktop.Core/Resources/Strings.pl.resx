@@ -1840,7 +1840,10 @@
     <value>Nie udało się utworzyć pliku PDF z CV do oferty „{0}”. Wybierz CV ponownie później, aby spróbować jeszcze raz.</value>
   </data>
   <data name="mcp.autoSaveProposals" xml:space="preserve">
-    <value>Automatycznie zapisuj nowe propozycje do profilu od Claude (duplikaty i podobne wpisy nadal czekają na Twoje zatwierdzenie)</value>
+    <value>Automatycznie zapisuj nowe propozycje do profilu od Claude dla mojego konta GitHub (duplikaty, podobne wpisy i inne konta nadal czekają na zatwierdzenie)</value>
+  </data>
+  <data name="mcp.proposalGitHubAccount" xml:space="preserve">
+    <value>Twój login GitHub (wymagany do automatycznego zapisu)</value>
   </data>
   <data name="proposals.tab" xml:space="preserve">
     <value>Propozycje</value>

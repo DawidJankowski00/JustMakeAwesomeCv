@@ -219,7 +219,7 @@ public static class DesktopInfrastructure
 
         services.AddRefitGeneratedClient<IProfileProposalsApi>(JmacApiSettings.Refit)
             .ConfigureHttpClient(ConfigureBaseAddress)
-            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(100))
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(180))
             .AddHttpMessageHandler<AccessTokenHandler>();
         services.AddTransient<IProfileProposalsClient, ProfileProposalsClient>();
 

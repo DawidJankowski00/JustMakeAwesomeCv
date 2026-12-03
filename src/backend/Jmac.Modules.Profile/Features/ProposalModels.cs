@@ -47,9 +47,9 @@ public sealed record ProfileProposalResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ResolvedAt);
 
-public sealed record ProposalSettingsResponse(bool AutoSaveNew);
+public sealed record ProposalSettingsResponse(bool AutoSaveNew, string? GitHubAccount);
 
-public sealed record UpdateProposalSettingsRequest(bool AutoSaveNew);
+public sealed record UpdateProposalSettingsRequest(bool AutoSaveNew, string? GitHubAccount = null);
 
 public sealed record ProposalsInboxResponse(
     IReadOnlyList<ProfileProposalResponse> Pending,
@@ -69,7 +69,18 @@ public sealed record ProposeFromGitHubResponse(
     int SkippedIdentical,
     int SkippedPending,
     bool Truncated,
-    IReadOnlyList<string> Notices);
+    IReadOnlyList<string> Notices,
+    IReadOnlyList<string> RemainingRepositories);
+
+public sealed class UpdateProposalSettingsRequestValidator : AbstractValidator<UpdateProposalSettingsRequest>
+{
+    public UpdateProposalSettingsRequestValidator()
+    {
+        RuleFor(r => r.GitHubAccount)
+            .Must(account => string.IsNullOrWhiteSpace(account) || GitHubLink.IsAccount(account.Trim()))
+            .WithMessage("GitHub account must be a valid GitHub login.");
+    }
+}
 
 /// <summary>Optional edits supplied when approving a pending proposal.</summary>
 public sealed record ApproveProposalRequest(

@@ -3,7 +3,7 @@ using Refit;
 
 namespace Jmac.Desktop.Infrastructure.Api;
 
-public sealed record UpdateProposalSettingsDto(bool AutoSaveNew);
+public sealed record UpdateProposalSettingsDto(bool AutoSaveNew, string? GitHubAccount);
 
 public sealed record ProposeFromGitHubDto(string Account, IReadOnlyList<string>? Repositories, bool UseAi);
 
@@ -42,8 +42,8 @@ internal sealed class ProfileProposalsClient(IProfileProposalsApi api) : IProfil
     public Task<ProposalSettingsModel> GetSettingsAsync(CancellationToken cancellationToken = default) =>
         FilesClient.CallAsync(() => api.GetSettingsAsync(cancellationToken), cancellationToken);
 
-    public Task<ProposalSettingsModel> UpdateSettingsAsync(bool autoSaveNew, CancellationToken cancellationToken = default) =>
-        FilesClient.CallAsync(() => api.UpdateSettingsAsync(new UpdateProposalSettingsDto(autoSaveNew), cancellationToken), cancellationToken);
+    public Task<ProposalSettingsModel> UpdateSettingsAsync(bool autoSaveNew, string? gitHubAccount = null, CancellationToken cancellationToken = default) =>
+        FilesClient.CallAsync(() => api.UpdateSettingsAsync(new UpdateProposalSettingsDto(autoSaveNew, gitHubAccount), cancellationToken), cancellationToken);
 
     public Task<ProposeFromGitHubResult> ProposeFromGitHubAsync(
         string account,

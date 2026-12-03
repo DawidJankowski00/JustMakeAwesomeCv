@@ -610,7 +610,9 @@ export const en = {
   'settings.proposals.hint':
     'By default, every skill or project proposed from your public GitHub repositories waits for your approval in My skills -> Proposals.',
   'settings.proposals.autoSaveLabel':
-    'Automatically save new proposals from Claude (duplicates and similar items still wait for your approval)',
+    'Automatically save new proposals from Claude for my GitHub account (duplicates, similar items and other accounts still wait for approval)',
+  'settings.proposals.githubAccountLabel': 'Your GitHub login (required for automatic saving)',
+  'settings.proposals.saveAccount': 'Save login',
   'settings.proposals.autoSaveOn': 'Automatic saving of new proposals is enabled.',
   'settings.proposals.autoSaveOff': 'Automatic saving is off; all proposals wait for approval.',
   'profile.section.proposals': 'Proposals',

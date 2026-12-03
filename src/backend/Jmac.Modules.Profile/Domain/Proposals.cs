@@ -142,18 +142,29 @@ public sealed class ProfileProposal : UserOwnedEntity
     }
 }
 
-/// <summary>Per-user preferences for profile proposals. Automatic saving is off by default.</summary>
+/// <summary>Per-user preferences for profile proposals. Automatic saving is off by default and applies only to the user's own GitHub account.</summary>
 public sealed class ProposalSettings : UserOwnedEntity
 {
     private ProposalSettings()
     {
     }
 
-    public ProposalSettings(Guid id, Guid userId, bool autoSaveNew = false)
-        : base(id, userId) => AutoSaveNew = autoSaveNew;
+    public ProposalSettings(Guid id, Guid userId, bool autoSaveNew = false, string? gitHubAccount = null)
+        : base(id, userId)
+    {
+        AutoSaveNew = autoSaveNew;
+        GitHubAccount = Text.Clean(gitHubAccount);
+    }
 
-    /// <summary>When true, new proposals that pass server checks are saved immediately; duplicates and similar items always wait for approval.</summary>
+    /// <summary>When true, new proposals that pass server checks are saved immediately for <see cref="GitHubAccount"/>; duplicates and similar items always wait for approval.</summary>
     public bool AutoSaveNew { get; private set; }
 
-    public void Update(bool autoSaveNew) => AutoSaveNew = autoSaveNew;
+    /// <summary>The user's own GitHub login; automatic saving applies only when scanning this account.</summary>
+    public string? GitHubAccount { get; private set; }
+
+    public void Update(bool autoSaveNew, string? gitHubAccount)
+    {
+        AutoSaveNew = autoSaveNew;
+        GitHubAccount = Text.Clean(gitHubAccount);
+    }
 }

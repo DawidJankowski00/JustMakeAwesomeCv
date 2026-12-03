@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Jmac.Modules.Profile.Persistence.Migrations
 {
     [DbContext(typeof(ProfileDbContext))]
-    [Migration("20261203170344_ProfileProposals")]
+    [Migration("20261203184853_ProfileProposals")]
     partial class ProfileProposals
     {
         /// <inheritdoc />
@@ -422,6 +422,11 @@ namespace Jmac.Modules.Profile.Persistence.Migrations
 
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("GitHubAccount")
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("TEXT");
 
                     b.Property<long>("RowVersion")
                         .IsConcurrencyToken()

@@ -8,8 +8,10 @@ export const server = setupServer(
       pending: [],
       autoSaved: [],
       recentResolved: [],
-      settings: { autoSaveNew: false },
+      settings: { autoSaveNew: false, gitHubAccount: null },
     }),
   ),
-  http.get('*/api/v1/profile/proposals/settings', () => HttpResponse.json({ autoSaveNew: false })),
+  http.get('*/api/v1/profile/proposals/settings', () =>
+    HttpResponse.json({ autoSaveNew: false, gitHubAccount: null }),
+  ),
 );

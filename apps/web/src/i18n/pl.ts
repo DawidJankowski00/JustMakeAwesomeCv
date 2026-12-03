@@ -618,7 +618,9 @@ export const pl: Translation = {
   'settings.proposals.hint':
     'Domyślnie każda umiejętność lub projekt zaproponowany z Twoich publicznych repozytoriów GitHub czeka na zatwierdzenie w Moje umiejętności -> Propozycje.',
   'settings.proposals.autoSaveLabel':
-    'Automatycznie zapisuj nowe propozycje od Claude (duplikaty i podobne wpisy nadal czekają na Twoje zatwierdzenie)',
+    'Automatycznie zapisuj nowe propozycje od Claude dla mojego konta GitHub (duplikaty, podobne wpisy i inne konta nadal czekają na zatwierdzenie)',
+  'settings.proposals.githubAccountLabel': 'Twój login GitHub (wymagany do automatycznego zapisu)',
+  'settings.proposals.saveAccount': 'Zapisz login',
   'settings.proposals.autoSaveOn': 'Włączono automatyczne zapisywanie nowych propozycji.',
   'settings.proposals.autoSaveOff':
     'Automatyczny zapis wyłączony; wszystkie propozycje czekają na zatwierdzenie.',

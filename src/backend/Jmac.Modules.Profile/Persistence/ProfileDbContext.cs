@@ -147,6 +147,7 @@ public sealed class ProfileDbContext(DbContextOptions<ProfileDbContext> options,
         modelBuilder.Entity<ProposalSettings>(settings =>
         {
             settings.ToTable("ProposalSettings");
+            settings.Property(s => s.GitHubAccount).HasMaxLength(40).IsUnicode(false);
             settings.HasIndex(s => s.UserId).IsUnique();
         });
 

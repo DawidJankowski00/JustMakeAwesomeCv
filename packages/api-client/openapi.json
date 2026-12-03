@@ -2425,7 +2425,7 @@
         "tags": [
           "Profile"
         ],
-        "summary": "Updates the user's profile proposal preferences (e.g. automatic saving of new proposals).",
+        "summary": "Updates the user's profile proposal preferences (e.g. automatic saving of new proposals and own GitHub login).",
         "operationId": "UpdateProposalSettings",
         "requestBody": {
           "content": {
@@ -2444,6 +2444,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProposalSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -6952,12 +6962,19 @@
       },
       "ProposalSettingsResponse": {
         "required": [
-          "autoSaveNew"
+          "autoSaveNew",
+          "gitHubAccount"
         ],
         "type": "object",
         "properties": {
           "autoSaveNew": {
             "type": "boolean"
+          },
+          "gitHubAccount": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7108,7 +7125,8 @@
           "skippedIdentical",
           "skippedPending",
           "truncated",
-          "notices"
+          "notices",
+          "remainingRepositories"
         ],
         "type": "object",
         "properties": {
@@ -7139,6 +7157,12 @@
             "type": "boolean"
           },
           "notices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "remainingRepositories": {
             "type": "array",
             "items": {
               "type": "string"
@@ -8007,6 +8031,12 @@
         "properties": {
           "autoSaveNew": {
             "type": "boolean"
+          },
+          "gitHubAccount": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

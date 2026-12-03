@@ -1840,7 +1840,10 @@
     <value>The PDF of the CV for "{0}" could not be made. Choose the CV again later to try once more.</value>
   </data>
   <data name="mcp.autoSaveProposals" xml:space="preserve">
-    <value>Automatically save new profile proposals from Claude (duplicates and similar items still wait for your approval)</value>
+    <value>Automatically save new profile proposals from Claude for my GitHub account (duplicates, similar items and other accounts still wait for approval)</value>
+  </data>
+  <data name="mcp.proposalGitHubAccount" xml:space="preserve">
+    <value>Your GitHub login (required for automatic saving)</value>
   </data>
   <data name="proposals.tab" xml:space="preserve">
     <value>Proposals</value>

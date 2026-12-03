@@ -10,8 +10,14 @@ namespace Jmac.SharedKernel.Contracts;
 /// </summary>
 public interface IGitHubProfileSource
 {
-    /// <summary>Maximum number of repositories scanned in a single call.</summary>
+    /// <summary>Maximum number of repositories scanned in a single call without AI.</summary>
     public const int MaxRepositoriesPerScan = 10;
+
+    /// <summary>
+    /// Maximum number of repositories described with AI in a single call, so the request stays well
+    /// below client timeouts; any remaining repositories are returned in <see cref="GitHubProfileScan.RemainingRepositories"/>.
+    /// </summary>
+    public const int MaxAiRepositoriesPerScan = 3;
 
     /// <summary>
     /// Reads public repositories for <paramref name="account"/> (either the named subset or the most
@@ -28,7 +34,8 @@ public sealed record GitHubProfileScan(
     string Account,
     IReadOnlyList<GitHubProjectCandidate> Projects,
     bool Truncated,
-    IReadOnlyList<string> Notices);
+    IReadOnlyList<string> Notices,
+    IReadOnlyList<string> RemainingRepositories);
 
 public sealed record GitHubProjectCandidate(
     string Account,

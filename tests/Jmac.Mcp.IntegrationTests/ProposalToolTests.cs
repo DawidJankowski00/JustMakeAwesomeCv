@@ -48,14 +48,14 @@ internal sealed class FakeProposalsClient : IProfileProposalsClient
             DateTimeOffset.UtcNow,
             null);
 
-        return Task.FromResult(new ProposeFromGitHubResult(account, [project], [], 0, 0, false, []));
+        return Task.FromResult(new ProposeFromGitHubResult(account, [project], [], 0, 0, false, [], []));
     }
 
     public Task<ProposalsInbox> GetInboxAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task<ProposalSettingsModel> GetSettingsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task<ProposalSettingsModel> UpdateSettingsAsync(bool autoSaveNew, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<ProposalSettingsModel> UpdateSettingsAsync(bool autoSaveNew, string? gitHubAccount = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task<ProfileProposalItem> ApproveAsync(Guid id, ApproveProposalInput? edit = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

@@ -150,19 +150,26 @@ describe('profile proposals inbox and auto-save setting', () => {
     expect(mergedIds).toEqual(['22222222-2222-2222-2222-222222222222']);
   });
 
-  it('toggles automatic saving of new proposals on Settings page', async () => {
+  it('toggles automatic saving of new proposals and saves GitHub login on Settings page', async () => {
     const user = userEvent.setup();
     let autoSaveNew = false;
+    let gitHubAccount: string | null = null;
 
     server.use(
       http.get('*/api/v1/local/settings/ai', () =>
         HttpResponse.json({ configured: false, dailyRequestQuota: 1000 }),
       ),
-      http.get('*/api/v1/profile/proposals/settings', () => HttpResponse.json({ autoSaveNew })),
+      http.get('*/api/v1/profile/proposals/settings', () =>
+        HttpResponse.json({ autoSaveNew, gitHubAccount }),
+      ),
       http.put('*/api/v1/profile/proposals/settings', async ({ request }) => {
-        const body = (await request.json()) as { autoSaveNew: boolean };
+        const body = (await request.json()) as {
+          autoSaveNew: boolean;
+          gitHubAccount: string | null;
+        };
         autoSaveNew = body.autoSaveNew;
-        return HttpResponse.json({ autoSaveNew });
+        gitHubAccount = body.gitHubAccount;
+        return HttpResponse.json({ autoSaveNew, gitHubAccount });
       }),
     );
 
@@ -173,10 +180,16 @@ describe('profile proposals inbox and auto-save setting', () => {
     });
     expect(checkbox).not.toBeChecked();
 
+    const accountInput = screen.getByLabelText(/Your GitHub login/i);
+    await user.type(accountInput, 'octocat');
+    await user.click(screen.getByRole('button', { name: 'Save login' }));
+    expect(gitHubAccount).toBe('octocat');
+
     await user.click(checkbox);
     expect(
       await screen.findByText('Automatic saving of new proposals is enabled.'),
     ).toBeInTheDocument();
     expect(autoSaveNew).toBe(true);
+    expect(gitHubAccount).toBe('octocat');
   });
 });

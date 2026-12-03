@@ -69,7 +69,7 @@ public sealed record ProfileProposalItem(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ResolvedAt);
 
-public sealed record ProposalSettingsModel(bool AutoSaveNew);
+public sealed record ProposalSettingsModel(bool AutoSaveNew, string? GitHubAccount = null);
 
 public sealed record ProposalsInbox(
     IReadOnlyList<ProfileProposalItem> Pending,
@@ -84,7 +84,8 @@ public sealed record ProposeFromGitHubResult(
     int SkippedIdentical,
     int SkippedPending,
     bool Truncated,
-    IReadOnlyList<string> Notices);
+    IReadOnlyList<string> Notices,
+    IReadOnlyList<string> RemainingRepositories);
 
 public sealed record ApproveProposalInput(
     SkillProposalData? Skill = null,
@@ -99,7 +100,7 @@ public interface IProfileProposalsClient
 
     Task<ProposalSettingsModel> GetSettingsAsync(CancellationToken cancellationToken = default);
 
-    Task<ProposalSettingsModel> UpdateSettingsAsync(bool autoSaveNew, CancellationToken cancellationToken = default);
+    Task<ProposalSettingsModel> UpdateSettingsAsync(bool autoSaveNew, string? gitHubAccount = null, CancellationToken cancellationToken = default);
 
     Task<ProposeFromGitHubResult> ProposeFromGitHubAsync(
         string account,

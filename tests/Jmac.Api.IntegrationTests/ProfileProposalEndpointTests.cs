@@ -22,6 +22,7 @@ public sealed class ProfileProposalEndpointTests(ApiFactory factory)
         The API is written in ASP.NET Core with PostgreSQL and runs in Docker containers.
         """;
 
+    private static readonly string[] CSharpOnly = ["C#"];
     private static readonly string[] BudgetTechnologies = ["C#", "TypeScript", "Docker"];
     private static readonly string[] InjectedTechnologies = ["C#", "Kubernetes", "GraphQL", "MyCustomLib"];
 
@@ -201,8 +202,8 @@ public sealed class ProfileProposalEndpointTests(ApiFactory factory)
     [Fact]
     public async Task Auto_save_when_enabled_saves_only_new_proposals_while_duplicates_wait()
     {
-        // Enable automatic saving.
-        await _client.PutJsonAsync("/api/v1/profile/proposals/settings", new UpdateProposalSettingsRequest(AutoSaveNew: true));
+        // Enable automatic saving for the user's own GitHub account.
+        await _client.PutJsonAsync("/api/v1/profile/proposals/settings", new UpdateProposalSettingsRequest(AutoSaveNew: true, GitHubAccount: _account));
 
         // Pre-create one project so it matches as Duplicate.
         await _client.PostJsonAsync(
@@ -331,5 +332,80 @@ public sealed class ProfileProposalEndpointTests(ApiFactory factory)
             "/api/v1/profile/proposals/from-github",
             new ProposeFromGitHubRequest(_account, Enumerable.Range(1, 11).Select(i => $"repo-{i}").ToArray()));
         Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+    }
+
+    [Fact]
+    public async Task Auto_save_does_not_save_proposals_from_another_or_unconfigured_github_account()
+    {
+        // 1. Auto-save on, but no GitHub account configured -> nothing auto-saved.
+        await _client.PutJsonAsync("/api/v1/profile/proposals/settings", new UpdateProposalSettingsRequest(AutoSaveNew: true, GitHubAccount: null));
+        PublishRepo("unconfigured-repo", description: "Own repo", readme: "Own repo", topics: ["docker"], languages: ["C#"]);
+
+        var withoutAccount = await (await _client.PostJsonAsync(
+            "/api/v1/profile/proposals/from-github",
+            new ProposeFromGitHubRequest(_account, ["unconfigured-repo"], UseAi: false)))
+            .ReadJsonAsync<ProposeFromGitHubResponse>();
+
+        Assert.Empty(withoutAccount.AutoSaved);
+        Assert.NotEmpty(withoutAccount.Created);
+        Assert.Contains("auto_save_skipped_other_account", withoutAccount.Notices);
+
+        // 2. Configure user's own GitHub account, then scan someone else's account -> nothing auto-saved.
+        await _client.PutJsonAsync("/api/v1/profile/proposals/settings", new UpdateProposalSettingsRequest(AutoSaveNew: true, GitHubAccount: _account));
+        var strangerAccount = GitHubFake.NewAccount();
+        factory.GitHub.Has(
+            GitHubFake.Repository(strangerAccount, "linux", "Kernel", "C", ["kernel"]),
+            "Kernel",
+            "C");
+
+        var otherScan = await (await _client.PostJsonAsync(
+            "/api/v1/profile/proposals/from-github",
+            new ProposeFromGitHubRequest(strangerAccount, ["linux"], UseAi: false)))
+            .ReadJsonAsync<ProposeFromGitHubResponse>();
+
+        Assert.Empty(otherScan.AutoSaved);
+        Assert.Contains(otherScan.Created, p => p.Kind == ProposalKind.Project && p.Title == "linux" && p.Status == ProposalStatus.Pending);
+        Assert.Contains("auto_save_skipped_other_account", otherScan.Notices);
+
+        var profile = await _client.GetJsonAsync<ProfileResponse>("/api/v1/profile");
+        Assert.Empty(profile.Projects);
+        Assert.Empty(profile.Skills);
+    }
+
+    [Fact]
+    public async Task Ai_scan_caps_batch_to_three_repositories_and_returns_remaining_names()
+    {
+        string[] repoNames = ["r1", "r2", "r3", "r4", "r5"];
+        foreach (var name in repoNames)
+        {
+            var repoMarker = $"{_marker}-{name}";
+            PublishRepo(name, description: $"Repo {name}", readme: $"# {name} {repoMarker}\nBuilt with C#.", topics: [], languages: ["C#"]);
+            factory.Gemini.AnswerProject(repoMarker, new
+            {
+                descriptionPl = $"Opis {name}.",
+                descriptionEn = $"Description {name}.",
+                elements = Array.Empty<object>(),
+                technologies = CSharpOnly,
+            });
+        }
+
+        var firstBatch = await (await _client.PostJsonAsync(
+            "/api/v1/profile/proposals/from-github",
+            new ProposeFromGitHubRequest(_account, repoNames, UseAi: true)))
+            .ReadJsonAsync<ProposeFromGitHubResponse>();
+
+        Assert.True(firstBatch.Truncated);
+        Assert.Contains("ai_batch_limited", firstBatch.Notices);
+        Assert.Equal(["r4", "r5"], firstBatch.RemainingRepositories);
+        Assert.Equal(3, firstBatch.Created.Count(p => p.Kind == ProposalKind.Project));
+
+        var secondBatch = await (await _client.PostJsonAsync(
+            "/api/v1/profile/proposals/from-github",
+            new ProposeFromGitHubRequest(_account, firstBatch.RemainingRepositories, UseAi: true)))
+            .ReadJsonAsync<ProposeFromGitHubResponse>();
+
+        Assert.False(secondBatch.Truncated);
+        Assert.Empty(secondBatch.RemainingRepositories);
+        Assert.Equal(2, secondBatch.Created.Count(p => p.Kind == ProposalKind.Project));
     }
 }
