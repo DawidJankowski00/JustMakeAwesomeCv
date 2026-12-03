@@ -45,7 +45,11 @@ public sealed record ProfileProposalResponse(
     ProjectProposalPayload? Project,
     IReadOnlyList<ProposalWarningItem> Warnings,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? ResolvedAt);
+    DateTimeOffset? ResolvedAt,
+    ExperienceProposalPayload? Experience = null,
+    CertificationProposalPayload? Certification = null,
+    EducationProposalPayload? Education = null,
+    LanguageProposalPayload? Language = null);
 
 public sealed record ProposalSettingsResponse(bool AutoSaveNew, string? GitHubAccount);
 

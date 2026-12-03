@@ -40,6 +40,7 @@ internal sealed partial class LocalAiModelChoices(IOptions<LocalOptions> localOp
         (AiFeatures.Tailoring, nameof(AiOptions.Tailoring)),
         (AiFeatures.Projects, nameof(AiOptions.Projects)),
         (AiFeatures.Translation, nameof(AiOptions.Translation)),
+        (AiFeatures.Documents, nameof(AiOptions.Documents)),
     ];
 
     private readonly string _path = Path.Combine(localOptions.Value.ServerDirectory, FileName);
@@ -171,6 +172,7 @@ internal static class LocalAiModels
         AiFeatures.Tailoring => options.Tailoring,
         AiFeatures.Projects => options.Projects,
         AiFeatures.Translation => options.Translation,
+        AiFeatures.Documents => options.Documents,
         _ => throw new ArgumentOutOfRangeException(nameof(feature), feature, "Unknown AI feature."),
     };
 

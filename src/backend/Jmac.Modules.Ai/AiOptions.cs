@@ -47,6 +47,10 @@ public sealed class AiOptions
     /// <summary>Proposing the other language (Polish or English) of a profile entry's text.</summary>
     [ValidateObjectMembers]
     public AiFeatureOptions Translation { get; set; } = new();
+
+    /// <summary>Reads profile entries (with their quotes) from the text of a CV or LinkedIn PDF.</summary>
+    [ValidateObjectMembers]
+    public AiFeatureOptions Documents { get; set; } = new();
 }
 
 /// <summary>
@@ -124,4 +128,6 @@ public static class AiFeatures
     public const string Projects = "projects";
 
     public const string Translation = "translation";
+
+    public const string Documents = "documents";
 }

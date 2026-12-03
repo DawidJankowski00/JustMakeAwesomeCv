@@ -25,6 +25,9 @@ public sealed class GeminiFake : IDisposable
     /// <summary>The model that proposes the other language of profile texts in the tests.</summary>
     public const string TranslationModel = "test-translation-model";
 
+    /// <summary>The model that reads profile entries from a CV or LinkedIn PDF in the tests.</summary>
+    public const string DocumentsModel = "test-documents-model";
+
     public const string ApiKey = "test-gemini-key";
 
     private readonly WireMockServer _server = WireMockServer.Start();
@@ -176,6 +179,15 @@ public sealed class GeminiFake : IDisposable
     /// <summary>Answers requests to translate profile texts containing <paramref name="marker"/>.</summary>
     public void AnswerTranslation(string marker, object output) =>
         _server.Given(Request.Create().UsingPost().WithPath(new WildcardMatcher($"*/{TranslationModel}:generateContent")).WithBody(new WildcardMatcher($"*{marker}*")))
+            .AtPriority(10)
+            .RespondWith(Response.Create()
+                .WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json")
+                .WithBody(Candidate(JsonSerializer.Serialize(output, HttpJson.Options), "STOP")));
+
+    /// <summary>Answers requests to read profile entries from a document containing <paramref name="marker"/>.</summary>
+    public void AnswerDocument(string marker, object output) =>
+        _server.Given(Request.Create().UsingPost().WithPath(new WildcardMatcher($"*/{DocumentsModel}:generateContent")).WithBody(new WildcardMatcher($"*{marker}*")))
             .AtPriority(10)
             .RespondWith(Response.Create()
                 .WithStatusCode(200)

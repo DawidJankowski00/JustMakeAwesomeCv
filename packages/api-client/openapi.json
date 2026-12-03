@@ -2522,6 +2522,220 @@
         }
       }
     },
+    "/api/v1/profile/proposals/document-text": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Reads the text layer of a CV or LinkedIn PDF (the request body, application/pdf); no OCR, nothing is stored.",
+        "operationId": "ReadProfileDocumentText",
+        "requestBody": {
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentTextResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/proposals/from-document": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "The configured AI reads profile entries from a document's text; only entries whose quote and facts are in the text become proposals.",
+        "operationId": "ProposeProfileFromDocument",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeFromDocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposeFromDocumentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/proposals/from-document/prompt": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "The prompt and answer schema for a document, for a model run elsewhere (Claude Code on this computer); no model call.",
+        "operationId": "GetProfileDocumentPrompt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentPromptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPrompt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/proposals/from-entries": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Entries read elsewhere (Claude Code, or Claude through MCP) with their quotes; checked against the text by the same rules.",
+        "operationId": "ProposeProfileFromEntries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeFromEntriesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposeFromDocumentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/profile/proposals/{id}/approve": {
       "post": {
         "tags": [
@@ -4503,6 +4717,38 @@
         },
         "description": "Optional edits supplied when approving a pending proposal."
       },
+      "CertificationProposalPayload": {
+        "required": [
+          "name",
+          "issuer",
+          "date",
+          "credentialUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "credentialUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CertificationRequest": {
         "required": [
           "name",
@@ -5058,6 +5304,147 @@
           }
         }
       },
+      "DocumentEntry": {
+        "required": [
+          "kind",
+          "quote",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "organization": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "start": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "end": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "level": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tech": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bullets": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "One entry of a document as the model (or Claude through MCP) gives it. string? DocumentEntry.Name is the skill, project,\ncertificate or language name, the role of a position or the degree of a school; string? DocumentEntry.Organization is\nthe company, school or certificate issuer; string? DocumentEntry.Start is also a certificate's date."
+      },
+      "DocumentPrompt": {
+        "required": [
+          "promptVersion",
+          "system",
+          "user",
+          "schema"
+        ],
+        "type": "object",
+        "properties": {
+          "promptVersion": {
+            "type": "string"
+          },
+          "system": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "DocumentPromptRequest": {
+        "required": [
+          "source",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "DocumentTextResponse": {
+        "required": [
+          "text",
+          "pages"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "The text layer of a PDF the user gave."
+      },
       "DownloadUrlResponse": {
         "required": [
           "url",
@@ -5097,6 +5484,52 @@
             "items": {
               "$ref": "#/components/schemas/SimilarOffer"
             }
+          }
+        }
+      },
+      "EducationProposalPayload": {
+        "required": [
+          "degree",
+          "school",
+          "start",
+          "end",
+          "location",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "degree": {
+            "type": "string"
+          },
+          "school": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "start": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "end": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5204,6 +5637,77 @@
           "sortOrder": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ExperienceBulletPayload": {
+        "required": [
+          "textPl",
+          "textEn"
+        ],
+        "type": "object",
+        "properties": {
+          "textPl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "textEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ExperienceProposalPayload": {
+        "required": [
+          "role",
+          "company",
+          "location",
+          "start",
+          "end",
+          "tech",
+          "bullets"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "start": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "end": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tech": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bullets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExperienceBulletPayload"
+            }
           }
         }
       },
@@ -6072,6 +6576,24 @@
         }
       },
       "JsonElement": { },
+      "LanguageProposalPayload": {
+        "required": [
+          "name",
+          "level"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "level": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "LanguageRequest": {
         "required": [
           "name",
@@ -6817,6 +7339,46 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "experience": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExperienceProposalPayload"
+              }
+            ]
+          },
+          "certification": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CertificationProposalPayload"
+              }
+            ]
+          },
+          "education": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EducationProposalPayload"
+              }
+            ]
+          },
+          "language": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LanguageProposalPayload"
+              }
+            ]
           }
         }
       },
@@ -7466,6 +8028,121 @@
         ],
         "description": "The kinds of project elements a repository can prove (a result of the user's work is never one of them)."
       },
+      "ProposeFromDocumentRequest": {
+        "required": [
+          "source",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "description": "The server's AI reads the document and makes proposals."
+      },
+      "ProposeFromDocumentResponse": {
+        "required": [
+          "source",
+          "language",
+          "created",
+          "autoSaved",
+          "skippedIdentical",
+          "skippedPending",
+          "refused",
+          "unknownSkills",
+          "notices"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "created": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileProposalResponse"
+            }
+          },
+          "autoSaved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileProposalResponse"
+            }
+          },
+          "skippedIdentical": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skippedPending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefusedEntry"
+            }
+          },
+          "unknownSkills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ProposeFromEntriesRequest": {
+        "required": [
+          "source",
+          "text",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentEntry"
+            }
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "promptVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "autoSave": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "description": "Entries read elsewhere (Claude Code in the desktop app, or Claude through MCP), checked by the same rules."
+      },
       "ProposeFromGitHubRequest": {
         "required": [
           "account"
@@ -7542,6 +8219,32 @@
             }
           }
         }
+      },
+      "RefusedEntry": {
+        "required": [
+          "kind",
+          "name",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "description": "An entry the server did not use, and why (`quote_not_in_text`, `name_not_in_text`, `other_person`, ...)."
       },
       "ReminderResponse": {
         "required": [
@@ -7930,6 +8633,10 @@
             "type": "boolean"
           }
         }
+      },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
       },
       "SyncChange": {
         "required": [
