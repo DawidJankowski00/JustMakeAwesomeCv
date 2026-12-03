@@ -79,7 +79,7 @@ The key is stored encrypted on your computer (Windows DPAPI or macOS Keychain), 
 
 ### Claude Code on this computer (optional, for offer extraction)
 
-In **Settings → Where the AI runs**, you can choose **Claude Code on this computer** for **Fill in** on new offers and for describing GitHub projects instead of your Gemini key. Install [Claude Code](https://claude.com/claude-code), run `claude` once to sign in, then click **Test Claude Code** in Settings. Claude Code runs without tools in an empty temporary folder, and the local server validates its answer by the same rules.
+In **Settings → Where the AI runs**, you can choose **Claude Code on this computer** for **Fill in** on new offers and for describing GitHub projects instead of your Gemini key. Install [Claude Code](https://claude.com/claude-code), run `claude` once to sign in, then click **Test Claude Code** in Settings. On Windows the app also finds the copy of Claude Code that comes with Claude Desktop (the newest one in `%LocalAppData%\Claude-Data`); that copy is not signed in on its own: the test names the program to run once in a terminal to sign in. Claude Code runs without tools in an empty temporary folder, and the local server validates its answer by the same rules.
 
 ## Claude (MCP server)
 
@@ -194,6 +194,6 @@ Open **Settings → Apps → Installed apps → JustMakeAwsomeCv → Uninstall**
 - **"The app could not start its local server" or port `47820` is busy.** Choose **Open the log** to see the cause. If another program uses port `47820`, change **Local server port** in **Settings** (choose any free port between `1024` and `65535`) and update the port in the browser extension popup if paired.
 - **PDF generation says no browser is available.** Server-side CV PDF rendering uses your installed Microsoft Edge or Google Chrome in headless mode. Install Edge or Chrome, or use **Download PDF** (browser print dialog) in the web app.
 - **AI buttons say no key is configured or key is invalid.** Open **Settings → AI**, enter a valid Gemini API key from Google AI Studio and click **Save key** and **Test**.
-- **Claude Code is not found or not signed in.** Run `claude` once in a terminal and sign in, or enter its full path in **Settings → AI**.
+- **Claude Code is not found or not signed in.** Install Claude Code, or enter its full path in **Settings → AI**. When the test says it is not signed in, run the program it names once in a terminal and sign in.
 - **Claude shows old offers, or says it was started by a packaged app.** Start the desktop app from the Start menu once, then connect Claude again in **Settings → Claude (MCP server)** (remove the earlier connection first).
 - **The web app or extension cannot connect.** Make sure the desktop app is running (check the system tray icon on Windows).
