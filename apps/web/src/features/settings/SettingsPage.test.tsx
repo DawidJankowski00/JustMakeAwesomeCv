@@ -79,4 +79,31 @@ describe('settings page (Gemini API key)', () => {
       await screen.findByText('Gemini API key settings are only available in the local edition.'),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ['unavailable', 'Could not connect to Gemini. Check the internet connection.'],
+    [
+      'model_unavailable',
+      'Gemini does not offer the AI model set in the app to this key. The details are in the log (logs folder).',
+    ],
+    ['region_unsupported', "Gemini's free API is not available where you are."],
+    [
+      'request_rejected',
+      'Gemini refused the test request, not the key. The details are in the log (logs folder).',
+    ],
+    ['provider_error', 'Gemini could not answer right now; try again later.'],
+  ])('says why the test failed (%s)', async (status, text) => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('*/api/v1/local/settings/ai', () =>
+        HttpResponse.json({ configured: true, dailyRequestQuota: 1000 }),
+      ),
+      http.post('*/api/v1/local/settings/ai/test', () => HttpResponse.json({ ok: false, status })),
+    );
+
+    await renderApp('/settings');
+    await user.click(await screen.findByRole('button', { name: 'Test' }));
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
 });

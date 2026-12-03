@@ -4,6 +4,7 @@ using Google.GenAI.Types;
 using Jmac.SharedKernel.Results;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Jmac.Modules.Ai.Providers;
@@ -13,10 +14,11 @@ namespace Jmac.Modules.Ai.Providers;
 /// depend only on <see cref="IChatClient"/>, so switching a provider is a configuration change.
 /// Rebuilds the Gemini client automatically when <see cref="IGeminiApiKeyProvider"/> returns a new key.
 /// </summary>
-internal sealed class AiChatClients(
+internal sealed partial class AiChatClients(
     IOptionsMonitor<AiOptions> options,
     IGeminiApiKeyProvider keyProvider,
-    IHostEnvironment environment) : IGeminiKeyTester, IDisposable
+    IHostEnvironment environment,
+    ILogger<AiChatClients> logger) : IGeminiKeyTester, IDisposable
 {
     private readonly ConcurrentDictionary<string, IChatClient> _clients = new(StringComparer.Ordinal);
 
@@ -76,17 +78,22 @@ internal sealed class AiChatClients(
             await chatClient.GetResponseAsync([new ChatMessage(ChatRole.User, "Reply with OK.")], chatOptions, cancellationToken);
             return new GeminiKeyTestResult(true, "ok");
         }
-        catch (ApiException exception) when (exception.StatusCode is 400 or 401 or 403)
+        catch (ApiException exception)
         {
-            return new GeminiKeyTestResult(false, "invalid_key");
+            var failure = GeminiFailure.Read(exception.StatusCode, exception.Status, exception.Message, apiKey);
+            LogTestRejected(logger, model, exception.StatusCode, exception.Status, failure.Message);
+            return new GeminiKeyTestResult(false, failure.TestStatus);
         }
-        catch (ApiException exception) when (exception.StatusCode == 429)
+        catch (System.Text.Json.JsonException exception)
         {
-            return new GeminiKeyTestResult(false, "rate_limited");
+            // An answer that is not Gemini's JSON (e.g. an empty body, or a page of a proxy in between).
+            LogTestUnreadable(logger, model, GeminiFailure.Redact(exception.Message, apiKey));
+            return new GeminiKeyTestResult(false, "provider_error");
         }
-        catch (Exception exception) when (exception is ApiException or HttpRequestException
+        catch (Exception exception) when (exception is HttpRequestException
             || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
+            LogTestUnreachable(logger, model, exception.GetType().Name, GeminiFailure.Redact(exception.Message, apiKey));
             return new GeminiKeyTestResult(false, "unavailable");
         }
     }
@@ -147,6 +154,17 @@ internal sealed class AiChatClients(
         };
 
     private static string? NormalizeKey(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim();
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Testing the Gemini key failed for model {Model}: HTTP {StatusCode} {GoogleStatus}: {GoogleMessage}")]
+    private static partial void LogTestRejected(ILogger logger, string model, int statusCode, string? googleStatus, string googleMessage);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Testing the Gemini key got an answer that is not Gemini's for model {Model}: {Detail}")]
+    private static partial void LogTestUnreadable(ILogger logger, string model, string detail);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Testing the Gemini key could not reach Gemini for model {Model}: {Failure}: {Detail}")]
+    private static partial void LogTestUnreachable(ILogger logger, string model, string failure, string detail);
 
     private static Client? CreateGemini(GeminiOptions gemini, string? apiKey, HttpClient httpClient)
     {

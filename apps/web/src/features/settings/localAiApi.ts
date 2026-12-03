@@ -9,7 +9,15 @@ export interface LocalAiSettings {
 }
 
 export type GeminiKeyTestStatus =
-  'ok' | 'not_configured' | 'invalid_key' | 'rate_limited' | 'unavailable';
+  | 'ok'
+  | 'not_configured'
+  | 'invalid_key'
+  | 'rate_limited'
+  | 'unavailable'
+  | 'model_unavailable'
+  | 'region_unsupported'
+  | 'request_rejected'
+  | 'provider_error';
 
 export interface LocalAiKeyTestResult {
   ok: boolean;
@@ -104,6 +112,10 @@ const knownStatuses = new Set<GeminiKeyTestStatus>([
   'invalid_key',
   'rate_limited',
   'unavailable',
+  'model_unavailable',
+  'region_unsupported',
+  'request_rejected',
+  'provider_error',
 ]);
 
 export async function testLocalAiKey(apiKey: string | null): Promise<LocalAiKeyTestResult> {

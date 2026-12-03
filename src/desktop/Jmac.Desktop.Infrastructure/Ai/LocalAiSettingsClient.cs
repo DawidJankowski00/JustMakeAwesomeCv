@@ -69,6 +69,10 @@ internal sealed class LocalAiSettingsClient(ILocalAiSettingsApi api) : IGeminiKe
                 "not_configured" => GeminiKeyTestState.NotConfigured,
                 "invalid_key" => GeminiKeyTestState.InvalidKey,
                 "rate_limited" => GeminiKeyTestState.RateLimited,
+                "model_unavailable" => GeminiKeyTestState.ModelUnavailable,
+                "region_unsupported" => GeminiKeyTestState.RegionUnsupported,
+                "request_rejected" => GeminiKeyTestState.RequestRejected,
+                "provider_error" => GeminiKeyTestState.ProviderError,
                 _ => GeminiKeyTestState.Unavailable,
             };
             return new GeminiKeyTestResult(result.Ok, state);

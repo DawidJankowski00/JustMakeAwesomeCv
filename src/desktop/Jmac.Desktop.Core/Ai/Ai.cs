@@ -109,7 +109,21 @@ public enum GeminiKeyTestState
     NotConfigured,
     InvalidKey,
     RateLimited,
+
+    /// <summary>No connection to Gemini (or it timed out).</summary>
     Unavailable,
+
+    /// <summary>Gemini does not offer the configured model to this key (404).</summary>
+    ModelUnavailable,
+
+    /// <summary>The free API is not offered where the user is.</summary>
+    RegionUnsupported,
+
+    /// <summary>Gemini refused the request itself, not the key (another 400).</summary>
+    RequestRejected,
+
+    /// <summary>Gemini failed to answer (5xx, or an answer that is not Gemini's).</summary>
+    ProviderError,
 }
 
 public sealed record GeminiKeyTestResult(bool Ok, GeminiKeyTestState State);

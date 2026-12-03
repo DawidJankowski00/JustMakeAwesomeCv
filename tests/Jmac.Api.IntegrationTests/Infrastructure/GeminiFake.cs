@@ -57,6 +57,36 @@ public sealed class GeminiFake : IDisposable
                 .WithBody(ErrorBody(status, "Simulated rejection", "INVALID_ARGUMENT")));
 
     /// <summary>
+    /// Requests sent with <paramref name="apiKey"/> (a key test) get <paramref name="status"/> with Google's error
+    /// body: its <c>status</c> and <paramref name="message"/> followed by the key (to check it is never logged).
+    /// </summary>
+    public void RejectKey(string apiKey, int status, string googleStatus, string message) =>
+        _server.Given(KeyRequest(apiKey)).AtPriority(1).RespondWith(Response.Create()
+            .WithStatusCode(status)
+            .WithHeader("Content-Type", "application/json")
+            .WithBody(JsonSerializer.Serialize(new
+            {
+                error = new
+                {
+                    code = status,
+                    message = $"{message} ({apiKey})",
+                    status = googleStatus,
+                },
+            })));
+
+    /// <summary>Requests sent with <paramref name="apiKey"/> get <paramref name="fault"/> (a cut connection, an empty answer).</summary>
+    public void BreakKey(string apiKey, FaultType fault) =>
+        _server.Given(KeyRequest(apiKey)).AtPriority(1).RespondWith(Response.Create().WithFault(fault));
+
+    /// <summary>Requests sent with <paramref name="apiKey"/> are answered after <paramref name="delay"/>.</summary>
+    public void DelayKey(string apiKey, TimeSpan delay) =>
+        _server.Given(KeyRequest(apiKey)).AtPriority(1).RespondWith(Response.Create()
+            .WithStatusCode(200)
+            .WithHeader("Content-Type", "application/json")
+            .WithBody(Candidate("OK", "STOP"))
+            .WithDelay(delay));
+
+    /// <summary>
     /// Answers tailoring requests containing <paramref name="marker"/>: the first request gets the first
     /// output, the second the second, and so on (the last one repeats).
     /// </summary>
@@ -161,6 +191,9 @@ public sealed class GeminiFake : IDisposable
             .ToList();
 
     public void Dispose() => _server.Dispose();
+
+    private static IRequestBuilder KeyRequest(string apiKey) =>
+        Request.Create().UsingPost().WithPath(new WildcardMatcher($"*/{Model}:generateContent")).WithHeader("x-goog-api-key", apiKey);
 
     /// <summary>Requests to the extraction model (the tailoring model has its own answers).</summary>
     private static IRequestBuilder RequestWith(string marker) =>

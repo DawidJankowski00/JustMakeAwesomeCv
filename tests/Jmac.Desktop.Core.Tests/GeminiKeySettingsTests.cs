@@ -38,6 +38,36 @@ public sealed class GeminiKeySettingsTests
     }
 
     [Fact]
+    public async Task Every_test_result_has_its_own_text_in_both_languages()
+    {
+        var english = await ShownTextsAsync("en-US");
+        var polish = await ShownTextsAsync("pl-PL");
+
+        // A text missing in Polish would fall back to the English one.
+        Assert.All(english, pair => Assert.NotEqual(pair.Value, polish[pair.Key]));
+    }
+
+    private static async Task<Dictionary<GeminiKeyTestState, string?>> ShownTextsAsync(string culture)
+    {
+        using var ui = new UiCulture(culture);
+        var fakeClient = new FakeGeminiKeyClient(available: true, configured: true);
+        var model = CreateModel(fakeClient);
+        await model.LoadCommand.ExecuteAsync(null);
+        var shown = new Dictionary<GeminiKeyTestState, string?>();
+
+        foreach (var state in Enum.GetValues<GeminiKeyTestState>())
+        {
+            fakeClient.NextTestResult = new GeminiKeyTestResult(state == GeminiKeyTestState.Ok, state);
+            await model.TestGeminiKeyCommand.ExecuteAsync(null);
+            shown[state] = model.GeminiKeyStatus;
+        }
+
+        Assert.All(shown, pair => Assert.NotEqual($"ai.gemini.test.{pair.Key}", pair.Value));
+        Assert.Equal(shown.Count, shown.Values.Distinct(StringComparer.Ordinal).Count());
+        return shown;
+    }
+
+    [Fact]
     public async Task Hides_gemini_key_section_when_api_is_not_local()
     {
         var fakeClient = new FakeGeminiKeyClient(available: false, configured: false);

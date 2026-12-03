@@ -606,5 +606,12 @@ export const pl: Translation = {
   'settings.ai.test.not_configured': 'Najpierw wpisz lub zapisz klucz API Gemini.',
   'settings.ai.test.invalid_key': 'Gemini odrzuciło ten klucz API.',
   'settings.ai.test.rate_limited': 'Gemini ograniczyło liczbę zapytań; spróbuj za chwilę.',
-  'settings.ai.test.unavailable': 'Nie udało się teraz połączyć z Gemini.',
+  'settings.ai.test.unavailable':
+    'Nie udało się połączyć z Gemini. Sprawdź połączenie z internetem.',
+  'settings.ai.test.model_unavailable':
+    'Gemini nie udostępnia temu kluczowi modelu AI ustawionego w aplikacji. Szczegóły są w logu (folder logs).',
+  'settings.ai.test.region_unsupported': 'Darmowe API Gemini nie jest dostępne tam, gdzie jesteś.',
+  'settings.ai.test.request_rejected':
+    'Gemini odrzuciło zapytanie testowe, a nie klucz. Szczegóły są w logu (folder logs).',
+  'settings.ai.test.provider_error': 'Gemini nie mogło teraz odpowiedzieć; spróbuj później.',
 };

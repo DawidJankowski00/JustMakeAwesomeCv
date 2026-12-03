@@ -1408,7 +1408,19 @@
     <value>Gemini ograniczyło liczbę zapytań; spróbuj za chwilę.</value>
   </data>
   <data name="ai.gemini.test.Unavailable" xml:space="preserve">
-    <value>Nie udało się teraz połączyć z Gemini.</value>
+    <value>Nie udało się połączyć z Gemini. Sprawdź połączenie z internetem.</value>
+  </data>
+  <data name="ai.gemini.test.ModelUnavailable" xml:space="preserve">
+    <value>Gemini nie udostępnia temu kluczowi modelu AI ustawionego w aplikacji. Szczegóły są w logu (folder logs).</value>
+  </data>
+  <data name="ai.gemini.test.RegionUnsupported" xml:space="preserve">
+    <value>Darmowe API Gemini nie jest dostępne tam, gdzie jesteś.</value>
+  </data>
+  <data name="ai.gemini.test.RequestRejected" xml:space="preserve">
+    <value>Gemini odrzuciło zapytanie testowe, a nie klucz. Szczegóły są w logu (folder logs).</value>
+  </data>
+  <data name="ai.gemini.test.ProviderError" xml:space="preserve">
+    <value>Gemini nie mogło teraz odpowiedzieć; spróbuj później.</value>
   </data>
   <data name="menu.offers" xml:space="preserve">
     <value>Oferty</value>

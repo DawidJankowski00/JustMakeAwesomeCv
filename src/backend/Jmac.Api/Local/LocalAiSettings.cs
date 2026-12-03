@@ -19,7 +19,7 @@ public sealed record UpdateLocalAiSettingsRequest(string? ApiKey);
 /// <summary>Tests a candidate Gemini API key (or the currently stored key when null/empty).</summary>
 public sealed record TestLocalAiKeyRequest(string? ApiKey);
 
-/// <summary>Outcome of testing a Gemini API key (<c>ok</c>, <c>not_configured</c>, <c>invalid_key</c>, <c>rate_limited</c>, <c>unavailable</c>).</summary>
+/// <summary>Outcome of testing a Gemini API key: <c>ok</c>, <c>not_configured</c>, <c>invalid_key</c>, <c>rate_limited</c>, <c>model_unavailable</c> (404), <c>region_unsupported</c>, <c>request_rejected</c> (another 400), <c>provider_error</c> (5xx) or <c>unavailable</c> (no connection).</summary>
 public sealed record TestLocalAiKeyResponse(bool Ok, string Status);
 
 /// <summary>
