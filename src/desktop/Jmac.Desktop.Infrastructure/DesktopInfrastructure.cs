@@ -65,6 +65,9 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(ProfileProposalItem))]
 [JsonSerializable(typeof(ApproveProposalInput))]
 [JsonSerializable(typeof(ApproveAllNewResult))]
+[JsonSerializable(typeof(TranslateRequestDto))]
+[JsonSerializable(typeof(TranslationResponseDto))]
+[JsonSerializable(typeof(ValidateTranslationDto))]
 [JsonSerializable(typeof(ReplaceSkillsDto))]
 [JsonSerializable(typeof(List<EditSkillDto>))]
 [JsonSerializable(typeof(List<CatalogSkill>))]
@@ -234,6 +237,13 @@ public static class DesktopInfrastructure
             .AddHttpMessageHandler<AccessTokenHandler>();
         services.AddTransient<Jmac.Desktop.Core.Ai.ILocalModel, Jmac.Desktop.Infrastructure.Ai.ClaudeCode>();
         services.AddTransient<IGitHubProjects, GitHubProjectsClient>();
+
+        // The other language of profile texts: never tried again by itself (the AI's limit is told at once).
+        services.AddRefitGeneratedClient<ITranslationApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(100))
+            .AddHttpMessageHandler<AccessTokenHandler>();
+        services.AddTransient<IProfileTranslator, ProfileTranslatorClient>();
         // One store for the app: it lets one download of a version run at a time.
         services.AddSingleton<ICvPdfs, CvPdfCache>();
         services.AddTransient<MainCvs>();

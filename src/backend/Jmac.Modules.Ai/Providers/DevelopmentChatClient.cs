@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Jmac.Modules.Ai.Features;
 using Jmac.Modules.Ai.GitHub;
 using Jmac.Modules.Ai.Quotas;
+using Jmac.Modules.Ai.Translation;
 using Microsoft.Extensions.AI;
 
 namespace Jmac.Modules.Ai.Providers;
@@ -30,6 +31,11 @@ internal sealed partial class DevelopmentChatClient : IChatClient
         if (options?.ResponseFormat is ChatResponseFormatJson { SchemaName: ProjectDescriber.SchemaName })
         {
             return Task.FromResult(Answer(Project(text)));
+        }
+
+        if (options?.ResponseFormat is ChatResponseFormatJson { SchemaName: EntryTranslator.SchemaName })
+        {
+            return Task.FromResult(Answer(Translate(text)));
         }
 
         var offer = OfferBlock().Match(text) is { Success: true } match ? match.Groups[1].Value : text;
@@ -64,6 +70,15 @@ internal sealed partial class DevelopmentChatClient : IChatClient
         {
             yield return update;
         }
+    }
+
+    /// <summary>Every text "translated" as it is: the same facts, so the server's checks keep it.</summary>
+    private static TranslationOutput Translate(string block)
+    {
+        var start = block.IndexOf('\n', StringComparison.Ordinal);
+        var end = block.LastIndexOf('\n');
+        var texts = start >= 0 && end > start ? JsonNode.Parse(block[(start + 1)..end])?.AsArray() : null;
+        return new TranslationOutput([.. (texts ?? []).OfType<JsonObject>().Select(t => new TranslationOutputText((string?)t["key"], (string?)t["text"]))]);
     }
 
     private static ChatResponse Answer(object output) =>

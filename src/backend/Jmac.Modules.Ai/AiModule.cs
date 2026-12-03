@@ -6,6 +6,7 @@ using Jmac.Modules.Ai.GitHub;
 using Jmac.Modules.Ai.Persistence;
 using Jmac.Modules.Ai.Providers;
 using Jmac.Modules.Ai.Quotas;
+using Jmac.Modules.Ai.Translation;
 using Jmac.SharedKernel.Contracts;
 using Jmac.SharedKernel.Results;
 using Jmac.SharedKernel.Users;
@@ -50,6 +51,7 @@ public static class AiModule
         builder.Services.AddSingleton<GitHubClient>();
         builder.Services.AddScoped<ProjectDescriber>();
         builder.Services.AddScoped<IGitHubProfileSource, GitHubProfileSource>();
+        builder.Services.AddScoped<EntryTranslator>();
         builder.Services.AddValidatorsFromAssemblyContaining<ExtractOfferRequestValidator>(includeInternalTypes: true);
 
         builder.Services.AddRateLimiter(limiter =>
@@ -86,5 +88,5 @@ public static class AiModule
         return builder;
     }
 
-    public static RouteGroupBuilder MapAiEndpoints(this RouteGroupBuilder api) => Features.AiEndpoints.MapAiEndpoints(api).MapGitHubEndpoints();
+    public static RouteGroupBuilder MapAiEndpoints(this RouteGroupBuilder api) => Features.AiEndpoints.MapAiEndpoints(api).MapGitHubEndpoints().MapTranslationEndpoints();
 }

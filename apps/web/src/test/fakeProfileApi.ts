@@ -106,6 +106,19 @@ export class FakeProfileApi {
     });
   }
 
+  seedProject(request: Partial<ProjectRequest> & { name: string }) {
+    return this.saveProject(null, {
+      link: null,
+      descriptionPl: null,
+      descriptionEn: null,
+      tech: null,
+      isPublic: false,
+      sortOrder: this.profile.projects.length,
+      elements: [],
+      ...request,
+    });
+  }
+
   private saveExperience(id: string | null, body: ExperienceRequest) {
     const entryId = id ?? this.id('experience');
     const saved: Schemas['ExperienceResponse'] = {

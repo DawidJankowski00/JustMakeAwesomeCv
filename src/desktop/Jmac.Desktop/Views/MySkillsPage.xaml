@@ -196,6 +196,48 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- Texts in one language only: proposals for all of them, saved only when chosen -->
+            <ContentView IsVisible="{Binding ShowsMissingLanguages}">
+            <Border Style="{StaticResource Card}" IsVisible="{Binding MissingLanguages.IsVisible, FallbackValue=False}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{l:Text translate.title}" Style="{StaticResource Subheading}" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="{Binding MissingLanguages.IntroText}" LineBreakMode="WordWrap" IsVisible="{Binding MissingLanguages.CanStart, FallbackValue=False}" />
+                    <Button Text="{l:Text translate.start}" Command="{Binding MissingLanguages.StartCommand}" HorizontalOptions="Start"
+                            IsVisible="{Binding MissingLanguages.CanStart, FallbackValue=False}" />
+                    <Label Text="{l:Text translate.review}" LineBreakMode="WordWrap" IsVisible="{Binding MissingLanguages.IsReviewing, FallbackValue=False}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding MissingLanguages.Rows}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MissingTextRow">
+                                <Border Style="{StaticResource Card}" Padding="10">
+                                    <VerticalStackLayout Spacing="4">
+                                        <Label Text="{Binding Name}" FontAttributes="Bold" LineBreakMode="WordWrap" />
+                                        <Label Text="{Binding Source}" Style="{StaticResource Muted}" LineBreakMode="WordWrap" />
+                                        <Label Text="{Binding Reason}" IsVisible="{Binding Reason, Converter={StaticResource HasValue}}" LineBreakMode="WordWrap" />
+                                        <VerticalStackLayout Spacing="4" IsVisible="{Binding HasProposal}">
+                                            <Label Text="{Binding ProposalName}" FontSize="12" />
+                                            <Editor Text="{Binding Proposal}" HeightRequest="70" MaxLength="2000" SemanticProperties.Description="{Binding ProposalName}" />
+                                            <HorizontalStackLayout Spacing="2">
+                                                <CheckBox IsChecked="{Binding IsChosen}" SemanticProperties.Description="{Binding UseName}" />
+                                                <Label Text="{Binding UseName}" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                            </HorizontalStackLayout>
+                                        </VerticalStackLayout>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <HorizontalStackLayout Spacing="8" IsVisible="{Binding MissingLanguages.IsReviewing, FallbackValue=False}">
+                        <Button Text="{l:Text translate.saveChosen}" Command="{Binding MissingLanguages.SaveCommand}" />
+                        <Button Text="{l:Text mySkills.cancel}" Command="{Binding MissingLanguages.CancelCommand}" Style="{StaticResource Secondary}" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="8" IsVisible="{Binding MissingLanguages.Status, Converter={StaticResource HasValue}, FallbackValue=False}">
+                        <ActivityIndicator IsRunning="{Binding MissingLanguages.IsBusy, FallbackValue=False}" IsVisible="{Binding MissingLanguages.IsBusy, FallbackValue=False}" HeightRequest="18" WidthRequest="18" />
+                        <Label Text="{Binding MissingLanguages.Status}" LineBreakMode="WordWrap" VerticalOptions="Center" SemanticProperties.Description="{Binding MissingLanguages.Status}" />
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+            </ContentView>
+
             <!-- The entries of a section, saved one at a time -->
             <VerticalStackLayout Spacing="10" IsVisible="{Binding IsEntryList}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -257,6 +299,11 @@
                                     <Picker ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}" IsVisible="{Binding IsLevel}" HorizontalOptions="Start"
                                             SemanticProperties.Description="{Binding Label}" />
                                     <Label Text="{Binding Error}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />
+                                    <Button Text="{Binding ProposeText}" IsVisible="{Binding CanPropose}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
+                                            SemanticProperties.Description="{Binding ProposeName}"
+                                            Command="{Binding Editor.ProposeFieldCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                    <Label Text="{Binding ProposalNote}" IsVisible="{Binding ProposalNote, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
                                 </VerticalStackLayout>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
@@ -278,9 +325,19 @@
                                             <Label Text="{Binding LabelPl}" FontSize="12" />
                                             <Editor Text="{Binding TextPl}" HeightRequest="70" MaxLength="1000" SemanticProperties.Description="{Binding LabelPl}" />
                                             <Label Text="{Binding ErrorPl}" IsVisible="{Binding ErrorPl, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />
+                                            <Button Text="{l:Text translate.proposePl}" IsVisible="{Binding CanProposePl}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
+                                                    SemanticProperties.Description="{Binding ProposePlName}"
+                                                    Command="{Binding Editor.ProposePlCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                    CommandParameter="{Binding .}" />
+                                            <Label Text="{Binding NotePl}" IsVisible="{Binding NotePl, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
                                             <Label Text="{Binding LabelEn}" FontSize="12" />
                                             <Editor Text="{Binding TextEn}" HeightRequest="70" MaxLength="1000" SemanticProperties.Description="{Binding LabelEn}" />
                                             <Label Text="{Binding ErrorEn}" IsVisible="{Binding ErrorEn, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />
+                                            <Button Text="{l:Text translate.proposeEn}" IsVisible="{Binding CanProposeEn}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
+                                                    SemanticProperties.Description="{Binding ProposeEnName}"
+                                                    Command="{Binding Editor.ProposeEnCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                    CommandParameter="{Binding .}" />
+                                            <Label Text="{Binding NoteEn}" IsVisible="{Binding NoteEn, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
                                             <HorizontalStackLayout Spacing="6">
                                                 <Picker ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" IsVisible="{Binding HasKind}" SemanticProperties.Description="{Binding KindName}" />
                                                 <Button Text="↑" Style="{StaticResource Secondary}" SemanticProperties.Description="{Binding MoveUpName}"
@@ -301,6 +358,13 @@
                         <Label Text="{Binding Editor.ItemsError}" IsVisible="{Binding Editor.ItemsError, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />
                         <Button Text="{Binding Editor.AddItemText}" Command="{Binding Editor.AddItemCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start" />
                     </VerticalStackLayout>
+
+                    <Button Text="{Binding Editor.FillAllText}" Command="{Binding Editor.ProposeMissingCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
+                            IsVisible="{Binding Editor.HasManyMissing, FallbackValue=False}" />
+                    <HorizontalStackLayout Spacing="8" IsVisible="{Binding Editor.TranslateStatus, Converter={StaticResource HasValue}, FallbackValue=False}">
+                        <ActivityIndicator IsRunning="{Binding Editor.IsTranslating, FallbackValue=False}" IsVisible="{Binding Editor.IsTranslating, FallbackValue=False}" HeightRequest="18" WidthRequest="18" />
+                        <Label Text="{Binding Editor.TranslateStatus}" LineBreakMode="WordWrap" VerticalOptions="Center" SemanticProperties.Description="{Binding Editor.TranslateStatus}" />
+                    </HorizontalStackLayout>
 
                     <HorizontalStackLayout Spacing="8">
                         <Button Text="{l:Text mySkills.save}" Command="{Binding SaveEntryCommand}" />

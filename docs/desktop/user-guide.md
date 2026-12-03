@@ -54,6 +54,7 @@ Each offer has a folder in the working folder with the subfolders of your templa
 - **Skills** are one list saved together. Type a name or an alias ("k8s" finds Kubernetes) and add the match, or add a name the catalogue does not know with its category; then set the level, years, the year it was last used, a note and whether to highlight it.
 - **The other sections** are saved one entry at a time: add, edit, delete, and move with the arrows. Positions have bullets and projects have elements, in Polish, English or both. A certificate past its date is marked as expired.
 - **Add from GitHub** (in **Projects**): Type a GitHub account: its public repositories are read from GitHub when you click (only `api.github.com`, without signing in; GitHub allows 60 such requests an hour). Choose a repository and **Describe with AI** (where **Settings** say the AI runs: your Gemini key or Claude Code on this computer) or **Fill in without AI** (name, link and technologies only). The proposal shows where each element comes from in the repository and what was left out because the repository does not state it: technologies, numbers and anything about a person are never added. Check and correct every field; nothing is saved before you save it. A repository you already have as a project updates that project, and what you wrote yourself stays.
+- **The other language.** A CV in English uses the English texts of your positions and projects, a Polish CV the Polish ones. Where a description, bullet or element has one language only, **Propose English** (or **Propose Polish**) under the empty field asks the AI for a translation, and **Fill in the missing languages** does it for every text of the entry. **Positions** and **Projects** also show **Missing languages**: proposals for every such text of your library at once, listed for you to check, edit and choose; only the chosen ones are saved, and only into texts that are still empty. A proposal is used only when it keeps every number, date, technology and name of your text and adds none; otherwise it says what changed. It runs where **Settings** say the AI runs (your Gemini key or Claude Code on this computer); the web app's **My skills** offers the same with your Gemini key.
 - **Changed elsewhere meanwhile** (e.g. in the web app): nothing is overwritten. The page shows both versions and you choose which one stays; an entry deleted elsewhere can be kept as a new one.
 
 ## Main CVs
@@ -68,7 +69,7 @@ Each offer has a folder in the working folder with the subfolders of your templa
 
 AI features are optional — without AI configured, every other feature in the desktop app, web app, extension and MCP server works normally.
 
-### Gemini API key (used for offer extraction, match score, CV tailoring and describing GitHub projects)
+### Gemini API key (used for offer extraction, match score, CV tailoring, describing GitHub projects and translating profile texts)
 
 1. Get a free-tier API key from [Google AI Studio](https://aistudio.google.com/apikey).
 2. In the desktop app, open **Settings → AI** (or **Settings** in the web app).
@@ -77,11 +78,11 @@ AI features are optional — without AI configured, every other feature in the d
 
 The key is stored encrypted on your computer (Windows DPAPI or macOS Keychain), is never logged and is never shown again after saving. Only the offer text or profile data needed for an AI action you trigger is sent to Google Gemini.
 
-**AI models.** Under the key, **AI models** shows the model of each AI feature (reading offers, tailoring CVs, describing projects). Each one uses the recommended **Default** model. You can choose another model from the list Gemini gives for your key (**Refresh the list** reads it again); the choice is saved at once and kept in `server/ai-models.json`. Choose **Default** to go back: the default follows the app's updates. Other models were not checked with the app: their answers may be slower or worse, and their free daily limits differ.
+**AI models.** Under the key, **AI models** shows the model of each AI feature (reading offers, tailoring CVs, describing projects, translating profile texts). Each one uses the recommended **Default** model. You can choose another model from the list Gemini gives for your key (**Refresh the list** reads it again); the choice is saved at once and kept in `server/ai-models.json`. Choose **Default** to go back: the default follows the app's updates. Other models were not checked with the app: their answers may be slower or worse, and their free daily limits differ.
 
-### Claude Code on this computer (optional, for offer extraction)
+### Claude Code on this computer (optional, for offer extraction, GitHub projects and translations)
 
-In **Settings → Where the AI runs**, you can choose **Claude Code on this computer** for **Fill in** on new offers and for describing GitHub projects instead of your Gemini key. Install [Claude Code](https://claude.com/claude-code), run `claude` once to sign in, then click **Test Claude Code** in Settings. On Windows the app also finds the copy of Claude Code that comes with Claude Desktop (the newest one in `%LocalAppData%\Claude-Data`); that copy is not signed in on its own: the test names the program to run once in a terminal to sign in. Claude Code runs without tools in an empty temporary folder, and the local server validates its answer by the same rules.
+In **Settings → Where the AI runs**, you can choose **Claude Code on this computer** for **Fill in** on new offers, for describing GitHub projects and for translating profile texts instead of your Gemini key. Install [Claude Code](https://claude.com/claude-code), run `claude` once to sign in, then click **Test Claude Code** in Settings. On Windows the app also finds the copy of Claude Code that comes with Claude Desktop (the newest one in `%LocalAppData%\Claude-Data`); that copy is not signed in on its own: the test names the program to run once in a terminal to sign in. Claude Code runs without tools in an empty temporary folder, and the local server validates its answer by the same rules.
 
 ## Claude (MCP server)
 

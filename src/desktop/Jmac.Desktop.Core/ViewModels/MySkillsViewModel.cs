@@ -55,6 +55,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
     private readonly IAuthService _auth;
     private readonly INavigator _navigator;
     private readonly TimeProvider _time;
+    private readonly IProfileTranslator? _translator;
     private EditableProfile _profile = new([], []);
 
     /// <summary>The account the page shows (the page lives as long as the app, across sign-ins).</summary>
@@ -67,8 +68,17 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 
     private Action? _useTheirs;
 
-    public MySkillsViewModel(ProfileEditor editor, IUserConfirmation confirmation, IAuthService auth, INavigator navigator, TimeProvider time, IGitHubProjects? github = null, IProfileProposalsClient? proposals = null)
+    public MySkillsViewModel(
+        ProfileEditor editor, IUserConfirmation confirmation, IAuthService auth, INavigator navigator, TimeProvider time,
+        IGitHubProjects? github = null, IProfileProposalsClient? proposals = null, IProfileTranslator? translator = null)
     {
+        _translator = translator;
+        if (translator is not null)
+        {
+            MissingLanguages = new MissingLanguagesViewModel(editor, translator);
+            MissingLanguages.Saved += (_, _) => LoadCommand.Execute(null);
+        }
+
         _editor = editor;
         _confirmation = confirmation;
         _auth = auth;
@@ -103,6 +113,11 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
     /// <summary>Profile proposals inbox (shown in the Proposals tab).</summary>
     public ProposalsInboxViewModel? Proposals { get; }
 
+    /// <summary>Texts of positions and projects in one language only (shown in those sections); null without AI.</summary>
+    public MissingLanguagesViewModel? MissingLanguages { get; }
+
+    public bool ShowsMissingLanguages => MissingLanguages is not null && !IsProposals && Section is EntryKind.Experiences or EntryKind.Projects && Editor is null;
+
     public bool CanImportProjects => !IsProposals && GitHub is not null && Section == EntryKind.Projects && Editor is null;
 
     [ObservableProperty]
@@ -110,12 +125,12 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 
     /// <summary>True when the Proposals inbox tab is active.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSkills), nameof(IsEntryList), nameof(CanImportProjects), nameof(SectionTitle))]
+    [NotifyPropertyChangedFor(nameof(IsSkills), nameof(IsEntryList), nameof(CanImportProjects), nameof(SectionTitle), nameof(ShowsMissingLanguages))]
     public partial bool IsProposals { get; set; }
 
     /// <summary>The selected section's kind of entries; null: the skills.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSkills), nameof(IsEntryList), nameof(CanImportProjects), nameof(SectionTitle), nameof(AddText), nameof(EmptyText))]
+    [NotifyPropertyChangedFor(nameof(IsSkills), nameof(IsEntryList), nameof(CanImportProjects), nameof(SectionTitle), nameof(AddText), nameof(EmptyText), nameof(ShowsMissingLanguages))]
     public partial EntryKind? Section { get; set; }
 
     public bool IsSkills => !IsProposals && Section is null;
@@ -135,7 +150,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 
     /// <summary>The form of the entry being added or changed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEntryList), nameof(IsEditing), nameof(CanImportProjects))]
+    [NotifyPropertyChangedFor(nameof(IsEntryList), nameof(IsEditing), nameof(CanImportProjects), nameof(ShowsMissingLanguages))]
     public partial EntryEditorViewModel? Editor { get; set; }
 
     public bool IsEditing => Editor is not null;
@@ -210,7 +225,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
         if (Section is { } kind)
         {
             Status = null;
-            Editor = new EntryEditorViewModel(kind, null);
+            Editor = new EntryEditorViewModel(kind, null, translator: _translator);
         }
     }
 
@@ -220,7 +235,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
         if (row is not null)
         {
             Status = null;
-            Editor = new EntryEditorViewModel(row.Entry.Kind, row.Entry);
+            Editor = new EntryEditorViewModel(row.Entry.Kind, row.Entry, translator: _translator);
         }
     }
 
@@ -350,7 +365,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
         Show(await _editor.GetAsync(CancellationToken.None));
         var existing = _profile.Of(EntryKind.Projects).FirstOrDefault(project => project.Id is not null && project.Id == proposal.Repository.ProjectId);
         Status = null;
-        Editor = new EntryEditorViewModel(EntryKind.Projects, existing, GitHubDrafts.Merge(existing, proposal), Notes(proposal, existing));
+        Editor = new EntryEditorViewModel(EntryKind.Projects, existing, GitHubDrafts.Merge(existing, proposal), Notes(proposal, existing), _translator);
     }
 
     private static List<string> Notes(ProjectProposal proposal, ProfileEntry? existing)
@@ -506,6 +521,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
     {
         _profile = profile;
         Skills.Show(profile.Skills);
+        MissingLanguages?.Show(profile);
         ShowSections();
         ShowEntries();
     }

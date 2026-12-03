@@ -97,6 +97,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             builder.UseSetting("Ai:Tailoring:MaxWaitSeconds", "90");
             builder.UseSetting("Ai:Projects:Provider", "Gemini");
             builder.UseSetting("Ai:Projects:MaxWaitSeconds", "90");
+            builder.UseSetting("Ai:Translation:Provider", "Gemini");
+            builder.UseSetting("Ai:Translation:MaxWaitSeconds", "90");
         }
         else
         {
@@ -140,6 +142,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Ai:Projects:TokensPerMinute", "100000000");
         builder.UseSetting("Ai:Projects:RequestsPerDay", "100000");
         builder.UseSetting("Ai:Projects:MaxWaitSeconds", "10");
+        builder.UseSetting("Ai:Translation:Provider", "Gemini");
+        builder.UseSetting("Ai:Translation:Model", GeminiFake.TranslationModel);
+        builder.UseSetting("Ai:Translation:RequestsPerMinute", "1000");
+        builder.UseSetting("Ai:Translation:TokensPerMinute", "100000000");
+        builder.UseSetting("Ai:Translation:RequestsPerDay", "100000");
+        builder.UseSetting("Ai:Translation:MaxWaitSeconds", "10");
     }
 }
 

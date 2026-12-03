@@ -169,6 +169,10 @@ const calls: { [K in EntryKind]: EntryCalls<K> } = {
   },
 };
 
+/** Changes a saved entry (the request holds all of it). */
+export const updateEntry = <K extends EntryKind>(kind: K, id: string, body: EntryRequest<K>) =>
+  calls[kind].update(id, body);
+
 const sorted = <T extends { sortOrder: number }>(items: T[]) =>
   [...items].sort((a, b) => a.sortOrder - b.sortOrder);
 

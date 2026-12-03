@@ -6,6 +6,7 @@ import { useProfile } from './api';
 import { EntrySection } from './EntrySection';
 import { GitHubImport } from './GitHubPanel';
 import { ImportSection } from './ImportSection';
+import { MissingLanguages } from './MissingLanguages';
 import { OverviewSection } from './OverviewSection';
 import { useProposalsInbox } from './proposalsApi';
 import { ProposalsSection } from './ProposalsSection';
@@ -73,7 +74,12 @@ export function ProfilePage({
       },
     };
     content = {
-      overview: <OverviewSection profile={data} />,
+      overview: (
+        <>
+          <OverviewSection profile={data} />
+          <MissingLanguages profile={data} />
+        </>
+      ),
       skills: <SkillsSection skills={data.skills} />,
       experiences: <EntrySection spec={experienceSpec} entries={data.experiences} {...form} />,
       projects: (

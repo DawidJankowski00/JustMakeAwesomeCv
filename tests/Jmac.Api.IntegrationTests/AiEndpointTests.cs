@@ -344,7 +344,7 @@ public sealed class AiEndpointTests(ApiFactory factory)
         Assert.Equal((0, 60), (before.Used, before.Limit));
         Assert.Equal(1, after.Used);
         Assert.All(after.Features, feature => Assert.True(feature.Available));
-        Assert.Equal(["extraction", "tailoring", "projects"], after.Features.Select(f => f.Feature));
+        Assert.Equal(["extraction", "tailoring", "projects", "translation"], after.Features.Select(f => f.Feature));
         Assert.True(after.ResetsAt > DateTimeOffset.UtcNow);
     }
 

@@ -1992,4 +1992,76 @@
   <data name="proposals.approvedAllNew" xml:space="preserve">
     <value>Zatwierdzono nowe propozycje: {0}.</value>
   </data>
+  <data name="translate.proposeEn" xml:space="preserve">
+    <value>Zaproponuj po angielsku</value>
+  </data>
+  <data name="translate.proposePl" xml:space="preserve">
+    <value>Zaproponuj po polsku</value>
+  </data>
+  <data name="translate.proposeFor" xml:space="preserve">
+    <value>Zaproponuj z AI: {0}</value>
+  </data>
+  <data name="translate.proposed" xml:space="preserve">
+    <value>Propozycja AI z drugiego języka. Sprawdź ją przed zapisaniem.</value>
+  </data>
+  <data name="translate.changed" xml:space="preserve">
+    <value>Brak propozycji: tłumaczenie zmieniło {0}. Wpisz tekst sam albo spróbuj ponownie.</value>
+  </data>
+  <data name="translate.none" xml:space="preserve">
+    <value>Brak propozycji: AI nie podało tłumaczenia. Wpisz tekst sam albo spróbuj ponownie.</value>
+  </data>
+  <data name="translate.asking" xml:space="preserve">
+    <value>Proszę AI o propozycje…</value>
+  </data>
+  <data name="translate.done" xml:space="preserve">
+    <value>Propozycje: {0} z {1}. Nic się nie zapisze, dopóki nie zapiszesz.</value>
+  </data>
+  <data name="translate.setup" xml:space="preserve">
+    <value>AI nie jest skonfigurowane: zapisz klucz API Gemini w Ustawienia → AI albo wybierz tam Claude Code. Bez tego wpisz drugi język sam.</value>
+  </data>
+  <data name="translate.failed" xml:space="preserve">
+    <value>Nie udało się przygotować propozycji. Spróbuj później.</value>
+  </data>
+  <data name="translate.fillAll" xml:space="preserve">
+    <value>Uzupełnij brakujące języki ({0})</value>
+  </data>
+  <data name="translate.title" xml:space="preserve">
+    <value>Brakujące języki</value>
+  </data>
+  <data name="translate.intro" xml:space="preserve">
+    <value>Teksty stanowisk i projektów w jednym języku: {0}. CV w drugim języku może użyć tylko tekstów w nim napisanych. AI może zaproponować brakujący język; sprawdzasz każdą propozycję i zapisują się tylko wybrane.</value>
+  </data>
+  <data name="translate.start" xml:space="preserve">
+    <value>Uzupełnij brakujące języki</value>
+  </data>
+  <data name="translate.review" xml:space="preserve">
+    <value>Sprawdź każdą propozycję, popraw ją w razie potrzeby i wybierz te do zapisania.</value>
+  </data>
+  <data name="translate.source" xml:space="preserve">
+    <value>Teraz ({0}): {1}</value>
+  </data>
+  <data name="translate.proposal" xml:space="preserve">
+    <value>Propozycja ({0}): {1}</value>
+  </data>
+  <data name="translate.use" xml:space="preserve">
+    <value>Użyj propozycji: {0}</value>
+  </data>
+  <data name="translate.saveChosen" xml:space="preserve">
+    <value>Zapisz wybrane</value>
+  </data>
+  <data name="translate.saved" xml:space="preserve">
+    <value>Zapisano we wpisach: {0}.</value>
+  </data>
+  <data name="translate.skipped" xml:space="preserve">
+    <value>Zapisano we wpisach: {0}; {1} zmieniły się w międzyczasie i zostały bez zmian.</value>
+  </data>
+  <data name="translate.lang.pl" xml:space="preserve">
+    <value>po polsku</value>
+  </data>
+  <data name="translate.lang.en" xml:space="preserve">
+    <value>po angielsku</value>
+  </data>
+  <data name="ai.models.feature.translation" xml:space="preserve">
+    <value>Tłumaczenie tekstów profilu</value>
+  </data>
 </root>
