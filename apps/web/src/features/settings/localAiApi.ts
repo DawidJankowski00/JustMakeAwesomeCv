@@ -120,7 +120,7 @@ const knownStatuses = new Set<GeminiKeyTestStatus>([
 
 export const modelsQueryKey = ['local-ai-models'] as const;
 
-export type AiFeature = 'extraction' | 'tailoring' | 'projects' | 'translation';
+export type AiFeature = 'extraction' | 'tailoring' | 'projects' | 'translation' | 'documents';
 
 export interface LocalAiModel {
   id: string;

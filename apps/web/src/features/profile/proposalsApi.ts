@@ -83,3 +83,36 @@ export function useApproveAllNewProposals() {
     },
   });
 }
+
+export type ProposeFromDocumentResult = Schemas['ProposeFromDocumentResponse'];
+
+/** The largest PDF the API reads (bytes). */
+export const MAX_PDF_BYTES = 5 * 1024 * 1024;
+
+/**
+ * A CV or LinkedIn PDF the user chose: the API reads its text layer (no OCR), the server's AI lists the entries
+ * with their quotes, and only what is written in the file becomes proposals.
+ */
+export function useProposeFromPdf() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File): Promise<ProposeFromDocumentResult> => {
+      const { text } = await unwrap(
+        api.POST('/api/v1/profile/proposals/document-text', {
+          body: file as unknown as Schemas['Stream'],
+          bodySerializer: (body: unknown) => body as BodyInit,
+          headers: { 'Content-Type': 'application/pdf' },
+        }),
+      );
+      return unwrap(
+        api.POST('/api/v1/profile/proposals/from-document', { body: { source: file.name, text } }),
+      );
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: proposalKeys.inbox }),
+        client.invalidateQueries({ queryKey: profileKeys.all }),
+      ]);
+    },
+  });
+}

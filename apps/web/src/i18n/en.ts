@@ -646,6 +646,7 @@ export const en = {
   'settings.ai.models.feature.tailoring': 'Tailoring CVs',
   'settings.ai.models.feature.projects': 'Describing projects',
   'settings.ai.models.feature.translation': 'Translating profile texts',
+  'settings.ai.models.feature.documents': 'Reading CVs (PDF)',
   'settings.ai.models.default': 'Default ({model})',
   'settings.ai.models.refresh': 'Refresh the list',
   'settings.ai.models.saved': '{feature}: {model}.',
@@ -701,6 +702,22 @@ export const en = {
   'proposals.merged': 'Merged into existing entry: {name}.',
   'proposals.dropped': 'Dropped: {name}.',
   'proposals.approvedAllNew': 'Approved {count} new proposals.',
+  'proposals.addFromPdf': 'Add from a PDF (your CV or LinkedIn profile)',
+  'proposals.addFromPdfHint':
+    'LinkedIn: More → Save to PDF. The text is read on this computer; the AI lists your positions, projects, schools, certificates, languages and skills, and only what is written in the file is proposed.',
+  'proposals.bulletCount': '{count} bullet(s)',
+  'proposals.pdf.reading': 'Reading the PDF…',
+  'proposals.pdf.done':
+    'From the PDF: {created} proposal(s) to review, {saved} saved, {known} you already have, {refused} not used (not written in the file or about someone else).',
+  'proposals.pdf.unknownSkills':
+    'Not in the technology list (add them in Skills if you want): {names}.',
+  'error.document_too_large': 'The PDF is larger than 5 MB.',
+  'error.document_not_pdf': 'The file is not a PDF.',
+  'error.document_too_many_pages': 'The PDF has more than 20 pages.',
+  'error.document_too_long': 'The PDF has too much text for one CV.',
+  'error.document_no_text':
+    'This PDF has no text to read (a scanned page?). Save the CV as a PDF with text, e.g. from Word or with LinkedIn’s "Save to PDF".',
+  'error.document_unreadable': 'The PDF could not be read.',
 } as const;
 
 /** Shape every translation must follow (same keys as English, any string values). */
