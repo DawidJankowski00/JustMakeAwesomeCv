@@ -64,7 +64,7 @@ public sealed class FillFromTextTests : IDisposable
 
         await _model.FillCommand.ExecuteAsync(null);
 
-        Assert.Equal("Claude Code is not signed in: run \"claude\" once and sign in.", _model.FillMessage);
+        Assert.Equal("Claude Code is not signed in: test it in Settings → AI to see how to sign in.", _model.FillMessage);
         Assert.True(_model.CanTryServer);
         Assert.Empty(_server.Texts);
 
@@ -149,6 +149,19 @@ public sealed class FillFromTextTests : IDisposable
         Assert.Equal(AiProvider.ClaudeCode, await ai.GetProviderAsync(Ct));
         Assert.Equal("C:/tools/claude.exe", await ai.GetClaudePathAsync(Ct));
         Assert.Equal("Claude Code 2.1.330 is ready (C:/tools/claude.exe).", model.AiStatus);
+    }
+
+    [Fact]
+    public async Task A_program_that_is_not_signed_in_is_named_so_the_user_can_run_it()
+    {
+        const string Program = @"C:\Users\ada\AppData\Local\Claude-Data\claude_x\claude-code\2.1.334\abc\claude.exe";
+        _local.Status = new LocalAiStatus(LocalAiState.NotSignedIn, "2.1.334", Program);
+        var model = new SettingsViewModel(new SettingsService(_settings, new Uri("https://api.example.com/"), Path.GetTempPath()), new FakeThemes(), new AiSettings(_settings), _local);
+        await model.LoadCommand.ExecuteAsync(null);
+
+        await model.TestLocalAiCommand.ExecuteAsync(null);
+
+        Assert.Equal($"Claude Code 2.1.334 is not signed in: run {Program} once in a terminal and sign in.", model.AiStatus);
     }
 
     private class FakeReader(AiProvider provider) : IOfferReader

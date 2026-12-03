@@ -1303,7 +1303,7 @@
     <value>Nie znaleziono Claude Code na tym komputerze (zobacz Ustawienia → AI).</value>
   </data>
   <data name="fill.local.notSignedIn" xml:space="preserve">
-    <value>Claude Code nie jest zalogowany: uruchom raz „claude” i zaloguj się.</value>
+    <value>Claude Code nie jest zalogowany: przetestuj go w Ustawieniach → AI, żeby zobaczyć, jak się zalogować.</value>
   </data>
   <data name="fill.local.timedOut" xml:space="preserve">
     <value>Claude Code nie odpowiedział w ciągu 90 sekund.</value>
@@ -1342,10 +1342,10 @@
     <value>Sprawdzanie Claude Code…</value>
   </data>
   <data name="ai.status.NotInstalled" xml:space="preserve">
-    <value>Nie znaleziono Claude Code. Zainstaluj go albo podaj jego program powyżej.</value>
+    <value>Nie znaleziono Claude Code (w PATH, w .local\bin ani przy Claude Desktop). Zainstaluj Claude Code albo podaj jego program powyżej.</value>
   </data>
   <data name="ai.status.NotSignedIn" xml:space="preserve">
-    <value>Claude Code {0} jest zainstalowany, ale nie jest zalogowany: uruchom raz „claude” i zaloguj się.</value>
+    <value>Claude Code {0} nie jest zalogowany: uruchom raz {1} w terminalu i zaloguj się.</value>
   </data>
   <data name="ai.status.Untested" xml:space="preserve">
     <value>Claude Code {0} działa, ale ta wersja nie była testowana z aplikacją; odpowiedzi mogą się różnić.</value>

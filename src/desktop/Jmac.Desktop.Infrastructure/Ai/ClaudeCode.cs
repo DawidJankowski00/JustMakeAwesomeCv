@@ -381,33 +381,7 @@ internal sealed partial class ClaudeCode(IExtractionApi api, ICliRunner runner, 
     /// <summary>The program chosen in the settings, or found automatically.</summary>
     private async Task<string> ProgramAsync(CancellationToken cancellationToken) => Find(await settings.GetClaudePathAsync(cancellationToken));
 
-    /// <summary>
-    /// The chosen program, or "claude" on the PATH, then where its installers put it: <c>~/.local/bin</c> (the native
-    /// installer) and, on macOS, Homebrew's and npm's folders (an app opened from the Dock or Finder does not get the
-    /// terminal's PATH). On Windows only <c>claude.exe</c>: npm's <c>claude.cmd</c> would run through cmd.exe, whose
-    /// parsing of the arguments (the schema's quotes) cannot be trusted.
-    /// </summary>
-    private static string Find(string? chosen)
-    {
-        if (!string.IsNullOrWhiteSpace(chosen))
-        {
-            var path = chosen.Trim().Trim('"');
-            return File.Exists(path) ? path : throw new LocalAiException(LocalAiException.NotInstalled, $"{path} does not exist.");
-        }
-
-        var name = OperatingSystem.IsWindows() ? "claude.exe" : "claude";
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string[] installed = OperatingSystem.IsMacOS() || OperatingSystem.IsMacCatalyst()
-            ? [Path.Combine(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]
-            : [Path.Combine(home, ".local", "bin")];
-        var folders = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-            .Split(Path.PathSeparator)
-            .Select(folder => folder.Trim().Trim('"'))
-            .Where(folder => folder.Length > 0 && folder.IndexOfAny(Path.GetInvalidPathChars()) < 0)
-            .Concat(installed);
-        return folders.Select(folder => Path.Combine(folder, name)).FirstOrDefault(File.Exists)
-            ?? throw new LocalAiException(LocalAiException.NotInstalled, "Claude Code was not found.");
-    }
+    private static string Find(string? chosen) => ClaudeCodeLocator.Find(chosen, ClaudeCodePlaces.Current);
 
     [GeneratedRegex(@"```(?:json)?\s*(?<json>\{.*?\})\s*```", RegexOptions.Singleline)]
     private static partial Regex Fence();
