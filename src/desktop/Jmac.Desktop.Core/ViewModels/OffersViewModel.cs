@@ -120,7 +120,8 @@ public sealed partial class OffersViewModel(
     WebApp? webApp = null,
     FollowUpNotifier? notifier = null,
     IReminderStore? reminders = null,
-    ICvClient? cvs = null) : ObservableObject
+    ICvClient? cvs = null,
+    ICvDraftClient? drafts = null) : ObservableObject
 {
     private IReadOnlyList<OfferSummary> _all = [];
     private HashSet<Guid> _waiting = [];
@@ -182,6 +183,15 @@ public sealed partial class OffersViewModel(
 
     /// <summary>The board: one column per stage, with the offers the filters show.</summary>
     public ObservableCollection<BoardColumn> Columns { get; } = [];
+
+    /// <summary>The newest CV draft Claude prepared for the selected offer, waiting for the user's review; null when none.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ReviewDraftCommand))]
+    public partial CvDraft? Draft { get; set; }
+
+    /// <summary>What the draft panel says (how many drafts wait, and since when).</summary>
+    [ObservableProperty]
+    public partial string? DraftText { get; set; }
 
     /// <summary>The match of the selected offer, once checked.</summary>
     [ObservableProperty]
@@ -973,6 +983,49 @@ public sealed partial class OffersViewModel(
         }
     }
 
+    /// <summary>Opens the newest CV draft of the selected offer in the web app, which shows what changes and saves it as a CV.</summary>
+    [RelayCommand(CanExecute = nameof(HasDraft))]
+    private async Task ReviewDraftAsync()
+    {
+        if (webApp is not null && Draft is { } draft)
+        {
+            await shell.OpenAsync(await webApp.TailorDraftPageAsync(draft.OfferId, draft.Id, CancellationToken.None));
+        }
+    }
+
+    private bool HasDraft() => Draft is not null;
+
+    /// <summary>
+    /// The CV drafts Claude prepared for the offer (they are in the account, so only online). A failure only hides the panel:
+    /// the drafts stay in the account and show up the next time.
+    /// </summary>
+    private async Task ShowDraftsAsync(Guid offerId, int version)
+    {
+        if (drafts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var waiting = await drafts.GetAsync(offerId, CancellationToken.None);
+            if (IsCurrent(version) && waiting.Count > 0)
+            {
+                var newest = waiting.MaxBy(d => d.CreatedAt)!;
+                Draft = newest;
+                DraftText = Texts.Format("drafts.waiting", waiting.Count, OfferFormat.Date(newest.CreatedAt));
+            }
+        }
+        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException)
+        {
+            // Not shown now; the draft waits in the account.
+        }
+        catch (SessionExpiredException)
+        {
+            await EndSessionAsync(CancellationToken.None);
+        }
+    }
+
     /// <summary>Opens the web app's page that tailors a CV to the selected offer.</summary>
     [RelayCommand]
     private async Task OpenTailorAsync()
@@ -1035,6 +1088,8 @@ public sealed partial class OffersViewModel(
         Folders = [];
         OfferFolderPath = null;
         Match = null;
+        Draft = null;
+        DraftText = null;
         Reminders.Clear();
         ReminderMessage = null;
         CvChoices = [];
@@ -1063,6 +1118,8 @@ public sealed partial class OffersViewModel(
             {
                 ShowDetail(fresh);
             }
+
+            await ShowDraftsAsync(id, version);
         }
         catch (OfferNotFoundException)
         {

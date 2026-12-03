@@ -56,6 +56,15 @@ function tailoring(offerId: string, baseCvId: string | null): Schemas['Tailoring
   };
 }
 
+function first<T>(items: T[]): T {
+  const [item] = items;
+  if (item === undefined) {
+    throw new Error('Nothing found.');
+  }
+
+  return item;
+}
+
 // Lazy routes load slowly on a cold CI runner.
 describe('tailoring a CV to an offer', { timeout: 20_000 }, () => {
   let offers: FakeOffersApi;
@@ -316,6 +325,91 @@ describe('tailoring a CV to an offer', { timeout: 20_000 }, () => {
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[1]);
     expect(keys[3]).not.toBe(keys[2]);
+  });
+
+  function seedDraft(offerId: string, baseCvId: string | null, id: string, createdAt: string) {
+    const tailored = tailoring(offerId, baseCvId);
+    offers.drafts.set(id, {
+      summary: { id, offerId, baseCvId, language: 'pl', source: 'claude-code', createdAt },
+      tailoring: {
+        ...tailored,
+        match: null,
+        warnings: [],
+        source: {
+          provider: 'claude-code',
+          model: 'claude-code',
+          promptVersion: 'tailor-cv/v1',
+          cached: true,
+        },
+      },
+    });
+  }
+
+  it("shows Claude's draft from its link and removes it once saved as a CV", async () => {
+    const user = userEvent.setup();
+    const offer = offers.seed({ title: '.NET Developer', company: 'Acme' });
+    const base = cvs.seed('Main CV', baseContent);
+    const draftId = '01234567-89ab-cdef-0123-456789abcdef';
+    seedDraft(offer.id, base.id, draftId, '2026-12-02T10:00:00Z');
+    const router = await renderApp(`/offers/${offer.id}/tailor?draft=${draftId}`);
+
+    const drafts = await screen.findByRole(
+      'region',
+      { name: 'CV drafts from Claude' },
+      { timeout: 10_000 },
+    );
+    expect(within(drafts).getByText('Shown below')).toBeVisible();
+    const summary = await screen.findByRole('region', { name: 'Summary' });
+    expect(within(summary).getByText('Programista .NET z doświadczeniem w C#.')).toBeVisible();
+    expect(tailorRequests()).toHaveLength(0);
+    expect(screen.getByLabelText('Name of the new CV')).toHaveValue('.NET Developer — Acme');
+
+    await user.click(screen.getByRole('button', { name: 'Save as a new CV' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toMatch(/^\/editor\/cv-/);
+    });
+    await waitFor(() => {
+      expect(offers.drafts.size).toBe(0);
+    });
+    expect(
+      cvs.requests.find((r) => r.method === 'POST' && r.path === '/api/v1/cvs')?.body,
+    ).toMatchObject({
+      sourceOfferId: offer.id,
+      author: 'Ai',
+      content: { summary: 'Programista .NET z doświadczeniem w C#.' },
+    });
+  });
+
+  it("lists Claude's drafts, opens one and discards another", async () => {
+    const user = userEvent.setup();
+    const offer = offers.seed({ title: '.NET Developer', company: 'Acme' });
+    const base = cvs.seed('Main CV', baseContent);
+    seedDraft(offer.id, base.id, '01234567-89ab-cdef-0123-000000000001', '2026-12-01T10:00:00Z');
+    seedDraft(offer.id, base.id, '01234567-89ab-cdef-0123-000000000002', '2026-12-02T10:00:00Z');
+    await renderApp(`/offers/${offer.id}/tailor`);
+
+    const drafts = await screen.findByRole(
+      'region',
+      { name: 'CV drafts from Claude' },
+      { timeout: 10_000 },
+    );
+    expect(within(drafts).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByRole('region', { name: 'Summary' })).not.toBeInTheDocument();
+
+    await user.click(first(within(drafts).getAllByRole('button', { name: 'Show' })));
+    expect(await screen.findByRole('region', { name: 'Summary' })).toBeVisible();
+
+    await user.click(first(within(drafts).getAllByRole('button', { name: 'Discard' })));
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole('region', { name: 'CV drafts from Claude' })).getAllByRole(
+          'listitem',
+        ),
+      ).toHaveLength(1);
+    });
+    expect(offers.drafts.has('01234567-89ab-cdef-0123-000000000002')).toBe(false);
+    expect(screen.queryByRole('region', { name: 'Summary' })).not.toBeInTheDocument();
   });
 
   it('says when the offer cannot be loaded instead of offering to tailor', async () => {

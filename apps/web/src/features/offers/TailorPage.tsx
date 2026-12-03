@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, errorKey, newIdempotencyKey } from '../../shared/api';
@@ -8,8 +8,11 @@ import {
   useCvChoices,
   useCvContent,
   useOffer,
+  useDeleteTailoringDraft,
   useSaveTailoredCv,
   useTailorCv,
+  useTailoringDraft,
+  useTailoringDrafts,
   type TailoringResponse,
 } from './api';
 import {
@@ -213,24 +216,36 @@ function Match({ result }: { result: TailoringResponse }) {
  * against the base CV section by section, and the user keeps the tailored or the base version of each
  * before saving the result as a new CV.
  */
-export function TailorPage({ offerId }: { offerId: string }) {
-  const { t } = useTranslation();
+export function TailorPage({
+  offerId,
+  draftId = null,
+}: {
+  offerId: string;
+  draftId?: string | null;
+}) {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const id = useId();
   const offer = useOffer(offerId);
   const cvs = useCvChoices();
   const tailor = useTailorCv(offerId);
   const save = useSaveTailoredCv();
+  const drafts = useTailoringDrafts(offerId);
+  const removeDraft = useDeleteTailoringDraft(offerId);
+  // A draft Claude prepared: opened from its link, or chosen from the list on this page.
+  const [openDraftId, setOpenDraftId] = useState<string | null>(draftId);
+  const draft = useTailoringDraft(openDraftId);
   const aiError = useAiError();
   const [baseCvId, setBaseCvId] = useState('');
   const [language, setLanguage] = useState<'' | 'pl' | 'en'>('');
   const [keepBase, setKeepBase] = useState<ReadonlySet<SectionKey>>(new Set());
-  const [name, setName] = useState('');
+  // Null until the user types a name: the offer's title and company then.
+  const [name, setName] = useState<string | null>(null);
   const saveKey = useRef<string | null>(null);
   const results = useRef<HTMLDivElement>(null);
 
-  // A new proposal replaces the previous one (a new request clears the old data while it runs).
-  const result = tailor.data;
+  // A new proposal replaces the previous one (a new request clears the old data while it runs); an open draft wins.
+  const result = openDraftId ? draft.data?.tailoring : tailor.data;
   const base = useCvContent(result?.baseCvId ?? null);
   const hasBaseCv = Boolean(result?.baseCvId);
   const baseContent = hasBaseCv ? asJson(base.data?.content) : null;
@@ -248,39 +263,65 @@ export function TailorPage({ offerId }: { offerId: string }) {
     }
   }, [result]);
 
+  const offerDetails = offer.data?.data;
+  const currentName =
+    name ??
+    (offerDetails ? `${offerDetails.title} — ${offerDetails.company}` : t('tailor.defaultName'));
+
+  const openDraft = (chosen: string | null) => {
+    setKeepBase(new Set());
+    saveKey.current = null;
+    setName(null);
+    setOpenDraftId(chosen);
+  };
+
   const propose = () => {
+    setOpenDraftId(null);
     setKeepBase(new Set());
     saveKey.current = null;
     tailor.mutate(
       { baseCvId: baseCvId || null, language: language || null },
       {
         onSuccess: () => {
-          const details = offer.data?.data;
-          setName(details ? `${details.title} — ${details.company}` : t('tailor.defaultName'));
+          setName(null);
         },
       },
     );
   };
 
   const submit = () => {
-    if (!result || !baseReady || !name.trim()) {
+    if (!result || !baseReady || !currentName.trim()) {
       return;
     }
 
     saveKey.current ??= newIdempotencyKey();
     save.mutate(
       {
-        name: name.trim(),
+        name: currentName.trim(),
         content: mergeCv(baseContent, tailored, keepBase),
         offerId,
         key: saveKey.current,
       },
-      { onSuccess: (cv) => void navigate({ to: '/editor/$cvId', params: { cvId: cv.id } }) },
+      {
+        onSuccess: (cv) => {
+          // An approved draft is saved as this CV: it no longer waits (if removing it fails, it stays in the list).
+          if (openDraftId) {
+            removeDraft.mutate(openDraftId);
+          }
+
+          void navigate({ to: '/editor/$cvId', params: { cvId: cv.id } });
+        },
+      },
     );
   };
 
   const details = offer.data?.data;
   const profileEmpty = tailor.error instanceof ApiError && tailor.error.code === 'profile_empty';
+  const waitingDrafts = drafts.data ?? [];
+  const dateFormat = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 
   if (offer.isError) {
     return (
@@ -355,8 +396,66 @@ export function TailorPage({ offerId }: { offerId: string }) {
         </button>
       </form>
 
+      {waitingDrafts.length > 0 && (
+        <section
+          aria-labelledby={`${id}-drafts`}
+          className="mt-4 grid gap-2 rounded-xl border border-blue-200 bg-blue-50 p-4"
+        >
+          <h2 id={`${id}-drafts`} className="font-semibold">
+            {t('tailor.drafts.title')}
+          </h2>
+          <p className="text-sm text-slate-700">{t('tailor.drafts.hint')}</p>
+          <ul className="grid gap-2">
+            {waitingDrafts.map((waiting) => (
+              <li key={waiting.id} className="flex flex-wrap items-center gap-3 text-sm">
+                <span>
+                  {t('tailor.drafts.item', {
+                    date: dateFormat.format(new Date(waiting.createdAt)),
+                    language: waiting.language.toUpperCase(),
+                  })}
+                </span>
+                {openDraftId === waiting.id ? (
+                  <span className="font-medium">{t('tailor.drafts.shown')}</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => {
+                      openDraft(waiting.id);
+                    }}
+                  >
+                    {t('tailor.drafts.open')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="text-red-700 underline"
+                  disabled={removeDraft.isPending}
+                  onClick={() => {
+                    removeDraft.mutate(waiting.id, {
+                      onSuccess: () => {
+                        if (openDraftId === waiting.id) {
+                          openDraft(null);
+                        }
+                      },
+                    });
+                  }}
+                >
+                  {t('tailor.drafts.discard')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {openDraftId && draft.isError && (
+        <div role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-red-800">
+          <p>{t('tailor.drafts.error')}</p>
+        </div>
+      )}
+
       <div role="status" className="mt-4">
-        {tailor.isPending ? (
+        {tailor.isPending || (openDraftId && draft.isPending) ? (
           <p>{t('tailor.running')}</p>
         ) : (
           result && <p className="sr-only">{t('tailor.ready')}</p>
@@ -477,7 +576,7 @@ export function TailorPage({ offerId }: { offerId: string }) {
               <input
                 id={`${id}-name`}
                 className={inputClass}
-                value={name}
+                value={currentName}
                 maxLength={200}
                 required
                 onChange={(event) => {
@@ -489,7 +588,7 @@ export function TailorPage({ offerId }: { offerId: string }) {
             <button
               type="submit"
               className={primaryClass}
-              disabled={save.isPending || !baseReady || !name.trim()}
+              disabled={save.isPending || !baseReady || !currentName.trim()}
             >
               {t('tailor.save')}
             </button>
@@ -508,8 +607,9 @@ export function TailorPage({ offerId }: { offerId: string }) {
   );
 }
 
-/** Route component of /offers/$offerId/tailor. */
+/** Route component of /offers/$offerId/tailor (?draft= opens a CV draft Claude prepared). */
 export function TailorRoute() {
   const { offerId } = useParams({ strict: false });
-  return offerId ? <TailorPage key={offerId} offerId={offerId} /> : null;
+  const { draft } = useSearch({ strict: false });
+  return offerId ? <TailorPage key={offerId} offerId={offerId} draftId={draft ?? null} /> : null;
 }

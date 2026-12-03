@@ -102,6 +102,10 @@ const offerRoute = createRoute({
 const tailorRoute = createRoute({
   getParentRoute: () => accountRoute,
   path: '/offers/$offerId/tailor',
+  validateSearch: (search: Record<string, unknown>): { draft?: string } =>
+    typeof search.draft === 'string' && /^[0-9a-f-]{36}$/i.test(search.draft)
+      ? { draft: search.draft }
+      : {},
   component: lazyRouteComponent(() => import('./features/offers/TailorPage'), 'TailorRoute'),
 });
 

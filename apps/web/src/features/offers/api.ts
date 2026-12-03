@@ -169,6 +169,49 @@ export function useTailorCv(offerId: string) {
   });
 }
 
+export type TailoringDraftSummary = Schemas['TailoringDraftSummary'];
+
+/** The CV drafts Claude prepared for the offer (through the MCP server), newest first. */
+export function useTailoringDrafts(offerId: string) {
+  return useQuery({
+    queryKey: ['offers', offerId, 'tailoring-drafts'],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/ai/offers/{offerId}/tailor-cv/drafts', {
+          params: { path: { offerId } },
+        }),
+      ),
+  });
+}
+
+/** A CV draft, assembled on the profile and the base CV as they are now; nothing without an ID. */
+export function useTailoringDraft(draftId: string | null) {
+  return useQuery({
+    queryKey: ['tailoring-drafts', draftId],
+    enabled: draftId !== null,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/ai/tailor-cv/drafts/{draftId}', {
+          params: { path: { draftId: draftId ?? '' } },
+        }),
+      ),
+  });
+}
+
+/** Removes a draft the user approved (saved as a CV) or discarded. */
+export function useDeleteTailoringDraft(offerId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (draftId: string) => {
+      await unwrap(
+        api.DELETE('/api/v1/ai/tailor-cv/drafts/{draftId}', { params: { path: { draftId } } }),
+      );
+    },
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: ['offers', offerId, 'tailoring-drafts'] }),
+  });
+}
+
 /** The user's CVs, to choose the base CV (the same cache as the CV list). */
 export function useCvChoices() {
   return useQuery({ queryKey: ['cvs'], queryFn: () => unwrap(api.GET('/api/v1/cvs')) });

@@ -33,6 +33,7 @@ public static class JmacPrompts
     public const string CoverLetter = "cover_letter";
     public const string AnalyzeOffer = "analyze_offer";
     public const string WeeklySummary = "weekly_summary";
+    public const string TailorCv = "tailor_cv";
 
     public const int MaxFollowUpDays = 90;
 
@@ -64,6 +65,11 @@ public static class JmacPrompts
             "How well an offer matches your profile, the skills you miss and its red flags.",
             "Dopasowanie oferty do Twojego profilu, brakujące umiejętności i sygnały ostrzegawcze.",
             ([Description(OfferIdArgument)] string offerId) => AnalyzeOfferText(provider, offerId)));
+        services.AddSingleton(provider => Prompt(provider, TailorCv, "Prepare a CV for an offer", "Przygotuj CV do oferty",
+            "A CV made of your profile's facts chosen for the offer, saved as a draft you approve in the app.",
+            "CV z faktów Twojego profilu dobranych do oferty, zapisane jako szkic do zatwierdzenia w aplikacji.",
+            ([Description(OfferIdArgument)] string offerId, [Description("pl or en (default: the offer's CV language).")] string? language = null) =>
+                TailorCvText(provider, offerId, language)));
         services.AddSingleton(provider => Prompt(provider, WeeklySummary, "Weekly summary", "Podsumowanie tygodnia",
             "What changed in your recruitment processes this week and what needs action.",
             "Co zmieniło się w Twoich rekrutacjach w tym tygodniu i co wymaga działania.",
@@ -170,6 +176,41 @@ public static class JmacPrompts
               Write a cover letter in {languageEn} for the offer {id}.
               Read the offer (get_offer), my profile (get_profile) and, for the tone, my main CV in that language (list_cvs, get_cv).
               At most one page. When it is ready, ask whether to save it in the offer's folder (save_file_to_offer_folder).
+              {FactsEn}
+              {UntrustedEn}
+              """;
+    }
+
+    internal static string TailorCvText(IServiceProvider provider, string offerId, string? language)
+    {
+        var id = OfferId(offerId);
+        var cvLanguage = language?.Trim().ToLowerInvariant() switch
+        {
+            null or "" => null,
+            "pl" => "pl",
+            "en" => "en",
+            _ => throw new McpException("language must be pl or en."),
+        };
+        var languagePl = cvLanguage is null ? string.Empty : $" (język CV: {cvLanguage})";
+        var languageEn = cvLanguage is null ? string.Empty : $" (CV language: {cvLanguage})";
+        return Polish(provider)
+            ? $"""
+              Przygotuj mi CV do oferty {id}{languagePl}.
+              1. Przeczytaj ofertę (get_offer) i mój profil (get_profile).
+              2. Wybierz z profilu, po identyfikatorach, stanowiska i ich punkty, projekty i ich elementy, umiejętności w grupach i certyfikaty, które najlepiej pasują do oferty, najważniejsze najpierw; całość na jedną stronę.
+              3. Napisz tytuł i podsumowanie (3–5 zdań) w języku CV, tylko z faktów profilu.
+              4. Zapisz to jako szkic (tailor_cv_for_offer). Gdy serwer odmówi, popraw według podanych powodów i spróbuj ponownie.
+              5. Powiedz mi, co wybrałeś i czego z wymagań oferty brakuje w moim profilu; szkic zatwierdzę w aplikacji.
+              {FactsPl}
+              {UntrustedPl}
+              """
+            : $"""
+              Prepare a CV for the offer {id}{languageEn}.
+              1. Read the offer (get_offer) and my profile (get_profile).
+              2. Choose from the profile, by id, the positions and their bullets, the projects and their elements, the skills in groups and the certificates that match the offer best, most relevant first; all on one page.
+              3. Write the title and a summary (3–5 sentences) in the CV language, only from the profile's facts.
+              4. Save it as a draft (tailor_cv_for_offer). When the server refuses, fix it by the reasons given and try again.
+              5. Tell me what you chose and which of the offer's requirements my profile lacks; I approve the draft in the app.
               {FactsEn}
               {UntrustedEn}
               """;

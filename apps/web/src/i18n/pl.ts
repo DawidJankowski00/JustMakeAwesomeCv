@@ -534,6 +534,14 @@ export const pl: Translation = {
   'tailor.open': 'Dopasuj CV',
   'tailor.back': 'Wróć do oferty',
   'tailor.title': 'Dopasuj CV do tej oferty',
+  'tailor.drafts.title': 'Szkice CV od Claude',
+  'tailor.drafts.hint':
+    'Claude przygotował je z Twojego profilu (serwer sprawdził, że zawierają tylko Twoje fakty). Otwórz szkic, żeby zobaczyć, co zmienia się względem Twojego CV, a potem zapisz go jako CV albo odrzuć.',
+  'tailor.drafts.item': 'Szkic z {date} ({language})',
+  'tailor.drafts.open': 'Pokaż',
+  'tailor.drafts.shown': 'Pokazany poniżej',
+  'tailor.drafts.discard': 'Odrzuć',
+  'tailor.drafts.error': 'Nie udało się otworzyć tego szkicu: być może został już odrzucony.',
   'tailor.intro':
     'AI wybiera stanowiska, punkty, projekty, umiejętności i certyfikaty z Moich umiejętności i pisze krótkie podsumowanie. Nigdy nie dodaje faktów, których tam nie ma. Porównaj zmiany z bazowym CV, wybierz wersję każdej sekcji i zapisz wynik jako nowe CV.',
   'tailor.base': 'Bazowe CV',

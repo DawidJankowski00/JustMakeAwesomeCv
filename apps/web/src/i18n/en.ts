@@ -528,6 +528,14 @@ export const en = {
   'tailor.open': 'Tailor CV',
   'tailor.back': 'Back to the offer',
   'tailor.title': 'Tailor a CV to this offer',
+  'tailor.drafts.title': 'CV drafts from Claude',
+  'tailor.drafts.hint':
+    'Claude prepared these from your profile (the server checked that they hold only your facts). Open one to see what changes against your CV, then save it as a CV or discard it.',
+  'tailor.drafts.item': 'Draft of {date} ({language})',
+  'tailor.drafts.open': 'Show',
+  'tailor.drafts.shown': 'Shown below',
+  'tailor.drafts.discard': 'Discard',
+  'tailor.drafts.error': 'This draft could not be opened: it may have been discarded already.',
   'tailor.intro':
     'AI chooses positions, bullets, projects, skills and certificates from My skills and writes a short summary. It never adds facts that are not there. Review the changes against your base CV, keep the version you prefer for each section and save the result as a new CV.',
   'tailor.base': 'Base CV',

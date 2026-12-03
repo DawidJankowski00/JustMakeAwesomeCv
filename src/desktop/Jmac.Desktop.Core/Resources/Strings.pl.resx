@@ -1878,4 +1878,13 @@
   <data name="ai.models.note" xml:space="preserve">
     <value>Modele inne niż domyślny nie były sprawdzane z aplikacją: mogą odpowiadać wolniej lub gorzej, a ich darmowe limity są inne.</value>
   </data>
+  <data name="drafts.title" xml:space="preserve">
+    <value>Szkic CV od Claude</value>
+  </data>
+  <data name="drafts.waiting" xml:space="preserve">
+    <value>Claude przygotował szkice CV do tej oferty: {0} (najnowszy z {1}). Sprawdź, co zmienia się względem Twojego CV, i zatwierdź go w aplikacji webowej; do tego czasu nic nie jest zapisywane.</value>
+  </data>
+  <data name="drafts.review" xml:space="preserve">
+    <value>Przejrzyj szkic</value>
+  </data>
 </root>

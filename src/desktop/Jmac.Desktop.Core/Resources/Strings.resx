@@ -1878,4 +1878,13 @@
   <data name="ai.models.note" xml:space="preserve">
     <value>Models other than the default were not checked with the app: their answers may be slower or worse, and their free limits differ.</value>
   </data>
+  <data name="drafts.title" xml:space="preserve">
+    <value>CV draft from Claude</value>
+  </data>
+  <data name="drafts.waiting" xml:space="preserve">
+    <value>Claude prepared {0} CV draft(s) for this offer (the newest on {1}). Review what changes against your CV and approve it in the web app; nothing is saved until you do.</value>
+  </data>
+  <data name="drafts.review" xml:space="preserve">
+    <value>Review the draft</value>
+  </data>
 </root>

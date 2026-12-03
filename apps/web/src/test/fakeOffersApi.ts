@@ -69,6 +69,11 @@ export class FakeOffersApi {
     | Schemas['TailoringResponse']
     | { status: number; problem: Record<string, unknown> & { code: string } }
     | null = null;
+  /** The CV drafts Claude prepared, with the tailored CV each one makes. */
+  readonly drafts = new Map<
+    string,
+    { summary: Schemas['TailoringDraftSummary']; tailoring: Schemas['TailoringResponse'] }
+  >();
   /** The saved CVs, by ID, that an offer can go with. */
   readonly cvNames = new Map<string, string>();
   /** Making the PDF of a CV fails with this code (503) when set. */
@@ -503,6 +508,29 @@ export class FakeOffersApi {
         }
 
         return answer ? HttpResponse.json(answer) : problem(503, 'ai_unavailable');
+      }),
+
+      http.get('*/api/v1/ai/offers/:offerId/tailor-cv/drafts', ({ params }) =>
+        HttpResponse.json(
+          [...this.drafts.values()]
+            .map((draft) => draft.summary)
+            .filter((summary) => summary.offerId === String(params.offerId))
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        ),
+      ),
+
+      http.get('*/api/v1/ai/tailor-cv/drafts/:draftId', ({ params }) => {
+        const draft = this.drafts.get(String(params.draftId));
+        return draft
+          ? HttpResponse.json({ draft: draft.summary, tailoring: draft.tailoring })
+          : problem(404, 'tailoring_draft_not_found');
+      }),
+
+      http.delete('*/api/v1/ai/tailor-cv/drafts/:draftId', async ({ request, params }) => {
+        await this.record(request);
+        return this.drafts.delete(String(params.draftId))
+          ? new HttpResponse(null, { status: 204 })
+          : problem(404, 'tailoring_draft_not_found');
       }),
 
       http.post('*/api/v1/ai/offers/:offerId/tailor-cv', async ({ request, params }) => {

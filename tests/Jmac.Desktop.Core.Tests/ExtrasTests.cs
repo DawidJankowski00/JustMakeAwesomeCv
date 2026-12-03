@@ -1,4 +1,5 @@
 using Jmac.Desktop.Core.Accounts;
+using Jmac.Desktop.Core.Cvs;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Core.Users;
@@ -70,6 +71,7 @@ public sealed class BoardAndMatchTests : IDisposable
     private readonly MemoryPendingChanges _queue = new();
     private readonly MemorySettingsStore _settings = new();
     private readonly FakeShell _shell = new();
+    private readonly FakeDrafts _drafts = new();
     private readonly FakeMatching _matching = new();
     private readonly FakeTimeProvider _time = new(DateTimeOffset.Parse("2026-11-20T12:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
     private readonly FakeAuth _auth = new() { Current = new Account("ada@example.com", null, SignInMethod.Development) };
@@ -89,7 +91,8 @@ public sealed class BoardAndMatchTests : IDisposable
         TestSync.MainCvs(),
         new FollowUps(_settings, _time),
         _matching,
-        new WebApp(new SettingsService(_settings, new Uri("https://api.example.com/"), Path.GetTempPath(), new Uri("https://app.example.com/"))));
+        new WebApp(new SettingsService(_settings, new Uri("https://api.example.com/"), Path.GetTempPath(), new Uri("https://app.example.com/"))),
+        drafts: _drafts);
 
     private OfferDetail ServerOffer(string title, StageId stage = StageId.Applied, int daysAgo = 1)
     {
@@ -164,6 +167,48 @@ public sealed class BoardAndMatchTests : IDisposable
         Assert.Equal([$"open:https://app.example.com/offers/{offer.Summary.Id:D}/tailor"], _shell.Calls);
     }
 
+    [Fact]
+    public async Task Shows_the_newest_cv_draft_claude_prepared_and_opens_it_for_review()
+    {
+        var offer = ServerOffer("Developer");
+        var older = new CvDraft(Guid.CreateVersion7(), offer.Summary.Id, null, "pl", "claude-code", new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero));
+        var newest = older with { Id = Guid.CreateVersion7(), CreatedAt = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero) };
+        _drafts.Waiting[offer.Summary.Id] = [older, newest];
+        var other = ServerOffer("Tester");
+        var model = Create();
+        await model.LoadCommand.ExecuteAsync(null);
+
+        model.Selected = model.Offers.Single(o => o.Offer.Id == offer.Summary.Id);
+        await model.DetailTask;
+
+        Assert.Equal(newest, model.Draft);
+        Assert.StartsWith("Claude prepared 2 CV draft(s) for this offer (the newest on ", model.DraftText, StringComparison.Ordinal);
+        Assert.True(model.ReviewDraftCommand.CanExecute(null));
+        await model.ReviewDraftCommand.ExecuteAsync(null);
+        Assert.Equal([$"open:https://app.example.com/offers/{offer.Summary.Id:D}/tailor?draft={newest.Id:D}"], _shell.Calls);
+
+        // Another offer without drafts hides the panel; a failure too, and offline the account is not asked.
+        model.Selected = model.Offers.Single(o => o.Offer.Id == other.Summary.Id);
+        await model.DetailTask;
+        Assert.Null(model.Draft);
+        Assert.False(model.ReviewDraftCommand.CanExecute(null));
+
+        _drafts.Failure = new ApiUnavailableException("offline");
+        model.Selected = model.Offers.Single(o => o.Offer.Id == offer.Summary.Id);
+        await model.DetailTask;
+        Assert.Null(model.Draft);
+
+        _drafts.Failure = null;
+        _network.IsOnline = false;
+        var asked = _drafts.Calls;
+        model.Selected = model.Offers.Single(o => o.Offer.Id == other.Summary.Id);
+        await model.DetailTask;
+        model.Selected = model.Offers.Single(o => o.Offer.Id == offer.Summary.Id);
+        await model.DetailTask;
+        Assert.Equal(asked, _drafts.Calls);
+        Assert.Null(model.Draft);
+    }
+
     [Theory]
     [InlineData("offline", "Offline: the match needs the server.")]
     [InlineData("unavailable", "The AI is busy or the daily limit is reached. Try later.")]
@@ -232,6 +277,24 @@ public sealed class BoardAndMatchTests : IDisposable
         await palette.RunCommand.ExecuteAsync(palette.Items.Single());
 
         Assert.Equal(StageId.TechnicalInterview, _client.Offers[offer.Summary.Id].Summary.Stage);
+    }
+
+    private sealed class FakeDrafts : ICvDraftClient
+    {
+        public Dictionary<Guid, IReadOnlyList<CvDraft>> Waiting { get; } = [];
+
+        public Exception? Failure { get; set; }
+
+        public int Calls { get; private set; }
+
+        public Task<CvDraftCreated> CreateAsync(Guid offerId, CvDraftProposal proposal, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<CvDraft>> GetAsync(Guid offerId, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Failure is not null ? Task.FromException<IReadOnlyList<CvDraft>>(Failure) : Task.FromResult(Waiting.GetValueOrDefault(offerId) ?? []);
+        }
     }
 
     private sealed class FakeMatching : IOfferMatching

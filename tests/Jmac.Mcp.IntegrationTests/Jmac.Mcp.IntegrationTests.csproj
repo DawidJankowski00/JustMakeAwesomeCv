@@ -5,6 +5,11 @@
     <PackageReference Include="WireMock.Net" />
   </ItemGroup>
 
+  <!-- The CVMaker sample: a profile library to make CV drafts of. -->
+  <ItemGroup>
+    <None Include="..\fixtures\cvmaker\*.json" LinkBase="fixtures\cvmaker" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <!--
       The server itself: the process-level tests start its build output over stdio. Under an alias, so its Program does not

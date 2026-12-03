@@ -277,6 +277,13 @@
                         <Label Text="{Binding CvMessage}" IsVisible="{Binding CvMessage, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" />
                     </VerticalStackLayout>
 
+                    <!-- A CV Claude prepared for the offer (through the MCP server), waiting for the user's review -->
+                    <VerticalStackLayout Spacing="6" IsVisible="{Binding Draft, Converter={StaticResource HasValue}}">
+                        <Label Text="{l:Text drafts.title}" Style="{StaticResource Subheading}" FontSize="15" SemanticProperties.HeadingLevel="Level3" />
+                        <Label Text="{Binding DraftText}" LineBreakMode="WordWrap" />
+                        <Button Text="{l:Text drafts.review}" Command="{Binding ReviewDraftCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start" />
+                    </VerticalStackLayout>
+
                     <!-- How well the profile matches the offer (the server's AI, on request) -->
                     <Label Text="{l:Text match.title}" Style="{StaticResource Subheading}" FontSize="15" />
                     <Label Text="{l:Text match.hint}" Style="{StaticResource Muted}" FontSize="12" />
