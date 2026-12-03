@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text;
 using Jmac.Api.Auth;
 using Jmac.Api.IntegrationTests.Infrastructure;
@@ -9,6 +10,7 @@ using Jmac.Modules.Ai.Features;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Logging;
+using WireMock.ResponseBuilders;
 
 namespace Jmac.Api.IntegrationTests;
 
@@ -61,9 +63,10 @@ public sealed class LocalAiSettingsTests(ApiFactory factory) : IDisposable
         }
     }
 
-    private LocalAiHost StartHost(LogCapture? logCapture = null, int? dailyQuotaOverride = null)
+    private LocalAiHost StartHost(
+        LogCapture? logCapture = null, int? dailyQuotaOverride = null, int? timeoutSeconds = null, string? geminiUrl = null)
     {
-        var host = new LocalAiHost(factory, _dataDirectory, logCapture, dailyQuotaOverride);
+        var host = new LocalAiHost(factory, _dataDirectory, logCapture, dailyQuotaOverride, timeoutSeconds, geminiUrl);
         _hosts.Add(host);
         return host;
     }
@@ -240,6 +243,97 @@ public sealed class LocalAiSettingsTests(ApiFactory factory) : IDisposable
         Assert.Equal("invalid_key", bad.Status);
     }
 
+    [Theory]
+    [InlineData(400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key.", "invalid_key")]
+    [InlineData(401, "UNAUTHENTICATED", "Request had invalid authentication credentials.", "invalid_key")]
+    [InlineData(403, "PERMISSION_DENIED", "Method doesn't allow unregistered callers.", "invalid_key")]
+    [InlineData(400, "INVALID_ARGUMENT", "Budget 0 is invalid. This model only works in thinking mode.", "request_rejected")]
+    [InlineData(400, "FAILED_PRECONDITION", "User location is not supported for the API use.", "region_unsupported")]
+    [InlineData(404, "NOT_FOUND", "models/test-model is not found for API version v1beta.", "model_unavailable")]
+    [InlineData(429, "RESOURCE_EXHAUSTED", "You exceeded your current quota.", "rate_limited")]
+    [InlineData(500, "INTERNAL", "An internal error has occurred.", "provider_error")]
+    [InlineData(503, "UNAVAILABLE", "The model is overloaded. Please try again later.", "provider_error")]
+    public async Task Test_endpoint_says_why_gemini_refused_and_logs_it_without_the_key(
+        int status, string googleStatus, string message, string expected)
+    {
+        var apiKey = $"AIzaSy-test-{Guid.NewGuid():N}";
+        factory.Gemini.RejectKey(apiKey, status, googleStatus, message);
+        var logCapture = new LogCapture();
+        var host = StartHost(logCapture);
+        using var client = await CreateAuthorizedClientAsync(host);
+
+        var result = await (await client.PostJsonAsync(TestKeyUri, new TestLocalAiKeyRequest(apiKey))).ReadJsonAsync<TestLocalAiKeyResponse>();
+
+        Assert.False(result.Ok);
+        Assert.Equal(expected, result.Status);
+        var line = Assert.Single(logCapture.Lines, l => l.Contains("Testing the Gemini key failed", StringComparison.Ordinal));
+        Assert.Contains(GeminiFake.Model, line, StringComparison.Ordinal);
+        Assert.Contains($"HTTP {status}", line, StringComparison.Ordinal);
+        Assert.Contains(googleStatus, line, StringComparison.Ordinal);
+        Assert.Contains(message, line, StringComparison.Ordinal);
+        Assert.Contains("[key]", line, StringComparison.Ordinal);
+
+        Assert.DoesNotContain(logCapture.Lines, l => l.Contains(apiKey, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Test_endpoint_reports_an_answer_that_is_not_geminis_as_provider_error()
+    {
+        var apiKey = $"AIzaSy-test-{Guid.NewGuid():N}";
+        factory.Gemini.BreakKey(apiKey, FaultType.EMPTY_RESPONSE);
+        var logCapture = new LogCapture();
+        var host = StartHost(logCapture);
+        using var client = await CreateAuthorizedClientAsync(host);
+
+        var response = await client.PostJsonAsync(TestKeyUri, new TestLocalAiKeyRequest(apiKey));
+        var result = await response.ReadJsonAsync<TestLocalAiKeyResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(result.Ok);
+        Assert.Equal("provider_error", result.Status);
+        Assert.Single(logCapture.Lines, l => l.Contains("not Gemini's", StringComparison.Ordinal) && l.Contains(GeminiFake.Model, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Test_endpoint_reports_no_connection_as_unavailable_and_logs_it()
+    {
+        var apiKey = $"AIzaSy-test-{Guid.NewGuid():N}";
+
+        // A port nobody listens on: the connection is refused.
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var closedPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        var logCapture = new LogCapture();
+        var host = StartHost(logCapture, geminiUrl: $"http://127.0.0.1:{closedPort}");
+        using var client = await CreateAuthorizedClientAsync(host);
+
+        var result = await (await client.PostJsonAsync(TestKeyUri, new TestLocalAiKeyRequest(apiKey))).ReadJsonAsync<TestLocalAiKeyResponse>();
+
+        Assert.False(result.Ok);
+        Assert.Equal("unavailable", result.Status);
+        Assert.Single(logCapture.Lines, l => l.Contains("could not reach Gemini", StringComparison.Ordinal) && l.Contains(GeminiFake.Model, StringComparison.Ordinal));
+        Assert.DoesNotContain(logCapture.Lines, l => l.Contains(apiKey, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Test_endpoint_reports_a_timeout_as_unavailable()
+    {
+        var apiKey = $"AIzaSy-test-{Guid.NewGuid():N}";
+        factory.Gemini.DelayKey(apiKey, TimeSpan.FromSeconds(10));
+        var logCapture = new LogCapture();
+        var host = StartHost(logCapture, timeoutSeconds: 1);
+        using var client = await CreateAuthorizedClientAsync(host);
+
+        var response = await client.PostJsonAsync(TestKeyUri, new TestLocalAiKeyRequest(apiKey));
+        var result = await response.ReadJsonAsync<TestLocalAiKeyResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(result.Ok);
+        Assert.Equal("unavailable", result.Status);
+        Assert.Single(logCapture.Lines, l => l.Contains("could not reach Gemini", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Unreadable_gemini_key_file_is_moved_aside_without_breaking_startup()
     {
@@ -259,7 +353,9 @@ public sealed class LocalAiSettingsTests(ApiFactory factory) : IDisposable
         ApiFactory shared,
         string dataDirectory,
         LogCapture? logCapture,
-        int? dailyQuotaOverride)
+        int? dailyQuotaOverride,
+        int? timeoutSeconds,
+        string? geminiUrl)
         : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -269,7 +365,7 @@ public sealed class LocalAiSettingsTests(ApiFactory factory) : IDisposable
             builder.UseSetting("Database:MigrateOnStartup", "false");
             builder.UseSetting("ConnectionStrings:jmacdb", shared.DatabaseConnectionString);
             builder.UseSetting("Ai:Gemini:ApiKey", string.Empty);
-            builder.UseSetting("Ai:Gemini:BaseUrl", shared.Gemini.Url);
+            builder.UseSetting("Ai:Gemini:BaseUrl", geminiUrl ?? shared.Gemini.Url);
             builder.UseSetting("Ai:Extraction:Provider", "Gemini");
             builder.UseSetting("Ai:Extraction:Model", GeminiFake.Model);
             builder.UseSetting("Ai:Tailoring:Provider", "Gemini");
@@ -277,6 +373,11 @@ public sealed class LocalAiSettingsTests(ApiFactory factory) : IDisposable
             if (dailyQuotaOverride is { } quota)
             {
                 builder.UseSetting("Ai:UserDailyRequestQuota", quota.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            if (timeoutSeconds is { } timeout)
+            {
+                builder.UseSetting("Ai:Gemini:TimeoutSeconds", timeout.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
 
             if (logCapture is not null)

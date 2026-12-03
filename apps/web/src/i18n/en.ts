@@ -599,7 +599,13 @@ export const en = {
   'settings.ai.test.not_configured': 'Enter or save a Gemini API key first.',
   'settings.ai.test.invalid_key': 'Gemini rejected this API key.',
   'settings.ai.test.rate_limited': 'Gemini rate-limited the test request; try again shortly.',
-  'settings.ai.test.unavailable': 'Could not reach Gemini right now.',
+  'settings.ai.test.unavailable': 'Could not connect to Gemini. Check the internet connection.',
+  'settings.ai.test.model_unavailable':
+    'Gemini does not offer the AI model set in the app to this key. The details are in the log (logs folder).',
+  'settings.ai.test.region_unsupported': "Gemini's free API is not available where you are.",
+  'settings.ai.test.request_rejected':
+    'Gemini refused the test request, not the key. The details are in the log (logs folder).',
+  'settings.ai.test.provider_error': 'Gemini could not answer right now; try again later.',
 } as const;
 
 /** Shape every translation must follow (same keys as English, any string values). */
