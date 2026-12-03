@@ -383,6 +383,15 @@
                             SemanticProperties.Description="{l:Text proposals.approveAllNew}" />
                 </Grid>
                 <Label Text="{l:Text proposals.intro}" Style="{StaticResource Muted}" LineBreakMode="WordWrap" />
+                <VerticalStackLayout Spacing="6" IsVisible="{Binding Proposals.CanAddFromPdf, FallbackValue=False}">
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="{l:Text proposals.addFromPdf}" Command="{Binding Proposals.AddFromPdfCommand}"
+                                Style="{StaticResource Secondary}" SemanticProperties.Hint="{l:Text proposals.addFromPdfHint}" />
+                        <ActivityIndicator IsRunning="{Binding Proposals.IsReading, FallbackValue=False}"
+                                           IsVisible="{Binding Proposals.IsReading, FallbackValue=False}" HeightRequest="24" />
+                    </HorizontalStackLayout>
+                    <Label Text="{l:Text proposals.addFromPdfHint}" Style="{StaticResource Muted}" LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
                 <Label Text="{Binding Proposals.Status}"
                        IsVisible="{Binding Proposals.Status, Converter={StaticResource HasValue}, FallbackValue=False}"
                        Style="{StaticResource Muted}"
@@ -435,7 +444,7 @@
                                         <Button Text="{l:Text proposals.approve}" Margin="0,4,8,0"
                                                 Command="{Binding Proposals.ApproveCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
                                                 CommandParameter="{Binding .}" />
-                                        <Button Text="{l:Text proposals.edit}" Margin="0,4,8,0" Style="{StaticResource Secondary}"
+                                        <Button Text="{l:Text proposals.edit}" Margin="0,4,8,0" Style="{StaticResource Secondary}" IsVisible="{Binding CanEdit}"
                                                 Command="{Binding Proposals.EditCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
                                                 CommandParameter="{Binding .}" />
                                         <Button Text="{l:Text proposals.merge}" Margin="0,4,8,0" Style="{StaticResource Secondary}"

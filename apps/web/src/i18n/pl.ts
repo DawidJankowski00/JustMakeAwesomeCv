@@ -655,6 +655,7 @@ export const pl: Translation = {
   'settings.ai.models.feature.tailoring': 'Dopasowywanie CV',
   'settings.ai.models.feature.projects': 'Opisywanie projektów',
   'settings.ai.models.feature.translation': 'Tłumaczenie tekstów profilu',
+  'settings.ai.models.feature.documents': 'Czytanie CV (PDF)',
   'settings.ai.models.default': 'Domyślny ({model})',
   'settings.ai.models.refresh': 'Odśwież listę',
   'settings.ai.models.saved': '{feature}: {model}.',
@@ -711,4 +712,20 @@ export const pl: Translation = {
   'proposals.merged': 'Scalono z istniejącym wpisem: {name}.',
   'proposals.dropped': 'Odrzucono: {name}.',
   'proposals.approvedAllNew': 'Zatwierdzono nowe propozycje: {count}.',
+  'proposals.addFromPdf': 'Dodaj z PDF (Twoje CV albo profil LinkedIn)',
+  'proposals.addFromPdfHint':
+    'LinkedIn: Więcej → Zapisz jako PDF. Tekst jest czytany na tym komputerze; AI wypisuje stanowiska, projekty, szkoły, certyfikaty, języki i umiejętności, a proponowane jest tylko to, co jest napisane w pliku.',
+  'proposals.bulletCount': 'punkty: {count}',
+  'proposals.pdf.reading': 'Czytam PDF…',
+  'proposals.pdf.done':
+    'Z PDF: propozycje do przejrzenia: {created}, zapisane: {saved}, już je masz: {known}, pominięte (nie ma ich w pliku albo dotyczą kogoś innego): {refused}.',
+  'proposals.pdf.unknownSkills':
+    'Spoza listy technologii (dodaj je w Umiejętnościach, jeśli chcesz): {names}.',
+  'error.document_too_large': 'PDF jest większy niż 5 MB.',
+  'error.document_not_pdf': 'Ten plik nie jest PDF-em.',
+  'error.document_too_many_pages': 'PDF ma więcej niż 20 stron.',
+  'error.document_too_long': 'PDF ma za dużo tekstu jak na jedno CV.',
+  'error.document_no_text':
+    'Ten PDF nie ma tekstu do odczytania (skan?). Zapisz CV jako PDF z tekstem, np. z Worda albo przez „Zapisz jako PDF” w LinkedIn.',
+  'error.document_unreadable': 'Nie udało się odczytać tego PDF-a.',
 };

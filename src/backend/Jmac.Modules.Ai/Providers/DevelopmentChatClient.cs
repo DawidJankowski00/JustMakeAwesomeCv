@@ -2,10 +2,12 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Jmac.Modules.Ai.Documents;
 using Jmac.Modules.Ai.Features;
 using Jmac.Modules.Ai.GitHub;
 using Jmac.Modules.Ai.Quotas;
 using Jmac.Modules.Ai.Translation;
+using Jmac.SharedKernel.Contracts;
 using Microsoft.Extensions.AI;
 
 namespace Jmac.Modules.Ai.Providers;
@@ -31,6 +33,11 @@ internal sealed partial class DevelopmentChatClient : IChatClient
         if (options?.ResponseFormat is ChatResponseFormatJson { SchemaName: ProjectDescriber.SchemaName })
         {
             return Task.FromResult(Answer(Project(text)));
+        }
+
+        if (options?.ResponseFormat is ChatResponseFormatJson { SchemaName: ProfileDocumentReader.SchemaName })
+        {
+            return Task.FromResult(Answer(Document(text)));
         }
 
         if (options?.ResponseFormat is ChatResponseFormatJson { SchemaName: EntryTranslator.SchemaName })
@@ -79,6 +86,17 @@ internal sealed partial class DevelopmentChatClient : IChatClient
         var end = block.LastIndexOf('\n');
         var texts = start >= 0 && end > start ? JsonNode.Parse(block[(start + 1)..end])?.AsArray() : null;
         return new TranslationOutput([.. (texts ?? []).OfType<JsonObject>().Select(t => new TranslationOutputText((string?)t["key"], (string?)t["text"]))]);
+    }
+
+    /// <summary>The known technologies written in the document, each quoted as it is written.</summary>
+    private static DocumentOutput Document(string block)
+    {
+        var skills = KnownSkills
+            .Select(skill => (Skill: skill, At: block.IndexOf(skill, StringComparison.OrdinalIgnoreCase)))
+            .Where(found => found.At >= 0)
+            .Select(found => new DocumentEntry(DocumentEntryKinds.Skill, block.Substring(found.At, found.Skill.Length), found.Skill))
+            .ToList();
+        return new DocumentOutput(Polish().IsMatch(block) ? "pl" : "en", skills);
     }
 
     private static ChatResponse Answer(object output) =>

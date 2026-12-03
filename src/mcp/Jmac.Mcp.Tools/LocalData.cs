@@ -60,6 +60,8 @@ public sealed class LocalData(IServiceProvider services, LocalDataLocation locat
     /// <summary>Profile proposals inbox and GitHub repository scanning.</summary>
     public Jmac.Desktop.Core.Profile.IProfileProposalsClient Proposals => Get<Jmac.Desktop.Core.Profile.IProfileProposalsClient>();
 
+    public Jmac.Desktop.Core.Profile.IProfileDocuments Documents => Get<Jmac.Desktop.Core.Profile.IProfileDocuments>();
+
     /// <summary>The user's CVs in the account.</summary>
     public ICvClient Cvs => Get<ICvClient>();
 

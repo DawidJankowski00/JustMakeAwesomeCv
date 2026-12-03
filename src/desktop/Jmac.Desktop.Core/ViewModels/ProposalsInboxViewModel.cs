@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Profile;
 using Jmac.Desktop.Core.Resources;
+using Jmac.Desktop.Core.Users;
 
 namespace Jmac.Desktop.Core.ViewModels;
 
@@ -25,6 +27,9 @@ public sealed record ProposalRow(
     public bool IsNew => Item.Match == ProposalMatch.New;
 
     public bool CanMerge => Item.Match != ProposalMatch.New && Item.MatchedEntryId is not null;
+
+    /// <summary>Only skills and projects have an edit form; other entries are approved as read (and edited in their section).</summary>
+    public bool CanEdit => Item.Kind is ProposalKind.Skill or ProposalKind.Project;
 
     public string AccessibleName => $"{KindLabel}: {Title}. {MatchBadge}. {Evidence}";
 
@@ -63,6 +68,10 @@ public sealed record ProposalRow(
         {
             details = note;
         }
+        else
+        {
+            details = DocumentDetails(item);
+        }
 
         var warnings = item.Warnings.Count > 0
             ? string.Join(", ", item.Warnings.Select(w => w.Value))
@@ -70,6 +79,24 @@ public sealed record ProposalRow(
 
         return new ProposalRow(item, kind, badge, details, warnings);
     }
+
+    /// <summary>The facts of a position, school, certificate or language, in one line.</summary>
+    private static string? DocumentDetails(ProfileProposalItem item)
+    {
+        string?[] parts = item switch
+        {
+            { Experience: { } e } => [e.Location, Period(e.Start, e.End), e.Tech, e.Bullets.Count > 0 ? Texts.Format("proposals.bulletCount", e.Bullets.Count) : null],
+            { Education: { } e } => [Period(e.Start, e.End), e.Location, e.Description],
+            { Certification: { } c } => [c.Issuer, c.Date],
+            { Language: { } l } => [l.Level],
+            _ => [],
+        };
+        var shown = parts.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        return shown.Count > 0 ? string.Join(" · ", shown) : null;
+    }
+
+    private static string? Period(string? start, string? end) =>
+        start is null && end is null ? null : $"{start} – {end}".Trim(' ', '–');
 }
 
 /// <summary>Inline edit form for approving a proposal with user adjustments.</summary>
@@ -159,8 +186,15 @@ public sealed partial class ProposalEditorModel : ObservableObject
 }
 
 /// <summary>Proposals inbox inside My skills: pending items to approve/edit/merge/drop and recent auto-saved entries.</summary>
-public sealed partial class ProposalsInboxViewModel(IProfileProposalsClient client) : ObservableObject
+public sealed partial class ProposalsInboxViewModel(IProfileProposalsClient client, IProfileDocuments? documents = null, IFileChooser? files = null)
+    : ObservableObject
 {
+    /// <summary>"Add from a PDF" needs the documents client and a file dialog (both absent in some tests).</summary>
+    public bool CanAddFromPdf => documents is not null && files is not null;
+
+    [ObservableProperty]
+    public partial bool IsReading { get; set; }
+
     public ObservableCollection<ProposalRow> Pending { get; } = [];
 
     public ObservableCollection<ProposalRow> AutoSaved { get; } = [];
@@ -248,6 +282,38 @@ public sealed partial class ProposalsInboxViewModel(IProfileProposalsClient clie
 
     [RelayCommand]
     private void CancelEdit() => Editing = null;
+
+    /// <summary>The user chooses a CV or LinkedIn PDF; its entries arrive as proposals (or are saved, if the user chose so).</summary>
+    [RelayCommand]
+    private async Task AddFromPdfAsync(CancellationToken cancellationToken)
+    {
+        if (documents is null || files is null || IsReading || await files.ChoosePdfAsync() is not { } path)
+        {
+            return;
+        }
+
+        IsReading = true;
+        Status = Texts.Get("proposals.pdf.reading");
+        try
+        {
+            var result = await documents.ProposeFromPdfAsync(path, cancellationToken);
+            Status = Texts.Format("proposals.pdf.done", result.Created.Count, result.AutoSaved.Count, result.SkippedIdentical + result.SkippedPending, result.Refused.Count);
+            if (result.UnknownSkills.Count > 0)
+            {
+                Status += " " + Texts.Format("proposals.pdf.unknownSkills", string.Join(", ", result.UnknownSkills));
+            }
+
+            await RefreshAfterChangeAsync(cancellationToken);
+        }
+        catch (Exception failure) when (failure is ApiRejectedException or ApiUnavailableException or SessionExpiredException or Ai.LocalAiException or IOException or UnauthorizedAccessException)
+        {
+            Status = ProfileDocuments.Failure(failure);
+        }
+        finally
+        {
+            IsReading = false;
+        }
+    }
 
     [RelayCommand]
     private async Task MergeAsync(ProposalRow? row, CancellationToken cancellationToken)

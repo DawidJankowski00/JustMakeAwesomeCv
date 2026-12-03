@@ -357,7 +357,7 @@ public sealed class LocalAiSettingsTests(ApiFactory factory) : IDisposable
         Assert.Equal("not_configured", none.Status);
         Assert.Empty(none.Available);
         Assert.Equal(
-            [("extraction", GeminiFake.Model, (string?)null), ("tailoring", GeminiFake.TailoringModel, null), ("projects", "gemini-flash-latest", null), ("translation", "gemini-flash-lite-latest", null)],
+            [("extraction", GeminiFake.Model, (string?)null), ("tailoring", GeminiFake.TailoringModel, null), ("projects", "gemini-flash-latest", null), ("translation", "gemini-flash-lite-latest", null), ("documents", "gemini-flash-latest", null)],
             none.Features.Select(f => (f.Feature, f.DefaultModel, f.ChosenModel)));
 
         await client.PutJsonAsync(SettingsUri, new UpdateLocalAiSettingsRequest(apiKey));

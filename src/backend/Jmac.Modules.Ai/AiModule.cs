@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using FluentValidation;
 using Jmac.Infrastructure.Persistence;
+using Jmac.Modules.Ai.Documents;
 using Jmac.Modules.Ai.Features;
 using Jmac.Modules.Ai.GitHub;
 using Jmac.Modules.Ai.Persistence;
@@ -52,6 +53,7 @@ public static class AiModule
         builder.Services.AddScoped<ProjectDescriber>();
         builder.Services.AddScoped<IGitHubProfileSource, GitHubProfileSource>();
         builder.Services.AddScoped<EntryTranslator>();
+        builder.Services.AddScoped<IProfileDocumentReader, ProfileDocumentReader>();
         builder.Services.AddValidatorsFromAssemblyContaining<ExtractOfferRequestValidator>(includeInternalTypes: true);
 
         builder.Services.AddRateLimiter(limiter =>

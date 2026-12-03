@@ -8,7 +8,10 @@ import {
   useDropProposal,
   useMergeProposal,
   useProposalsInbox,
+  useProposeFromPdf,
+  MAX_PDF_BYTES,
   type ProfileProposal,
+  type ProposeFromDocumentResult,
 } from './proposalsApi';
 
 interface EditDraft {
@@ -33,6 +36,88 @@ function toSafeUrl(url: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/** The facts of a position, school, certificate or language, in one line. */
+function documentDetails(item: ProfileProposal, bullets: (count: number) => string): string | null {
+  const period = (start?: string | null, end?: string | null) =>
+    start || end ? [start, end].filter(Boolean).join(' – ') : null;
+  const parts = item.experience
+    ? [
+        item.experience.location,
+        period(item.experience.start, item.experience.end),
+        item.experience.tech,
+        item.experience.bullets.length > 0 ? bullets(item.experience.bullets.length) : null,
+      ]
+    : item.education
+      ? [
+          period(item.education.start, item.education.end),
+          item.education.location,
+          item.education.description,
+        ]
+      : item.certification
+        ? [item.certification.issuer, item.certification.date]
+        : item.language
+          ? [item.language.level]
+          : [];
+  const shown = parts.filter((p): p is string => Boolean(p));
+  return shown.length > 0 ? shown.join(' · ') : null;
+}
+
+function AddFromPdf({ onStatus }: { onStatus: (message: string) => void }) {
+  const { t } = useTranslation();
+  const propose = useProposeFromPdf();
+
+  const summary = (result: ProposeFromDocumentResult) => {
+    const done = t('proposals.pdf.done', {
+      created: result.created.length,
+      saved: result.autoSaved.length,
+      known: result.skippedIdentical + result.skippedPending,
+      refused: result.refused.length,
+    });
+    return result.unknownSkills.length > 0
+      ? `${done} ${t('proposals.pdf.unknownSkills', { names: result.unknownSkills.join(', ') })}`
+      : done;
+  };
+
+  return (
+    <div className="space-y-1">
+      <label htmlFor="proposal-pdf" className="block text-sm font-medium text-slate-900">
+        {t('proposals.addFromPdf')}
+      </label>
+      <input
+        id="proposal-pdf"
+        type="file"
+        accept="application/pdf,.pdf"
+        disabled={propose.isPending}
+        aria-describedby="proposal-pdf-hint"
+        className="block text-sm"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (!file) {
+            return;
+          }
+          if (file.size > MAX_PDF_BYTES) {
+            onStatus(t('error.document_too_large'));
+            return;
+          }
+          onStatus(t('proposals.pdf.reading'));
+          propose.mutate(file, {
+            onSuccess: (result) => {
+              onStatus(summary(result));
+            },
+            onError: (err) => {
+              onStatus(t(errorKey(err)));
+            },
+          });
+        }}
+      />
+      <p id="proposal-pdf-hint" className="max-w-3xl text-xs text-slate-600">
+        {t('proposals.addFromPdfHint')}
+      </p>
+    </div>
+  );
 }
 
 export function ProposalsSection() {
@@ -154,6 +239,9 @@ export function ProposalsSection() {
         <div>
           <h2 className="text-xl font-semibold text-slate-900">{t('proposals.title')}</h2>
           <p className="mt-1 max-w-3xl text-sm text-slate-600">{t('proposals.intro')}</p>
+          <div className="mt-3">
+            <AddFromPdf onStatus={setStatusMessage} />
+          </div>
         </div>
         {hasNew && (
           <button
@@ -376,6 +464,12 @@ export function ProposalsSection() {
                   </div>
                 )}
 
+                {documentDetails(item, (count) => t('proposals.bulletCount', { count })) && (
+                  <p className="mt-2 text-sm text-slate-700">
+                    {documentDetails(item, (count) => t('proposals.bulletCount', { count }))}
+                  </p>
+                )}
+
                 {item.warnings.length > 0 && (
                   <p className="mt-2 text-xs text-amber-800">
                     {item.warnings.map((w) => w.value).join(', ')}
@@ -403,16 +497,18 @@ export function ProposalsSection() {
                   >
                     {t('proposals.approve')}
                   </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className={buttonClass}
-                    onClick={() => {
-                      startEdit(item);
-                    }}
-                  >
-                    {t('proposals.edit')}
-                  </button>
+                  {(item.kind === 'Skill' || item.kind === 'Project') && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className={buttonClass}
+                      onClick={() => {
+                        startEdit(item);
+                      }}
+                    >
+                      {t('proposals.edit')}
+                    </button>
+                  )}
                   {canMerge && (
                     <button
                       type="button"

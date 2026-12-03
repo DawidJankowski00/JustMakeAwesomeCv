@@ -14,10 +14,12 @@ namespace Jmac.Modules.Profile.Features;
 /// detects duplicates and similar items against the user's profile library, optionally auto-saves <see cref="ProposalMatch.New"/>
 /// proposals when the user enabled it, and handles approve / edit / merge / drop actions.
 /// </summary>
-internal sealed class ProposalService(
+internal sealed partial class ProposalService(
     ProfileDbContext db,
     ProfileLibrary library,
     IGitHubProfileSource githubSource,
+    IProfileDocumentReader documentReader,
+    ISkillCatalog catalog,
     ICurrentUser currentUser,
     IIdGenerator ids,
     TimeProvider time)
@@ -362,7 +364,16 @@ internal sealed class ProposalService(
                 }
 
             default:
-                return Error.Validation("proposal_kind_unsupported", $"Proposal kind '{proposal.Kind}' is not supported yet.");
+                {
+                    var saved = await SaveDocumentEntryAsync(proposal, userId, cancellationToken);
+                    if (saved is null)
+                    {
+                        return Error.Validation("proposal_payload_invalid", "The proposal payload is invalid.");
+                    }
+
+                    proposal.MarkApproved(saved.Value, now);
+                    break;
+                }
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -468,7 +479,16 @@ internal sealed class ProposalService(
                 }
 
             default:
-                return Error.Validation("proposal_kind_unsupported", $"Proposal kind '{proposal.Kind}' cannot be merged.");
+                {
+                    var merged = await MergeDocumentEntryAsync(proposal, targetId, userId, cancellationToken);
+                    if (!merged.IsSuccess)
+                    {
+                        return merged.Error;
+                    }
+
+                    proposal.MarkMerged(targetId, now);
+                    break;
+                }
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -580,6 +600,11 @@ internal sealed class ProposalService(
                     project.DescriptionEn,
                     project.Tech,
                     [.. payload.Elements.Select(e => ProposalMatcher.NormalizeElement(e.TextEn, e.TextPl))]));
+                approved++;
+            }
+            else if (await SaveDocumentEntryAsync(proposal, userId, cancellationToken) is { } saved)
+            {
+                proposal.MarkApproved(saved, now);
                 approved++;
             }
             else
@@ -739,7 +764,11 @@ internal sealed class ProposalService(
             project,
             warnings,
             p.CreatedAt,
-            p.ResolvedAt);
+            p.ResolvedAt,
+            p.Kind == ProposalKind.Experience ? Deserialize<ExperienceProposalPayload>(p.PayloadJson) : null,
+            p.Kind == ProposalKind.Certification ? Deserialize<CertificationProposalPayload>(p.PayloadJson) : null,
+            p.Kind == ProposalKind.Education ? Deserialize<EducationProposalPayload>(p.PayloadJson) : null,
+            p.Kind == ProposalKind.Language ? Deserialize<LanguageProposalPayload>(p.PayloadJson) : null);
     }
 
     private sealed class SkillCandidateBuilder(Guid skillId, string name)

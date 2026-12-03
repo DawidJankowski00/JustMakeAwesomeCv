@@ -66,6 +66,11 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(ApproveProposalInput))]
 [JsonSerializable(typeof(ApproveAllNewResult))]
 [JsonSerializable(typeof(TranslateRequestDto))]
+[JsonSerializable(typeof(DocumentTextDto))]
+[JsonSerializable(typeof(DocumentRequestDto))]
+[JsonSerializable(typeof(DocumentEntriesDto))]
+[JsonSerializable(typeof(DocumentOutputDto))]
+[JsonSerializable(typeof(ProposeFromDocumentResult))]
 [JsonSerializable(typeof(TranslationResponseDto))]
 [JsonSerializable(typeof(ValidateTranslationDto))]
 [JsonSerializable(typeof(ReplaceSkillsDto))]
@@ -244,6 +249,12 @@ public static class DesktopInfrastructure
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(100))
             .AddHttpMessageHandler<AccessTokenHandler>();
         services.AddTransient<IProfileTranslator, ProfileTranslatorClient>();
+
+        services.AddRefitGeneratedClient<IProfileDocumentsApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(180))
+            .AddHttpMessageHandler<AccessTokenHandler>();
+        services.AddTransient<IProfileDocuments, ProfileDocumentsClient>();
         // One store for the app: it lets one download of a version run at a time.
         services.AddSingleton<ICvPdfs, CvPdfCache>();
         services.AddTransient<MainCvs>();

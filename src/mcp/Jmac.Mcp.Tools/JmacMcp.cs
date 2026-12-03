@@ -20,7 +20,8 @@ public static class JmacMcp
         "profile about the user: never add skills, technologies or experience they do not have. " +
         "It can also save a new offer, change an offer's stage, add a note to an offer, save a text file in an offer's " +
         "folder, save a CV tailored to an offer as a draft the user approves in the app (tailor_cv_for_offer) and propose " +
-        "profile entries (projects and skills) from the user's public GitHub repositories, when the user " +
+        "profile entries from the user's public GitHub repositories or from their own CV or LinkedIn PDF (each entry with " +
+        "its exact quote from the document), when the user " +
         "allows changes in the desktop app; nothing is ever deleted or overwritten. Proposals wait in the user's Proposals " +
         "inbox for approval unless the user turned on automatic saving for new items. Make a change only " +
         "when the user asks for it. " +
