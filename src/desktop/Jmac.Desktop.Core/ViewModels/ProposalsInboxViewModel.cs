@@ -3,8 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Profile;
-using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Core.Resources;
+using Jmac.Desktop.Core.Users;
 
 namespace Jmac.Desktop.Core.ViewModels;
 

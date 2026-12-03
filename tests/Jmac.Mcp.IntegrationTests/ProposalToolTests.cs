@@ -1,7 +1,7 @@
 using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Files;
-using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Mcp;
+using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Profile;
 using Jmac.Mcp.Tools;
 using Microsoft.Extensions.DependencyInjection;
