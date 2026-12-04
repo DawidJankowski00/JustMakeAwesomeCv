@@ -1,47 +1,30 @@
 # Desktop app releases
 
-The **Desktop release** workflow (`.github/workflows/desktop-release.yml`) builds the Windows installer of the local edition with [Velopack](https://velopack.io) and publishes it as a GitHub release. The installed apps update themselves from that release when it is public (see below). There is no macOS package of the local edition yet. For how the app looks to its users, see the [user guide](../desktop/user-guide.md).
+Windows releases of the local edition are built with [Velopack](https://velopack.io) and published in the public repository [JustMakeAwsomeCv-releases](https://github.com/DawidJankowski00/JustMakeAwsomeCv-releases), which holds release files only. The installed apps read their updates from there, without a token. There is no macOS package of the local edition yet. For how the app looks to its users, see the [user guide](../desktop/user-guide.md).
 
-## One-time setup
+## Where the apps read updates
 
-### 1. Where releases go
+`updateUrl` in `src/desktop/Jmac.Desktop/appsettings.json` (embedded in the app) is the releases repository, so every build has it; a build not installed by the installer never checks. The update feed must be **public** because the app has no token; this repository is private. `-UpdateUrl` of the release script replaces the address for one build only (a local folder, to try an update). The app also accepts an https folder (any static host with public read access) with the files `vpk pack` writes.
 
-The installed app downloads updates without a token, so the update feed must be **public**. This repository is private, so either:
-
-- **Updates on (recommended):** create a public repository for releases only (for example `jmac-releases`, with a README and nothing else). Then create a fine-grained personal access token with **Contents: read and write** on that repository only, and set:
-
-  ```bash
-  gh variable set DESKTOP_RELEASES_REPO --body <owner>/jmac-releases
-  gh secret set DESKTOP_RELEASES_TOKEN
-  ```
-
-  The workflow uploads the installers and the update feed there, and the apps it builds check `https://github.com/<owner>/jmac-releases` for updates.
-
-- **No updates:** leave `DESKTOP_RELEASES_REPO` unset. The release goes to this private repository, where only you can download the installers, and the apps have no update address. In **Settings → Updates**, they say to download new versions by hand.
-
-The app also accepts an https folder (any static host with public read access) as its update address, with the files `vpk pack` writes. The workflow does not upload there.
-
-### 2. Build settings
-
-The local edition packages the local API, web app, MCP server and unpacked extension directly with the desktop app (no external API URL or sign-in variables are required). See **Building a Windows release locally** below.
+Versions 0.4.0 and earlier were built without an update address: they have to install the first version with one by hand, with its installer. Every later version updates itself.
 
 ## Releasing a version
 
-```bash
-git tag desktop-v0.2.0
-git push origin desktop-v0.2.0
+GitHub Actions are turned off in this repository, so a release is built and published from a Windows computer with the [GitHub CLI](https://cli.github.com) signed in as the owner (`gh auth login`):
+
+```powershell
+powershell -File .github/scripts/desktop-release.ps1 -Version 0.4.1
+powershell -File .github/scripts/desktop-publish.ps1 -Version 0.4.1 -NotesFile artifacts\releases\release-notes-0.4.1.md
 ```
 
-The workflow:
+1. `desktop-release.ps1` downloads the latest release of the releases repository into `artifacts/releases/` (so that `vpk pack` also makes a **delta** package, a small update instead of the whole app; `-NoDelta` skips it), builds the desktop app (self-contained, .NET and the Windows App SDK included), the local API with the web app, the MCP server and the browser extension, and packs them: `JustMakeAwsomeCv-win-Setup.exe`, `JustMakeAwsomeCv-win-Portable.zip`, the full and delta packages and the `releases.win.json` feed.
+2. `desktop-publish.ps1` checks that the packaged app reads its updates from the releases repository, that every file of that version is there and that the version is not released yet, then creates the release **JustMakeAwsomeCv 0.4.1** (tag `v0.4.1`) in the releases repository with those files. A version with a suffix (`0.5.0-beta.1`) is published as a pre-release, and the apps do not take it as an update.
 
-1. Downloads the previous release, so that `vpk pack` can make a **delta** package (a small update instead of the whole app).
-2. Runs `.github/scripts/desktop-release.ps1` on `windows-latest`, the same script as a local release: the desktop app (self-contained, .NET and the Windows App SDK included), the local API with the web app, the MCP server and the browser extension.
-3. Packages them: `JustMakeAwsomeCv-win-Setup.exe`, `JustMakeAwsomeCv-win-Portable.zip`, the full and delta packages and the `releases.win.json` feed.
-4. Publishes the release **Desktop 0.2.0**. A version with a suffix (`desktop-v0.3.0-beta.1`) is published as a pre-release, and the apps do not take it as an update.
-
-**Actions → Desktop release → Run workflow** with a version only builds the packages, as a workflow artifact. Nothing is published and no repository variables are required. Use it to try the build.
+Write the release notes (what is new and fixed, for users) in a file first. Keep `artifacts/releases/` between releases, or let the next build download the previous release.
 
 The version is `major.minor.patch` (and optionally a `-suffix`). Windows shows the numbers only.
+
+The **Desktop release** workflow (`.github/workflows/desktop-release.yml`) does the same from a `desktop-v*` tag when Actions are on (repository variable `DESKTOP_RELEASES_REPO` and secret `DESKTOP_RELEASES_TOKEN`: a fine-grained token with **Contents: read and write** on the releases repository only). It is not used while Actions are off.
 
 ## Code signing
 
@@ -61,7 +44,7 @@ The script publishes all three components with the same `-p:Version` (so the des
 - the local API and web app (`api/Jmac.Api.exe` + `api/wwwroot/`),
 - the MCP server (`mcp/Jmac.Mcp.exe`, which the desktop app copies into the user's data folder on start).
 
-If `artifacts/releases/` already contains the previous version, `vpk pack` also produces a small delta package (`JustMakeAwsomeCv-<version>-delta.nupkg`).
+If `artifacts/releases/` already contains the previous version (or the script downloaded it from the releases repository), `vpk pack` also produces a small delta package (`JustMakeAwsomeCv-<version>-delta.nupkg`).
 
 ## Data folder, updates and uninstall
 
