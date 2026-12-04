@@ -13,12 +13,14 @@ namespace Jmac.Modules.Profile.Features;
 /// </summary>
 internal static class DocumentTextReader
 {
+    public static Error TooLarge => Error.Validation("document_too_large", $"The PDF is larger than {DocumentLimits.MaxFileBytes / 1024 / 1024} MB.");
+
     public static Result<DocumentTextResponse> Read(byte[] pdf)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         if (pdf.Length > DocumentLimits.MaxFileBytes)
         {
-            return Error.Validation("document_too_large", $"The PDF is larger than {DocumentLimits.MaxFileBytes / 1024 / 1024} MB.");
+            return TooLarge;
         }
 
         if (pdf.Length < 5 || !pdf.AsSpan(0, 5).SequenceEqual("%PDF-"u8))

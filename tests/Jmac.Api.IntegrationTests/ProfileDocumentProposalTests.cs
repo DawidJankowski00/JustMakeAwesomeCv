@@ -4,6 +4,7 @@ using Jmac.Api.IntegrationTests.Infrastructure;
 using Jmac.Modules.Profile.Domain;
 using Jmac.Modules.Profile.Features;
 using Jmac.SharedKernel.Contracts;
+using Microsoft.AspNetCore.Http;
 
 namespace Jmac.Api.IntegrationTests;
 
@@ -238,6 +239,111 @@ public sealed class ProfileDocumentProposalTests(ApiFactory factory)
             using var content = new StringContent("{}", System.Text.Encoding.UTF8, path == "document-text" ? "application/pdf" : "application/json");
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync($"{Proposals}/{path}", content, Ct)).StatusCode);
         }
+    }
+
+    [Fact]
+    public async Task Document_size_limit_refuses_content_length_and_chunked_bodies_and_accepts_exact_limit()
+    {
+        // 1. Body over the limit with Content-Length header: refused immediately without reading the body.
+        var token = _client.DefaultRequestHeaders.Authorization!.ToString();
+        using var lengthStream = new CountingPdfStream(DocumentLimits.MaxFileBytes + 1);
+        var lengthContext = await factory.Server.SendAsync(context =>
+        {
+            context.Request.Method = HttpMethods.Post;
+            context.Request.Path = $"{Proposals}/document-text";
+            context.Request.Headers.Authorization = token;
+            context.Request.ContentType = "application/pdf";
+            context.Request.ContentLength = DocumentLimits.MaxFileBytes + 1;
+            context.Request.Body = lengthStream;
+        }, Ct);
+        Assert.Equal(StatusCodes.Status400BadRequest, lengthContext.Response.StatusCode);
+        Assert.Equal("document_too_large", await ReadProblemCodeAsync(lengthContext.Response.Body));
+        Assert.Equal(0, lengthStream.BytesRead);
+
+        // 2. Chunked body (no Content-Length) well over the limit: refused as soon as it passes MaxFileBytes + 1,
+        // without reading the rest of the stream.
+        using var countingStream = new CountingPdfStream(DocumentLimits.MaxFileBytes + (512 * 1024));
+        var chunkedContext = await factory.Server.SendAsync(context =>
+        {
+            context.Request.Method = HttpMethods.Post;
+            context.Request.Path = $"{Proposals}/document-text";
+            context.Request.Headers.Authorization = token;
+            context.Request.ContentType = "application/pdf";
+            context.Request.ContentLength = null;
+            context.Request.Body = countingStream;
+        }, Ct);
+        Assert.Equal(StatusCodes.Status400BadRequest, chunkedContext.Response.StatusCode);
+        Assert.Equal("document_too_large", await ReadProblemCodeAsync(chunkedContext.Response.Body));
+        Assert.Equal(DocumentLimits.MaxFileBytes + 1, countingStream.BytesRead);
+
+        // 3. A valid PDF padded with a trailing PDF comment to exactly MaxFileBytes is accepted and read.
+        var basePdf = CvPdfs.Cv(_marker);
+        var exactPdf = new byte[DocumentLimits.MaxFileBytes];
+        basePdf.CopyTo(exactPdf, 0);
+        exactPdf[basePdf.Length] = (byte)'\n';
+        exactPdf[basePdf.Length + 1] = (byte)'%';
+        Array.Fill(exactPdf, (byte)' ', basePdf.Length + 2, exactPdf.Length - basePdf.Length - 2);
+        var exactText = await TextOfAsync(exactPdf);
+        Assert.Contains(_marker, exactText, StringComparison.Ordinal);
+    }
+
+    private static async Task<string?> ReadProblemCodeAsync(Stream body)
+    {
+        using var doc = await System.Text.Json.JsonDocument.ParseAsync(body, cancellationToken: Ct);
+        return doc.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
+    }
+
+    private sealed class CountingPdfStream(int totalBytes) : Stream
+    {
+        public int BytesRead { get; private set; }
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            var remaining = totalBytes - BytesRead;
+            if (remaining <= 0 || buffer.Length == 0)
+            {
+                return 0;
+            }
+
+            var toCopy = Math.Min(buffer.Length, remaining);
+            buffer[..toCopy].Fill((byte)'A');
+            if (BytesRead == 0 && toCopy >= 5)
+            {
+                "%PDF-"u8.CopyTo(buffer);
+            }
+
+            BytesRead += toCopy;
+            return toCopy;
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(Read(buffer.Span));
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            Task.FromResult(Read(buffer, offset, count));
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private async Task<string> TextOfAsync(byte[] pdf)
