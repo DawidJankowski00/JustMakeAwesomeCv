@@ -131,19 +131,27 @@ internal static class ProposalEndpoints
     {
         if (request.ContentLength > DocumentLimits.MaxFileBytes)
         {
-            return DocumentTextReader.Read(new byte[DocumentLimits.MaxFileBytes + 1]).Match(TypedResults.Ok);
+            return DocumentTextReader.TooLarge.ToProblem();
         }
 
         using var body = new MemoryStream();
         var buffer = new byte[81920];
-        int read;
-        while ((read = await request.Body.ReadAsync(buffer, cancellationToken)) > 0)
+        while (true)
         {
-            await body.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            if (body.Length > DocumentLimits.MaxFileBytes)
+            var remaining = (int)(DocumentLimits.MaxFileBytes - body.Length);
+            var toRead = Math.Min(buffer.Length, remaining + 1);
+            var read = await request.Body.ReadAsync(buffer.AsMemory(0, toRead), cancellationToken);
+            if (read == 0)
             {
                 break;
             }
+
+            if (read > remaining)
+            {
+                return DocumentTextReader.TooLarge.ToProblem();
+            }
+
+            await body.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
         }
 
         return DocumentTextReader.Read(body.ToArray()).Match(TypedResults.Ok);
