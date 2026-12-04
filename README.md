@@ -59,6 +59,7 @@ The local API starts on `http://127.0.0.1:47820` using SQLite, local file storag
 | Desktop app: build (Windows; requires `dotnet workload install maui-windows`) | `dotnet build src/desktop/Jmac.Desktop.slnx` |
 | Desktop app: run against the local API | `dotnet run --project src/desktop/Jmac.Desktop` |
 | Package Windows installer locally (API + web + MCP + extension + Velopack) | `powershell -File .github/scripts/desktop-release.ps1 -Version 0.2.0` |
+| Publish a built Windows release to the public releases repository (the apps update from there) | `powershell -File .github/scripts/desktop-publish.ps1 -Version 0.2.0 -NotesFile <notes.md>` |
 | AI evaluation set against real Gemini API (~95 free-tier requests) | `JMAC_EVALUATION_GEMINI_API_KEY=<key> dotnet test --project tests/Jmac.Api.IntegrationTests -- --filter-class Jmac.Api.IntegrationTests.AiEvaluationLiveTests` |
 | MCP server: build and register in Claude Code (dev build) | `dotnet build src/mcp/Jmac.Mcp` and `claude mcp add --scope user jmac -- dotnet <repository>/src/mcp/Jmac.Mcp/bin/Debug/net10.0/Jmac.Mcp.dll` |
 
