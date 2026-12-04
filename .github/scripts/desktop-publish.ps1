@@ -79,7 +79,12 @@ foreach ($file in $files) {
 }
 
 # The packaged app must read updates from this repository (a build with -UpdateUrl pointing elsewhere is for testing).
-$fullPackage = Join-Path $OutputDir (@($assets | Where-Object { $_.Type -eq 'Full' })[0].FileName)
+$fullAssets = @($assets | Where-Object { $_.Type -eq 'Full' })
+if ($fullAssets.Count -ne 1) {
+    throw "The update feed in $OutputDir has $($fullAssets.Count) full packages of version $Version (expected 1)."
+}
+
+$fullPackage = Join-Path $OutputDir $fullAssets[0].FileName
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [System.IO.Compression.ZipFile]::OpenRead($fullPackage)
 try {
@@ -101,13 +106,34 @@ finally {
     $zip.Dispose()
 }
 
-if (-not $content.Contains("https://github.com/$Repository")) {
+# The whole JSON value, so that another repository whose name only starts with this one does not match.
+if ($content -notmatch ('"updateUrl"\s*:\s*"https://github\.com/' + [regex]::Escape($Repository) + '/?"')) {
     throw "The app in $fullPackage does not read updates from https://github.com/$Repository (built with another -UpdateUrl?)."
 }
 
-& gh release view "v$Version" --repo $Repository *> $null
-if ($LASTEXITCODE -eq 0) {
+# Runs gh with its error output as text: Windows PowerShell 5.1 would otherwise stop the script (ErrorActionPreference
+# Stop) on the first line gh writes to stderr, before its exit code could be read.
+function Invoke-Gh {
+    param([Parameter(Mandatory = $true)][string[]]$Arguments)
+
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & gh @Arguments 2>&1 | ForEach-Object { $_.ToString() }
+        return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = ($output -join "`n") }
+    }
+    finally {
+        $ErrorActionPreference = $previous
+    }
+}
+
+$existing = Invoke-Gh @('release', 'view', "v$Version", '--repo', $Repository)
+if ($existing.ExitCode -eq 0) {
     throw "Release v$Version already exists in $Repository."
+}
+
+if ($existing.Output -notmatch 'release not found') {
+    throw "Could not check whether v$Version is released in ${Repository}: $($existing.Output)"
 }
 
 $arguments = @('release', 'create', "v$Version", '--repo', $Repository, '--title', "JustMakeAwsomeCv $Version", '--notes-file', $NotesFile)
@@ -119,8 +145,9 @@ else {
 }
 
 Write-Host ">> gh $($arguments -join ' ') <$($files.Count) files>" -ForegroundColor Cyan
-& gh @arguments @files
-if ($LASTEXITCODE -ne 0) {
+$created = Invoke-Gh ($arguments + $files)
+Write-Host $created.Output
+if ($created.ExitCode -ne 0) {
     throw "Publishing v$Version to $Repository failed."
 }
 

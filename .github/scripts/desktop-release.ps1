@@ -157,8 +157,18 @@ try {
             Where-Object { $_.Name -ne "JustMakeAwsomeCv-$Version-full.nupkg" }).Count -gt 0
     if (-not $SkipPack -and -not $NoDelta -and $githubFeed -and -not $hasPrevious) {
         Write-Host ">> dotnet vpk download github --repoUrl $effectiveUpdateUrl" -ForegroundColor Cyan
-        & dotnet vpk download github --repoUrl $effectiveUpdateUrl.TrimEnd('/') --channel win --outputDir $OutputDir
-        if ($LASTEXITCODE -ne 0) {
+        # A failed download is only a warning: Windows PowerShell 5.1 must not stop the build on vpk's error output.
+        $ErrorActionPreference = 'Continue'
+        try {
+            & dotnet vpk download github --repoUrl $effectiveUpdateUrl.TrimEnd('/') --channel win --outputDir $OutputDir 2>&1 |
+                ForEach-Object { Write-Host $_.ToString() }
+            $downloadExit = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = 'Stop'
+        }
+
+        if ($downloadExit -ne 0) {
             Write-Warning "No previous release could be downloaded from $effectiveUpdateUrl; this release has no delta package."
         }
     }
