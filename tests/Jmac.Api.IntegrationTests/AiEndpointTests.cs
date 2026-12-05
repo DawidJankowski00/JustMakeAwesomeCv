@@ -77,7 +77,7 @@ public sealed class AiEndpointTests(ApiFactory factory)
         await client.PostJsonAsync(Extract, new ExtractOfferRequest($"Offer {marker}"));
 
         var (path, key) = Assert.Single(Gemini.Calls(marker));
-        Assert.Equal($"/v1/models/{GeminiFake.Model}:generateContent", path);
+        Assert.Equal($"/v1beta/models/{GeminiFake.Model}:generateContent", path);
         Assert.Equal(GeminiFake.ApiKey, key);
 
         var body = Assert.Single(Gemini.Requests(marker));

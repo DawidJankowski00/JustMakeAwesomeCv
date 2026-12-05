@@ -69,6 +69,13 @@ public sealed class GeminiOptions
     /// <summary>Overrides the API address (tests point it at a local fake).</summary>
     public string? BaseUrl { get; set; }
 
+    /// <summary>
+    /// The Gemini API version: <c>v1beta</c>, where the <c>-latest</c> model aliases of the configuration exist (the
+    /// SDK's own default, <c>v1</c>, does not know them).
+    /// </summary>
+    [Required]
+    public string ApiVersion { get; set; } = "v1beta";
+
     [Range(1, 600)]
     public int TimeoutSeconds { get; set; } = 60;
 }

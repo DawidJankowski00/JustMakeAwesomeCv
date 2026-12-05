@@ -84,9 +84,12 @@ public sealed class GeminiFake : IDisposable
     public void BreakKey(string apiKey, FaultType fault) =>
         _server.Given(KeyRequest(apiKey)).AtPriority(1).RespondWith(Response.Create().WithFault(fault));
 
-    /// <summary>The model list for <paramref name="apiKey"/>: each model as Gemini lists it (name, methods, thinking).</summary>
+    /// <summary>
+    /// The model list for <paramref name="apiKey"/>: each model as Gemini lists it (name, methods, thinking). Only on
+    /// <c>v1beta</c>, the API version where the configured <c>-latest</c> aliases exist.
+    /// </summary>
     public void ListModels(string apiKey, params object[] models) =>
-        _server.Given(Request.Create().UsingGet().WithPath(new WildcardMatcher("*/models")).WithHeader("x-goog-api-key", apiKey))
+        _server.Given(Request.Create().UsingGet().WithPath("/v1beta/models").WithHeader("x-goog-api-key", apiKey))
             .AtPriority(1)
             .RespondWith(Response.Create()
                 .WithStatusCode(200)
