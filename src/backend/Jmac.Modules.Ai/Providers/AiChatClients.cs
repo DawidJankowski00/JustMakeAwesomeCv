@@ -256,6 +256,7 @@ internal sealed partial class AiChatClients(
         var http = new HttpOptions
         {
             Timeout = gemini.TimeoutSeconds * 1000,
+            ApiVersion = gemini.ApiVersion,
             // Retries are the quota gate's job: it honours the provider's retry delay and the limits.
             RetryOptions = new HttpRetryOptions { Attempts = 1 },
         };

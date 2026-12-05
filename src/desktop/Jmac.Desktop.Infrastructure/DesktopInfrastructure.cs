@@ -98,6 +98,8 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.UpdateLocalAiSettingsDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.TestLocalAiKeyDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.TestLocalAiKeyResultDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.LocalAiModelsDto))]
+[JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ChooseLocalAiModelDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.LocalClientRequestDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.LocalTicketDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.LocalApi.LocalPairingCodeDto))]
