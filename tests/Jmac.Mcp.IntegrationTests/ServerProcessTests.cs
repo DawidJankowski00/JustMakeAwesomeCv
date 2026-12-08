@@ -81,6 +81,32 @@ public sealed class ServerProcessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Every_answer_carries_the_properties_its_output_schema_requires_also_when_they_are_empty()
+    {
+        // No address, no description, no notes: properties the answers have but leave empty.
+        var offer = await _data.AddOfferAsync("Tester", "Fabrikam", cancellationToken: Ct);
+        await _data.AddFolderAsync(offer.Id, "Notes", cancellationToken: Ct);
+        await using var client = await ConnectAsync(_data.DataDirectory);
+        var schemas = (await client.ListToolsAsync(cancellationToken: Ct))
+            .ToDictionary(tool => tool.Name, tool => tool.ProtocolTool.OutputSchema!.Value);
+
+        Dictionary<string, Dictionary<string, object?>> calls = new()
+        {
+            ["search_offers"] = [],
+            ["get_offer"] = new() { ["offerId"] = offer.Id },
+            ["list_offer_files"] = new() { ["offerId"] = offer.Id },
+            ["get_pipeline_stats"] = [],
+            ["check_duplicate"] = new() { ["company"] = "Fabrikam", ["title"] = "Tester" },
+        };
+        foreach (var (tool, arguments) in calls)
+        {
+            var answer = await CallAsync(client, tool, arguments);
+            var missing = OutputSchema.MissingRequired(schemas[tool], answer);
+            Assert.True(missing.Count == 0, $"{tool}: required but missing: {string.Join(", ", missing)}");
+        }
+    }
+
+    [Fact]
     public async Task Wrong_arguments_are_a_tool_error_the_model_can_read_not_a_broken_session()
     {
         await using var client = await ConnectAsync(_data.DataDirectory);
