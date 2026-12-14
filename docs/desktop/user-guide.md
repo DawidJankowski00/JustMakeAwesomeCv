@@ -1,4 +1,4 @@
-# JustMakeAwsomeCv desktop app — user guide
+# JustMakeAwesomeCv desktop app — user guide
 
 The desktop app is the all-in-one home for your job search. Everything stays on your computer — no cloud account, no external database and no subscription. When you start the desktop app, it starts a local server in the background (`http://127.0.0.1:47820`) that also serves the [web app](../web/user-guide.md), connects to the [browser extension](../extension/user-guide.md) and syncs with the local MCP server for Claude. Everything except the optional AI features works completely offline.
 
