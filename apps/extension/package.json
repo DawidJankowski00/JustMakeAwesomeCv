@@ -41,7 +41,7 @@
     "happy-dom": "^21.0.4",
     "msw": "^3.0.7",
     "tailwindcss": "^4.3.5",
-    "typescript": "~6.0.3",
+    "typescript": "~7.0.2",
     "typescript-eslint": "^8.73.0",
     "vitest": "^5.1.1",
     "wxt": "^0.21.5"
