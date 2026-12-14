@@ -1,6 +1,6 @@
-# JustMakeAwsomeCv browser extension — user guide
+# JustMakeAwesomeCv browser extension — user guide
 
-The extension saves the job offer you have open directly to your local [JustMakeAwsomeCv desktop app](../desktop/user-guide.md), with one click. It works in Chrome, Microsoft Edge and other Chromium browsers on JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn.
+The extension saves the job offer you have open directly to your local [JustMakeAwesomeCv desktop app](../desktop/user-guide.md), with one click. It works in Chrome, Microsoft Edge and other Chromium browsers on JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn.
 
 ## Install and connect
 
@@ -37,7 +37,7 @@ The popup shows your connection status, offers waiting to be sent, and offers re
 
 - The extension reads a page only when you click the button, press the shortcut or use the right-click menu. It never reads pages in the background.
 - On LinkedIn it reads only the job posting you currently have open. It sends no requests to LinkedIn, never opens other pages and collects no third-party personal data.
-- It communicates only with your local JustMakeAwsomeCv API on `127.0.0.1` (default port `47820`). Nothing is sent to any external server.
+- It communicates only with your local JustMakeAwesomeCv API on `127.0.0.1` (default port `47820`). Nothing is sent to any external server.
 - **Disconnect** in the popup removes the pairing token and clears the extension's stored state (queued offers, recent offers and drafts). You can also revoke the extension from the desktop app under **Settings → Web app and browser extension → Connected browsers and extensions**.
 
 ## Troubleshooting

@@ -1,4 +1,4 @@
-# JustMakeAwsomeCv
+# JustMakeAwesomeCv
 
 A local-first job search platform for software developers: a CV generator (successor of **CVMaker**) combined with a database of job offers and recruitment stages (successor of **Offers_administrator**), a .NET desktop app, a Chrome extension for saving offers, optional AI that reads the details of a saved offer, and a local MCP server for Claude.
 

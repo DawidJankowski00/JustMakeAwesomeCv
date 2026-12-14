@@ -1,10 +1,10 @@
-# JustMakeAwsomeCv web app — user guide
+# JustMakeAwesomeCv web app — user guide
 
 The web app builds CVs and keeps your job search in one place: job offers with their recruitment stages and files, the profile library your CVs are built from, and statistics. In the local edition, the web app is served directly by your [desktop app](../desktop/user-guide.md) at `http://127.0.0.1:47820` (no cloud account required). It works in any modern browser, in English or Polish, and everything except the optional AI features works offline.
 
 ## Opening and signing in
 
-1. Make sure the **JustMakeAwsomeCv desktop app** is running (it stays in the system tray when you close its window).
+1. Make sure the **JustMakeAwesomeCv desktop app** is running (it stays in the system tray when you close its window).
 2. Click **Open web app** in the desktop app (**Settings → Web app and browser extension**) or in the Windows tray icon menu.
 3. Your browser opens with a one-time sign-in link (valid for 60 seconds) and signs you in automatically. Your browser session stays active for 30 days.
 
