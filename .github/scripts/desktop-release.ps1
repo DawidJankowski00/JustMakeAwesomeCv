@@ -3,7 +3,7 @@
 Builds and packages the Windows desktop release (desktop app + local API with web app + MCP server) with Velopack.
 
 The installed app reads updates from the address in src/desktop/Jmac.Desktop/appsettings.json (updateUrl: the public
-releases repository); -UpdateUrl replaces it for this build only (a local folder to try an update). Before packing, the
+repository's GitHub Releases); -UpdateUrl replaces it for this build only (a local folder to try an update). Before packing, the
 latest release of that repository is downloaded into the output folder, so that vpk also makes a delta package (a small
 update instead of the whole app); -NoDelta skips it. Publish the result with desktop-publish.ps1.
 
@@ -150,8 +150,8 @@ try {
     }
     Copy-Item $extensionOut $extensionDest -Recurse -Force
 
-    # 5. The previous release next to the new one, so vpk also makes a delta package. Only from a GitHub releases
-    #    repository (a local feed folder already holds its packages); its first release has none, which is fine.
+    # 5. The previous release next to the new one, so vpk also makes a delta package. Only from a GitHub
+    #    repository's releases (a local feed folder already holds its packages); its first release has none, which is fine.
     $githubFeed = $effectiveUpdateUrl -match '^https://github\.com/[^/]+/[^/]+/?$'
     $hasPrevious = @(Get-ChildItem $OutputDir -Filter '*-full.nupkg' -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -ne "JustMakeAwsomeCv-$Version-full.nupkg" }).Count -gt 0
