@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-Publishes a Windows desktop release built by desktop-release.ps1 to the public releases repository, where the installed
-apps read their updates.
+Publishes a Windows desktop release built by desktop-release.ps1 to the GitHub Releases of the public repository where the
+installed apps read their updates (updateUrl in the desktop appsettings.json).
 
 .DESCRIPTION
 Creates the release "JustMakeAwsomeCv <version>" (tag v<version>) with the installer, the portable zip, the full and delta
 packages and the update feed (releases.win.json). It uses the GitHub CLI signed in as the owner (gh auth login); no token
 is stored or passed on the command line. It refuses a version that is already released, a build whose update address is
-not the releases repository, and a folder without the files of that version. A version with a -suffix is published as a
+not that repository, and a folder without the files of that version. A version with a -suffix is published as a
 pre-release, which the installed apps do not take as an update.
 
 .EXAMPLE
@@ -37,7 +37,7 @@ if ([string]::IsNullOrWhiteSpace($OutputDir)) {
     $OutputDir = Join-Path $repoRoot 'artifacts\releases'
 }
 
-# The releases repository is the one the app reads its updates from.
+# The repository the app reads its updates from.
 $settings = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'src\desktop\Jmac.Desktop\appsettings.json')) | ConvertFrom-Json
 if ($settings.updateUrl -notmatch '^https://github\.com/(?<repo>[^/]+/[^/]+?)/?$') {
     throw "updateUrl in appsettings.json is not a GitHub repository: '$($settings.updateUrl)'."

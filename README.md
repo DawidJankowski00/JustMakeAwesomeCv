@@ -1,6 +1,6 @@
 # JustMakeAwsomeCv
 
-A local-first job search platform for software developers: a CV generator (successor of **CVMaker**) combined with a database of job offers and recruitment stages (successor of **Offers_administrator**), a .NET desktop app, a Chrome extension for saving offers, optional AI that extracts offers and tailors a CV to an offer, and a local MCP server for Claude.
+A local-first job search platform for software developers: a CV generator (successor of **CVMaker**) combined with a database of job offers and recruitment stages (successor of **Offers_administrator**), a .NET desktop app, a Chrome extension for saving offers, optional AI that reads the details of a saved offer, and a local MCP server for Claude.
 
 Everything runs on your computer with **one desktop app installer** — no Azure, no cloud account and no external database. All data lives in your local data folder and survives restarts, updates and reinstalls. Everything except the AI features works completely offline.
 
@@ -11,15 +11,15 @@ Everything runs on your computer with **one desktop app installer** — no Azure
 | Desktop application | .NET 10 + .NET MAUI (Windows, macOS) | Main app and tray host: starts, watches and stops the local API; offline-first offer list and Kanban board, per-offer folders (`CV`, `Recruitment tasks`, `Correspondence`, `Notes`, `Other`), reminders, Offers_administrator import, backups, and optional local AI via Claude Code. |
 | Local API | .NET 10, ASP.NET Core Minimal APIs, EF Core | Runs as a background child process bound to `127.0.0.1` only (default port `47820`). Serves the web app, stores files locally with signed URLs, renders CV PDFs through the installed Microsoft Edge or Google Chrome, and handles offline sync. |
 | Database | SQLite (WAL mode) | Single local database (`server/jmac.db`) for profile, CVs, offers, stages, files metadata and sync feed; automatic daily backups and a backup before every migration. |
-| Web application | React 19 + TypeScript (Vite) | Served directly by the local API. Full CV editor with 41 templates, live A4 preview, PDF/JSON export (also in guest mode), versioned CVs, profile library, job offers (table, board, duplicate detection, files), AI CV tailoring, statistics, and Gemini API key settings. |
+| Web application | React 19 + TypeScript (Vite) | Served directly by the local API. Full CV editor with 41 templates, live A4 preview, PDF/JSON export (also in guest mode), versioned CVs, profile library, job offers (table, board, duplicate detection, files), statistics, and Gemini API key settings. |
 | Browser extension | WXT (Manifest V3) + React | Shipped unpacked with the desktop app. "Save offer" button on JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn, with an "already saved" badge and offline queue; paired once with an 8-character code. |
 | MCP server | .NET 10, MCP C# SDK | Local stdio server giving Claude Code and Claude Desktop read (and opt-in write) access to offers, offer files, profile and CVs; syncs with the local API using the local computer key. |
-| AI (optional) | Gemini API (user's own key) via `Microsoft.Extensions.AI` or local Claude Code | Offer extraction, match score and CV tailoring that only selects existing facts from your profile library. |
+| AI (optional) | Gemini API (user's own key) via `Microsoft.Extensions.AI` or local Claude Code | Reads the fields of a saved offer (title, company, salary, required skills) and compares the offer's requirements with your profile library. |
 
 ## User guides
 
 - [Desktop app](docs/desktop/user-guide.md): install, first run, tray icon, offers, folders, backups, data folder, AI key and the MCP server for Claude
-- [Web app](docs/web/user-guide.md): opening from the desktop app, guest mode, CVs, profile library, offers, CV tailoring, statistics and AI settings
+- [Web app](docs/web/user-guide.md): opening from the desktop app, guest mode, CVs, profile library, offers, statistics and AI settings
 - [Browser extension](docs/extension/user-guide.md): installing unpacked from the desktop app, pairing with a code and saving offers from job portals
 - [Desktop packaging and releases](docs/setup/desktop-release.md): building the Windows installer locally with Velopack and testing updates
 
@@ -32,7 +32,7 @@ The local edition is feature-complete for daily use on Windows (with macOS suppo
 - **Local security:** Kestrel binds `127.0.0.1` only, enforces a loopback `Host` header allowlist, refuses foreign `Origin` headers, uses bearer tokens only (no cookies) and protects the signing key, local client key and Gemini API key with OS Data Protection (DPAPI on Windows, Keychain on macOS).
 - **CVs & PDF:** 41 templates, live A4 preview, version history, main PL/EN CVs, JSON import/export (CVMaker compatible) and local server-side PDF rendering using the installed Microsoft Edge or Google Chrome over Chrome DevTools Protocol (no bundled Chromium download).
 - **Offers & files:** table and Kanban board, duplicate detection, stage timeline, follow-up and custom date reminders (Windows notifications), per-offer folders synced with local API storage, and idempotent import from Offers_administrator.
-- **AI & MCP:** offer extraction and CV tailoring powered by your own Gemini API key (free tier) or local Claude Code (for desktop offer extraction and describing GitHub projects); server-side validation ensures tailored CVs never invent facts outside the profile library; local MCP server with read tools, opt-in non-destructive write tools and a call log.
+- **AI & MCP:** reading the fields of an offer with your own Gemini API key (free tier) or local Claude Code; every AI answer is validated on the server and may only refer to what already exists in your profile library; local MCP server with read tools, opt-in non-destructive write tools and a call log.
 
 ## Development
 
@@ -59,7 +59,7 @@ The local API starts on `http://127.0.0.1:47820` using SQLite, local file storag
 | Desktop app: build (Windows; requires `dotnet workload install maui-windows`) | `dotnet build src/desktop/Jmac.Desktop.slnx` |
 | Desktop app: run against the local API | `dotnet run --project src/desktop/Jmac.Desktop` |
 | Package Windows installer locally (API + web + MCP + extension + Velopack) | `powershell -File .github/scripts/desktop-release.ps1 -Version 0.2.0` |
-| Publish a built Windows release to the public releases repository (the apps update from there) | `powershell -File .github/scripts/desktop-publish.ps1 -Version 0.2.0 -NotesFile <notes.md>` |
+| Publish a built Windows release to this repository's GitHub Releases (the installed apps update from there) | `powershell -File .github/scripts/desktop-publish.ps1 -Version 0.2.0 -NotesFile <notes.md>` |
 | AI evaluation set against real Gemini API (~95 free-tier requests) | `JMAC_EVALUATION_GEMINI_API_KEY=<key> dotnet test --project tests/Jmac.Api.IntegrationTests -- --filter-class Jmac.Api.IntegrationTests.AiEvaluationLiveTests` |
 | MCP server: build and register in Claude Code (dev build) | `dotnet build src/mcp/Jmac.Mcp` and `claude mcp add --scope user jmac -- dotnet <repository>/src/mcp/Jmac.Mcp/bin/Debug/net10.0/Jmac.Mcp.dll` |
 

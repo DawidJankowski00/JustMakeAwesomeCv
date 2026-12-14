@@ -10,8 +10,7 @@ The state before release 1.0 (2026-11-23), what pins it, and what is left. The t
   - The pages a guest sees (landing, guest editor, sign-in) must have no violations at any impact. They are checked at a
     desktop width and at a phone width (375 px), where nothing may be wider than the screen (`e2e/a11y.spec.ts`).
   - Every signed-in page is checked for serious and critical violations during its end-to-end test, against the real
-    API: CVs, versions, offers (table, board, new offer, offer page with files), statistics, the profile library and CV
-    tailoring.
+    API: CVs, versions, offers (table, board, new offer, offer page with files), statistics and the profile library.
   - Fixed in this pass: the guest editor had no level-one heading (it now has one for screen readers).
 - **Keyboard:** every action works from the keyboard. On the offer board a card is picked up with Space or Enter, moved
   with the arrow keys and dropped with Space or Enter (Escape cancels); each step is announced to screen readers.

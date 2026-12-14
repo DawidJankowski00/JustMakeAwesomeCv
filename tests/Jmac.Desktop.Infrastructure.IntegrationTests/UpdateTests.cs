@@ -178,10 +178,10 @@ public sealed class UpdateTests : IDisposable
 
     /// <summary>
     /// Every build of the app (the release script only replaces it for a test feed) reads its updates from the public
-    /// releases repository (never from pre-releases).
+    /// repository's releases (never from pre-releases).
     /// </summary>
     [Fact]
-    public void The_app_reads_its_updates_from_the_public_releases_repository()
+    public void The_app_reads_its_updates_from_the_public_repository()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "JustMakeAwsomeCv.slnx")))
@@ -193,7 +193,7 @@ public sealed class UpdateTests : IDisposable
         using var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(root.FullName, "src", "desktop", "Jmac.Desktop", "appsettings.json")));
         var source = Assert.IsType<GithubSource>(UpdateSources.Create(settings.RootElement.GetProperty("updateUrl").GetString()));
 
-        Assert.Equal("https://github.com/DawidJankowski00/JustMakeAwsomeCv-releases", source.RepoUri.ToString().TrimEnd('/'));
+        Assert.Equal("https://github.com/DawidJankowski00/JustMakeAwesomeCv", source.RepoUri.ToString().TrimEnd('/'));
         Assert.False(source.Prerelease);
     }
 

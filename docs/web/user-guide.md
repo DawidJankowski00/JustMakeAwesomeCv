@@ -1,6 +1,6 @@
 # JustMakeAwsomeCv web app — user guide
 
-The web app builds CVs and keeps your job search in one place: job offers with their recruitment stages and files, the profile library your CVs are built from, AI-tailored CVs, and statistics. In the local edition, the web app is served directly by your [desktop app](../desktop/user-guide.md) at `http://127.0.0.1:47820` (no cloud account required). It works in any modern browser, in English or Polish, and everything except the optional AI features works offline.
+The web app builds CVs and keeps your job search in one place: job offers with their recruitment stages and files, the profile library your CVs are built from, and statistics. In the local edition, the web app is served directly by your [desktop app](../desktop/user-guide.md) at `http://127.0.0.1:47820` (no cloud account required). It works in any modern browser, in English or Polish, and everything except the optional AI features works offline.
 
 ## Opening and signing in
 
@@ -28,16 +28,16 @@ If you created guest CVs before connecting to the desktop app, **My CVs** offers
 **My CVs** lists the CVs stored in your local database (`server/jmac.db`).
 
 - **New CV** opens the editor. **Save** records a new version each time. Unsaved changes are kept in the browser and restored if the tab closes.
-- **Versions** shows every saved version: who created it (you, AI, an import or a restore), a preview, a **PDF** download (rendered locally by your installed Microsoft Edge or Google Chrome), and **Restore this version** (which creates a new version so nothing is lost).
-- **Main CVs:** pick one main CV in Polish and one in English (**Make main**). They serve as the default base for AI tailoring and can be copied into an offer's `CV` folder from the desktop app.
+- **Versions** shows every saved version: how it was created (edited, imported or restored), a preview, a **PDF** download (rendered locally by your installed Microsoft Edge or Google Chrome), and **Restore this version** (which creates a new version so nothing is lost).
+- **Main CVs:** pick one main CV in Polish and one in English (**Make main**). They are the default CVs of each language and can be copied into an offer's `CV` folder from the desktop app.
 - If the same CV was changed in another tab or window, saving asks whether to save yours as a new version or load the latest one.
 
 ## My skills
 
-**My skills** is everything the AI may choose from when it prepares a CV for an offer: skills (from a technology catalogue), certificates, education, languages, projects with their elements and positions with separate bullets. AI only ever selects from these entries. The desktop app edits the same data on its **My skills** page.
+**My skills** is your profile library, the entries your CVs are built from: skills (from a technology catalogue), certificates, education, languages, projects with their elements and positions with separate bullets. The desktop app edits the same data on its **My skills** page.
 
 - **Overview** shows all of it at a glance: skills grouped by category with their level and years, certificates (those past their date are marked), education, languages, projects and experience, each with a count.
-- **Add from GitHub** (in **Projects**): Type a GitHub account: its public repositories are read from GitHub when you click (only `api.github.com`, without signing in; GitHub allows 60 such requests an hour). Choose a repository and **Describe with AI** (Gemini, with your key) or **Fill in without AI** (name, link and technologies only). The proposal shows where each element comes from in the repository and what was left out because the repository does not state it: technologies, numbers and anything about a person are never added. Check and correct every field; nothing is saved before you save it. A repository you already have as a project updates that project, and what you wrote yourself stays.
+- **Add from GitHub** (in **Projects**): Type a GitHub account: its public repositories are read from GitHub when you click (only `api.github.com`, without signing in; GitHub allows 60 such requests an hour). Choose a repository to fill in the project from it (name, link and the technologies the repository lists). The proposal shows where each element comes from in the repository and what was left out because the repository does not state it: technologies, numbers and anything about a person are never added. Check and correct every field; nothing is saved before you save it. A repository you already have as a project updates that project, and what you wrote yourself stays.
 - **Find in everything** filters every section at once (any case, Polish letters optional) and shows the bullets it found.
 - **Add a skill** on the overview looks a name or an alias up in the catalogue ("k8s" finds Kubernetes) and saves it at once. Click an entry to edit it, or **Edit all** to manage a whole section (levels, years, order).
 
@@ -51,20 +51,8 @@ To get started quickly, **Import** reads a CVMaker JSON file (or one exported fr
 - **Fill in from the offer text:** paste the posting text and let AI extract the title, company, location, salary and skills into empty fields. Review before saving.
 - **Search, filter and sort** by stage, portal, work mode, last change, application date, company or position (search is insensitive to Polish diacritics).
 - **Change the stage** from the table, by dragging a card on the board, or on the offer's page (with an optional note). On the board, you can also use the keyboard: focus a card's handle, press `Space`, move with arrow keys, and press `Space` again.
-- **CV for this offer:** choose one of your saved CVs when you add an offer or later on the offer's page (the CVs tailored to the offer come first). The offer remembers the version you chose, also when the CV changes later, and its PDF is added to the offer's `CV` folder (rendered locally by your installed Microsoft Edge or Google Chrome). If the PDF cannot be made, the choice stays and **Add the PDF to the CV folder** tries again. Removing the choice keeps the files.
+- **CV for this offer:** choose one of your saved CVs when you add an offer or later on the offer's page (the CVs made for the offer come first). The offer remembers the version you chose, also when the CV changes later, and its PDF is added to the offer's `CV` folder (rendered locally by your installed Microsoft Edge or Google Chrome). If the PDF cannot be made, the choice stays and **Add the PDF to the CV folder** tries again. Removing the choice keeps the files.
 - **The offer's page** shows its details, the **Timeline** of stage changes, and its **Files**: drag and drop or click **Add files** (PDF, DOCX, ZIP, PNG, JPG, TXT, MD and EML, up to 25 MB each), group them in folders, preview, download or delete them. Files sync with the offer's folder in the desktop app.
-
-## Tailor a CV to an offer
-
-On an offer's page choose **Tailor CV**.
-
-1. Pick the base CV (defaults to your main CV in the offer's language) and the CV language.
-2. Click **Propose a tailored CV.** AI chooses positions, bullets, projects, skills and certificates from **My skills** and writes a short headline and summary. It never adds facts outside your profile; the local server validates every proposal.
-3. Review the result:
-   - **Match with the offer:** skills you have, required skills missing from your profile, and missing nice-to-haves;
-   - **Check these sentences:** any sentence mentioning a technology not present in your profile;
-   - **Changes:** side-by-side comparison per section against the base CV — keep either version.
-4. Click **Save as a new CV.** The base CV remains unchanged.
 
 ## Settings (AI — Gemini API key)
 
@@ -84,7 +72,7 @@ The key is shared with the desktop app, stored encrypted on your computer (DPAPI
 
 - **Everything stays on this computer.** The local server listens only on `127.0.0.1` (unreachable from the network), uses bearer tokens (no cookies) and blocks requests from other websites.
 - Offer text and uploaded files are treated strictly as untrusted data — never executed or rendered as HTML.
-- Only the text you explicitly submit to AI (offer extraction or CV tailoring) is sent to Google Gemini using your own API key.
+- Only the text you explicitly submit to an AI action (such as reading an offer's text) is sent to Google Gemini using your own API key.
 - **Sign out** clears this browser's session token. To revoke all browser and extension sessions at once, use **Sign out everywhere** in the desktop app (**Settings → Web app and browser extension**).
 - Guest CVs remain in this browser's local storage until you move them or clear site data.
 
