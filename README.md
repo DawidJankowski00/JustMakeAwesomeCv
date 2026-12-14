@@ -86,3 +86,7 @@ For local development without a key, the `Development` environment uses a built-
 | `src/backend` | Local API (`Jmac.Api`, including headless Edge/Chrome PDF renderer), modules (`Identity`, `Offers`, `Profile`, `Cv`, `Sync`, `Ai`), shared kernel and infrastructure |
 | `tests` | Unit, architecture and integration tests (xUnit v3, real SQLite files); `tests/fixtures` holds the CVMaker sample, URL cases and AI evaluation set |
 | `docs` | User guides (`docs/desktop`, `docs/web`, `docs/extension`), packaging guide (`docs/setup/desktop-release.md`) and quality/security checklists |
+
+## License
+
+[MIT](LICENSE)
