@@ -8,6 +8,10 @@ The same menu is at the top of every page, also in the CV creator: **Home**, **C
 
 You can leave the CV creator through the menu at any time: changes you have not saved are kept in this browser and come back when you open the CV again. Only when the browser cannot keep them (its storage is full or blocked) does the app ask first. Without signing in you can use **Home** and **CV creator**; the other pages ask you to sign in and then open.
 
+## Home
+
+**Home** has two large buttons, **Saved job offers** and **CV creator**, and links to add an offer, **My CVs**, **My skills** and **Statistics**. When you are signed in, it also lists the five offers and the five CVs you changed last; click one to open it. Without signing in, **CV creator** opens at once and **Saved job offers** asks you to sign in first.
+
 ## Opening and signing in
 
 1. Make sure the **JustMakeAwesomeCv desktop app** is running (it stays in the system tray when you close its window).
