@@ -30,6 +30,10 @@ describe('profile library', { timeout: 20_000 }, () => {
     return screen.findByRole('heading', { level: 2 }, { timeout: 10_000 });
   };
 
+  /** The rarely used actions of an entry. */
+  const more = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+    user.click(screen.getByRole('button', { name: `More: ${name}` }));
+
   it('is reachable from the navigation and marks the current section', async () => {
     const user = userEvent.setup();
     await renderApp('/profile');
@@ -47,66 +51,186 @@ describe('profile library', { timeout: 20_000 }, () => {
     expect(screen.getByText('No projects yet.')).toBeVisible();
   });
 
-  it('adds catalogue skills found by alias and new ones, then saves the whole list', async () => {
+  it('adds a skill with Enter, an unknown one with its category, each saved at once', async () => {
     const user = userEvent.setup();
     api.seedSkill('csharp', { level: 4, yearsOfExperience: 6 });
     await open('skills');
+    const skills = () =>
+      sent('PUT', '/api/v1/profile/skills').map((r) => (r.body as { skills: unknown[] }).skills);
 
-    expect(screen.getByRole('rowheader', { name: /C#/ })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Save skills' })).toBeDisabled();
-
-    await user.type(screen.getByLabelText('Add a skill'), 'k8s');
-    await user.click(
-      await screen.findByRole('button', { name: 'Add Kubernetes (Cloud & DevOps)' }),
-    );
+    // An alias that finds one skill, without waiting for the suggestions.
+    await user.type(screen.getByLabelText('Add a skill'), 'k8s{Enter}');
+    expect(await screen.findByText('"Kubernetes" added.')).toBeVisible();
     expect(screen.getByLabelText('Add a skill')).toHaveValue('');
+    expect(skills()).toEqual([
+      [
+        expect.objectContaining({ skillId: 'skill-csharp', level: 4, yearsOfExperience: 6 }),
+        expect.objectContaining({ skillId: 'skill-kubernetes', name: null }),
+      ],
+    ]);
 
-    await user.type(screen.getByLabelText('Add a skill'), 'Bicep');
+    // Enter never invents a skill the catalogue does not know: its category is chosen first.
+    await user.type(screen.getByLabelText('Add a skill'), 'Bicep{Enter}');
     await user.selectOptions(await screen.findByLabelText('Category'), 'devops');
+    expect(skills()).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Add "Bicep" as a new skill' }));
 
-    await user.type(screen.getByLabelText('Years of Kubernetes'), '99');
-    await user.click(screen.getByRole('button', { name: 'Save skills' }));
-    expect(screen.getByLabelText('Years of Kubernetes')).toHaveAccessibleDescription(
-      'Between 0 and 60.',
+    expect(await screen.findByText('"Bicep" added.')).toBeVisible();
+    expect(skills()[1]).toContainEqual(
+      expect.objectContaining({ skillId: null, name: 'Bicep', category: 'devops' }),
     );
-    expect(sent('PUT', '/api/v1/profile/skills')).toHaveLength(0);
-
-    await user.clear(screen.getByLabelText('Years of Kubernetes'));
-    await user.type(screen.getByLabelText('Years of Kubernetes'), '2,5');
-    await user.click(screen.getByLabelText('Highlight Kubernetes'));
-    await user.click(screen.getByRole('button', { name: 'Save skills' }));
-
-    expect(await screen.findByText('Skills saved.')).toBeVisible();
-    expect(sent('PUT', '/api/v1/profile/skills')[0]?.body).toEqual({
-      skills: [
-        expect.objectContaining({ skillId: 'skill-csharp', level: 4, yearsOfExperience: 6 }),
-        expect.objectContaining({
-          skillId: 'skill-kubernetes',
-          name: null,
-          yearsOfExperience: 2.5,
-          isHighlighted: true,
-        }),
-        expect.objectContaining({ skillId: null, name: 'Bicep', category: 'devops' }),
-      ],
-    });
-    expect(screen.getByRole('rowheader', { name: /Bicep/ })).toHaveTextContent(
-      'not in the catalogue yet',
-    );
-    expect(screen.getByRole('button', { name: 'Save skills' })).toBeDisabled();
+    const devops = within(screen.getByRole('list', { name: 'Cloud & DevOps' }));
+    expect(devops.getByText('Bicep').closest('li')).toHaveTextContent('not in the catalogue yet');
   });
 
-  it('discards unsaved skill changes', async () => {
+  it('shows the skills as text and opens the fields of one at a time', async () => {
+    const user = userEvent.setup();
+    api.seedSkill('csharp', { level: 4, yearsOfExperience: 6, note: 'Since .NET 5' });
+    api.seedSkill('react', { level: 3 });
+    await open('skills');
+
+    // Only the field that adds a skill.
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(screen.getByText('C#').closest('li')).toHaveTextContent('4 — advanced · years: 6');
+    expect(screen.getByText('Since .NET 5')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Edit C#' }));
+    const form = within(screen.getByRole('form', { name: 'Edit: C#' }));
+    expect(screen.getAllByRole('form')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Edit React' })).toBeDisabled();
+    expect(form.getByLabelText('Last used')).not.toBeVisible();
+
+    await user.selectOptions(form.getByLabelText('Level'), '5');
+    await user.click(form.getByLabelText('Highlight'));
+    await user.click(form.getByRole('button', { name: /^More details \(1 filled in\)/ }));
+    await user.type(form.getByLabelText('Last used'), '2026');
+    // Another device changes another skill meanwhile: it stays.
+    const react = api.profile.skills.find((skill) => skill.skill.name === 'React');
+    if (react) {
+      react.level = 5;
+    }
+    await user.click(form.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('"C#" saved.')).toBeVisible();
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(sent('PUT', '/api/v1/profile/skills')[0]?.body).toEqual({
+      skills: [
+        expect.objectContaining({
+          skillId: 'skill-csharp',
+          level: 5,
+          yearsOfExperience: 6,
+          lastUsedYear: 2026,
+          isHighlighted: true,
+          note: 'Since .NET 5',
+        }),
+        expect.objectContaining({ skillId: 'skill-react', level: 5 }),
+      ],
+    });
+    expect(screen.getByRole('button', { name: 'Edit C#' })).toHaveFocus();
+  });
+
+  it('takes a skill off the list only after the user confirms', async () => {
     const user = userEvent.setup();
     api.seedSkill('react');
     await open('skills');
 
-    await user.click(screen.getByRole('button', { name: 'Remove React' }));
-    expect(screen.getByText(/No skills yet/)).toBeVisible();
-
-    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
-    expect(screen.getByRole('rowheader', { name: /React/ })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Edit React' }));
+    confirm.mockReturnValueOnce(false);
+    await user.click(screen.getByRole('button', { name: 'Remove from the list' }));
     expect(sent('PUT', '/api/v1/profile/skills')).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: 'Remove from the list' }));
+    expect(await screen.findByText(/No skills yet/)).toBeVisible();
+    expect(sent('PUT', '/api/v1/profile/skills')[0]?.body).toEqual({ skills: [] });
+    expect(screen.getByLabelText('Add a skill')).toHaveFocus();
+  });
+
+  it('asks before a changed form is left, by Cancel or for another section', async () => {
+    const user = userEvent.setup();
+    api.seedExperience({ role: 'Developer', company: 'Acme' });
+    await open('experiences');
+    const edit = () => screen.getByRole('button', { name: 'Edit Developer — Acme' });
+
+    // Nothing changed: nothing to ask.
+    await user.click(edit());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(confirm).not.toHaveBeenCalled();
+
+    await user.click(edit());
+    await user.type(screen.getByLabelText(/Position/), ' II');
+    confirm.mockReturnValue(false);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('link', { name: 'Projects' }));
+    await waitFor(() => {
+      expect(confirm).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getByLabelText(/Position/)).toHaveValue('Developer II');
+
+    confirm.mockReturnValue(true);
+    await user.click(screen.getByRole('link', { name: 'Projects' }));
+    expect(await screen.findByText('No projects yet.')).toBeVisible();
+    expect(sent('PUT', '/api/v1/profile/experiences/experience-1')).toHaveLength(0);
+  });
+
+  it('asks nothing once the form is saved', async () => {
+    const user = userEvent.setup();
+    api.seedExperience({ role: 'Developer', company: 'Acme' });
+    await open('experiences&open=new');
+
+    await user.type(screen.getByLabelText(/Position/), 'Tester');
+    await user.type(screen.getByLabelText(/Company/), 'Initech');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('heading', { name: 'Tester — Initech' })).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Projects' }));
+    expect(await screen.findByText('No projects yet.')).toBeVisible();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('folds the optional fields, says how many are filled in and remembers the choice', async () => {
+    const user = userEvent.setup();
+    api.seedExperience({ role: 'Developer', company: 'Acme', location: 'Łódź', tech: 'C#' });
+    await open('experiences');
+
+    await user.click(screen.getByRole('button', { name: 'Edit Developer — Acme' }));
+    expect(screen.getByLabelText('Technologies')).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: /^More details \(2 filled in\)/ }));
+    expect(screen.getByLabelText('Technologies')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Add position' }));
+    expect(screen.getByLabelText('Technologies')).toBeVisible();
+  });
+
+  it('has one way to add from a file or GitHub, and a tab for proposals only while some wait', async () => {
+    const user = userEvent.setup();
+    await open('projects');
+
+    expect(screen.queryByRole('button', { name: 'Add from GitHub' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Proposals \(/ })).toBeNull();
+    await user.click(screen.getByRole('link', { name: 'Add from a file or GitHub' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Add from a file or GitHub', level: 2 }),
+    ).toBeVisible();
+    for (const name of [
+      'Add from your CV or LinkedIn profile (PDF)',
+      'Add from GitHub',
+      'Import from CVMaker',
+    ]) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false');
+    }
+
+    // Folding keeps what was typed.
+    await user.click(screen.getByRole('button', { name: 'Add from GitHub' }));
+    await user.type(screen.getByLabelText('GitHub account'), 'ada');
+    await user.click(screen.getByRole('button', { name: 'Add from GitHub' }));
+    expect(screen.getByLabelText('GitHub account')).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Add from GitHub' }));
+    expect(screen.getByLabelText('GitHub account')).toHaveValue('ada');
+
+    // What was saved automatically is still reachable without a waiting proposal.
+    await user.click(screen.getByRole('link', { name: /^Proposals to review \(0\)/ }));
+    expect(await screen.findByRole('heading', { name: 'Profile proposals' })).toBeVisible();
   });
 
   it('edits a position and keeps the IDs of the bullets it keeps', async () => {
@@ -174,7 +298,8 @@ describe('profile library', { timeout: 20_000 }, () => {
     const second = api.seedExperience({ role: 'Second', company: 'B' });
     await open('experiences');
 
-    await user.click(screen.getByRole('button', { name: 'Move Second — B up' }));
+    await more(user, 'Second — B');
+    await user.click(screen.getByRole('button', { name: 'Move up: Second — B' }));
 
     const headings = () =>
       within(screen.getByRole('list'))
@@ -190,7 +315,7 @@ describe('profile library', { timeout: 20_000 }, () => {
       sortOrder: 1,
     });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Move Second — B up' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Move up: Second — B' })).toBeDisabled();
     });
     expect(headings()).toEqual(['Second — B', 'First — A']);
   });
@@ -239,6 +364,7 @@ describe('profile library', { timeout: 20_000 }, () => {
       sortOrder: 0,
     });
 
+    await more(user, 'English');
     await user.click(screen.getByRole('button', { name: 'Delete English' }));
     expect(await screen.findByText('"English" deleted.')).toBeVisible();
     expect(screen.getByText('No languages yet.')).toBeVisible();
@@ -260,7 +386,7 @@ describe('profile library', { timeout: 20_000 }, () => {
   it('imports a CVMaker file into the library', async () => {
     const user = userEvent.setup();
     api.seedExperience({ role: 'Old', company: 'Gone' });
-    await open('import');
+    await open('import&open=cvmaker');
 
     const input = screen.getByLabelText('CVMaker JSON file');
     await user.upload(input, new File(['not json'], 'cv.json', { type: 'application/json' }));
@@ -290,7 +416,7 @@ describe('profile library', { timeout: 20_000 }, () => {
 
   it('sends only the library parts of a CVMaker file, never personal data or the photo', async () => {
     const user = userEvent.setup();
-    await open('import');
+    await open('import&open=cvmaker');
 
     const experience = [{ role: 'Developer', company: 'Acme', description: '- Built things' }];
     const cv = {
@@ -323,7 +449,7 @@ describe('profile library', { timeout: 20_000 }, () => {
 
   it('refuses files that are not a CVMaker object or too large, and stops when replace is cancelled', async () => {
     const user = userEvent.setup();
-    await open('import');
+    await open('import&open=cvmaker');
     const input = screen.getByLabelText('CVMaker JSON file');
     const tryFile = async (file: File) => {
       await user.upload(input, file);
@@ -370,23 +496,20 @@ describe('profile library', { timeout: 20_000 }, () => {
     expect(screen.queryByRole('button', { name: 'Add "k8s" as a new skill' })).toBeNull();
   });
 
-  it('says which new names the API merged into skills already on the list', async () => {
+  it('says so when the API merged a new name into a skill already on the list', async () => {
     const user = userEvent.setup();
     api.seedSkill('kubernetes');
     // Without the catalogue the page cannot tell that "k8s" is Kubernetes; the API can.
     api.failSearch = 500;
     await open('skills');
 
-    await user.type(screen.getByLabelText('Add a skill'), 'k8s');
+    await user.type(screen.getByLabelText('Add a skill'), 'k8s{Enter}');
     await user.click(await screen.findByRole('button', { name: 'Add "k8s" as a new skill' }));
-    await user.click(screen.getByRole('button', { name: 'Save skills' }));
 
+    expect(await screen.findByText('"k8s" is already on your list.')).toBeVisible();
     expect(
-      await screen.findByText(
-        'Skills saved. Already on the list under another name, so merged into it: k8s.',
-      ),
-    ).toBeVisible();
-    expect(screen.getAllByRole('rowheader')).toHaveLength(1);
+      within(screen.getByRole('list', { name: 'Cloud & DevOps' })).getAllByRole('listitem'),
+    ).toHaveLength(1);
   });
 
   it('checks the precision of years and the year, and moves to the first invalid field', async () => {
@@ -394,24 +517,33 @@ describe('profile library', { timeout: 20_000 }, () => {
     api.seedSkill('csharp');
     await open('skills');
 
-    await user.type(screen.getByLabelText('Years of C#'), '2,25');
-    await user.type(screen.getByLabelText('Year C# was last used'), '1960');
-    await user.click(screen.getByRole('button', { name: 'Save skills' }));
+    await user.click(screen.getByRole('button', { name: 'Edit C#' }));
+    const years = screen.getByLabelText('Years');
+    await user.type(years, '2,25');
+    await user.click(screen.getByRole('button', { name: /^More details/ }));
+    await user.type(screen.getByLabelText('Last used'), '1960');
+    await user.click(screen.getByRole('button', { name: /^More details/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    const years = screen.getByLabelText('Years of C#');
     expect(years).toHaveFocus();
     expect(years).toHaveAccessibleDescription('At most one decimal place, e.g. 2.5.');
-    expect(screen.getByLabelText('Year C# was last used')).toHaveAccessibleDescription(
+    // The folded field with an error is shown.
+    expect(screen.getByLabelText('Last used')).toBeVisible();
+    expect(screen.getByLabelText('Last used')).toHaveAccessibleDescription(
       'A year between 1970 and 2100.',
     );
     expect(sent('PUT', '/api/v1/profile/skills')).toHaveLength(0);
 
     await user.clear(years);
     await user.type(years, '2,5');
-    await user.clear(screen.getByLabelText('Year C# was last used'));
-    await user.click(screen.getByRole('button', { name: 'Save skills' }));
-    expect(await screen.findByText('Skills saved.')).toBeVisible();
-    expect(screen.getByLabelText('Add a skill')).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByLabelText('Last used')).toHaveFocus();
+    await user.clear(screen.getByLabelText('Last used'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('"C#" saved.')).toBeVisible();
+    expect(sent('PUT', '/api/v1/profile/skills')[0]?.body).toEqual({
+      skills: [expect.objectContaining({ yearsOfExperience: 2.5, lastUsedYear: null })],
+    });
   });
 
   it('shows the API error when a skill is no longer in the catalogue', async () => {
@@ -427,15 +559,16 @@ describe('profile library', { timeout: 20_000 }, () => {
     );
     await open('skills');
 
-    await user.selectOptions(screen.getByLabelText('Level of C#'), '3');
-    await user.click(screen.getByRole('button', { name: 'Save skills' }));
+    await user.click(screen.getByRole('button', { name: 'Edit C#' }));
+    await user.selectOptions(screen.getByLabelText('Level'), '3');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
       await screen.findByText(
         'This skill is no longer in the catalogue. Remove it and add it again.',
       ),
     ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Discard changes' })).toBeVisible();
+    expect(screen.getByLabelText('Level')).toHaveValue('3');
   });
 
   it('locks the list while an entry is edited, so a reorder cannot write old values back', async () => {
@@ -445,14 +578,16 @@ describe('profile library', { timeout: 20_000 }, () => {
     await open('experiences');
 
     await user.click(screen.getByRole('button', { name: 'Edit First — A' }));
+    await more(user, 'Second — B');
 
-    for (const name of ['Move Second — B up', 'Delete Second — B', 'Edit Second — B']) {
+    for (const name of ['Move up: Second — B', 'Delete Second — B', 'Edit Second — B']) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     }
     expect(screen.getByRole('button', { name: 'Add position' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('button', { name: 'Move Second — B up' })).toBeEnabled();
+    await more(user, 'Second — B');
+    expect(screen.getByRole('button', { name: 'Move up: Second — B' })).toBeEnabled();
   });
 
   it('gives the keyboard focus back after saving, cancelling and deleting', async () => {
@@ -475,10 +610,12 @@ describe('profile library', { timeout: 20_000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('button', { name: 'Add position' })).toHaveFocus();
 
+    await more(user, 'First — A');
     await user.click(screen.getByRole('button', { name: 'Delete First — A' }));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Edit Second — B' })).toHaveFocus();
     });
+    await more(user, 'Second — B');
     await user.click(screen.getByRole('button', { name: 'Delete Second — B' }));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Add position' })).toHaveFocus();
@@ -519,7 +656,8 @@ describe('profile library', { timeout: 20_000 }, () => {
     api.seedExperience({ role: 'Second', company: 'B' });
     await open('experiences');
 
-    await user.click(screen.getByRole('button', { name: 'Move Second — B up' }));
+    await more(user, 'Second — B');
+    await user.click(screen.getByRole('button', { name: 'Move up: Second — B' }));
 
     await waitFor(() => {
       expect(sent('PUT', `/api/v1/profile/experiences/${first.id}`)).toHaveLength(1);
@@ -541,7 +679,8 @@ describe('profile library', { timeout: 20_000 }, () => {
     const loads = () => sent('GET', '/api/v1/profile').length;
     const before = loads();
 
-    await user.click(screen.getByRole('button', { name: 'Move Second — B up' }));
+    await more(user, 'Second — B');
+    await user.click(screen.getByRole('button', { name: 'Move up: Second — B' }));
 
     expect(
       await screen.findByText('Something went wrong on the server. Try again later.'),

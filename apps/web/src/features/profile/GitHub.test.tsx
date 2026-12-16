@@ -222,7 +222,7 @@ describe('projects from GitHub', { timeout: 20_000 }, () => {
 
   const show = async (account = 'ada') => {
     const user = userEvent.setup();
-    await renderApp('/profile?section=projects');
+    await renderApp('/profile?section=import');
     await user.click(
       await screen.findByRole('button', { name: 'Add from GitHub' }, { timeout: 10_000 }),
     );
@@ -396,7 +396,5 @@ describe('projects from GitHub', { timeout: 20_000 }, () => {
 
     await user.click(form.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('form', { name: 'Project from budget' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.getByRole('button', { name: 'Add from GitHub' })).toBeVisible();
   });
 });

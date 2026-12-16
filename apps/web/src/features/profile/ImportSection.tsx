@@ -42,7 +42,7 @@ function libraryPayload(document: Record<string, unknown>): Record<string, unkno
  * Fills the library from a CVMaker JSON file: experience with its bullets, projects, certificates,
  * education, languages and skills. Without "replace" the entries are added to the current library.
  */
-export function ImportSection() {
+export function CvMakerImport() {
   const { t } = useTranslation();
   const prefix = useId();
   const [file, setFile] = useState<File | null>(null);
@@ -94,13 +94,10 @@ export function ImportSection() {
   };
 
   return (
-    <section aria-labelledby="import-title" className="grid max-w-2xl gap-4">
-      <h2 id="import-title" className="text-xl font-semibold">
-        {t('profile.section.import')}
-      </h2>
+    <div className="grid max-w-2xl gap-4">
       <p className="text-slate-700">{t('profile.import.intro')}</p>
       <form
-        className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4"
+        className="grid gap-4"
         onSubmit={(event) => {
           void submit(event);
         }}
@@ -178,6 +175,6 @@ export function ImportSection() {
           </div>
         )}
       </div>
-    </section>
+    </div>
   );
 }

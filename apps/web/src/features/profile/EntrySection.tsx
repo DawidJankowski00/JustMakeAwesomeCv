@@ -9,6 +9,7 @@ import {
   type EntryKind,
   type EntryTypes,
 } from './api';
+import { MoreActions } from './disclosure';
 import { EntryForm } from './EntryForm';
 import type { EntrySpec, EntryValues } from './values';
 
@@ -178,28 +179,6 @@ export function EntrySection<K extends EntryKind>({
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
-                    type="button"
-                    className={buttonClass}
-                    disabled={locked || index === 0}
-                    aria-label={t('profile.moveUp', { name: heading })}
-                    onClick={() => {
-                      moveTo(index, index - 1);
-                    }}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className={buttonClass}
-                    disabled={locked || index === entries.length - 1}
-                    aria-label={t('profile.moveDown', { name: heading })}
-                    onClick={() => {
-                      moveTo(index, index + 1);
-                    }}
-                  >
-                    ↓
-                  </button>
-                  <button
                     id={editId(entry.id)}
                     type="button"
                     className={buttonClass}
@@ -212,28 +191,52 @@ export function EntrySection<K extends EntryKind>({
                   >
                     {t('profile.edit')}
                   </button>
-                  <button
-                    type="button"
-                    className={buttonClass}
-                    disabled={locked}
-                    aria-label={t('profile.deleteNamed', { name: heading })}
-                    onClick={() => {
-                      if (window.confirm(t('profile.confirmDelete', { name: heading }))) {
-                        remove.mutate(entry.id, {
-                          onSuccess: () => {
-                            setMessage(t('profile.deleted', { name: heading }));
-                            const neighbour = entries[index + 1] ?? entries[index - 1];
-                            focusNext.current = neighbour ? editId(neighbour.id) : addId;
-                          },
-                          onError: (error) => {
-                            setMessage(t(errorKey(error)));
-                          },
-                        });
-                      }
-                    }}
-                  >
-                    {t('profile.delete')}
-                  </button>
+                  <MoreActions name={heading}>
+                    <button
+                      type="button"
+                      className={buttonClass}
+                      disabled={locked || index === 0}
+                      aria-label={t('profile.moveUpNamed', { name: heading })}
+                      onClick={() => {
+                        moveTo(index, index - 1);
+                      }}
+                    >
+                      {t('profile.moveUp')}
+                    </button>
+                    <button
+                      type="button"
+                      className={buttonClass}
+                      disabled={locked || index === entries.length - 1}
+                      aria-label={t('profile.moveDownNamed', { name: heading })}
+                      onClick={() => {
+                        moveTo(index, index + 1);
+                      }}
+                    >
+                      {t('profile.moveDown')}
+                    </button>
+                    <button
+                      type="button"
+                      className={buttonClass}
+                      disabled={locked}
+                      aria-label={t('profile.deleteNamed', { name: heading })}
+                      onClick={() => {
+                        if (window.confirm(t('profile.confirmDelete', { name: heading }))) {
+                          remove.mutate(entry.id, {
+                            onSuccess: () => {
+                              setMessage(t('profile.deleted', { name: heading }));
+                              const neighbour = entries[index + 1] ?? entries[index - 1];
+                              focusNext.current = neighbour ? editId(neighbour.id) : addId;
+                            },
+                            onError: (error) => {
+                              setMessage(t(errorKey(error)));
+                            },
+                          });
+                        }
+                      }}
+                    >
+                      {t('profile.delete')}
+                    </button>
+                  </MoreActions>
                 </div>
               </li>
             );

@@ -1,5 +1,5 @@
-/** Sections of the My skills page, in the order of its tabs (`/profile?section=…`). */
-export const PROFILE_SECTIONS = [
+/** The tabs of the My skills page, in their order (`/profile?section=…`), the same as in the desktop app. */
+export const PROFILE_TABS = [
   'overview',
   'skills',
   'experiences',
@@ -7,9 +7,10 @@ export const PROFILE_SECTIONS = [
   'certifications',
   'educations',
   'languages',
-  'proposals',
-  'import',
 ] as const;
+
+/** Every section with an address: also the proposals (a tab while some wait) and adding from a file or GitHub. */
+export const PROFILE_SECTIONS = [...PROFILE_TABS, 'proposals', 'import'] as const;
 
 export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 

@@ -3,14 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
 import { buttonClass } from '../../shared/ui/styles';
 import { useProfile } from './api';
+import { AddFromSection } from './AddFromSection';
 import { EntrySection } from './EntrySection';
-import { GitHubImport } from './GitHubPanel';
-import { ImportSection } from './ImportSection';
 import { MissingLanguages } from './MissingLanguages';
 import { OverviewSection } from './OverviewSection';
 import { useProposalsInbox } from './proposalsApi';
 import { ProposalsSection } from './ProposalsSection';
-import { isProfileSection, PROFILE_SECTIONS, type ProfileSection } from './sections';
+import { isProfileSection, PROFILE_TABS, type ProfileSection } from './sections';
 import { SkillsSection } from './SkillsSection';
 import {
   certificationSpec,
@@ -29,7 +28,7 @@ export function ProfilePage({
   open,
 }: {
   section: ProfileSection;
-  /** An entry's form to open: 'new' or its ID. */
+  /** An entry's form to open ('new' or its ID), or the source to add from. */
   open?: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -41,9 +40,7 @@ export function ProfilePage({
     `rounded-md px-3 py-1.5 text-sm font-medium ${active ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`;
 
   let content;
-  if (section === 'import') {
-    content = <ImportSection />;
-  } else if (section === 'proposals') {
+  if (section === 'proposals') {
     content = <ProposalsSection />;
   } else if (profile.isPending) {
     content = <p>{t('cvs.loading')}</p>;
@@ -82,29 +79,42 @@ export function ProfilePage({
       ),
       skills: <SkillsSection skills={data.skills} />,
       experiences: <EntrySection spec={experienceSpec} entries={data.experiences} {...form} />,
-      projects: (
-        <>
-          <GitHubImport projects={data.projects} />
-          <EntrySection spec={projectSpec} entries={data.projects} {...form} />
-        </>
-      ),
+      projects: <EntrySection spec={projectSpec} entries={data.projects} {...form} />,
       certifications: (
         <EntrySection spec={certificationSpec} entries={data.certifications} {...form} />
       ),
       educations: <EntrySection spec={educationSpec} entries={data.educations} {...form} />,
       languages: <EntrySection spec={languageSpec} entries={data.languages} {...form} />,
+      import: (
+        <AddFromSection projects={data.projects} pending={pendingProposalsCount} open={open} />
+      ),
     }[section];
   }
 
+  const tabs: readonly ProfileSection[] =
+    pendingProposalsCount > 0 || section === 'proposals'
+      ? [...PROFILE_TABS, 'proposals']
+      : PROFILE_TABS;
+
   return (
     <div>
-      <h1 className="text-3xl font-bold">{t('profile.title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold">{t('profile.title')}</h1>
+        <Link
+          to="/profile"
+          search={{ section: 'import' }}
+          className={buttonClass}
+          aria-current={section === 'import' ? 'page' : undefined}
+        >
+          {t('profile.addFrom')}
+        </Link>
+      </div>
       <p className="mt-2 max-w-3xl text-slate-700">{t('profile.intro')}</p>
       <nav
         aria-label={t('profile.sections')}
         className="mt-6 mb-6 flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-white p-1"
       >
-        {PROFILE_SECTIONS.map((key) => (
+        {tabs.map((key) => (
           <Link
             key={key}
             to="/profile"
