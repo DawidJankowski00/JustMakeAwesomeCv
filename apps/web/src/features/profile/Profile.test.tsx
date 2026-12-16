@@ -299,7 +299,7 @@ describe('profile library', { timeout: 20_000 }, () => {
     await open('experiences');
 
     await more(user, 'Second — B');
-    await user.click(screen.getByRole('button', { name: 'Move up: Second — B' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move up' }));
 
     const headings = () =>
       within(screen.getByRole('list'))
@@ -314,9 +314,19 @@ describe('profile library', { timeout: 20_000 }, () => {
     expect(sent('PUT', `/api/v1/profile/experiences/${first.id}`)[0]?.body).toMatchObject({
       sortOrder: 1,
     });
+    expect(screen.getByRole('button', { name: 'More: Second — B' })).toHaveFocus();
+    await more(user, 'Second — B');
+    // The first one cannot go higher; down is free again once the order is saved.
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Move up: Second — B' })).toBeDisabled();
+      expect(screen.getByRole('menuitem', { name: 'Move down' })).toHaveAttribute(
+        'aria-disabled',
+        'false',
+      );
     });
+    expect(screen.getByRole('menuitem', { name: 'Move up' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(headings()).toEqual(['Second — B', 'First — A']);
   });
 
@@ -365,7 +375,7 @@ describe('profile library', { timeout: 20_000 }, () => {
     });
 
     await more(user, 'English');
-    await user.click(screen.getByRole('button', { name: 'Delete English' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
     expect(await screen.findByText('"English" deleted.')).toBeVisible();
     expect(screen.getByText('No languages yet.')).toBeVisible();
   });
@@ -580,14 +590,22 @@ describe('profile library', { timeout: 20_000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Edit First — A' }));
     await more(user, 'Second — B');
 
-    for (const name of ['Move up: Second — B', 'Delete Second — B', 'Edit Second — B']) {
-      expect(screen.getByRole('button', { name })).toBeDisabled();
+    for (const name of ['Move up', 'Delete']) {
+      const entry = screen.getByRole('menuitem', { name });
+      expect(entry).toHaveAttribute('aria-disabled', 'true');
+      await user.click(entry);
     }
+    expect(confirm).not.toHaveBeenCalled();
+    expect(api.requests.some((r) => r.method === 'PUT')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Edit Second — B' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Add position' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await more(user, 'Second — B');
-    expect(screen.getByRole('button', { name: 'Move up: Second — B' })).toBeEnabled();
+    expect(screen.getByRole('menuitem', { name: 'Move up' })).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    );
   });
 
   it('gives the keyboard focus back after saving, cancelling and deleting', async () => {
@@ -611,12 +629,12 @@ describe('profile library', { timeout: 20_000 }, () => {
     expect(screen.getByRole('button', { name: 'Add position' })).toHaveFocus();
 
     await more(user, 'First — A');
-    await user.click(screen.getByRole('button', { name: 'Delete First — A' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Edit Second — B' })).toHaveFocus();
     });
     await more(user, 'Second — B');
-    await user.click(screen.getByRole('button', { name: 'Delete Second — B' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Add position' })).toHaveFocus();
     });
@@ -657,7 +675,7 @@ describe('profile library', { timeout: 20_000 }, () => {
     await open('experiences');
 
     await more(user, 'Second — B');
-    await user.click(screen.getByRole('button', { name: 'Move up: Second — B' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move up' }));
 
     await waitFor(() => {
       expect(sent('PUT', `/api/v1/profile/experiences/${first.id}`)).toHaveLength(1);
@@ -680,7 +698,7 @@ describe('profile library', { timeout: 20_000 }, () => {
     const before = loads();
 
     await more(user, 'Second — B');
-    await user.click(screen.getByRole('button', { name: 'Move up: Second — B' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move up' }));
 
     expect(
       await screen.findByText('Something went wrong on the server. Try again later.'),

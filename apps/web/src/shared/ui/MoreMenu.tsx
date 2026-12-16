@@ -7,10 +7,18 @@ export interface MenuEntry {
   onSelect: () => void;
   /** Removes something: last, apart from the others. */
   danger?: boolean;
+  /** Cannot be chosen now; the keyboard still finds it. */
+  disabled?: boolean;
 }
 
 const itemClass =
-  'w-full cursor-pointer rounded-md px-2.5 py-2 text-left text-sm hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600';
+  'w-full cursor-pointer rounded-md px-2.5 py-2 text-left text-sm aria-disabled:cursor-default aria-disabled:opacity-60 hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600';
+
+const alignClass = {
+  left: 'left-0',
+  right: 'left-0 sm:left-auto sm:right-0',
+  'always-right': 'right-0',
+};
 
 /**
  * The rarely used tools of a page behind one button. Keyboard: Enter, Space or an arrow opens it, the arrows, Home
@@ -27,8 +35,11 @@ export function MoreMenu({
   label: string;
   /** Tells apart the menus of one page; starts with the label. */
   name?: string;
-  /** The side of the button the menu lines up with; on a narrow screen always the left one. */
-  align?: 'left' | 'right';
+  /**
+   * The side of the button the menu lines up with: 'right' is the left one on a narrow screen, for a button that moves
+   * to the left there; 'always-right' is for a button that stays on the right.
+   */
+  align?: 'left' | 'right' | 'always-right';
   /** The look of the button. */
   className?: string;
 }) {
@@ -118,7 +129,7 @@ export function MoreMenu({
       {open && (
         <div
           id={menuId}
-          className={`more-menu absolute left-0 top-full z-30 mt-1 w-max min-w-40 max-w-60 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg ${align === 'right' ? 'sm:left-auto sm:right-0' : ''}`}
+          className={`more-menu absolute top-full z-30 mt-1 w-max min-w-40 max-w-60 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg ${alignClass[align]}`}
           role="menu"
           aria-label={name ?? label}
         >
@@ -131,8 +142,13 @@ export function MoreMenu({
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
+                aria-disabled={entry.disabled ?? false}
                 className={`${itemClass} ${entry.danger ? 'text-red-700' : ''}`}
                 onClick={() => {
+                  if (entry.disabled) {
+                    return;
+                  }
+
                   setOpen(false);
                   // A dialog that opens now gives the focus back here when it closes.
                   button.current?.focus();
