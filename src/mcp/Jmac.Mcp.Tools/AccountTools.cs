@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jmac.Desktop.Core.Cvs;
+using Jmac.Desktop.Core.Profile;
 using Jmac.Desktop.Core.Users;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -18,11 +19,16 @@ public sealed class AccountTools(LocalData data)
     /// <summary>The sections get_profile can return.</summary>
     public static readonly IReadOnlyList<string> Sections = ["skills", "experiences", "projects", "certifications", "educations", "languages"];
 
+    /// <summary>Said by every tool that gives one section of the profile.</summary>
+    private const string SectionNote =
+        "The whole section of My skills, with the ids; empty when the user has none. Use only these facts about the user. " +
+        "For several sections at once use get_profile. Read from the user's account: needs the user signed in to the desktop app.";
+
     /// <summary>What a CV's personal section keeps: the name and the headline, never contact data or the photo.</summary>
     private static readonly HashSet<string> SharedPersonalFields = new(StringComparer.Ordinal) { "fullName", "title" };
 
     [McpServerTool(Name = "get_profile", Title = "Get the user's profile", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("The user's profile library: skills, positions with their bullets, projects with their elements, certificates, education and languages, in Polish and English. These are the only facts to use about the user (never add skills or experience). Read from the user's account: needs the user signed in to the desktop app.")]
+    [Description("The user's profile library: skills, positions with their bullets, projects with their elements, certificates, education and languages, in Polish and English. These are the only facts to use about the user (never add skills or experience). For a single section there are get_skills, get_experiences, get_projects, get_certifications, get_educations and get_languages. Read from the user's account: needs the user signed in to the desktop app.")]
     public async Task<ProfileResult> GetProfileAsync(
         [Description("Only these sections (skills, experiences, projects, certifications, educations, languages); all when empty.")] string[]? sections = null,
         CancellationToken cancellationToken = default)
@@ -39,15 +45,54 @@ public sealed class AccountTools(LocalData data)
         }
 
         bool Has(string section) => wanted.Count == 0 || wanted.Contains(section);
-        var profile = await FromAccountAsync(data, () => data.Profile.GetProfileAsync(cancellationToken), cancellationToken);
+        var profile = await SharedProfileAsync(cancellationToken);
         return new ProfileResult(
             Has("skills") ? profile.Skills : null,
             Has("experiences") ? profile.Experiences : null,
-            // A project that is not public keeps its address to itself (as in the CVs made from the profile).
-            Has("projects") ? [.. profile.Projects.Select(project => project.IsPublic ? project : project with { Link = null })] : null,
+            Has("projects") ? profile.Projects : null,
             Has("certifications") ? profile.Certifications : null,
             Has("educations") ? profile.Educations : null,
             Has("languages") ? profile.Languages : null);
+    }
+
+    [McpServerTool(Name = "get_skills", Title = "Get the user's skills", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("All skills of the user with their category, level (1-5), years of experience, last year of use and note. " + SectionNote)]
+    public async Task<SkillList> GetSkillsAsync(CancellationToken cancellationToken = default) =>
+        new((await SharedProfileAsync(cancellationToken)).Skills);
+
+    [McpServerTool(Name = "get_experiences", Title = "Get the user's positions", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("All positions of the user with their dates, technologies and bullets in Polish and English. " + SectionNote)]
+    public async Task<ExperienceList> GetExperiencesAsync(CancellationToken cancellationToken = default) =>
+        new((await SharedProfileAsync(cancellationToken)).Experiences);
+
+    [McpServerTool(Name = "get_projects", Title = "Get the user's projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("All projects of the user with their descriptions and elements in Polish and English; the address of a project that is not public is left out. " + SectionNote)]
+    public async Task<ProjectList> GetProjectsAsync(CancellationToken cancellationToken = default) =>
+        new((await SharedProfileAsync(cancellationToken)).Projects);
+
+    [McpServerTool(Name = "get_certifications", Title = "Get the user's certificates", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("All certificates of the user with the issuer and the date. " + SectionNote)]
+    public async Task<CertificationList> GetCertificationsAsync(CancellationToken cancellationToken = default) =>
+        new((await SharedProfileAsync(cancellationToken)).Certifications);
+
+    [McpServerTool(Name = "get_educations", Title = "Get the user's education", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("All schools and degrees of the user. " + SectionNote)]
+    public async Task<EducationList> GetEducationsAsync(CancellationToken cancellationToken = default) =>
+        new((await SharedProfileAsync(cancellationToken)).Educations);
+
+    [McpServerTool(Name = "get_languages", Title = "Get the languages the user speaks", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("All languages the user speaks with their levels. " + SectionNote)]
+    public async Task<LanguageList> GetLanguagesAsync(CancellationToken cancellationToken = default) =>
+        new((await SharedProfileAsync(cancellationToken)).Languages);
+
+    /// <summary>
+    /// The profile as Claude may read it, the only way the tools get it: a project that is not public keeps its address to
+    /// itself (as in the CVs made from the profile).
+    /// </summary>
+    private async Task<ProfileLibrary> SharedProfileAsync(CancellationToken cancellationToken)
+    {
+        var profile = await FromAccountAsync(data, () => data.Profile.GetProfileAsync(cancellationToken), cancellationToken);
+        return profile with { Projects = [.. profile.Projects.Select(project => project.IsPublic ? project : project with { Link = null })] };
     }
 
     [McpServerTool(Name = "list_cvs", Title = "List the user's CVs", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
@@ -63,8 +108,37 @@ public sealed class AccountTools(LocalData data)
     public async Task<CvContent> GetCvAsync([Description("The CV's id from list_cvs.")] Guid cvId, CancellationToken cancellationToken = default)
     {
         var cv = await FromAccountAsync(data, () => data.Cvs.GetCvAsync(cvId, cancellationToken), cancellationToken);
-        return new CvContent(new CvItem(cv.Id, cv.Name, cv.Language, cv.IsMain, cv.VersionNo, cv.SourceOfferId, cv.UpdatedAt), WithoutContactData(cv.Content));
+        return Shared(cv);
     }
+
+    [McpServerTool(Name = "get_main_cv", Title = "Get the user's main CV in a language", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("The user's main CV in Polish or English: its current content in the CVMaker format, without contact data and the photo. Use it instead of list_cvs and get_cv when the user means their main CV. Read from the user's account: needs the user signed in to the desktop app.")]
+    public async Task<CvContent> GetMainCvAsync([Description("pl or en.")] string language, CancellationToken cancellationToken = default)
+    {
+        var wanted = language?.Trim().ToLowerInvariant();
+        if (wanted is not ("pl" or "en"))
+        {
+            throw new McpException("language must be pl or en.");
+        }
+
+        var cvs = await FromAccountAsync(data, () => data.Cvs.GetCvsAsync(cancellationToken), cancellationToken);
+        var main = cvs.Where(cv => cv.IsMain).ToList();
+        if (main.Find(cv => cv.Language == wanted) is not { } chosen)
+        {
+            var others = main.Count == 0
+                ? "No language has one."
+                : $"There is one in: {string.Join(", ", main.Select(cv => cv.Language).Order(StringComparer.Ordinal))}.";
+            throw new McpException(
+                $"The user has no main CV in {(wanted == "pl" ? "Polish (pl)" : "English (en)")}. {others} " +
+                "The user chooses the main CV in the app (My CVs, Make main); list_cvs shows every CV.");
+        }
+
+        return Shared(await FromAccountAsync(data, () => data.Cvs.GetCvAsync(chosen.Id, cancellationToken), cancellationToken));
+    }
+
+    /// <summary>A CV as Claude may read it.</summary>
+    private static CvContent Shared(CvDocument cv) =>
+        new(new CvItem(cv.Id, cv.Name, cv.Language, cv.IsMain, cv.VersionNo, cv.SourceOfferId, cv.UpdatedAt), WithoutContactData(cv.Content));
 
     /// <summary>
     /// The CV's content with its personal section cut to the name and the headline, and without the health data of its

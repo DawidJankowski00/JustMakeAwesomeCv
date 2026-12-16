@@ -1,7 +1,7 @@
 namespace Jmac.Desktop.Core.Profile;
 
-/// <summary>A skill of the user with how well and how recently they used it.</summary>
-public sealed record ProfileSkill(string Name, string Category, byte? Level, decimal? YearsOfExperience, short? LastUsedYear, bool IsHighlighted, string? Note);
+/// <summary>A skill of the user with how well and how recently they used it. CV tailoring chooses skills by <c>SkillId</c>.</summary>
+public sealed record ProfileSkill(Guid SkillId, string Name, string Category, byte? Level, decimal? YearsOfExperience, short? LastUsedYear, bool IsHighlighted, string? Note);
 
 /// <summary>A line of the profile in Polish and English (a position's bullet); CV tailoring chooses lines by ID.</summary>
 public sealed record ProfileText(Guid Id, string? TextPl, string? TextEn);
