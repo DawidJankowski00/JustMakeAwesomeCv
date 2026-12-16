@@ -43,6 +43,7 @@ export function VersionBar() {
 
   return (
     <section
+      data-version-bar
       aria-label={t('version.bar')}
       className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-950 print:hidden"
     >

@@ -32,7 +32,7 @@ import {
 } from './components/TextCards';
 import { Toast } from './components/Toast';
 import { keepOnRefresh } from '../../shared/version/appVersion';
-import { leaveGuestCv, startPersistence, useEditorStore } from './store';
+import { keepGuestCv, leaveGuestCv, startPersistence, useEditorStore } from './store';
 import './editor.css';
 
 function defaultCvName(cv: CvState): string {
@@ -99,10 +99,7 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
       return;
     }
 
-    // The guest CV is stored after every edit and when the page closes, unless this browser refuses.
-    const stopKeeping = keepOnRefresh(() =>
-      Promise.resolve(!useEditorStore.getState().storageError),
-    );
+    const stopKeeping = keepOnRefresh(keepGuestCv);
     const stop = startPersistence();
     if (useEditorStore.getState().source !== 'guest') {
       void hydrate();

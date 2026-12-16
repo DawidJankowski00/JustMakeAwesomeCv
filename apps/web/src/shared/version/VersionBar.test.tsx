@@ -1,11 +1,11 @@
 import { emptyState, toDocument } from '@jmac/cv-engine';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { clear, get } from 'idb-keyval';
 import { http, HttpResponse } from 'msw';
 import i18n from '../../i18n';
 import { resetCloudEditor } from '../../features/cv-editor/cloudStore';
-import { resetEditorStore } from '../../features/cv-editor/store';
+import { resetEditorStore, STORAGE_KEYS } from '../../features/cv-editor/store';
 import { fakeAuth } from '../../test/auth';
 import { FakeCvApi } from '../../test/fakeApi';
 import { FakeOffersApi } from '../../test/fakeOffersApi';
@@ -177,6 +177,41 @@ describe('a new version while the page is open', { timeout: 20_000 }, () => {
     expect(await get(`jmac:cv:draft:${cv.id}`)).toMatchObject({
       cv: { personal: { fullName: 'Jo' } },
     });
+  });
+
+  it('stores the last edit of a guest CV before the page is loaded again', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem('jmac:refreshedTo', NEW);
+    fakeAuth(null);
+    await renderApp('/editor');
+    const name = await screen.findByLabelText('Full name', undefined, { timeout: 10_000 });
+    served = NEW;
+    await look();
+    const button = await screen.findByRole('button', { name: 'Refresh' });
+    let stored: Promise<unknown> | undefined;
+    reload.mockImplementationOnce(() => {
+      stored = get(STORAGE_KEYS.current);
+    });
+
+    await user.type(name, 'Jo');
+    await user.click(button);
+
+    await waitFor(() => {
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+    expect(await stored).toMatchObject({ personal: { fullName: 'Jo' } });
+  });
+
+  it('does not refresh by itself while a window of the creator is being filled in', async () => {
+    const user = userEvent.setup();
+    await renderApp('/editor?app=save');
+    const dialog = await screen.findByRole('dialog', undefined, { timeout: 10_000 });
+    await user.type(within(dialog).getByRole('textbox', { name: 'CV name' }), ' for Acme');
+    served = NEW;
+    await look();
+
+    expect(await screen.findByText('A new version is ready.')).toBeVisible();
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('looks for a new version when a part of the app is missing', async () => {

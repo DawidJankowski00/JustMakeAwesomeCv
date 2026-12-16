@@ -226,7 +226,8 @@ export function watchVersion(options: { isBusy: () => boolean }): () => void {
   };
   const onInput = (event: Event) => {
     const target = event.target instanceof Element ? event.target : null;
-    if (!target?.closest('main')) {
+    // Everything but the main menu and the bar itself; the windows of the creator are outside its <main>.
+    if (!target || target.closest('header, [data-version-bar]')) {
       return;
     }
 

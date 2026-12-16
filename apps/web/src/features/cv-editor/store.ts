@@ -225,6 +225,12 @@ export const useEditorStore = create<EditorState>()((setState, getState) => ({
   },
 }));
 
+/** Writes what still waits to be stored; false when this browser does not store the CV. */
+let storePending = () => Promise.resolve(true);
+
+/** Stores the guest CV now and waits until it is stored (before the page is loaded again). */
+export const keepGuestCv = () => storePending();
+
 /**
  * Persists the current CV (debounced) and the saved list to IndexedDB. A pending change is written at
  * once when the page is hidden or closed and when persistence stops (leaving the editor), so quick edits
@@ -233,8 +239,9 @@ export const useEditorStore = create<EditorState>()((setState, getState) => ({
 export function startPersistence(delayMs = 250): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: CvState | undefined;
+  let writing = Promise.resolve();
 
-  const write = async (key: string, value: unknown) => {
+  const store = async (key: string, value: unknown) => {
     try {
       await set(key, value);
     } catch {
@@ -242,14 +249,27 @@ export function startPersistence(delayMs = 250): () => void {
     }
   };
 
+  const write = (key: string, value: unknown) => {
+    const before = writing;
+    const now = store(key, value);
+    writing = before.then(() => now);
+  };
+
   const flush = () => {
     clearTimeout(timer);
     if (pending) {
       const cv = pending;
       pending = undefined;
-      void write(STORAGE_KEYS.current, cv);
+      write(STORAGE_KEYS.current, cv);
     }
   };
+
+  const storeNow = async () => {
+    flush();
+    await writing;
+    return !useEditorStore.getState().storageError;
+  };
+  storePending = storeNow;
 
   const onVisibilityChange = () => {
     if (document.visibilityState === 'hidden') {
@@ -275,7 +295,7 @@ export function startPersistence(delayMs = 250): () => void {
     }
 
     if (state.saved !== previous.saved) {
-      void write(STORAGE_KEYS.saved, state.saved);
+      write(STORAGE_KEYS.saved, state.saved);
     }
   });
 
@@ -287,6 +307,9 @@ export function startPersistence(delayMs = 250): () => void {
     window.removeEventListener('pagehide', flush);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     flush();
+    if (storePending === storeNow) {
+      storePending = () => Promise.resolve(true);
+    }
   };
 }
 
