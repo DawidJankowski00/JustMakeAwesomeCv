@@ -376,10 +376,13 @@ public sealed class ServerProcessTests : IAsyncLifetime
         }
 
         // What the app puts there with its next version is what runs, with the same extension.
-        Directory.CreateDirectory(Path.GetDirectoryName(installed)!);
-        foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(ServerDll)!))
+        // With its subfolders: the native SQLite library is in one.
+        var build = Path.GetDirectoryName(ServerDll)!;
+        foreach (var file in Directory.EnumerateFiles(build, "*", SearchOption.AllDirectories))
         {
-            File.Copy(file, Path.Combine(Path.GetDirectoryName(installed)!, Path.GetFileName(file)));
+            var copy = Path.Combine(Path.GetDirectoryName(installed)!, Path.GetRelativePath(build, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
         }
 
         using var started = await ServedByInstalledAsync(installed, offer.Id);
