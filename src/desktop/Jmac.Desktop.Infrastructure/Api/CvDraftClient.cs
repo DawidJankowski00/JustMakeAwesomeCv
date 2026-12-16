@@ -23,7 +23,9 @@ public sealed record CvDraftTailoringDto(CvDraftMatchDto? Match, CvDraftSelectio
 
 public sealed record CvDraftResponseDto(CvDraft Draft, CvDraftTailoringDto Tailoring);
 
-/// <summary>The API's CV drafts.</summary>
+public sealed record GenerateCvDto(CvDraftSelectionDto Selection, Guid? BaseCvId, string? Language, string? Name);
+
+/// <summary>The API's CV drafts and generated CVs.</summary>
 public interface ICvDraftApi
 {
     [Post("/api/v1/ai/offers/{offerId}/tailor-cv/drafts")]
@@ -31,37 +33,34 @@ public interface ICvDraftApi
 
     [Get("/api/v1/ai/offers/{offerId}/tailor-cv/drafts")]
     Task<IReadOnlyList<CvDraft>> GetAsync(Guid offerId, CancellationToken cancellationToken);
+
+    [Post("/api/v1/ai/generated-cvs")]
+    Task<GeneratedCv> GenerateAsync([Body] GenerateCvDto request, CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// CV drafts in the account. A refused proposal comes back with every reason the server gave (unknown IDs, the limits it
+/// CV drafts and generated CVs in the account. A refused proposal comes back with every reason the server gave (unknown IDs, the limits it
 /// goes over, the sentences naming technologies outside the profile), so Claude can fix it.
 /// </summary>
-internal sealed class CvDraftClient(ICvDraftApi api) : ICvDraftClient
+internal sealed class CvDraftClient(ICvDraftApi api) : ICvDraftClient, IGeneratedCvClient
 {
     /// <summary>The refusals that say what is wrong with the proposal itself.</summary>
     private static readonly HashSet<string> ProposalCodes = new(StringComparer.Ordinal)
     {
-        "tailoring_invalid_ids", "tailoring_too_long", "tailoring_unknown_technologies", "validation_failed",
+        "tailoring_invalid_ids", "tailoring_too_long", "tailoring_unknown_technologies", "cv_selection_empty", "validation_failed",
     };
+
+    /// <summary>The server's own limit of generated CVs. Other 429 answers mean "try again later", like a server error.</summary>
+    private const string GeneratedLimit = "generated_cvs_limit";
 
     public async Task<CvDraftCreated> CreateAsync(Guid offerId, CvDraftProposal proposal, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(proposal);
         var request = new CreateCvDraftDto(
-            new CvDraftSelectionDto(proposal.Title, proposal.Summary, proposal.SkillGroups, proposal.Experiences, proposal.Projects, proposal.CertificationIds, proposal.Notes),
+            Selection(proposal),
             proposal.BaseCvId,
             proposal.Language);
-        CvDraftResponseDto answer;
-        try
-        {
-            answer = await FilesClient.CallAsync(() => api.CreateAsync(offerId, request, cancellationToken), cancellationToken);
-        }
-        catch (ApiRejectedException rejected)
-            when (rejected.Code is { } code && ProposalCodes.Contains(code) && rejected.InnerException is ApiException { StatusCode: HttpStatusCode.BadRequest } problem)
-        {
-            throw new CvDraftRefusedException(code, Reasons(problem.Content), rejected.Message);
-        }
+        var answer = await ProposeAsync(() => api.CreateAsync(offerId, request, cancellationToken), cancellationToken);
 
         var selection = answer.Tailoring.Selection;
         var match = answer.Tailoring.Match is { } found
@@ -79,6 +78,38 @@ internal sealed class CvDraftClient(ICvDraftApi api) : ICvDraftClient
 
     public Task<IReadOnlyList<CvDraft>> GetAsync(Guid offerId, CancellationToken cancellationToken) =>
         FilesClient.CallAsync(() => api.GetAsync(offerId, cancellationToken), cancellationToken);
+
+    public async Task<GeneratedCv> GenerateAsync(CvDraftProposal proposal, string? name, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(proposal);
+        var request = new GenerateCvDto(Selection(proposal), proposal.BaseCvId, proposal.Language, name);
+        try
+        {
+            return await ProposeAsync(() => api.GenerateAsync(request, cancellationToken), cancellationToken);
+        }
+        catch (ApiUnavailableException limited)
+            when (limited.InnerException is ApiException { StatusCode: HttpStatusCode.TooManyRequests } problem && ApiFailures.ProblemCode(problem.Content) == GeneratedLimit)
+        {
+            throw new ApiRejectedException(GeneratedLimit, "Too many CVs were generated within an hour.", limited.InnerException);
+        }
+    }
+
+    private static CvDraftSelectionDto Selection(CvDraftProposal proposal) =>
+        new(proposal.Title, proposal.Summary, proposal.SkillGroups, proposal.Experiences, proposal.Projects, proposal.CertificationIds, proposal.Notes);
+
+    /// <summary>Sends a proposal; a refusal of the proposal itself carries its reasons.</summary>
+    private static async Task<T> ProposeAsync<T>(Func<Task<T>> send, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await FilesClient.CallAsync(send, cancellationToken);
+        }
+        catch (ApiRejectedException rejected)
+            when (rejected.Code is { } code && ProposalCodes.Contains(code) && rejected.InnerException is ApiException { StatusCode: HttpStatusCode.BadRequest } problem)
+        {
+            throw new CvDraftRefusedException(code, Reasons(problem.Content), rejected.Message);
+        }
+    }
 
     /// <summary>The reasons of a Problem Details answer: the IDs, the limits, the sentences or the invalid fields.</summary>
     internal static List<string> Reasons(string? problem)

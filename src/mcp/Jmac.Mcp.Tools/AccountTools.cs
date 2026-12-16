@@ -96,7 +96,7 @@ public sealed class AccountTools(LocalData data)
     }
 
     [McpServerTool(Name = "list_cvs", Title = "List the user's CVs", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("The user's CVs (their main CV per language and the ones tailored to offers), newest first. Read from the user's account: needs the user signed in to the desktop app.")]
+    [Description("The user's CVs (their main CV per language, the generated ones and the ones tailored to offers), newest first. Read from the user's account: needs the user signed in to the desktop app.")]
     public async Task<CvList> ListCvsAsync(CancellationToken cancellationToken = default)
     {
         var cvs = await FromAccountAsync(data, () => data.Cvs.GetCvsAsync(cancellationToken), cancellationToken);
@@ -238,6 +238,16 @@ public sealed class AccountTools(LocalData data)
             throw new McpException(
                 "The offer already has the most CV drafts waiting: ask the user to review or discard them in the app (the offer's " +
                 "Tailor CV page) first. Nothing was saved.");
+        }
+        catch (ApiRejectedException rejected) when (rejected.Code == "cv_base_missing")
+        {
+            throw new McpException(
+                "There is no main CV in this language to take the personal data and the template from: name another CV as baseCvId " +
+                "(list_cvs), or ask the user to choose a main CV in the app (My CVs, Make main). Nothing was saved.");
+        }
+        catch (ApiRejectedException rejected) when (rejected.Code == "generated_cvs_limit")
+        {
+            throw new McpException("The most CVs allowed within an hour were generated: try again later. Nothing was saved.");
         }
         catch (ApiRejectedException rejected)
         {

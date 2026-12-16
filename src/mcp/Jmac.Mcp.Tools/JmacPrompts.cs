@@ -34,6 +34,7 @@ public static class JmacPrompts
     public const string AnalyzeOffer = "analyze_offer";
     public const string WeeklySummary = "weekly_summary";
     public const string TailorCv = "tailor_cv";
+    public const string CreateCv = "create_cv";
 
     public const int MaxFollowUpDays = 90;
 
@@ -70,6 +71,10 @@ public static class JmacPrompts
             "CV z faktów Twojego profilu dobranych do oferty, zapisane jako szkic do zatwierdzenia w aplikacji.",
             ([Description(OfferIdArgument)] string offerId, [Description("pl or en (default: the offer's CV language).")] string? language = null) =>
                 TailorCvText(provider, offerId, language)));
+        services.AddSingleton(provider => Prompt(provider, CreateCv, "Prepare a general CV", "Przygotuj ogólne CV",
+            "A CV for no single offer, made of your profile's facts and saved among the generated CVs.",
+            "CV bez konkretnej oferty, z faktów Twojego profilu, zapisane wśród wygenerowanych CV.",
+            ([Description("pl or en (default: the language of your main CV).")] string? language = null) => CreateCvText(provider, language)));
         services.AddSingleton(provider => Prompt(provider, WeeklySummary, "Weekly summary", "Podsumowanie tygodnia",
             "What changed in your recruitment processes this week and what needs action.",
             "Co zmieniło się w Twoich rekrutacjach w tym tygodniu i co wymaga działania.",
@@ -184,13 +189,7 @@ public static class JmacPrompts
     internal static string TailorCvText(IServiceProvider provider, string offerId, string? language)
     {
         var id = OfferId(offerId);
-        var cvLanguage = language?.Trim().ToLowerInvariant() switch
-        {
-            null or "" => null,
-            "pl" => "pl",
-            "en" => "en",
-            _ => throw new McpException("language must be pl or en."),
-        };
+        var cvLanguage = CvLanguage(language);
         var languagePl = cvLanguage is null ? string.Empty : $" (język CV: {cvLanguage})";
         var languageEn = cvLanguage is null ? string.Empty : $" (CV language: {cvLanguage})";
         return Polish(provider)
@@ -215,6 +214,42 @@ public static class JmacPrompts
               {UntrustedEn}
               """;
     }
+
+    internal static string CreateCvText(IServiceProvider provider, string? language)
+    {
+        var cvLanguage = CvLanguage(language);
+        var languagePl = cvLanguage is null ? string.Empty : $" (język CV: {cvLanguage})";
+        var languageEn = cvLanguage is null ? string.Empty : $" (CV language: {cvLanguage})";
+        return Polish(provider)
+            ? $"""
+              Przygotuj mi ogólne CV, nie do konkretnej oferty{languagePl}.
+              1. Przeczytaj mój profil (get_profile) i zapytaj mnie, na jakie stanowisko ma być to CV, jeśli jeszcze tego nie wiesz.
+              2. Wybierz z profilu, po identyfikatorach, stanowiska i ich punkty, projekty i ich elementy, umiejętności w grupach i certyfikaty, które najlepiej do niego pasują, najważniejsze najpierw; całość na jedną stronę.
+              3. Napisz tytuł i podsumowanie (3–5 zdań) w języku CV, tylko z faktów profilu.
+              4. Zapisz CV (create_cv). Gdy serwer odmówi, popraw według podanych powodów i spróbuj ponownie.
+              5. Powiedz mi, co wybrałeś i gdzie znajdę to CV.
+              Jeśli chodzi mi o zapisaną ofertę, użyj zamiast tego tailor_cv_for_offer.
+              {FactsPl}
+              """
+            : $"""
+              Prepare a general CV for me, not for one offer{languageEn}.
+              1. Read my profile (get_profile) and ask me which position this CV is for, if you do not know it yet.
+              2. Choose from the profile, by id, the positions and their bullets, the projects and their elements, the skills in groups and the certificates that suit it best, most relevant first; all on one page.
+              3. Write the title and a summary (3–5 sentences) in the CV language, only from the profile's facts.
+              4. Save the CV (create_cv). When the server refuses, fix it by the reasons given and try again.
+              5. Tell me what you chose and where I find this CV.
+              If I mean a saved offer, use tailor_cv_for_offer instead.
+              {FactsEn}
+              """;
+    }
+
+    private static string? CvLanguage(string? language) => language?.Trim().ToLowerInvariant() switch
+    {
+        null or "" => null,
+        "pl" => "pl",
+        "en" => "en",
+        _ => throw new McpException("language must be pl or en."),
+    };
 
     internal static string AnalyzeOfferText(IServiceProvider provider, string offerId)
     {
