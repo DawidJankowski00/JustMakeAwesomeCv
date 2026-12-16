@@ -51,6 +51,7 @@ export const offerKeys = {
   board: ['offers', 'board'] as const,
   detail: (id: string) => ['offers', 'detail', id] as const,
   timeline: (id: string) => ['offers', 'timeline', id] as const,
+  reminders: (id: string) => ['offers', 'reminders', id] as const,
   files: (id: string) => ['offers', 'files', id] as const,
   stats: ['stats'] as const,
 };
@@ -119,6 +120,28 @@ export function useTimeline(id: string) {
   return useQuery({
     queryKey: offerKeys.timeline(id),
     queryFn: () => unwrap(api.GET('/api/v1/offers/{id}/timeline', { params: { path: { id } } })),
+  });
+}
+
+export function useReminders(id: string) {
+  return useQuery({
+    queryKey: offerKeys.reminders(id),
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/offers/{offerId}/reminders', { params: { path: { offerId: id } } })),
+  });
+}
+
+export function useCompleteReminder(offerId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(
+        api.POST('/api/v1/reminders/{id}/done', {
+          params: { path: { id } },
+          headers: { 'Idempotency-Key': newIdempotencyKey() },
+        }),
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: offerKeys.reminders(offerId) }),
   });
 }
 

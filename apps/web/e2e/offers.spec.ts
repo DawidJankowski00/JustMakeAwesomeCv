@@ -50,6 +50,7 @@ test('offers: add, spot a duplicate, attach a file, move on the board, see stati
   await expectNoSeriousViolations(page);
 
   // A file uploads through a signed local storage URL, then the API checks it.
+  await page.getByRole('button', { name: /^Files/ }).click();
   await page.getByLabel('Add files to Recruitment tasks').setInputFiles({
     name: 'diagram.png',
     mimeType: 'image/png',
@@ -81,8 +82,31 @@ test('offers: add, spot a duplicate, attach a file, move on the board, see stati
   );
   await page.getByRole('button', { name: 'Close' }).click();
 
-  // The same link again is reported as a duplicate while typing.
+  // The fields open only with Edit.
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByLabel('Offer link')).toBeFocused();
+  await expectNoSeriousViolations(page);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // Choosing a stage is enough: on the offer's page and, with no other click, in its row of the list.
+  await page
+    .getByRole('combobox', { name: 'Stage', exact: true })
+    .selectOption({ label: 'HR contact' });
+  await expect(page.getByText('".NET Developer" moved to HR contact.')).toBeVisible();
   await page.getByRole('link', { name: 'All offers' }).click();
+  await page
+    .getByRole('combobox', { name: 'Stage of .NET Developer' })
+    .selectOption({ label: 'Applied' });
+  await expect(page.getByText('".NET Developer" moved to Applied.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await page.getByRole('combobox', { name: 'Stage', exact: true }).selectOption('inProgress');
+  await expect(page.getByText('No offers match the filters.')).toBeVisible();
+  await expectNoSeriousViolations(page);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.getByRole('link', { name: '.NET Developer' })).toBeVisible();
+
+  // The same link again is reported as a duplicate while typing.
   await page.getByRole('link', { name: 'New offer' }).click();
   await page.getByLabel('Offer link').fill(link);
   await expect(page.getByRole('status', { name: 'Possible duplicates' })).toContainText(
@@ -159,6 +183,7 @@ test('offers: choose a saved CV when adding an offer, and change it later', asyn
   const failed = card.getByText(/The PDF was not added\./);
   await expect(added.or(failed)).toBeVisible({ timeout: 45_000 });
   const printed = await added.isVisible();
+  await page.getByRole('button', { name: /^Files/ }).click();
   const files = page
     .getByRole('region', { name: 'CV', exact: true })
     .getByText(/Backend CV v2.*\.pdf/);
@@ -172,7 +197,6 @@ test('offers: choose a saved CV when adding an offer, and change it later', asyn
   await card
     .getByRole('combobox', { name: 'Choose a saved CV' })
     .selectOption({ label: 'Backend CV, version 2 (EN)' });
-  await card.getByRole('button', { name: 'Use this CV' }).click();
   await expect(card.getByText(/CV saved\./)).toBeVisible();
   await expect(added.or(failed)).toBeVisible({ timeout: 45_000 });
   await expect(files).toHaveCount(printed ? 1 : 0);

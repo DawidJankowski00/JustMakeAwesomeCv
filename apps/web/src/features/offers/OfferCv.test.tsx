@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from '../../i18n';
 import { fakeAuth } from '../../test/auth';
@@ -88,7 +88,6 @@ describe('the CV of an offer', { timeout: 20_000 }, () => {
     expect(section.getByText('No CV chosen')).toBeInTheDocument();
     await section.findByRole('option', { name: 'Backend CV, version 2 (EN)' });
     await user.selectOptions(section.getByLabelText('Choose a saved CV'), cv.id);
-    await user.click(section.getByRole('button', { name: 'Use this CV' }));
 
     expect(await section.findByText('Backend CV v2')).toBeInTheDocument();
     expect(await section.findByRole('status')).toHaveTextContent(
@@ -99,9 +98,30 @@ describe('the CV of an offer', { timeout: 20_000 }, () => {
     expect(put?.body).toEqual({ cvId: cv.id, versionNo: 2 });
     expect(put?.headers.get('If-Match')).toBe(etag);
     expect(put?.headers.get('Idempotency-Key')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Files/ }));
     expect(
       await within(screen.getByRole('region', { name: 'CV' })).findByText('Backend CV v2.pdf'),
     ).toBeInTheDocument();
+  });
+
+  it('chosen on the keyboard waits for the button, so an arrow saves nothing', async () => {
+    const user = userEvent.setup();
+    const cv = seedCv('Backend CV', content('en'));
+    const offer = api.seed({ title: 'Data Engineer', company: 'Umbrella' });
+    await renderApp(`/offers/${offer.id}`);
+
+    const section = within(await card());
+    await section.findByRole('option', { name: /Backend CV/ });
+    const list = section.getByLabelText('Choose a saved CV');
+    expect(section.queryByRole('button', { name: 'Use this CV' })).not.toBeInTheDocument();
+    list.focus();
+    await user.keyboard('{ArrowDown}');
+    fireEvent.change(list, { target: { value: cv.id } });
+
+    const use = section.getByRole('button', { name: 'Use this CV' });
+    expect(api.requests.some((r) => r.method === 'PUT')).toBe(false);
+    await user.click(use);
+    expect(await section.findByText('Backend CV v1')).toBeInTheDocument();
   });
 
   it('stays chosen when the PDF cannot be made, which can then be asked for again', async () => {
@@ -114,7 +134,6 @@ describe('the CV of an offer', { timeout: 20_000 }, () => {
     const section = within(await card());
     await section.findByRole('option', { name: /Backend CV/ });
     await user.selectOptions(section.getByLabelText('Choose a saved CV'), cv.id);
-    await user.click(section.getByRole('button', { name: 'Use this CV' }));
 
     expect(await section.findByRole('alert')).toHaveTextContent('The PDF was not added.');
     expect(section.getByText('Backend CV v1')).toBeInTheDocument();
@@ -156,7 +175,6 @@ describe('the CV of an offer', { timeout: 20_000 }, () => {
     await section.findByRole('option', { name: /Backend CV/ });
     api.changeElsewhere(offer.id, { title: 'Senior Data Engineer' });
     await user.selectOptions(section.getByLabelText('Choose a saved CV'), cv.id);
-    await user.click(section.getByRole('button', { name: 'Use this CV' }));
 
     expect(await section.findByRole('alert')).toHaveTextContent(
       'This offer was changed elsewhere.',
@@ -173,9 +191,9 @@ describe('the CV of an offer', { timeout: 20_000 }, () => {
 
     const section = within(await card());
     await section.findByRole('option', { name: /Backend CV/ });
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(screen.getByRole('textbox', { name: 'Notes' }), 'Ask about the team');
     await user.selectOptions(section.getByLabelText('Choose a saved CV'), cv.id);
-    await user.click(section.getByRole('button', { name: 'Use this CV' }));
     await section.findByText('Backend CV v1');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 

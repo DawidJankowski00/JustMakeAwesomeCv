@@ -55,6 +55,7 @@ export class FakeOffersApi {
   /** Files whose bytes reached the fake storage. */
   private readonly stored = new Set<string>();
   readonly requests: { method: string; url: URL; headers: Headers; body: unknown }[] = [];
+  readonly reminders: Schemas['ReminderResponse'][] = [];
   /** Stage changes fail with this status when set (to test rollbacks). */
   failStageChanges: number | null = null;
   /** The AI extraction's answer, or a Problem Details failure (status and extra fields). */
@@ -149,6 +150,18 @@ export class FakeOffersApi {
       ],
     });
     return offer;
+  }
+
+  remind(offerId: string, text: string, dueAt: string) {
+    this.reminders.push({
+      id: this.id('reminder'),
+      offerId,
+      text,
+      dueAt,
+      doneAt: null,
+      source: 'Desktop',
+      createdAt: this.now(),
+    });
   }
 
   etag(id: string) {
@@ -419,6 +432,19 @@ export class FakeOffersApi {
         await this.record(request);
         const stored = this.offers.get(String(params.id));
         return stored ? HttpResponse.json(stored.timeline) : problem(404, 'offer_not_found');
+      }),
+
+      http.get('*/api/v1/offers/:id/reminders', async ({ request, params }) => {
+        await this.record(request);
+        return HttpResponse.json(this.reminders.filter((r) => r.offerId === params.id));
+      }),
+
+      http.post('*/api/v1/reminders/:id/done', async ({ request, params }) => {
+        await this.record(request);
+        const reminder = this.reminders.find((r) => r.id === params.id);
+        if (!reminder) return problem(404, 'reminder_not_found');
+        reminder.doneAt = this.now();
+        return HttpResponse.json(reminder);
       }),
 
       http.get('*/api/v1/offers/:offerId/files', async ({ request, params }) => {

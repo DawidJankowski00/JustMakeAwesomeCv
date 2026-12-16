@@ -1,12 +1,14 @@
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, errorKey } from '../../shared/api';
 import type { CvSummary, OfferDetails } from './api';
 import { useAddCvPdf, useCvPdfState, useSetOfferCv, type CvChoice } from './cvChoice';
 import { CvSelect } from './CvSelect';
-import { buttonClass } from './hooks';
+import { buttonClass, primaryClass } from './hooks';
 import { OfferCvList } from './OfferCvList';
 import { cvsOfOffer, useChosenCv, useDeleteOfferCv, useFreshCvs } from './offerCvs';
+import { useKeyboardChoice } from './useKeyboardChoice';
 
 /** The saved CV the offer goes with and its PDF in the CV folder. */
 export function OfferCvCard({ offer, etag }: { offer: OfferDetails; etag: string | null }) {
@@ -24,6 +26,7 @@ export function OfferCvCard({ offer, etag }: { offer: OfferDetails; etag: string
   // The offer keeps the version it was given; a newer one is only offered.
   const newer = chosen && chosen.versionNo < chosen.cv.currentVersionNo ? chosen : null;
   const remove = useDeleteOfferCv();
+  const { listeners, byKeyboard } = useKeyboardChoice();
   const busy = setCv.isPending || remove.isPending || pdf?.status === 'pending';
 
   const save = (next: CvChoice | null) => {
@@ -89,6 +92,13 @@ export function OfferCvCard({ offer, etag }: { offer: OfferDetails; etag: string
       <p className="mt-2 break-words">
         {attached ? (offer.sentCvLabel ?? t('offerCv.unnamed')) : t('offerCv.notChosen')}
       </p>
+      <Link
+        to="/offers/$offerId/tailor"
+        params={{ offerId: offer.id }}
+        className={`${attached ? buttonClass : primaryClass} mt-3 inline-block`}
+      >
+        {t('tailor.open')}
+      </Link>
       {newer && (
         <div className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-slate-900">
           <p>
@@ -132,11 +142,21 @@ export function OfferCvCard({ offer, etag }: { offer: OfferDetails; etag: string
           empty={t('offerCv.choosePlaceholder')}
           offer={offer}
           value={choice}
-          onChange={setChoice}
+          listeners={listeners}
+          onChange={(next) => {
+            if (next && !busy && !byKeyboard()) {
+              save(next);
+            }
+
+            // Shown until it is saved; a choice made on the keyboard waits for the button.
+            setChoice(next);
+          }}
         />
-        <button type="submit" className={buttonClass} disabled={!choice || busy}>
-          {t('offerCv.use')}
-        </button>
+        {choice && (
+          <button type="submit" className={buttonClass} disabled={busy}>
+            {t('offerCv.use')}
+          </button>
+        )}
       </form>
       {attached && (
         <div className="mt-3 flex flex-wrap gap-2">

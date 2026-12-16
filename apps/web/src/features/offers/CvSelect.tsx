@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type SelectHTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCvChoices } from './api';
 import { orderCvChoices, type CvChoice } from './cvChoice';
@@ -11,6 +11,7 @@ export function CvSelect({
   offer,
   value,
   onChange,
+  listeners,
 }: {
   label: string;
   /** The text of the first option: no CV. */
@@ -18,6 +19,8 @@ export function CvSelect({
   offer: { id?: string; cvLanguage?: string | null };
   value: CvChoice | null;
   onChange: (choice: CvChoice | null) => void;
+  /** Tells how the list is used (see useKeyboardChoice). */
+  listeners?: Pick<SelectHTMLAttributes<HTMLSelectElement>, 'onKeyDown' | 'onPointerDown'>;
 }) {
   const { t } = useTranslation();
   const cvs = useCvChoices();
@@ -34,6 +37,7 @@ export function CvSelect({
         className={inputClass}
         value={value?.cvId ?? ''}
         disabled={cvs.isPending}
+        {...listeners}
         onChange={(event) => {
           const cv = choices.find((c) => c.id === event.target.value);
           onChange(cv ? { cvId: cv.id, versionNo: cv.currentVersionNo } : null);
