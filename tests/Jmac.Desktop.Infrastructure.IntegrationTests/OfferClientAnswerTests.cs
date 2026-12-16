@@ -165,6 +165,19 @@ public sealed class OfferClientAnswerTests
         Assert.Equal(existing, duplicate.ExistingOfferId);
     }
 
+    [Fact]
+    public async Task Reads_the_stages_an_offer_went_through()
+    {
+        var id = Guid.CreateVersion7();
+        var (client, handler) = Client((_, _) => Json(HttpStatusCode.OK,
+            $$"""[{"id":"{{Guid.CreateVersion7()}}","fromStage":null,"toStage":"Saved","changedAt":"2026-11-01T10:00:00Z","note":null,"source":"Web"},{"id":"{{Guid.CreateVersion7()}}","fromStage":"Saved","toStage":"Applied","changedAt":"2026-11-02T10:00:00Z","note":"By e-mail","source":"Desktop"}]"""));
+
+        var history = await client.GetHistoryAsync(id, Ct);
+
+        Assert.Equal($"/api/v1/offers/{id}/timeline", handler.Requests.Single().AbsolutePath);
+        Assert.Equal([(null, StageId.Saved, null), (StageId.Saved, StageId.Applied, "By e-mail")], history.Select(h => (h.From, h.To, h.Note)));
+    }
+
     private static NewOffer NewOffer() => new(null, "Developer", "Acme", null, WorkMode.Remote, null, StageId.Applied);
 
     /// <summary>Answers every request with <c>answer(request, call number)</c>.</summary>

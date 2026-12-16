@@ -17,7 +17,7 @@ public sealed record PaletteItem(string Title, string? Detail, Func<Task> Run)
 
 /// <summary>
 /// The command palette (Ctrl+K / Cmd+K): type to find an offer and jump to it, open a page, or run an action (a new offer,
-/// refresh, the board, the selected offer to another stage). Enter runs the first entry.
+/// refresh, the board, everything in the selected offer's tabs, the offer to another stage). Enter runs the first entry.
 /// </summary>
 public sealed partial class CommandPaletteViewModel(OffersViewModel offers, INavigator navigator) : ObservableObject
 {
@@ -62,6 +62,7 @@ public sealed partial class CommandPaletteViewModel(OffersViewModel offers, INav
         entries.AddRange(Commands().Where(c => Matches(c.Title)));
         if (offers.Selected is { } selected)
         {
+            entries.AddRange(OfferActions(selected).Where(item => term.Length > 0 && Matches(item.Title)));
             entries.AddRange(offers.Stages
                 .Where(stage => stage.Value != selected.Offer.Stage)
                 .Select(stage => new PaletteItem(
@@ -103,9 +104,68 @@ public sealed partial class CommandPaletteViewModel(OffersViewModel offers, INav
             offers.FollowUpOnly = true;
             return navigator.ShowOffersAsync();
         });
+        if (offers.HasFilters)
+        {
+            yield return new PaletteItem(Texts.Get("offers.clearFilters"), null, () =>
+            {
+                offers.ClearFiltersCommand.Execute(null);
+                return navigator.ShowOffersAsync();
+            });
+        }
+
         yield return new PaletteItem(Texts.Get("nav.mySkills"), null, () => navigator.ShowAsync(AppPage.MySkills));
         yield return new PaletteItem(Texts.Get("nav.mainCvs"), null, () => navigator.ShowAsync(AppPage.MainCvs));
         yield return new PaletteItem(Texts.Get("nav.import"), null, () => navigator.ShowAsync(AppPage.Import));
         yield return new PaletteItem(Texts.Get("nav.settings"), null, () => navigator.ShowAsync(AppPage.Settings));
+    }
+
+    /// <summary>What the tabs of the selected offer hold: each entry opens the tab first, so its result is in view.</summary>
+    private IEnumerable<PaletteItem> OfferActions(OfferRow selected)
+    {
+        PaletteItem Item(string title, OfferTab? tab, Func<Task> run) => new(title, $"{selected.Title} · {selected.Company}", async () =>
+        {
+            if (tab is { } shown)
+            {
+                offers.Tab = shown;
+            }
+
+            await navigator.ShowOffersAsync(selected.Offer.Id);
+            await run();
+        });
+
+        foreach (var tab in Enum.GetValues<OfferTab>())
+        {
+            yield return Item(Texts.Format("palette.tab", Texts.Get($"offers.tab.{tab}")), tab, () => Task.CompletedTask);
+        }
+
+        yield return Item(Texts.Get("reminders.title"), null, () =>
+        {
+            offers.IsRemindersOpen = true;
+            return Task.CompletedTask;
+        });
+        if (offers.Detail is { HasLink: true })
+        {
+            yield return Item(Texts.Get("offers.openLink"), null, () => offers.OpenLinkCommand.ExecuteAsync(null));
+            yield return Item(Texts.Get("offers.copyLink"), null, () => offers.CopyLinkCommand.ExecuteAsync(null));
+        }
+
+        yield return Item(Texts.Get("match.check"), OfferTab.Cv, () => offers.CheckMatchCommand.ExecuteAsync(null));
+        yield return Item(Texts.Get("match.tailor"), OfferTab.Cv, () => offers.OpenTailorCommand.ExecuteAsync(null));
+        if (offers.Draft is not null)
+        {
+            yield return Item(Texts.Get("drafts.review"), OfferTab.Cv, () => offers.ReviewDraftCommand.ExecuteAsync(null));
+        }
+
+        if (offers.HasCvFolder)
+        {
+            // The button adds the CV in the offer's language; the other one is here.
+            yield return Item(OffersViewModel.MainCvText("pl"), OfferTab.Cv, () => offers.AddMainCvCommand.ExecuteAsync("pl"));
+            yield return Item(OffersViewModel.MainCvText("en"), OfferTab.Cv, () => offers.AddMainCvCommand.ExecuteAsync("en"));
+        }
+
+        if (offers.OfferFolderPath is not null)
+        {
+            yield return Item(Texts.Get("files.openFolder"), OfferTab.Files, () => offers.OpenOfferFolderCommand.ExecuteAsync(null));
+        }
     }
 }

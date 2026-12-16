@@ -58,6 +58,8 @@ public sealed record ReminderDto(Guid Id, Guid OfferId, DateTimeOffset DueAt, st
 
 public sealed record CreateReminderDto(DateTimeOffset DueAt, string Text, Guid Id, string Source = "Desktop");
 
+public sealed record TimelineEntryDto(StageId? FromStage, StageId ToStage, DateTimeOffset ChangedAt, string? Note);
+
 public sealed record ChangeStageDto(StageId Stage, string? Note = null, string Source = "Desktop");
 
 /// <summary>The offer endpoints of the API.</summary>
@@ -71,6 +73,9 @@ public interface IOffersApi
 
     [Get("/api/v1/offers/{id}")]
     Task<IApiResponse<OfferDetailsDto>> GetOfferAsync(Guid id, CancellationToken cancellationToken);
+
+    [Get("/api/v1/offers/{id}/timeline")]
+    Task<List<TimelineEntryDto>> GetTimelineAsync(Guid id, CancellationToken cancellationToken);
 
     [Post("/api/v1/offers/{id}/stage")]
     Task<IApiResponse<OfferDetailsDto>> ChangeStageAsync(Guid id, [Body] ChangeStageDto request, [Header("If-Match")] string eTag, CancellationToken cancellationToken);
@@ -105,7 +110,7 @@ public interface IOfferCvPdfApi
 }
 
 /// <summary>Offers through the API, with the API's answers turned into the app's cases.</summary>
-internal sealed class OfferClient(IOffersApi api, IOfferCvPdfApi pdfs) : IOfferClient
+internal sealed class OfferClient(IOffersApi api, IOfferCvPdfApi pdfs) : IOfferClient, IOfferHistory
 {
     /// <summary>The API's largest page.</summary>
     private const int PageSize = 200;
@@ -142,6 +147,11 @@ internal sealed class OfferClient(IOffersApi api, IOfferCvPdfApi pdfs) : IOfferC
 
     public Task<OfferDetail> GetOfferAsync(Guid id, CancellationToken cancellationToken) =>
         Call(async () => Detail(await api.GetOfferAsync(id, cancellationToken), cancellationToken), cancellationToken);
+
+    public Task<IReadOnlyList<StageChange>> GetHistoryAsync(Guid id, CancellationToken cancellationToken) =>
+        Call<IReadOnlyList<StageChange>>(async () =>
+            [.. (await api.GetTimelineAsync(id, cancellationToken)).Select(e => new StageChange(e.FromStage, e.ToStage, e.ChangedAt, e.Note))],
+            cancellationToken);
 
     public Task<OfferDetail> ChangeStageAsync(Guid id, StageId stage, string eTag, CancellationToken cancellationToken)
     {

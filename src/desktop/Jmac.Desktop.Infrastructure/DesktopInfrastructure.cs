@@ -186,6 +186,7 @@ public static class DesktopInfrastructure
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(60))
             .AddHttpMessageHandler<AccessTokenHandler>();
         services.AddTransient<IOfferClient, OfferClient>();
+        services.AddTransient<IOfferHistory, OfferClient>();
         services.AddSingleton<IOfferStore, OfferStore>();
         services.AddSingleton<IPendingChanges, PendingChangeStore>();
         services.AddSingleton<IReminderStore, ReminderStore>();

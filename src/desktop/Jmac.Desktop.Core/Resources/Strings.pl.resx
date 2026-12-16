@@ -205,7 +205,7 @@
     <value>Oferta została zmieniona na innym urządzeniu; widać najnowszą wersję. Wybierz etap ponownie.</value>
   </data>
   <data name="offers.openLink" xml:space="preserve">
-    <value>Otwórz ofertę</value>
+    <value>Otwórz ogłoszenie</value>
   </data>
   <data name="offers.copyLink" xml:space="preserve">
     <value>Kopiuj link</value>
@@ -1043,12 +1043,6 @@
   </data>
   <data name="cvs.language.en" xml:space="preserve">
     <value>angielski</value>
-  </data>
-  <data name="files.addMainCvPl" xml:space="preserve">
-    <value>Dodaj główne CV (PL)</value>
-  </data>
-  <data name="files.addMainCvEn" xml:space="preserve">
-    <value>Dodaj główne CV (EN)</value>
   </data>
   <data name="files.mainCvAdded" xml:space="preserve">
     <value>Główne CV dodano do folderu CV; następna synchronizacja je wyśle.</value>
@@ -2123,5 +2117,65 @@
   </data>
   <data name="ai.models.feature.documents" xml:space="preserve">
     <value>Czytanie CV (PDF)</value>
+  </data>
+  <data name="offers.tab.Overview" xml:space="preserve">
+    <value>Przegląd</value>
+  </data>
+  <data name="offers.tab.Cv" xml:space="preserve">
+    <value>CV</value>
+  </data>
+  <data name="offers.tab.CvDraft" xml:space="preserve">
+    <value>CV: szkic do sprawdzenia</value>
+  </data>
+  <data name="offers.tab.Files" xml:space="preserve">
+    <value>Pliki</value>
+  </data>
+  <data name="offers.tab.FilesCount" xml:space="preserve">
+    <value>Pliki ({0})</value>
+  </data>
+  <data name="offers.tab.History" xml:space="preserve">
+    <value>Notatki i historia</value>
+  </data>
+  <data name="offers.tabSelected" xml:space="preserve">
+    <value>{0}, wybrana zakładka</value>
+  </data>
+  <data name="offers.menu" xml:space="preserve">
+    <value>Filtry i widok</value>
+  </data>
+  <data name="offers.menuFilters" xml:space="preserve">
+    <value>Filtry i widok ({0})</value>
+  </data>
+  <data name="offers.filtersOn" xml:space="preserve">
+    <value>Włączone filtry: {0}</value>
+  </data>
+  <data name="offers.clearFilters" xml:space="preserve">
+    <value>Wyczyść filtry</value>
+  </data>
+  <data name="offers.nextReminder" xml:space="preserve">
+    <value>Najbliższe przypomnienie</value>
+  </data>
+  <data name="offers.noReminder" xml:space="preserve">
+    <value>Brak przypomnienia</value>
+  </data>
+  <data name="offers.reminderOverdue" xml:space="preserve">
+    <value>{0}, po terminie: {1}</value>
+  </data>
+  <data name="offers.noNotes" xml:space="preserve">
+    <value>Nie ma jeszcze notatek.</value>
+  </data>
+  <data name="offers.history" xml:space="preserve">
+    <value>Dotychczasowe etapy</value>
+  </data>
+  <data name="offers.historyOffline" xml:space="preserve">
+    <value>Offline: historia etapów wymaga połączenia z serwerem.</value>
+  </data>
+  <data name="offers.historyUnavailable" xml:space="preserve">
+    <value>Nie udało się wczytać historii etapów. Spróbuj później.</value>
+  </data>
+  <data name="palette.tab" xml:space="preserve">
+    <value>Pokaż: {0}</value>
+  </data>
+  <data name="files.addMainCv" xml:space="preserve">
+    <value>Dodaj główne CV ({0})</value>
   </data>
 </root>

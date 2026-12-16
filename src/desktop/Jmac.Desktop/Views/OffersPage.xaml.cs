@@ -39,6 +39,9 @@ public partial class OffersPage : ContentPage
 
     private void OnFind(object? sender, EventArgs e) => SearchEntry.Focus();
 
+    /// <summary>A tab starts at its top, wherever the previous one was scrolled to.</summary>
+    private async void OnTabClicked(object? sender, EventArgs e) => await TabScroll.ScrollToAsync(0, 0, animated: false);
+
     /// <summary>The command palette (Ctrl+K / Cmd+K).</summary>
     private async void OnPalette(object? sender, EventArgs e) =>
         await Navigation.PushModalAsync(_services.GetRequiredService<CommandPalettePage>());

@@ -31,13 +31,17 @@ The local server serves the full web app (CV editor with 41 templates, profile l
 
 ## Offers
 
-- **List and board.** The offers page shows a table with search (including Polish letters), filters (stage, work mode, offers in progress, offers to follow up) and sorting. Switch to **Board** for one column per stage, and drag cards or use the arrow buttons to move offers.
-- **Details.** Select an offer to see its details, the history of its stages and its files.
+- **List and board.** The offers page shows a table with search (including Polish letters) and sorting. **Filters and view** opens the filters (stage, work mode, offers in progress, offers to follow up), **Refresh** and **Board**: one column per stage, where you drag cards or use the arrow buttons to move offers. When filters are on, the page says which ones, also with the panel closed; **Clear filters** turns them all off.
+- **Details.** Select an offer to see its details. The title, the company, the stage and the next reminder are always in view; the rest is in four tabs, and the tab you chose stays when you select another offer:
+  - **Overview:** location, work mode, salary and dates, **Open the posting**, **Copy the link** and the description.
+  - **CV:** the CV for this offer, a draft to review, the match, and **Add main CV**, which copies your main CV in the offer's language into the offer's `CV` folder (the command palette, Ctrl+K, adds the one in the other language).
+  - **Files:** the offer's folders and files, and **Open folder**.
+  - **Notes and history:** your notes and the stages the offer went through (the history needs a connection to the local server).
 - **New offer** (Ctrl+N / Cmd+N). While you type, the app warns about an existing offer with the same company, title or link. Under **Fill in from the offer's text**, paste the posting and choose **Fill in**: AI fills in the empty fields and leaves what you typed (see [AI](#ai)).
-- **CV for this offer.** Choose one of your saved CVs in the new offer form or in an offer's details (the CVs made for the offer come first). The offer remembers the version you chose and its PDF is added to the offer's `CV` folder. Offline, the choice waits on this computer and is sent by the next sync. If the PDF cannot be made, the choice stays; choose the CV again later. Removing the choice keeps the files.
-- **Reminders.** In an offer's details, add a reminder for a date (e.g. "call back"); it arrives at 9:00 that day as a Windows notification, and clicking it opens the offer. **Done** marks it completed. Claude can add reminders too.
+- **CV for this offer.** Choose one of your saved CVs in the new offer form or in an offer's **CV** tab (the CVs made for the offer come first). The offer remembers the version you chose and its PDF is added to the offer's `CV` folder. Offline, the choice waits on this computer and is sent by the next sync. If the PDF cannot be made, the choice stays; choose the CV again later. Removing the choice keeps the files.
+- **Reminders.** In an offer's details, choose **Reminders** and add one for a date (e.g. "call back"); it arrives at 9:00 that day as a Windows notification, and clicking it opens the offer. **Done** marks it completed. What you typed and did not add waits for you with that offer until you close the app. Claude can add reminders too.
 - **Follow-up reminders.** An offer still waiting for a reply (applied or in progress) with no changes for 7 days is marked "to follow up" (configurable in **Settings**). **Remind me in a week** postpones the reminder. On Windows, a system notification alerts you (turn off in **Settings**).
-- **Match.** **Check match** compares the offer's requirements with your profile and main CV and shows what matches and what is missing.
+- **Match.** **Check match** in the **CV** tab compares the offer's requirements with your profile and main CV and shows what matches and what is missing.
 
 ## Local sync and offline work
 
@@ -128,7 +132,7 @@ Tick **Start with Windows (minimized to the tray)** in **Settings** if you want 
 | Ctrl+N | New offer |
 | Ctrl+F | Search offers |
 | F5 | Refresh |
-| Ctrl+K | Command palette: actions, jump to an offer, move the selected offer to a stage |
+| Ctrl+K | Command palette: actions, jump to an offer, open a tab of the selected offer and use what is in it, move the offer to a stage |
 
 ## Backups and your data on this computer
 

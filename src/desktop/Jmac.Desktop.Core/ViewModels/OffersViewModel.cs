@@ -40,7 +40,7 @@ public sealed record OfferRow(OfferSummary Offer, string StageLabel, string Stag
 }
 
 /// <summary>A reminder of the selected offer as the details list it.</summary>
-public sealed record ReminderRow(Guid Id, string When, string Text, bool Done)
+public sealed record ReminderRow(Guid Id, string When, string Text, bool Done, bool Overdue = false)
 {
     public bool Open => !Done;
 
@@ -93,6 +93,8 @@ public sealed record OfferDetailView(
 
     public bool HasCv => Detail.CvLabel is not null;
 
+    public bool HasNotes => !string.IsNullOrWhiteSpace(Detail.Notes);
+
     /// <summary>The CV the offer goes with, or that none was chosen.</summary>
     public string Cv => Detail.CvLabel ?? Texts.Get("offerCv.notChosen");
 }
@@ -121,7 +123,8 @@ public sealed partial class OffersViewModel(
     FollowUpNotifier? notifier = null,
     IReminderStore? reminders = null,
     ICvClient? cvs = null,
-    ICvDraftClient? drafts = null) : ObservableObject
+    ICvDraftClient? drafts = null,
+    IOfferHistory? history = null) : ObservableObject
 {
     private IReadOnlyList<OfferSummary> _all = [];
     private HashSet<Guid> _waiting = [];
@@ -161,16 +164,20 @@ public sealed partial class OffersViewModel(
     public partial string Search { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterText), nameof(MenuText), nameof(HasFilters))]
     public partial Choice<StageId?>? StageFilter { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterText), nameof(MenuText), nameof(HasFilters))]
     public partial Choice<WorkMode?>? WorkModeFilter { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterText), nameof(MenuText), nameof(HasFilters))]
     public partial bool InProgressOnly { get; set; }
 
     /// <summary>Only the offers that wait for a follow-up.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterText), nameof(MenuText), nameof(HasFilters))]
     public partial bool FollowUpOnly { get; set; }
 
     /// <summary>"3 offers wait for your follow-up", or null.</summary>
@@ -233,7 +240,7 @@ public sealed partial class OffersViewModel(
     public partial OfferRow? Selected { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDetail))]
+    [NotifyPropertyChangedFor(nameof(HasDetail), nameof(AddMainCvText))]
     public partial OfferDetailView? Detail { get; set; }
 
     [ObservableProperty]
@@ -428,17 +435,18 @@ public sealed partial class OffersViewModel(
     }
 
     /// <summary>
-    /// Copies the PDF of the main CV in a language ("pl" or "en") into the offer's CV folder, like the old app did for
-    /// a new offer; the next sync sends it.
+    /// Copies the PDF of the main CV in a language ("pl" or "en"; none: the offer's) into the offer's CV folder, like the
+    /// old app did for a new offer; the next sync sends it.
     /// </summary>
     [RelayCommand]
     private async Task AddMainCvAsync(string? language)
     {
-        if (language is null || Detail is not { } shown)
+        if (Detail is not { } shown)
         {
             return;
         }
 
+        language ??= MainCvLanguage;
         var version = _detailVersion;
         if (Folders.FirstOrDefault(f => f.Kind == FolderKind.Cv) is not { } cvFolder)
         {
@@ -779,7 +787,7 @@ public sealed partial class OffersViewModel(
         }
 
         var rows = (await reminders.GetForOfferAsync(offerId, CancellationToken.None))
-            .Select(r => new ReminderRow(r.Id, OfferFormat.Date(r.DueAt), r.Text, r.IsDone))
+            .Select(r => new ReminderRow(r.Id, OfferFormat.Date(r.DueAt), r.Text, r.IsDone, !r.IsDone && r.DueAt < DateTimeOffset.Now))
             .ToList();
         if (Detail?.Offer.Id != offerId)
         {
@@ -791,6 +799,8 @@ public sealed partial class OffersViewModel(
         {
             Reminders.Add(row);
         }
+
+        NextReminder = rows.FirstOrDefault(row => row.Open);
     }
 
     /// <summary>The saved CVs the selected offer can go with.</summary>
@@ -1091,7 +1101,11 @@ public sealed partial class OffersViewModel(
         Draft = null;
         DraftText = null;
         Reminders.Clear();
+        NextReminder = null;
         ReminderMessage = null;
+        RestoreNewReminder(id);
+        StageHistory = [];
+        HistoryMessage = null;
         CvChoices = [];
         CvChoice = null;
         CvMessage = null;
@@ -1103,6 +1117,7 @@ public sealed partial class OffersViewModel(
         }
 
         await ShowFilesAsync(id, version);
+        await ShowHistoryAsync();
 
         if (!network.IsOnline || !IsCurrent(version) || _waiting.Contains(id))
         {
@@ -1175,6 +1190,7 @@ public sealed partial class OffersViewModel(
                 var message = _waiting.Contains(id) ? "offers.stageWaiting" : "offers.stageChanged";
                 ShowDetail(current);
                 ShowMessage(version, refused ? "offers.stageRefused" : message);
+                await ShowHistoryAsync();
             }
         }
         catch (OfferNotFoundException)
@@ -1243,6 +1259,7 @@ public sealed partial class OffersViewModel(
         Offers.Clear();
         Selected = null;
         Search = string.Empty;
+        ForgetNewReminders();
         CountText = string.Empty;
         Folders = [];
         OfferFolderPath = null;

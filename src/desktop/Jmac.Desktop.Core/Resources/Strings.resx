@@ -205,7 +205,7 @@
     <value>The offer was changed on another device; the latest version is shown. Choose the stage again.</value>
   </data>
   <data name="offers.openLink" xml:space="preserve">
-    <value>Open the offer</value>
+    <value>Open the posting</value>
   </data>
   <data name="offers.copyLink" xml:space="preserve">
     <value>Copy the link</value>
@@ -1043,12 +1043,6 @@
   </data>
   <data name="cvs.language.en" xml:space="preserve">
     <value>English</value>
-  </data>
-  <data name="files.addMainCvPl" xml:space="preserve">
-    <value>Add main CV (PL)</value>
-  </data>
-  <data name="files.addMainCvEn" xml:space="preserve">
-    <value>Add main CV (EN)</value>
   </data>
   <data name="files.mainCvAdded" xml:space="preserve">
     <value>The main CV was added to the CV folder; the next sync sends it.</value>
@@ -2123,5 +2117,65 @@
   </data>
   <data name="ai.models.feature.documents" xml:space="preserve">
     <value>Reading CVs (PDF)</value>
+  </data>
+  <data name="offers.tab.Overview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="offers.tab.Cv" xml:space="preserve">
+    <value>CV</value>
+  </data>
+  <data name="offers.tab.CvDraft" xml:space="preserve">
+    <value>CV: draft to review</value>
+  </data>
+  <data name="offers.tab.Files" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="offers.tab.FilesCount" xml:space="preserve">
+    <value>Files ({0})</value>
+  </data>
+  <data name="offers.tab.History" xml:space="preserve">
+    <value>Notes and history</value>
+  </data>
+  <data name="offers.tabSelected" xml:space="preserve">
+    <value>{0}, selected tab</value>
+  </data>
+  <data name="offers.menu" xml:space="preserve">
+    <value>Filters and view</value>
+  </data>
+  <data name="offers.menuFilters" xml:space="preserve">
+    <value>Filters and view ({0})</value>
+  </data>
+  <data name="offers.filtersOn" xml:space="preserve">
+    <value>Filters on: {0}</value>
+  </data>
+  <data name="offers.clearFilters" xml:space="preserve">
+    <value>Clear filters</value>
+  </data>
+  <data name="offers.nextReminder" xml:space="preserve">
+    <value>Next reminder</value>
+  </data>
+  <data name="offers.noReminder" xml:space="preserve">
+    <value>No reminder</value>
+  </data>
+  <data name="offers.reminderOverdue" xml:space="preserve">
+    <value>{0}, overdue: {1}</value>
+  </data>
+  <data name="offers.noNotes" xml:space="preserve">
+    <value>No notes yet.</value>
+  </data>
+  <data name="offers.history" xml:space="preserve">
+    <value>Stages so far</value>
+  </data>
+  <data name="offers.historyOffline" xml:space="preserve">
+    <value>Offline: the history of the stages needs the server.</value>
+  </data>
+  <data name="offers.historyUnavailable" xml:space="preserve">
+    <value>The history of the stages could not be loaded. Try again later.</value>
+  </data>
+  <data name="palette.tab" xml:space="preserve">
+    <value>Show: {0}</value>
+  </data>
+  <data name="files.addMainCv" xml:space="preserve">
+    <value>Add main CV ({0})</value>
   </data>
 </root>
