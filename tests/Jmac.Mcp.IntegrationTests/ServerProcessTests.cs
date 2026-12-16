@@ -6,6 +6,7 @@ using Jmac.Desktop.Core.Files;
 using Jmac.Desktop.Core.Mcp;
 using Jmac.Desktop.Core.Offers;
 using Jmac.Desktop.Core.Sync;
+using Jmac.Desktop.Infrastructure.Mcp;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -362,6 +363,57 @@ public sealed class ServerProcessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_copy_in_the_claude_desktop_extension_runs_the_installed_server_and_takes_its_updates()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Reads the running programs' paths.");
+        var offer = await _data.AddOfferAsync(".NET Developer", "Contoso", cancellationToken: Ct);
+        var installed = McpServerSetup.InstalledServer(_data.DataDirectory);
+
+        // Nothing installed (removed by hand): the extension's own copy answers.
+        await using (var alone = await ConnectAsync(_data.DataDirectory, McpServerSetup.ExtensionArgument))
+        {
+            Assert.Equal(offer.Id.ToString(), (await CallAsync(alone, "search_offers", []))["offers"]![0]!["id"]!.GetValue<string>());
+        }
+
+        // What the app puts there with its next version is what runs, with the same extension.
+        // With its subfolders: the native SQLite library is in one.
+        var build = Path.GetDirectoryName(ServerDll)!;
+        foreach (var file in Directory.EnumerateFiles(build, "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Combine(Path.GetDirectoryName(installed)!, Path.GetRelativePath(build, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+
+        using var started = await ServedByInstalledAsync(installed, offer.Id);
+
+        // The connection is closed: no server stays behind.
+        await started.WaitForExitAsync(Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+    }
+
+    private async Task<Process> ServedByInstalledAsync(string installed, Guid offerId)
+    {
+        await using var client = await ConnectAsync(_data.DataDirectory, McpServerSetup.ExtensionArgument);
+        Assert.Equal(offerId.ToString(), (await CallAsync(client, "search_offers", []))["offers"]![0]!["id"]!.GetValue<string>());
+        return Assert.Single(
+            Process.GetProcessesByName(Path.GetFileNameWithoutExtension(installed)),
+            process => string.Equals(process.MainModule?.FileName, installed, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task An_installed_server_that_does_not_start_leaves_the_extensions_copy_working()
+    {
+        var offer = await _data.AddOfferAsync(".NET Developer", "Contoso", cancellationToken: Ct);
+        var installed = McpServerSetup.InstalledServer(_data.DataDirectory);
+        Directory.CreateDirectory(Path.GetDirectoryName(installed)!);
+        await File.WriteAllTextAsync(installed, "half a program", Ct);
+
+        await using var client = await ConnectAsync(_data.DataDirectory, McpServerSetup.ExtensionArgument);
+
+        Assert.Equal(offer.Id.ToString(), (await CallAsync(client, "search_offers", []))["offers"]![0]!["id"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Refuses_an_unknown_argument()
     {
         using var process = Process.Start(new ProcessStartInfo("dotnet")
@@ -431,13 +483,13 @@ public sealed class ServerProcessTests : IAsyncLifetime
         }
     }
 
-    private static async Task<McpClient> ConnectAsync(string dataDirectory) =>
+    private static async Task<McpClient> ConnectAsync(string dataDirectory, params string[] more) =>
         await McpClient.CreateAsync(
             new StdioClientTransport(new StdioClientTransportOptions
             {
                 Name = "jmac",
                 Command = "dotnet",
-                Arguments = [ServerDll, "--data-dir", dataDirectory],
+                Arguments = [ServerDll, .. more, "--data-dir", dataDirectory],
             }),
             cancellationToken: Ct);
 

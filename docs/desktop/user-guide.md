@@ -92,7 +92,7 @@ The desktop app ships a local MCP server so [Claude Code](https://claude.com/cla
 Connect it in **Settings → Claude (MCP server)**:
 
 - **Copy the command for Claude Code** copies `claude mcp add --scope user jmac -- "<the server's path>"`. Run it once in a terminal; Claude Code then has the server in every folder.
-- **Add to Claude Desktop** prepares an extension (`jmac.mcpb`) and opens it: confirm the installation in Claude Desktop. After an app update, add it again so Claude Desktop receives the updated copy.
+- **Add to Claude Desktop** prepares an extension (`jmac.mcpb`) and opens it: confirm the installation in Claude Desktop. The extension starts the server installed by the app, so app updates reach Claude Desktop the next time it starts the server; you do not add the extension again. An extension added with an older version of the app carries its own server and does not update: add it once more. If the installed server is missing, the extension uses the copy it came with; open the desktop app to install it again.
 
 What Claude can do:
 

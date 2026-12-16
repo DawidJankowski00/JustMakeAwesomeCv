@@ -44,7 +44,7 @@ public sealed class McpServerSetupTests : IDisposable
         Ship("version 1", DateTime.UtcNow);
         using var setup = new McpServerSetup(new DesktopOptions { DataDirectory = DesktopPaths.CurrentDataDirectory(), McpServerDirectory = AppFolder });
 
-        Assert.Empty(setup.Manifest(Shipped)["server"]!["mcp_config"]!["args"]!.AsArray());
+        Assert.Equal(["--extension"], setup.Manifest(Shipped)["server"]!["mcp_config"]!["args"]!.AsArray().Select(a => a!.GetValue<string>()));
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public sealed class McpServerSetupTests : IDisposable
         Assert.Equal("binary", server.GetProperty("type").GetString());
         Assert.Equal($"server/{McpServerSetup.ExecutableName}", server.GetProperty("entry_point").GetString());
         Assert.Equal($"${{__dirname}}/server/{McpServerSetup.ExecutableName}", server.GetProperty("mcp_config").GetProperty("command").GetString());
-        Assert.Equal(["--data-dir", DataFolder], server.GetProperty("mcp_config").GetProperty("args").EnumerateArray().Select(a => a.GetString()));
+        Assert.Equal(["--extension", "--data-dir", DataFolder], server.GetProperty("mcp_config").GetProperty("args").EnumerateArray().Select(a => a.GetString()));
         Assert.Equal([OperatingSystem.IsWindows() ? "win32" : "darwin"], root.GetProperty("compatibility").GetProperty("platforms").EnumerateArray().Select(p => p.GetString()));
     }
 }

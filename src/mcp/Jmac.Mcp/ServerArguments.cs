@@ -1,12 +1,16 @@
 using System.Reflection;
+using Jmac.Desktop.Infrastructure.Mcp;
 using Microsoft.Extensions.Logging;
 
 namespace Jmac.Mcp;
 
-/// <summary>The server's command line: <c>--data-dir &lt;folder&gt;</c> (the desktop app's data folder; default: where the app keeps it).</summary>
-internal sealed record ServerArguments(string? DataDirectory)
+/// <summary>
+/// The server's command line: <c>--data-dir &lt;folder&gt;</c> (the desktop app's data folder; default: where the app keeps it) and
+/// <c>--extension</c> (the copy in a Claude Desktop extension: it starts the installed server instead).
+/// </summary>
+internal sealed record ServerArguments(string? DataDirectory, bool IsExtension = false)
 {
-    public const string Usage = "Usage: Jmac.Mcp [--data-dir <the desktop app's data folder>]";
+    public const string Usage = "Usage: Jmac.Mcp [--extension] [--data-dir <the desktop app's data folder>]";
 
     public static string Version { get; } =
         typeof(ServerArguments).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
@@ -18,6 +22,12 @@ internal sealed record ServerArguments(string? DataDirectory)
         var remaining = new Queue<string>(args);
         while (remaining.TryDequeue(out var argument))
         {
+            if (argument is McpServerSetup.ExtensionArgument)
+            {
+                arguments = arguments with { IsExtension = true };
+                continue;
+            }
+
             if (argument is "--data-dir" && remaining.TryDequeue(out var folder) && !string.IsNullOrWhiteSpace(folder))
             {
                 arguments = arguments with { DataDirectory = Path.GetFullPath(folder) };

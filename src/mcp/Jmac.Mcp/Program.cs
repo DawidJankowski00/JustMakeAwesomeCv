@@ -20,6 +20,11 @@ if (!ServerArguments.TryParse(args, out var arguments, out var error))
 var dataDirectory = arguments.DataDirectory ?? DesktopPaths.CurrentDataDirectory();
 // Checked before anything is opened there: a private copy of the data is old, and changes saved in it never reach the app.
 var redirected = RedirectedFiles.IsRedirected(dataDirectory);
+if (arguments.IsExtension && !redirected && await InstalledServer.RunAsync(dataDirectory) is { } exitCode)
+{
+    return exitCode;
+}
+
 var location = new LocalDataLocation(
     dataDirectory, !redirected && File.Exists(Path.Combine(dataDirectory, DesktopInfrastructure.DatabaseFileName)), redirected);
 
