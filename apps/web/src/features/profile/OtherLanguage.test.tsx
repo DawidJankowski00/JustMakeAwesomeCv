@@ -78,10 +78,10 @@ describe('the other language of profile texts', { timeout: 20_000 }, () => {
 
     // Only the empty field whose other language has text gets the button.
     expect(
-      within(form).queryByRole('button', { name: 'Propose with AI: Bullet 2 (English)' }),
+      within(form).queryByRole('button', { name: 'Propose English: Bullet 2 (English)' }),
     ).toBeNull();
     await user.click(
-      within(form).getByRole('button', { name: 'Propose with AI: Bullet 1 (English)' }),
+      within(form).getByRole('button', { name: 'Propose English: Bullet 1 (English)' }),
     );
 
     expect(
@@ -119,12 +119,26 @@ describe('the other language of profile texts', { timeout: 20_000 }, () => {
     );
   });
 
+  it('names every button of the form with the text it shows', async () => {
+    const { form } = await editPosition();
+
+    // Speech input finds a button by its visible text, so the accessible name has to contain it.
+    const named = within(form)
+      .getAllByRole('button')
+      .filter((button) => button.hasAttribute('aria-label') && /\p{L}/u.test(button.textContent));
+
+    expect(named.map((button) => button.textContent)).toContain('Propose English');
+    for (const button of named) {
+      expect(button.getAttribute('aria-label')).toContain(button.textContent);
+    }
+  });
+
   it('says what a refused proposal changed and leaves the field empty', async () => {
     answer(() => ({ missing: ['50'], added: ['40'] }));
     const { user, form } = await editPosition();
 
     await user.click(
-      within(form).getByRole('button', { name: 'Propose with AI: Bullet 1 (English)' }),
+      within(form).getByRole('button', { name: 'Propose English: Bullet 1 (English)' }),
     );
 
     expect(
@@ -147,7 +161,7 @@ describe('the other language of profile texts', { timeout: 20_000 }, () => {
     const { user, form } = await editPosition();
 
     await user.click(
-      within(form).getByRole('button', { name: 'Propose with AI: Bullet 1 (English)' }),
+      within(form).getByRole('button', { name: 'Propose English: Bullet 1 (English)' }),
     );
 
     expect(await within(form).findByRole('status')).toHaveTextContent(

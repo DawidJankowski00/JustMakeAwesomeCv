@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'wxt';
-import { defineBuildConfig, readBuildConfig } from './build-config.ts';
+import { defineBuildConfig, manifestVersion, readBuildConfig } from './build-config.ts';
 
 /**
  * Public half of the development key: it fixes the unpacked extension's ID
@@ -28,8 +28,10 @@ export default defineConfig({
   manifest: (env) => {
     const config = configFor(env.mode);
     const local = config.auth === 'local';
+    const version = manifestVersion();
     return {
       name: 'JustMakeAwsomeCv',
+      ...(version ? { version } : {}),
       description: 'Save the job offer you are viewing to JustMakeAwsomeCv.',
       // Only what the extension uses: no tabs, history, cookies, webRequest, identity or <all_urls>.
       permissions: ['storage', 'sidePanel', 'contextMenus', 'alarms'],

@@ -14,7 +14,7 @@ public partial class App : Application
 
     private readonly Jmac.Desktop.Core.Local.ILocalApi _localApi;
 
-    public App(AppShell shell, BackgroundSync sync, AppUpdater updater, TrayIcon tray, Jmac.Desktop.Core.Local.ILocalApi localApi, ILogger<App> logger)
+    public App(AppShell shell, BackgroundSync sync, UpdateChecks updates, TrayIcon tray, Jmac.Desktop.Core.Local.ILocalApi localApi, ILogger<App> logger)
     {
         InitializeComponent();
         _shell = shell;
@@ -23,8 +23,8 @@ public partial class App : Application
         _logger = logger;
         sync.Start(Dispatcher);
 
-        // The installed app checks for a new version and downloads it in the background (it never throws).
-        Dispatcher.Dispatch(async () => await updater.StartAsync(CancellationToken.None));
+        // The installed app checks for a new version now and every few hours, and downloads it in the background (it never throws).
+        Dispatcher.Dispatch(async () => await updates.RunAsync(CancellationToken.None));
         UserAppTheme = MauiThemeApplier.ToMaui(InitialTheme);
 
         // Unexpected errors are logged (the log folder is in the app data directory).

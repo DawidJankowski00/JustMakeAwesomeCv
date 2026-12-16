@@ -42,7 +42,7 @@ public sealed class UpdateSettings(ISettingsStore store)
 {
     private const string AutomaticKey = "updates.automatic";
 
-    /// <summary>Check and download at start-up (on by default).</summary>
+    /// <summary>Check and download at start-up and while the app runs (on by default).</summary>
     public async Task<bool> GetAutomaticAsync(CancellationToken cancellationToken) =>
         await store.GetAsync(AutomaticKey, cancellationToken) != "off";
 
@@ -69,7 +69,7 @@ public enum UpdateState
 }
 
 /// <summary>
-/// The app's updates for the settings page and the banner: at start-up (unless turned off) it checks the update source
+/// The app's updates for the settings page and the banner: at start-up and then every few hours (<see cref="UpdateChecks"/>, unless turned off) it checks the update source
 /// and downloads a newer version in the background; the update is applied when the app starts next, or at once with
 /// "Restart now". One check runs at a time; a failure is shown, never thrown.
 /// </summary>
@@ -103,7 +103,7 @@ public sealed partial class AppUpdater(IAppUpdates updates, UpdateSettings setti
     public bool IsBusy => State is UpdateState.Checking or UpdateState.Downloading;
 
     /// <summary>
-    /// At start-up: an update downloaded earlier is shown; otherwise a check and download, unless turned off. It never throws
+    /// At start-up and at every later automatic check: an update downloaded earlier is shown; otherwise a check and download, unless turned off. It never throws
     /// (it runs on its own at start): a failure is shown like a failed check.
     /// </summary>
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -166,7 +166,7 @@ public sealed partial class AppUpdater(IAppUpdates updates, UpdateSettings setti
         }
         catch (Exception)
         {
-            // No network (a timeout too), a broken feed or download: said on the page, checked again at the next start
+            // No network (a timeout too), a broken feed or download: said on the page, checked again at the next turn
             // or with "Check now".
             State = UpdateState.Failed;
         }

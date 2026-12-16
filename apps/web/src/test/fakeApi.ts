@@ -18,6 +18,7 @@ interface StoredCv {
   name: string;
   isMaster: boolean;
   rowVersion: number;
+  createdAt: string;
   updatedAt: string;
   versions: Version[];
 }
@@ -64,6 +65,7 @@ export class FakeCvApi {
       name,
       isMaster: false,
       rowVersion: 1,
+      createdAt: this.now(),
       updatedAt: this.now(),
       versions: [],
     };
@@ -122,6 +124,8 @@ export class FakeCvApi {
       sourceOfferId: null,
       updatedAt: cv.updatedAt,
       content,
+      generatedByAi: cv.versions[0]?.createdBy === 'Ai',
+      createdAt: cv.createdAt,
     };
   }
 
@@ -175,6 +179,8 @@ export class FakeCvApi {
               versionNo,
               sourceOfferId,
               updatedAt,
+              generatedByAi,
+              createdAt,
             } = this.response(cv);
             return {
               id,
@@ -185,6 +191,8 @@ export class FakeCvApi {
               currentVersionNo: versionNo,
               sourceOfferId,
               updatedAt,
+              generatedByAi,
+              createdAt,
             };
           });
         return HttpResponse.json(list);

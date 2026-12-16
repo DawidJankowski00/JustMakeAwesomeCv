@@ -367,7 +367,7 @@ export const pl: Translation = {
   'profile.cancel': 'Anuluj',
   'profile.translate.proposeEn': 'Zaproponuj po angielsku',
   'profile.translate.proposePl': 'Zaproponuj po polsku',
-  'profile.translate.proposeFor': 'Zaproponuj z AI: {name}',
+  'profile.translate.proposeFor': '{action}: {name}',
   'profile.translate.proposed': 'Propozycja AI z drugiego języka. Sprawdź ją przed zapisaniem.',
   'profile.translate.changed':
     'Brak propozycji: tłumaczenie zmieniło {facts}. Wpisz tekst sam albo spróbuj ponownie.',

@@ -15,6 +15,8 @@ describe('page button', () => {
     [{ kind: 'new' } as const, 'en', 'Save to JustMakeAwsomeCv'],
     [{ kind: 'unknown' } as const, 'en', 'Save to JustMakeAwsomeCv'],
     [{ kind: 'signedOut' } as const, 'en', 'Sign in to save'],
+    [{ kind: 'outdated' } as const, 'en', 'Refresh the page'],
+    [{ kind: 'outdated' } as const, 'pl', 'Odśwież stronę'],
     [{ kind: 'saved', offer: saved } as const, 'en', '✓ Saved · Technical interview · 12/10/2026'],
     [
       { kind: 'saved', offer: saved } as const,

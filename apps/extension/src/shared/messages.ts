@@ -146,6 +146,8 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('flush') }),
   z.object({ type: z.literal('discard'), key: z.uuid() }),
   z.object({ type: z.literal('recent') }),
+  z.object({ type: z.literal('newVersion') }),
+  z.object({ type: z.literal('acceptNewVersion') }),
 ]);
 
 export type Message = z.input<typeof messageSchema>;
@@ -223,6 +225,12 @@ export interface RecentOffer extends SavedOffer {
   savedAt: string;
 }
 
+/** A new version of the extension that needs the user's consent: what it wants access to in addition. */
+export interface NewVersion {
+  version: string;
+  access: string[];
+}
+
 export type SignInResult = { ok: true; user: Account } | { ok: false; code: string };
 
 /** The response type of each message. */
@@ -238,4 +246,6 @@ export interface Responses {
   flush: QueueState;
   discard: QueueState;
   recent: RecentOffer[];
+  newVersion: NewVersion | null;
+  acceptNewVersion: null;
 }

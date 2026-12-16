@@ -45,12 +45,22 @@ export default defineContentScript({
     observer.observe(document.body, { childList: true, subtree: true });
     browser.runtime.onMessage.addListener(onMessage);
 
+    // Nothing tells a page that the extension was reloaded: looking at the context notices it.
+    ctx.setInterval(() => ctx.isInvalid, 5000);
+
     // The extension was updated or reloaded: this copy of the script stops for good.
     ctx.onInvalidated(() => {
       update.cancel();
       observer.disconnect();
-      browser.runtime.onMessage.removeListener(onMessage);
-      button.unmount();
+
+      // Without a runtime this page has no working copy left; with one, a new copy has taken over.
+      const runtime = browser.runtime as typeof browser.runtime | undefined;
+      if (runtime?.id) {
+        runtime.onMessage.removeListener(onMessage);
+        button.unmount();
+      } else {
+        button.showOutdated();
+      }
     });
   },
 });

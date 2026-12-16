@@ -21,6 +21,8 @@ describe('the order of the CVs to choose from', () => {
     currentVersionNo: 1,
     sourceOfferId: null,
     updatedAt: '2026-11-01T10:00:00Z',
+    generatedByAi: false,
+    createdAt: '2026-11-01T10:00:00Z',
     ...fields,
   });
   const ids = (cvs: CvSummary[]) => cvs.map((c) => c.id);

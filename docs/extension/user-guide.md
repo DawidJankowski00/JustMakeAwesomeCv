@@ -13,7 +13,13 @@ The desktop app ships the unpacked browser extension and keeps it up to date in 
 5. In the desktop app Settings, click **Connect the browser extension** to generate an 8-character pairing code (valid for 5 minutes).
 6. Open the extension popup, enter the pairing code (and the **Local API port** if you changed it from `47820`), and click **Connect**. Click **Check connection** in the desktop app to confirm it is paired.
 
-After a desktop app update, the files in `<data folder>\extension` are updated automatically; click the reload icon on the extension card in `chrome://extensions` if your browser is already open.
+## Updates
+
+After a desktop app update, the files in `<data folder>\extension` are replaced automatically and an open browser switches to the new extension by itself, usually within 15 minutes. It waits while an offer is being saved or the popup, side panel or settings are open. The pairing, the settings and the offers waiting to be sent stay.
+
+- **Offer pages that were already open** show **Refresh the page**: refresh them before you save an offer.
+- **A version that needs more access** (for example to another job portal) is not switched on by itself: the popup says what it needs, and you choose **Use the new version**.
+- **Once by hand:** extensions installed before this feature cannot do it yet. After that app update, click the reload icon on the extension card in `chrome://extensions` or restart the browser.
 
 ## Save an offer
 
@@ -44,5 +50,6 @@ The popup shows your connection status, offers waiting to be sent, and offers re
 
 - **No button on an offer page:** reload the page. The button appears only on individual offer pages of the five supported portals.
 - **"Open the JustMakeAwsomeCv side panel from the browser toolbar":** the browser blocked opening the panel automatically; click the extension's toolbar icon to open it.
+- **The extension still has the old version:** it tries each new version once. Click the reload icon on its card in `chrome://extensions` (or `edge://extensions`), and check that it was loaded from the folder shown in the desktop app's **Settings**.
 - **Cannot reach the local server:** make sure the desktop app is running (check the system tray on Windows) and that **Local API port** in the extension matches **Settings → Local server port** in the desktop app (default `47820`).
 - **The connection ended (expired or revoked):** generate a new 8-character pairing code in the desktop app (**Settings → Web app and browser extension → Connect the browser extension**) and enter it in the extension popup.

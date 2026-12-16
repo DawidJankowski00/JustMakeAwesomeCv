@@ -61,6 +61,33 @@ public sealed class ExtensionSetupTests : IDisposable
     }
 
     [Fact]
+    public async Task The_manifest_says_the_new_version_only_after_every_other_file_is_there()
+    {
+        var source = Directory.CreateDirectory(Path.Combine(_root, "app2", "extension")).FullName;
+        var data = Directory.CreateDirectory(Path.Combine(_root, "data2")).FullName;
+        WriteFile(source, "manifest.json", """{"version":"0.1.0"}""");
+        WriteFile(source, Path.Combine("chunks", "page.js"), "old");
+        using var setup = new ExtensionSetup(new DesktopOptions { DataDirectory = data, ExtensionDirectory = source });
+        var installed = (await setup.InstallAsync(Ct))!.DirectoryPath;
+
+        WriteFile(source, "manifest.json", """{"version":"0.2.0"}""");
+        WriteFile(source, Path.Combine("chunks", "page.js"), "new page");
+
+        // A file that cannot be replaced (an antivirus holds it) stops the copy: an open browser must still see the old version.
+        var chunk = Path.Combine(installed, "chunks", "page.js");
+        await using (new FileStream(chunk, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await Assert.ThrowsAnyAsync<IOException>(() => setup.InstallAsync(Ct));
+        }
+
+        Assert.Contains("0.1.0", await File.ReadAllTextAsync(Path.Combine(installed, "manifest.json"), Ct), StringComparison.Ordinal);
+
+        Assert.Equal("0.2.0", (await setup.InstallAsync(Ct))!.Version);
+        Assert.Contains("0.2.0", await File.ReadAllTextAsync(Path.Combine(installed, "manifest.json"), Ct), StringComparison.Ordinal);
+        Assert.Equal("new page", await File.ReadAllTextAsync(chunk, Ct));
+    }
+
+    [Fact]
     public async Task Returns_null_when_no_bundled_extension_exists()
     {
         var data = Directory.CreateDirectory(Path.Combine(_root, "data-empty")).FullName;

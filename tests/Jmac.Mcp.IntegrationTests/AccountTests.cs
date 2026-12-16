@@ -248,6 +248,98 @@ public sealed class AccountTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Every_section_of_the_profile_has_a_tool_that_gives_all_of_it()
+    {
+        // Nothing saved yet: empty lists, not errors.
+        Assert.Empty((await Tools.GetSkillsAsync(Ct)).Skills);
+        Assert.Empty((await Tools.GetExperiencesAsync(Ct)).Experiences);
+        Assert.Empty((await Tools.GetProjectsAsync(Ct)).Projects);
+        Assert.Empty((await Tools.GetCertificationsAsync(Ct)).Certifications);
+        Assert.Empty((await Tools.GetEducationsAsync(Ct)).Educations);
+        Assert.Empty((await Tools.GetLanguagesAsync(Ct)).Languages);
+
+        using var web = Web();
+        async Task SaveAsync(HttpMethod method, string path, object body)
+        {
+            using var request = new HttpRequestMessage(method, new Uri($"/api/v1/profile/{path}", UriKind.Relative)) { Content = JsonContent.Create(body) };
+            (await web.SendAsync(request, Ct)).EnsureSuccessStatusCode();
+        }
+
+        await SaveAsync(HttpMethod.Put, "skills", new { skills = new[] { new { name = "C#", level = 4 }, new { name = "Docker", level = 3 } } });
+        await SaveAsync(HttpMethod.Post, "experiences", new
+        {
+            role = ".NET Developer",
+            company = "Contoso",
+            sortOrder = 0,
+            bullets = new[] { new { textPl = "Napisałam API rozliczeń", textEn = "Built the billing API" } },
+        });
+        await SaveAsync(HttpMethod.Post, "projects", new { name = "Open tool", link = "https://example.com/open", isPublic = true, sortOrder = 0, elements = Array.Empty<object>() });
+        await SaveAsync(HttpMethod.Post, "projects", new { name = "Client portal", link = "https://example.com/hidden", isPublic = false, sortOrder = 1, elements = Array.Empty<object>() });
+        await SaveAsync(HttpMethod.Post, "certifications", new { name = "AZ-204", issuer = "Microsoft", sortOrder = 0 });
+        await SaveAsync(HttpMethod.Post, "educations", new { degree = "BSc", school = "Gdańsk Tech", sortOrder = 0 });
+        await SaveAsync(HttpMethod.Post, "languages", new { name = "English", level = "C1", sortOrder = 0 });
+
+        var whole = await Tools.GetProfileAsync(cancellationToken: Ct);
+        var skills = (await Tools.GetSkillsAsync(Ct)).Skills;
+        Assert.Equal(["C#", "Docker"], skills.Select(s => s.Name).Order());
+        Assert.Equal(whole.Skills, skills);
+
+        // The ids tailor_cv_for_offer asks for: the ones the API knows the skills by.
+        var saved = await web.GetFromJsonAsync<JsonElement>(new Uri("/api/v1/profile", UriKind.Relative), Ct);
+        Assert.Equal(
+            saved.GetProperty("skills").EnumerateArray().Select(s => s.GetProperty("skill").GetProperty("id").GetGuid()).Order(),
+            skills.Select(s => s.SkillId).Order());
+
+        var experience = Assert.Single((await Tools.GetExperiencesAsync(Ct)).Experiences);
+        var bullet = Assert.Single(experience.Bullets);
+        Assert.Equal((whole.Experiences![0].Id, "Napisałam API rozliczeń", "Built the billing API"), (experience.Id, bullet.TextPl, bullet.TextEn));
+
+        // The address of a project that is not public is hidden in both tools.
+        var projects = (await Tools.GetProjectsAsync(Ct)).Projects;
+        Assert.Equal([("Open tool", "https://example.com/open"), ("Client portal", null)], projects.Select(p => (p.Name, p.Link)));
+        Assert.Equal(projects.Select(p => (p.Id, p.Link)), whole.Projects!.Select(p => (p.Id, p.Link)));
+
+        Assert.Equal("AZ-204", Assert.Single((await Tools.GetCertificationsAsync(Ct)).Certifications).Name);
+        Assert.Equal("BSc", Assert.Single((await Tools.GetEducationsAsync(Ct)).Educations).Degree);
+        Assert.Equal(("English", "C1"), (Assert.Single((await Tools.GetLanguagesAsync(Ct)).Languages) is var language ? (language.Name, language.Level) : default));
+    }
+
+    [Fact]
+    public async Task The_main_cv_is_found_by_its_language_and_shares_no_contact_data()
+    {
+        var none = await Assert.ThrowsAsync<McpException>(() => Tools.GetMainCvAsync("pl", Ct));
+        Assert.Contains("no main CV in Polish (pl). No language has one.", none.Message, StringComparison.Ordinal);
+
+        using var web = Web();
+        foreach (var (name, isMaster) in new[] { ("Main CV", true), ("Another CV", false) })
+        {
+            var content = JsonDocument.Parse(
+                """
+                {"settings":{"template":"ats","lang":"en"},
+                 "personal":{"fullName":"Ada Lovelace","title":".NET Developer","email":"ada@example.com","photo":"data:image/png;base64,AAAA"},
+                 "extra":{"disability":true,"disabilityDegree":"moderate"},"summary":"Backend developer.","experience":[]}
+                """).RootElement;
+            (await web.PostAsJsonAsync(new Uri("/api/v1/cvs", UriKind.Relative), new { name, content, isMaster }, Ct)).EnsureSuccessStatusCode();
+        }
+
+        var main = await Tools.GetMainCvAsync(" EN ", Ct);
+        Assert.Equal(("Main CV", "en", true), (main.Cv.Name, main.Cv.Language, main.Cv.IsMain));
+        Assert.Equal(["fullName", "title"], main.Content.GetProperty("personal").EnumerateObject().Select(p => p.Name));
+        var raw = main.Content.GetRawText();
+        Assert.Contains("Backend developer.", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("ada@example.com", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("base64", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("disability", raw, StringComparison.OrdinalIgnoreCase);
+
+        var missing = await Assert.ThrowsAsync<McpException>(() => Tools.GetMainCvAsync("pl", Ct));
+        Assert.Contains("There is one in: en.", missing.Message, StringComparison.Ordinal);
+        foreach (var language in new[] { "de", "", "polish" })
+        {
+            Assert.Contains("must be pl or en", (await Assert.ThrowsAsync<McpException>(() => Tools.GetMainCvAsync(language, Ct))).Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public async Task The_account_tools_say_what_to_do_without_the_desktop_apps_sign_in()
     {
         _signIn.Configured = false;
@@ -258,5 +350,19 @@ public sealed class AccountTests(ApiFactory factory) : IClassFixture<ApiFactory>
         _signIn.SignedIn = null;
         var signedOut = await Assert.ThrowsAsync<McpException>(() => Tools.GetProfileAsync(cancellationToken: Ct));
         Assert.Contains("sign in", signedOut.Message, StringComparison.Ordinal);
+        Func<Task>[] others =
+        [
+            () => Tools.GetSkillsAsync(Ct),
+            () => Tools.GetExperiencesAsync(Ct),
+            () => Tools.GetProjectsAsync(Ct),
+            () => Tools.GetCertificationsAsync(Ct),
+            () => Tools.GetEducationsAsync(Ct),
+            () => Tools.GetLanguagesAsync(Ct),
+            () => Tools.GetMainCvAsync("en", Ct),
+        ];
+        foreach (var call in others)
+        {
+            Assert.Equal(signedOut.Message, (await Assert.ThrowsAsync<McpException>(call)).Message);
+        }
     }
 }

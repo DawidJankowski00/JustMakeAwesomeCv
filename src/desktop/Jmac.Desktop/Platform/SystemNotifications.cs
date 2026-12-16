@@ -76,6 +76,10 @@ internal sealed class SystemNotifications(IServiceProvider services) : ISystemNo
             // At the start the app shows the list itself once it has signed in.
             if (navigate)
             {
+#if WINDOWS
+                // The window may be minimized or hidden in the tray.
+                TrayIcon.ShowWindow();
+#endif
                 await services.GetRequiredService<INavigator>().ShowOffersAsync(offerId);
             }
         });
