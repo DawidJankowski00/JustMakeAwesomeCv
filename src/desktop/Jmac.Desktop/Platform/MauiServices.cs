@@ -42,6 +42,19 @@ internal sealed class ShellNavigator(IServiceProvider services) : INavigator
     private static Task GoToAsync(string route) => MainThread.InvokeOnMainThreadAsync(() => Shell.Current.GoToAsync(route));
 }
 
+/// <summary>The app's window: hidden in the tray or minimized.</summary>
+internal sealed class MauiAppWindow : Jmac.Desktop.Core.Updates.IAppWindow
+{
+#if WINDOWS
+    public bool IsHidden =>
+        (Application.Current?.Windows is { Count: > 0 } windows ? windows[0] : null)?.Handler?.PlatformView is Microsoft.UI.Xaml.Window window
+        && (!window.AppWindow.IsVisible
+            || window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized });
+#else
+    public bool IsHidden => false;
+#endif
+}
+
 internal sealed class MauiNetworkStatus : INetworkStatus
 {
     public bool IsOnline => Connectivity.Current.NetworkAccess == NetworkAccess.Internet;

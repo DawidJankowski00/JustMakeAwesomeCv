@@ -21,12 +21,15 @@ public sealed record UpdateCvRequest(string? Name, JsonElement Content, string? 
 
 public sealed record SetMasterRequest(Guid CvId);
 
+/// <summary>A CV in the list. GeneratedByAi: it began as an AI proposal (its first version); later edits by the user do not change that.</summary>
 public sealed record CvSummary(
-    Guid Id, string Name, string Language, string TemplateId, bool IsMaster, int CurrentVersionNo, Guid? SourceOfferId, DateTimeOffset UpdatedAt);
+    Guid Id, string Name, string Language, string TemplateId, bool IsMaster, int CurrentVersionNo, Guid? SourceOfferId, DateTimeOffset UpdatedAt,
+    bool GeneratedByAi, DateTimeOffset CreatedAt);
 
+/// <summary>A CV with the content of one version. GeneratedByAi and CreatedAt describe the CV, not the version.</summary>
 public sealed record CvResponse(
     Guid Id, string Name, string Language, string TemplateId, bool IsMaster, int VersionNo, Guid? VersionId, Guid? SourceOfferId,
-    DateTimeOffset UpdatedAt, JsonElement Content);
+    DateTimeOffset UpdatedAt, JsonElement Content, bool GeneratedByAi, DateTimeOffset CreatedAt);
 
 public sealed record CvVersionSummary(Guid Id, int VersionNo, CvVersionAuthor CreatedBy, string? ChangeNote, DateTimeOffset CreatedAt);
 
@@ -57,7 +60,8 @@ internal static class CvEndpoints
     {
         var cvs = api.MapGroup("/cvs").WithTags("CVs").RequireAuthorization();
 
-        cvs.MapGet("/", ListAsync).WithName("ListCvs").Produces<List<CvSummary>>();
+        cvs.MapGet("/", ListAsync).WithName("ListCvs").Produces<List<CvSummary>>()
+            .WithSummary("Lists the CVs, main ones first. Filters: generatedByAi (true: only CVs that began as an AI proposal, false: only the others) and sourceOfferId (only CVs made for that offer).");
         cvs.MapPost("/", CreateAsync).WithName("CreateCv").Validate<CreateCvRequest>().Idempotent()
             .Produces<CvResponse>(StatusCodes.Status201Created)
             .WithSummary("Creates a CV from CVMaker JSON (also used to import old CVMaker files).");
@@ -81,11 +85,25 @@ internal static class CvEndpoints
         return api;
     }
 
-    private static async Task<IResult> ListAsync(CvDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> ListAsync(CvDbContext db, CancellationToken cancellationToken, bool? generatedByAi = null, Guid? sourceOfferId = null)
     {
-        var documents = await db.Documents.AsNoTracking()
+        var generated = GeneratedByAi(db);
+        var query = db.Documents.AsNoTracking();
+        if (sourceOfferId is not null)
+        {
+            query = query.Where(d => d.SourceOfferId == sourceOfferId);
+        }
+
+        if (generatedByAi is not null)
+        {
+            query = query.Where(d => generated.Any(v => v.CvDocumentId == d.Id) == generatedByAi);
+        }
+
+        var documents = await query
             .OrderByDescending(d => d.IsMaster).ThenByDescending(d => d.UpdatedAt)
-            .Select(d => new CvSummary(d.Id, d.Name, d.Language, d.TemplateId, d.IsMaster, d.CurrentVersionNo, d.SourceOfferId, d.UpdatedAt))
+            .Select(d => new CvSummary(
+                d.Id, d.Name, d.Language, d.TemplateId, d.IsMaster, d.CurrentVersionNo, d.SourceOfferId, d.UpdatedAt,
+                generated.Any(v => v.CvDocumentId == d.Id), d.CreatedAt))
             .ToListAsync(cancellationToken);
         return TypedResults.Ok(documents);
     }
@@ -117,7 +135,7 @@ internal static class CvEndpoints
         }
 
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Created($"/api/v1/cvs/{document.Id}", ToResponse(document, version));
+        return TypedResults.Created($"/api/v1/cvs/{document.Id}", ToResponse(document, version, request.Author == CvVersionAuthor.Ai));
     }
 
     private static async Task<IResult> GetAsync(Guid id, HttpContext http, CvDbContext db, CancellationToken cancellationToken)
@@ -130,7 +148,7 @@ internal static class CvEndpoints
 
         var version = await db.Versions.AsNoTracking().FirstAsync(v => v.Id == document.CurrentVersionId, cancellationToken);
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Ok(ToResponse(document, version));
+        return TypedResults.Ok(ToResponse(document, version, await IsGeneratedAsync(db, id, cancellationToken)));
     }
 
     private static async Task<IResult> UpdateAsync(
@@ -181,7 +199,7 @@ internal static class CvEndpoints
         }
 
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Ok(ToResponse(document, version));
+        return TypedResults.Ok(ToResponse(document, version, await IsGeneratedAsync(db, id, cancellationToken)));
     }
 
     private static async Task<IResult> DeleteAsync(Guid id, CvDbContext db, TimeProvider time, CancellationToken cancellationToken)
@@ -218,7 +236,9 @@ internal static class CvEndpoints
         var version = document is null
             ? null
             : await db.Versions.AsNoTracking().FirstOrDefaultAsync(v => v.CvDocumentId == id && v.VersionNo == versionNo, cancellationToken);
-        return version is null ? NotFound(id, versionNo) : TypedResults.Ok(ToResponse(document!, version));
+        return version is null
+            ? NotFound(id, versionNo)
+            : TypedResults.Ok(ToResponse(document!, version, await IsGeneratedAsync(db, id, cancellationToken)));
     }
 
     private static async Task<IResult> PdfAsync(
@@ -271,7 +291,7 @@ internal static class CvEndpoints
         await db.SaveChangesAsync(cancellationToken);
 
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Ok(ToResponse(document, version));
+        return TypedResults.Ok(ToResponse(document, version, await IsGeneratedAsync(db, id, cancellationToken)));
     }
 
     private static async Task<IResult> SetMasterAsync(string language, SetMasterRequest request, CvDbContext db, CancellationToken cancellationToken)
@@ -333,9 +353,18 @@ internal static class CvEndpoints
         }
     }
 
-    private static CvResponse ToResponse(CvDocument document, CvDocumentVersion version) => new(
+    /// <summary>
+    /// First versions written by the AI. The first version never changes, so it tells how the CV began whatever happened later.
+    /// </summary>
+    private static IQueryable<CvDocumentVersion> GeneratedByAi(CvDbContext db) =>
+        db.Versions.Where(v => v.VersionNo == 1 && v.CreatedBy == CvVersionAuthor.Ai);
+
+    private static Task<bool> IsGeneratedAsync(CvDbContext db, Guid id, CancellationToken cancellationToken) =>
+        GeneratedByAi(db).AnyAsync(v => v.CvDocumentId == id, cancellationToken);
+
+    private static CvResponse ToResponse(CvDocument document, CvDocumentVersion version, bool generatedByAi) => new(
         document.Id, document.Name, document.Language, document.TemplateId, document.IsMaster, version.VersionNo, version.Id,
-        document.SourceOfferId, document.UpdatedAt, JsonDocument.Parse(version.Content).RootElement.Clone());
+        document.SourceOfferId, document.UpdatedAt, JsonDocument.Parse(version.Content).RootElement.Clone(), generatedByAi, document.CreatedAt);
 
     private static IResult NotFound(Guid id, int? versionNo = null) =>
         Error.NotFound("cv_not_found", versionNo is null ? $"CV {id} was not found." : $"Version {versionNo} of CV {id} was not found.").ToProblem();

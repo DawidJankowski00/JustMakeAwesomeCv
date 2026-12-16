@@ -12,6 +12,7 @@ import {
 } from '../shared/messages';
 import { read, remove, update } from '../shared/store';
 import { api, toProblem, withSession } from './api';
+import { track } from './busy';
 import { rememberStatus } from './duplicates';
 import { toSaved } from './offers';
 
@@ -179,7 +180,7 @@ let flushing: Promise<QueueState> | null = null;
 
 /** Sends the waiting offers in order; stops at the first one the API cannot take yet. */
 export function flushQueue(): Promise<QueueState> {
-  flushing ??= runFlush().finally(() => {
+  flushing ??= track(runFlush()).finally(() => {
     flushing = null;
   });
   return flushing;

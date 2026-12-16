@@ -21,6 +21,9 @@ public static class JmacMcp
         "folder (CVs, recruitment tasks, correspondence, notes), as saved on this computer by the JustMakeAwsomeCv desktop app, " +
         "and, while the user is signed in there, to their profile library and CVs in their account. Use only facts from the " +
         "profile about the user: never add skills, technologies or experience they do not have. " +
+        "get_profile gives the whole profile (or several sections), get_skills, get_experiences, get_projects, get_certifications, " +
+        "get_educations and get_languages one whole section each; get_main_cv gives the main CV in Polish or English, " +
+        "list_cvs and get_cv any other one. " +
         "It can also save a new offer, change an offer's stage, add a note to an offer, save a text file in an offer's " +
         "folder, save a CV tailored to an offer as a draft the user approves in the app (tailor_cv_for_offer) and propose " +
         "profile entries from the user's public GitHub repositories or from their own CV or LinkedIn PDF (each entry with " +

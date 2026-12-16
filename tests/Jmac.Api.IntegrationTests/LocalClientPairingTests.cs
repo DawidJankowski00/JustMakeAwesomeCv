@@ -92,6 +92,44 @@ public sealed class LocalClientPairingTests(ApiFactory factory) : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Authorized(HttpMethod.Post, uri, owner, body: new { }), Ct)).StatusCode);
     }
 
+    [Fact]
+    public async Task The_installed_extension_version_is_told_only_to_those_with_a_token()
+    {
+        const string uri = "/api/v1/local/extension";
+        using var client = Host().CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(new Uri(uri, UriKind.Relative), Ct)).StatusCode);
+
+        // As the extension asks: with its own token and origin.
+        var owner = await OwnerTokenAsync(client);
+        var code = await (await client.SendAsync(Authorized(HttpMethod.Post, PairingCodesUri, owner, body: new { }), Ct)).ReadJsonAsync<LocalPairingCodeResponse>();
+        var paired = await client.SendAsync(Anonymous(HttpMethod.Post, PairUri, PairedExtensionOrigin, new { code = code.Code, origin = PairedExtensionOrigin }), Ct);
+        paired.EnsureSuccessStatusCode();
+        var token = (await paired.ReadJsonAsync<LocalClientTokenResponse>()).AccessToken;
+
+        async Task<string?> VersionAsync()
+        {
+            var response = await client.SendAsync(Authorized(HttpMethod.Get, uri, token, PairedExtensionOrigin), Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.ReadJsonAsync<LocalExtensionResponse>()).Version;
+        }
+
+        // Not installed, then installed, damaged, with something that is no version, and replaced by an update.
+        Assert.Null(await VersionAsync());
+        var manifest = Path.Combine(Directory.CreateDirectory(Path.Combine(_dataDirectory, "extension")).FullName, "manifest.json");
+        foreach (var (content, expected) in new (string, string?)[]
+        {
+            ("""{"manifest_version":3,"version":"0.4.5"}""", "0.4.5"),
+            ("""{"version":"0.4""", null),
+            ("[]", null),
+            ("""{"version":"<b>1</b>"}""", null),
+            ("""{"manifest_version":3,"version":"0.4.6"}""", "0.4.6"),
+        })
+        {
+            await File.WriteAllTextAsync(manifest, content, Ct);
+            Assert.Equal(expected, await VersionAsync());
+        }
+    }
+
     private string Secret() => Convert.ToBase64String(
         LocalClientSecretStore.UnprotectBytes(File.ReadAllBytes(Path.Combine(_dataDirectory, "server", "local-client.key"))));
 

@@ -97,6 +97,8 @@ Connect it in **Settings → Claude (MCP server)**:
 What Claude can do:
 
 - **Read:** search offers, read an offer (with the name of its CV) and its files (PDF, DOCX and text files), check duplicates, read recruitment statistics, your profile and your CVs. Folders marked **Only on this computer** are never exposed, and CV contact details and photos are left out.
+  - Your profile: **get_profile** (everything or chosen sections), or one whole section of **My skills**: **get_skills**, **get_experiences**, **get_projects**, **get_certifications**, **get_educations**, **get_languages**. The address of a project that is not public is left out.
+  - Your CVs: **get_main_cv** (the main CV in Polish or English), **list_cvs** and **get_cv** (any CV).
 - **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change a stage, append a note, add a reminder, save a new text file in an offer folder, propose profile skills and projects from your public GitHub repositories, or propose profile entries from a CV or LinkedIn text (pasted in the chat or a PDF in an offer folder). Nothing is ever deleted or overwritten; rate-limited to 5 changes per minute and 20 per session.
 - **Profile proposals:** when Claude scans your public GitHub repositories, the local server reads GitHub directly (up to 3 repositories per AI call; remaining names are returned for follow-up calls) and places verified skills and projects in **My skills → Proposals** with evidence and duplicate/similarity checks (**Approve**, **Edit**, **Merge**, **Drop**, **Approve all new**). By default every proposal waits for your approval; you can optionally enable **Automatically save new profile proposals from Claude** and enter **Your GitHub login** in **Settings** (automatic saving applies only to your configured GitHub login; duplicates, similar items and other accounts still wait for approval; auto-saved items appear under **Saved by Claude**). With **propose_profile_entries**, Claude passes the text of your CV and the entries it found in it; the local server keeps only the entries written in that text, by the same rules as **Add from a PDF**.
 - **Ready-made scenarios** (prompts in Claude): prepare for an interview, follow up on applications, analyse an offer, weekly summary.
@@ -168,12 +170,12 @@ In **Settings → Data folder and backups**:
 
 ## Updates
 
-The installed app updates itself from the [releases page](https://github.com/DawidJankowski00/JustMakeAwesomeCv/releases). On start it checks for a new version (it asks GitHub only for the list of releases; nothing about you is sent) and downloads it in the background, usually as a small delta package. When ready, a banner shows **Version x.y.z is ready**:
+The installed app updates itself from the [releases page](https://github.com/DawidJankowski00/JustMakeAwesomeCv/releases). When it starts, every 6 hours while it runs and soon after the computer wakes up, it checks for a new version (it asks GitHub only for the list of releases; nothing about you is sent) and downloads it in the background, usually as a small delta package. When ready, a banner shows **Version x.y.z is ready** (and, when the window is minimized or hidden in the tray, a Windows notification that opens the app). The app never restarts by itself:
 
 - it installs automatically on the next start, or
 - **Restart now** stops the local server, installs the update and restarts the app without touching your data folder.
 
-Manage update checks under **Settings → Updates** (**Check for updates when the app starts**, **Check now**). With the automatic check off, nothing is downloaded until you click **Check now**. Without a connection the check says the update did not work, and the app keeps working as it is.
+Manage update checks under **Settings → Updates** (**Check for updates when the app starts and while it runs**, **Check now**). With the automatic check off, nothing is checked or downloaded until you click **Check now**. Without a connection the check says the update did not work, the app keeps working as it is and tries again at the next check.
 
 **Version 0.4.0 and earlier** cannot update themselves (they have no update address): install the next version once by hand with its `JustMakeAwsomeCv-win-Setup.exe` from the releases page, over the installed one. Your data stays. From then on updates come by themselves.
 

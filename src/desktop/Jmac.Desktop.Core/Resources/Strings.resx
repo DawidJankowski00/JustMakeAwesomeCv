@@ -1453,7 +1453,13 @@
     <value>Development build</value>
   </data>
   <data name="updates.automatic" xml:space="preserve">
-    <value>Check for updates when the app starts</value>
+    <value>Check for updates when the app starts and while it runs</value>
+  </data>
+  <data name="updates.notice.title" xml:space="preserve">
+    <value>Version {0} is ready</value>
+  </data>
+  <data name="updates.notice.body" xml:space="preserve">
+    <value>It is installed the next time the app starts. Open the app to restart it now.</value>
   </data>
   <data name="updates.check" xml:space="preserve">
     <value>Check now</value>

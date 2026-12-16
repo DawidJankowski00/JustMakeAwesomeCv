@@ -142,7 +142,15 @@ try {
     )
 
     # 4. Unpacked browser extension (local-edition flavour, copied into <data>/extension by the desktop app)
-    Invoke-Checked 'pnpm' @('turbo', 'run', 'build:local', '--filter=@jmac/extension')
+    # It carries the app's version: an open browser reloads the extension when the installed one is newer.
+    $env:JMAC_VERSION = $Version
+    try {
+        Invoke-Checked 'pnpm' @('turbo', 'run', 'build:local', '--filter=@jmac/extension')
+    }
+    finally {
+        Remove-Item Env:JMAC_VERSION -ErrorAction SilentlyContinue
+    }
+
     $extensionOut = Join-Path $repoRoot 'apps\extension\.output\chrome-mv3-local-edition'
     $extensionDest = Join-Path $PublishDir 'extension'
     if (-not (Test-Path (Join-Path $extensionOut 'manifest.json'))) {

@@ -13,6 +13,7 @@ import {
 import { read, remove, removePrefixed, write } from '../shared/store';
 import { accountEmail, accountState, signIn, signOut } from './auth';
 import { clearStatuses, offerStatus } from './duplicates';
+import { acceptNewVersion, waitingVersion } from './newVersion';
 import {
   clearUserData,
   discardQueued,
@@ -126,6 +127,10 @@ export function handleMessage(raw: unknown, sender: Sender): Promise<unknown> | 
       return reply('discard', discardQueued(message.key));
     case 'recent':
       return reply('recent', recentOffers());
+    case 'newVersion':
+      return reply('newVersion', waitingVersion());
+    case 'acceptNewVersion':
+      return reply('acceptNewVersion', acceptNewVersion());
   }
 }
 
