@@ -15,27 +15,24 @@ public sealed record CvDraftSelectionDto(
     IReadOnlyList<Guid> CertificationIds,
     IReadOnlyList<string> Notes);
 
-public sealed record CreateCvDraftDto(CvDraftSelectionDto Selection, Guid? BaseCvId, string? Language);
-
 public sealed record CvDraftMatchDto(int? Score, IReadOnlyList<string> Matched, IReadOnlyList<string> Missing, IReadOnlyList<string> NiceToHaveMissing);
 
-public sealed record CvDraftTailoringDto(CvDraftMatchDto? Match, CvDraftSelectionDto Selection);
-
-public sealed record CvDraftResponseDto(CvDraft Draft, CvDraftTailoringDto Tailoring);
-
 public sealed record GenerateCvDto(CvDraftSelectionDto Selection, Guid? BaseCvId, string? Language, string? Name);
+
+public sealed record GeneratedCvDto(
+    Guid Id, string Name, string Language, DateTimeOffset CreatedAt, CvDraftMatchDto? Match = null, bool? ChosenForOffer = null);
 
 /// <summary>The API's CV drafts and generated CVs.</summary>
 public interface ICvDraftApi
 {
-    [Post("/api/v1/ai/offers/{offerId}/tailor-cv/drafts")]
-    Task<CvDraftResponseDto> CreateAsync(Guid offerId, [Body] CreateCvDraftDto request, CancellationToken cancellationToken);
-
     [Get("/api/v1/ai/offers/{offerId}/tailor-cv/drafts")]
     Task<IReadOnlyList<CvDraft>> GetAsync(Guid offerId, CancellationToken cancellationToken);
 
     [Post("/api/v1/ai/generated-cvs")]
-    Task<GeneratedCv> GenerateAsync([Body] GenerateCvDto request, CancellationToken cancellationToken);
+    Task<GeneratedCvDto> GenerateAsync([Body] GenerateCvDto request, CancellationToken cancellationToken);
+
+    [Post("/api/v1/ai/offers/{offerId}/generated-cvs")]
+    Task<GeneratedCvDto> GenerateForOfferAsync(Guid offerId, [Body] GenerateCvDto request, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -53,39 +50,22 @@ internal sealed class CvDraftClient(ICvDraftApi api) : ICvDraftClient, IGenerate
     /// <summary>The server's own limit of generated CVs. Other 429 answers mean "try again later", like a server error.</summary>
     private const string GeneratedLimit = "generated_cvs_limit";
 
-    public async Task<CvDraftCreated> CreateAsync(Guid offerId, CvDraftProposal proposal, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(proposal);
-        var request = new CreateCvDraftDto(
-            Selection(proposal),
-            proposal.BaseCvId,
-            proposal.Language);
-        var answer = await ProposeAsync(() => api.CreateAsync(offerId, request, cancellationToken), cancellationToken);
-
-        var selection = answer.Tailoring.Selection;
-        var match = answer.Tailoring.Match is { } found
-            ? new CvDraftMatch(found.Score, found.Matched, [.. found.Missing, .. found.NiceToHaveMissing])
-            : null;
-        return new CvDraftCreated(
-            answer.Draft,
-            match,
-            selection.Experiences.Count,
-            selection.Experiences.Sum(e => e.BulletIds.Count),
-            selection.Projects.Count,
-            selection.SkillGroups.Sum(g => g.SkillIds.Count),
-            selection.CertificationIds.Count);
-    }
-
     public Task<IReadOnlyList<CvDraft>> GetAsync(Guid offerId, CancellationToken cancellationToken) =>
         FilesClient.CallAsync(() => api.GetAsync(offerId, cancellationToken), cancellationToken);
 
-    public async Task<GeneratedCv> GenerateAsync(CvDraftProposal proposal, string? name, CancellationToken cancellationToken)
+    public async Task<GeneratedCv> GenerateAsync(Guid? offerId, CvDraftProposal proposal, string? name, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(proposal);
         var request = new GenerateCvDto(Selection(proposal), proposal.BaseCvId, proposal.Language, name);
         try
         {
-            return await ProposeAsync(() => api.GenerateAsync(request, cancellationToken), cancellationToken);
+            var saved = await ProposeAsync(
+                () => offerId is { } id ? api.GenerateForOfferAsync(id, request, cancellationToken) : api.GenerateAsync(request, cancellationToken),
+                cancellationToken);
+            var match = saved.Match is { } found
+                ? new CvDraftMatch(found.Score, found.Matched, [.. found.Missing, .. found.NiceToHaveMissing])
+                : null;
+            return new GeneratedCv(saved.Id, saved.Name, saved.Language, saved.CreatedAt, match, saved.ChosenForOffer);
         }
         catch (ApiUnavailableException limited)
             when (limited.InnerException is ApiException { StatusCode: HttpStatusCode.TooManyRequests } problem && ApiFailures.ProblemCode(problem.Content) == GeneratedLimit)

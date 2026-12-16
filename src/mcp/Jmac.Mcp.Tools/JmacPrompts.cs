@@ -67,8 +67,8 @@ public static class JmacPrompts
             "Dopasowanie oferty do Twojego profilu, brakujące umiejętności i sygnały ostrzegawcze.",
             ([Description(OfferIdArgument)] string offerId) => AnalyzeOfferText(provider, offerId)));
         services.AddSingleton(provider => Prompt(provider, TailorCv, "Prepare a CV for an offer", "Przygotuj CV do oferty",
-            "A CV made of your profile's facts chosen for the offer, saved as a draft you approve in the app.",
-            "CV z faktów Twojego profilu dobranych do oferty, zapisane jako szkic do zatwierdzenia w aplikacji.",
+            "A CV made of your profile's facts chosen for the offer, saved as a new CV in that offer.",
+            "CV z faktów Twojego profilu dobranych do oferty, zapisane jako nowe CV w tej ofercie.",
             ([Description(OfferIdArgument)] string offerId, [Description("pl or en (default: the offer's CV language).")] string? language = null) =>
                 TailorCvText(provider, offerId, language)));
         services.AddSingleton(provider => Prompt(provider, CreateCv, "Prepare a general CV", "Przygotuj ogólne CV",
@@ -198,8 +198,8 @@ public static class JmacPrompts
               1. Przeczytaj ofertę (get_offer) i mój profil (get_profile).
               2. Wybierz z profilu, po identyfikatorach, stanowiska i ich punkty, projekty i ich elementy, umiejętności w grupach i certyfikaty, które najlepiej pasują do oferty, najważniejsze najpierw; całość na jedną stronę.
               3. Napisz tytuł i podsumowanie (3–5 zdań) w języku CV, tylko z faktów profilu.
-              4. Zapisz to jako szkic (tailor_cv_for_offer). Gdy serwer odmówi, popraw według podanych powodów i spróbuj ponownie.
-              5. Powiedz mi, co wybrałeś i czego z wymagań oferty brakuje w moim profilu; szkic zatwierdzę w aplikacji.
+              4. Zapisz CV w ofercie (tailor_cv_for_offer). Gdy serwer odmówi, popraw według podanych powodów i spróbuj ponownie.
+              5. Powiedz mi, co wybrałeś i czego z wymagań oferty brakuje w moim profilu oraz czy oferta ma teraz to CV, czy nadal to, które wybrałem wcześniej.
               {FactsPl}
               {UntrustedPl}
               """
@@ -208,8 +208,8 @@ public static class JmacPrompts
               1. Read the offer (get_offer) and my profile (get_profile).
               2. Choose from the profile, by id, the positions and their bullets, the projects and their elements, the skills in groups and the certificates that match the offer best, most relevant first; all on one page.
               3. Write the title and a summary (3–5 sentences) in the CV language, only from the profile's facts.
-              4. Save it as a draft (tailor_cv_for_offer). When the server refuses, fix it by the reasons given and try again.
-              5. Tell me what you chose and which of the offer's requirements my profile lacks; I approve the draft in the app.
+              4. Save the CV in the offer (tailor_cv_for_offer). When the server refuses, fix it by the reasons given and try again.
+              5. Tell me what you chose and which of the offer's requirements my profile lacks, and whether the offer goes with this CV now or still with the one I chose before.
               {FactsEn}
               {UntrustedEn}
               """;

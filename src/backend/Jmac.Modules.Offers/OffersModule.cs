@@ -20,6 +20,7 @@ public static class OffersModule
         builder.Services.AddScoped<DuplicateFinder>();
         builder.Services.AddScoped<ISyncSource, OffersSyncSource>();
         builder.Services.AddScoped<IOfferReader, OfferReader>();
+        builder.Services.AddScoped<IOfferCvs, OfferCvs>();
         builder.Services.AddValidatorsFromAssemblyContaining<CreateOfferRequestValidator>(includeInternalTypes: true);
         return builder;
     }

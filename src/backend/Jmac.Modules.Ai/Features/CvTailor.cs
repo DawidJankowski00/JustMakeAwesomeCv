@@ -27,6 +27,7 @@ internal sealed partial class CvTailor(
     OfferExtractor extractor,
     AiDbContext db,
     IOfferReader offers,
+    IOfferCvs offerCvs,
     ICvReader cvs,
     IProfileLibraryReader profile,
     ISkillCatalog catalog,

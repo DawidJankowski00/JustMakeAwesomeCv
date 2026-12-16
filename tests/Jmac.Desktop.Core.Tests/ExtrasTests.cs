@@ -287,9 +287,6 @@ public sealed class BoardAndMatchTests : IDisposable
 
         public int Calls { get; private set; }
 
-        public Task<CvDraftCreated> CreateAsync(Guid offerId, CvDraftProposal proposal, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
         public Task<IReadOnlyList<CvDraft>> GetAsync(Guid offerId, CancellationToken cancellationToken)
         {
             Calls++;

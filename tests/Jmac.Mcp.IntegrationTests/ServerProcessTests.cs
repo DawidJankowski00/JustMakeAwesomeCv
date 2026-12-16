@@ -336,7 +336,8 @@ public sealed class ServerProcessTests : IAsyncLifetime
             Assert.Contains("in Polish", await PromptTextAsync(client, "cover_letter", new() { ["offerId"] = offerId, ["language"] = "pl" }), StringComparison.Ordinal);
             var tailor = await PromptTextAsync(client, "tailor_cv", new() { ["offerId"] = offerId, ["language"] = "en" });
             Assert.Contains($"Prepare a CV for the offer {offerId} (CV language: en)", tailor, StringComparison.Ordinal);
-            Assert.Contains("tailor_cv_for_offer", tailor, StringComparison.Ordinal);
+            Assert.Contains("Save the CV in the offer (tailor_cv_for_offer)", tailor, StringComparison.Ordinal);
+            Assert.DoesNotContain("draft", tailor, StringComparison.OrdinalIgnoreCase);
             await Assert.ThrowsAnyAsync<ModelContextProtocol.McpException>(() => PromptTextAsync(client, "tailor_cv", new() { ["offerId"] = offerId, ["language"] = "de" }));
 
             var general = await PromptTextAsync(client, "create_cv", new() { ["language"] = "pl" });

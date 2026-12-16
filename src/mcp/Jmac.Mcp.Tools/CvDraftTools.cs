@@ -21,15 +21,17 @@ public sealed record DraftProject(
     [property: Description("The project's id from get_profile (projects[].id).")] Guid ProjectId,
     [property: Description("Ids of this project's elements (projects[].elements[].id), in the order to show.")] IReadOnlyList<Guid> ElementIds);
 
-[Description("The CV draft saved for the user's review.")]
-public sealed record CvDraftResult(
-    Guid DraftId,
+[Description("The CV saved for the offer.")]
+public sealed record OfferCvResult(
+    [property: Description("The CV's id, for get_cv.")] Guid CvId,
     Guid OfferId,
+    string Name,
     [property: Description("pl or en.")] string Language,
+    DateTimeOffset CreatedAt,
+    [property: Description("Whether the offer goes with this CV now; false when the user had chosen another one, which stays.")] bool ChosenForOffer,
     [property: Description("How well the profile covers the offer's skills (0–100), when the offer was read with the AI before; null otherwise.")] int? MatchScore,
     [property: Description("The offer's skills the profile does not have, when known.")] IReadOnlyList<string> MissingSkills,
-    [property: Description("What the CV holds: positions, bullets, projects, skills, certificates.")] string Size,
-    string Note);
+    [property: Description("Where the user finds it.")] string Where);
 
 [Description("The new CV.")]
 public sealed record CreatedCvResult(
@@ -40,28 +42,31 @@ public sealed record CreatedCvResult(
     [property: Description("Where the user finds it.")] string Where);
 
 /// <summary>
-/// Claude prepares a CV for an offer the way the app's own tailoring does: it chooses facts of the profile library by ID,
-/// their order, the title and the summary; the server checks them (only the user's facts, no technology outside the
-/// profile, one page) and keeps the CV as a draft the user reviews and approves in the app. A write: it needs the user's
-/// permission in the desktop app and counts against the session's limits. Nothing is overwritten. A CV that is for no offer
-/// is made of the same choice, with the same checks, and saved at once as a new CV among the generated ones.
+/// Claude prepares a CV the way the app's own tailoring does: it chooses facts of the profile library by ID, their order, the
+/// title and the summary; the server checks them (only the user's facts, no technology outside the profile, one page) and
+/// saves a new CV among the generated ones, for an offer or for none. An offer without a chosen CV gets the new one. A write:
+/// it needs the user's permission in the desktop app and counts against the session's limits. Nothing is overwritten.
 /// </summary>
 [McpServerToolType]
 public sealed class CvDraftTools(LocalData data, WriteGuard guard)
 {
     private const int MaxNameLength = 200;
 
-    [McpServerTool(Name = "tailor_cv_for_offer", Title = "Prepare a CV for an offer (a draft to approve)", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
+    [McpServerTool(Name = "tailor_cv_for_offer", Title = "Save a new CV for an offer", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description(
-        "Saves a CV tailored to an offer as a draft the user reviews and approves in the app (it never replaces a CV). First read " +
+        "Saves a new CV for a saved offer, made of chosen facts of the profile. It is a complete CV at once, listed in the offer and " +
+        "among the generated CVs of the CV creator. It is always a new CV: it never replaces one. When the offer has no chosen CV, it " +
+        "becomes the offer's CV; a CV the user chose before stays chosen. First read " +
         "the offer (get_offer) and the profile (get_profile); choose only ids from the profile: positions with their bullets, " +
-        "projects with their elements, skills in groups and certificates, most relevant to the offer first. Keep it to one page: " +
+        "projects with their elements, skills in groups and certificates, most relevant to the offer first, at least one position, " +
+        "project or group of skills. Keep it to one page: " +
         "at most 2 projects, 2 to 3 bullets per position and 2 to 3 elements per project are usual (the server refuses more than " +
         "12 positions, 6 bullets or elements of one, 4 projects, 8 skill groups, 40 skills or 10 certificates). Write the title " +
-        "and a summary of 3 to 5 sentences in the CV language with facts from the profile only: a summary naming a technology the " +
-        "profile does not have is refused. When refused, the answer says why: fix the proposal and call again. Needs the user's " +
-        "permission in the desktop app and the user signed in there.")]
-    public async Task<CvDraftResult> TailorCvForOfferAsync(
+        "and a summary of 3 to 5 sentences in the CV language with facts from the profile only: a technology the profile does not " +
+        "have is refused, also when the offer asks for it; tell the user about it instead. When refused, the answer says why and " +
+        "nothing is saved: fix the choice and call again. When the answer is lost, look in list_cvs before calling again. Needs the " +
+        "user's permission in the desktop app and the user signed in there.")]
+    public async Task<OfferCvResult> TailorCvForOfferAsync(
         [Description("The offer's id (from search_offers).")] Guid offerId,
         [Description("The summary: 3 to 5 sentences in the CV language, only facts from the profile (at most 1500 characters).")] string summary,
         [Description("The positions to show, with their bullets.")] DraftPosition[] experiences,
@@ -71,15 +76,11 @@ public sealed class CvDraftTools(LocalData data, WriteGuard guard)
         [Description("Ids of certificates from get_profile (certifications[].id).")] Guid[]? certificationIds = null,
         [Description("pl or en: the profile's texts in this language (default: the offer's CV language, then the base CV's).")] string? language = null,
         [Description("The CV to take personal data, template, education and languages from (from list_cvs); default: the main CV in the language.")] Guid? baseCvId = null,
-        [Description("Short remarks for the user (e.g. a required skill the profile lacks), at most 10.")] string[]? notes = null,
+        [Description("The CV's name in the app, at most 200 characters (default: the headline and today's date).")] string? name = null,
         CancellationToken cancellationToken = default)
     {
-        if ((notes?.Length ?? 0) > 10)
-        {
-            throw new McpException("notes: at most 10.");
-        }
-
-        var proposal = Proposal(title, summary, skillGroups, experiences, projects, certificationIds, notes, baseCvId, language);
+        var cvName = Name(name);
+        var proposal = Proposal(title, summary, skillGroups, experiences, projects, certificationIds, baseCvId, language);
 
         return await guard.OneAtATimeAsync(
             async () =>
@@ -90,16 +91,20 @@ public sealed class CvDraftTools(LocalData data, WriteGuard guard)
                 }
 
                 await guard.EnsureAllowedAsync(cancellationToken);
-                var created = await SaveAsync(() => data.CvDrafts.CreateAsync(offerId, proposal, cancellationToken), cancellationToken);
-                return new CvDraftResult(
-                    created.Draft.Id,
+                var created = await SaveAsync(() => data.GeneratedCvs.GenerateAsync(offerId, proposal, cvName, cancellationToken), cancellationToken);
+                var chosen = created.ChosenForOffer == true;
+                return new OfferCvResult(
+                    created.Id,
                     offerId,
-                    created.Draft.Language,
+                    created.Name,
+                    created.Language,
+                    created.CreatedAt,
+                    chosen,
                     created.Match?.Score,
                     created.Match?.Missing ?? [],
-                    $"{created.Positions} positions, {created.Bullets} bullets, {created.Projects} projects, {created.Skills} skills, {created.Certificates} certificates",
-                    "Saved as a draft. The user reviews it in the app (the offer's Tailor CV page, which shows what changes against the base " +
-                    "CV) and approves it there as a new CV of the offer; nothing else was changed.");
+                    chosen
+                        ? "In the web app: the offer's page, CV for this offer. The offer had no CV, so it goes with this one now; the user can open it, change it or choose another."
+                        : "In the web app: the offer's page, CV for this offer, next to the CV the user chose before, which stays chosen. The user can choose this one there.");
             },
             cancellationToken);
     }
@@ -128,18 +133,13 @@ public sealed class CvDraftTools(LocalData data, WriteGuard guard)
         [Description("The CV's name in the app, at most 200 characters (default: the headline and today's date).")] string? name = null,
         CancellationToken cancellationToken = default)
     {
-        var cvName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
-        if (cvName?.Length > MaxNameLength)
-        {
-            throw new McpException($"name: at most {MaxNameLength} characters.");
-        }
-
-        var proposal = Proposal(title, summary, skillGroups, experiences, projects, certificationIds, notes: null, baseCvId, language);
+        var cvName = Name(name);
+        var proposal = Proposal(title, summary, skillGroups, experiences, projects, certificationIds, baseCvId, language);
         return await guard.OneAtATimeAsync(
             async () =>
             {
                 await guard.EnsureAllowedAsync(cancellationToken);
-                var created = await SaveAsync(() => data.GeneratedCvs.GenerateAsync(proposal, cvName, cancellationToken), cancellationToken);
+                var created = await SaveAsync(() => data.GeneratedCvs.GenerateAsync(offerId: null, proposal, cvName, cancellationToken), cancellationToken);
                 return new CreatedCvResult(
                     created.Id,
                     created.Name,
@@ -150,6 +150,12 @@ public sealed class CvDraftTools(LocalData data, WriteGuard guard)
             cancellationToken);
     }
 
+    private static string? Name(string? name)
+    {
+        var cvName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        return cvName?.Length > MaxNameLength ? throw new McpException($"name: at most {MaxNameLength} characters.") : cvName;
+    }
+
     private static CvDraftProposal Proposal(
         string? title,
         string summary,
@@ -157,7 +163,6 @@ public sealed class CvDraftTools(LocalData data, WriteGuard guard)
         DraftPosition[]? experiences,
         DraftProject[]? projects,
         Guid[]? certificationIds,
-        string[]? notes,
         Guid? baseCvId,
         string? language)
     {
@@ -174,9 +179,9 @@ public sealed class CvDraftTools(LocalData data, WriteGuard guard)
             [.. (experiences ?? []).Select(e => new CvDraftPosition(e.ExperienceId, e.BulletIds ?? []))],
             [.. (projects ?? []).Select(p => new CvDraftProject(p.ProjectId, p.ElementIds ?? []))],
             certificationIds ?? [],
-            notes ?? [],
-            baseCvId,
-            cvLanguage);
+            Notes: [],
+            BaseCvId: baseCvId,
+            Language: cvLanguage);
     }
 
     private async Task<T> SaveAsync<T>(Func<Task<T>> save, CancellationToken cancellationToken)
