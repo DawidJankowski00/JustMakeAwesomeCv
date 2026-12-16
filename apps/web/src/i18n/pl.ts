@@ -26,6 +26,18 @@ export const pl: Translation = {
   'editor.toolbar': 'Narzędzia CV',
   'editor.saveFailed':
     'Nie udało się zapisać w tej przeglądarce (brak miejsca lub zablokowany zapis).',
+  'editor.more': 'Więcej',
+  'editor.filled': 'wypełnione',
+  'editor.look': 'Kolor, czcionka i strony',
+  'editor.allTemplates': 'Pokaż wszystkie szablony ({n})',
+  'editor.fewerTemplates': 'Pokaż mniej szablonów',
+  'editor.keepCopy': 'Zachowaj kopię w tej przeglądarce',
+  'editor.saveTitle': 'Zapisz CV',
+  'editor.saveKept': 'To CV samo zostaje w tej przeglądarce, także po zamknięciu strony.',
+  'editor.saveApp':
+    'Zapisz je w aplikacji, aby mieć jego wersje i używać go do ofert. Najpierw się zalogujesz.',
+  'editor.saveCopy':
+    'Kopia w tej przeglądarce pozwala wrócić do CV w obecnej postaci: Więcej, Zapisane CV.',
   'nav.main': 'Nawigacja główna',
   'nav.menu': 'Menu',
   'nav.home': 'Strona główna',
@@ -125,6 +137,8 @@ export const pl: Translation = {
   'appCv.saveButton': 'Zapisz w aplikacji',
   'appCv.openButton': 'Otwórz z aplikacji',
   'appCv.saveTitle': 'Zapisz CV w aplikacji',
+  'appCv.saveNote': 'Odtąd edytujesz je w aplikacji; ta przeglądarka już go nie trzyma.',
+  'appCv.saveAndPdf': 'Zapisz i pobierz PDF',
   'appCv.openTitle': 'Otwórz zapisane CV',
   'appCv.openNote': 'CV z tej przeglądarki zostaje w niej i wróci po otwarciu edytora.',
   'appCv.openLoses':

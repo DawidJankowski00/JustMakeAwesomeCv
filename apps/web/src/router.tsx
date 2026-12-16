@@ -62,6 +62,9 @@ const editorRoute = createRoute({
 const cloudEditorRoute = createRoute({
   getParentRoute: () => menuRoute,
   path: '/editor/$cvId',
+  // Set by "Save and download PDF"; the editor removes it once it has printed.
+  validateSearch: (search: Record<string, unknown>): { print?: true } =>
+    search.print === true ? { print: true } : {},
   beforeLoad: requireAccount,
   component: lazyRouteComponent(
     () => import('./features/cv-editor/CloudEditorPage'),

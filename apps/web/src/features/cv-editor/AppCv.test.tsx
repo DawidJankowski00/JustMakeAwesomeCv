@@ -8,6 +8,7 @@ import { resetAuth } from '../../shared/auth';
 import * as desktopApp from '../../shared/auth/desktopApp';
 import { createLocalAuth } from '../../shared/auth/localAuth';
 import { fakeAuth } from '../../test/auth';
+import { chooseFromMore } from '../../test/editorMenu';
 import { FakeCvApi } from '../../test/fakeApi';
 import { server } from '../../test/server';
 import { renderApp } from '../../test-utils';
@@ -61,7 +62,7 @@ describe('saving the CV to the app and opening one from it', { timeout: 20_000 }
   it('saves a new main CV once, goes on in it and forgets the copy of this browser', async () => {
     const user = userEvent.setup();
     const router = await openEditor();
-    await user.click(screen.getByRole('link', { name: 'Save to the app' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     const dialog = await screen.findByRole('dialog', { name: 'Save the CV to the app' });
     const name = within(dialog).getByRole('textbox', { name: 'CV name' });
     expect(name).toHaveValue('Guest Ada');
@@ -231,7 +232,7 @@ describe('saving the CV to the app and opening one from it', { timeout: 20_000 }
     api.seed('Frontend CV', content('Frontend'));
     const router = await openEditor();
     useEditorStore.getState().setPath('personal.fullName', 'Not stored yet');
-    await user.click(screen.getByRole('link', { name: 'Open from the app' }));
+    await chooseFromMore(user, 'Open from the app');
     const dialog = await screen.findByRole('dialog', { name: 'Open a saved CV' });
     await within(dialog).findByText('Frontend CV');
     await user.type(within(dialog).getByRole('searchbox'), 'backEND');
@@ -263,7 +264,7 @@ describe('saving the CV to the app and opening one from it', { timeout: 20_000 }
       expect(useEditorStore.getState().storageError).toBe(true);
     });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    await user.click(screen.getByRole('link', { name: 'Open from the app' }));
+    await chooseFromMore(user, 'Open from the app');
     await user.click(await screen.findByRole('button', { name: 'Open: Backend CV' }));
 
     expect(confirm).toHaveBeenCalledOnce();
@@ -274,8 +275,7 @@ describe('saving the CV to the app and opening one from it', { timeout: 20_000 }
   it('closes with Escape, gives the focus back and clears the address', async () => {
     const user = userEvent.setup();
     const router = await openEditor();
-    const button = screen.getByRole('link', { name: 'Open from the app' });
-    await user.click(button);
+    await chooseFromMore(user, 'Open from the app');
     await screen.findByRole('dialog');
     expect(screen.getByRole('searchbox')).toHaveFocus();
 
@@ -285,7 +285,38 @@ describe('saving the CV to the app and opening one from it', { timeout: 20_000 }
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(router.state.location.href).toBe('/editor');
-    expect(button).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'More' })).toHaveFocus();
+  });
+
+  it('saves and goes on to the PDF of the saved CV, once', async () => {
+    const user = userEvent.setup();
+    const router = await openEditor('/editor?app=save');
+    const dialog = await screen.findByRole('dialog', { name: 'Save the CV to the app' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save and download PDF' }));
+
+    // Here the preview has no size, so the print waits for it: the preview is shown for that.
+    expect(await screen.findByRole('textbox', { name: 'CV name' })).toHaveValue('Guest Ada');
+    expect(router.state.location.href).toBe('/editor/cv-1?print=true');
+    expect(screen.getByRole('button', { name: /Edit/ })).toBeInTheDocument();
+    expect(api.cvs.size).toBe(1);
+  });
+
+  it('signed out, Save says what this browser keeps and goes to the app after signing in', async () => {
+    const user = userEvent.setup();
+    const open = vi.spyOn(desktopApp, 'openDesktopApp').mockImplementation(() => undefined);
+    resetAuth(createLocalAuth(''));
+    const router = await openEditor();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save the CV' });
+    expect(open).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Save to the app' }));
+
+    expect(open).toHaveBeenCalledExactlyOnceWith('/editor?app=save');
+    await waitFor(() => {
+      expect(router.state.location.href).toBe('/signin?redirect=%2Feditor%3Fapp%3Dsave');
+    });
   });
 
   it('signed out, asks to sign in through the desktop app and comes back to the same step', async () => {
@@ -296,7 +327,7 @@ describe('saving the CV to the app and opening one from it', { timeout: 20_000 }
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     useEditorStore.getState().setPath('personal.fullName', 'Kept');
 
-    await user.click(screen.getByRole('link', { name: 'Open from the app' }));
+    await chooseFromMore(user, 'Open from the app');
 
     expect(open).toHaveBeenCalledExactlyOnceWith('/editor?app=open');
     await waitFor(() => {

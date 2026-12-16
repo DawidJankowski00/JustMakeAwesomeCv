@@ -1,9 +1,12 @@
-import { ACCENTS, createTranslator, FONTS, listTemplates } from '@jmac/cv-engine';
-import { useMemo, type CSSProperties } from 'react';
+import { createTranslator, listTemplates } from '@jmac/cv-engine';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../store';
 
-/** Template picker, accent colour and font. */
+/** The templates shown before the user asks for all of them: a general one, one for recruitment systems and two plain ones. */
+const SUGGESTED = ['awesome', 'ats', 'modern', 'classic'];
+
+/** Template picker: the chosen template and a few suggestions, or all of them. */
 export function StyleCard() {
   const { t } = useTranslation();
   const settings = useEditorStore((s) => s.cv.settings);
@@ -13,13 +16,20 @@ export function StyleCard() {
   const label = (id: string, fallback: string) => t(`tpl.${id}.label`, { defaultValue: fallback });
   const description = (id: string, fallback: string) =>
     t(`tpl.${id}.desc`, { defaultValue: fallback });
-  const accent = settings.accent.toLowerCase();
+  const [all, setAll] = useState(false);
+  // As many as fit in one row; the chosen one comes first when it is not a suggestion.
+  const few = SUGGESTED.includes(settings.template)
+    ? SUGGESTED
+    : [settings.template, ...SUGGESTED.slice(0, -1)];
+  const shown = all
+    ? templates
+    : few.flatMap((id) => templates.find((template) => template.id === id) ?? []);
 
   return (
     <div className="card">
       <h2>{t('card.style')}</h2>
       <div className="templates" role="radiogroup" aria-label={t('card.style')}>
-        {templates.map(({ id, template }) => (
+        {shown.map(({ id, template }) => (
           <button
             key={id}
             type="button"
@@ -51,54 +61,16 @@ export function StyleCard() {
       <p className="hint tpl-desc">
         {current ? description(current.id, current.template.desc) : ''}
       </p>
-      <div className="row">
-        <div className="field">
-          <span className="field-label" id="accent-label">
-            {t('label.accent')}
-          </span>
-          <div className="swatches" role="group" aria-labelledby="accent-label">
-            {ACCENTS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                className={`swatch${color === accent ? ' active' : ''}`}
-                style={{ background: color }}
-                title={color}
-                aria-label={color}
-                aria-pressed={color === accent}
-                onClick={() => {
-                  updateSettings({ accent: color });
-                }}
-              />
-            ))}
-            <input
-              type="color"
-              value={accent}
-              title={t('label.accent')}
-              aria-label={t('label.accent')}
-              onChange={(event) => {
-                updateSettings({ accent: event.target.value });
-              }}
-            />
-          </div>
-        </div>
-        <div className="field">
-          <label htmlFor="fontSelect">{t('label.font')}</label>
-          <select
-            id="fontSelect"
-            value={settings.font}
-            onChange={(event) => {
-              updateSettings({ font: event.target.value });
-            }}
-          >
-            {FONTS.map((font) => (
-              <option key={font.id} value={font.id}>
-                {font.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <button
+        type="button"
+        className="btn small"
+        aria-expanded={all}
+        onClick={() => {
+          setAll(!all);
+        }}
+      >
+        {all ? t('editor.fewerTemplates') : t('editor.allTemplates', { n: templates.length })}
+      </button>
     </div>
   );
 }

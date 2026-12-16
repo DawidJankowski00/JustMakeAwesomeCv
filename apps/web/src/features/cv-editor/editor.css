@@ -114,6 +114,51 @@
     border-color: color-mix(in srgb, var(--primary) 40%, white);
   }
 
+  /* ---------- More menu ---------- */
+  .more {
+    position: relative;
+  }
+  .more-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 30;
+    min-width: 240px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  }
+  .more-menu button {
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .more-menu button:hover,
+  .more-menu button:focus {
+    background: #eef2fb;
+    outline: none;
+  }
+  .more-menu button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+  .more-menu button.danger {
+    color: #b42318;
+  }
+  .more-line {
+    margin: 6px 4px;
+    border-top: 1px solid var(--border);
+  }
+
   /* ---------- CV of the account: name, save state ---------- */
   .cloud-name {
     min-width: 0;
@@ -356,6 +401,49 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+  .fold h2 {
+    margin: 0;
+  }
+  .fold h2 button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    margin: -6px;
+    padding: 6px;
+    box-sizing: content-box;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .fold h2 button:hover {
+    background: #f7f8fb;
+  }
+  .fold h2 button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .fold > div {
+    padding-top: 12px;
+  }
+  .fold > div[hidden] {
+    display: none;
+  }
+  .fold-side {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+  }
+  .fold-side small {
+    font-size: 12px;
+    font-weight: 600;
   }
   .row {
     display: grid;
@@ -707,6 +795,15 @@
     }
     .editor {
       border-right: none;
+    }
+    /* Under the whole toolbar, so it never runs off the screen. */
+    .more {
+      position: static;
+    }
+    .more-menu {
+      top: 100%;
+      left: 16px;
+      right: 16px;
     }
     .preview-pane {
       display: none;

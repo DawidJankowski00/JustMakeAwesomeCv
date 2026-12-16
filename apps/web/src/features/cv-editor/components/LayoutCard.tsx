@@ -1,17 +1,67 @@
-import { BREAK_SECTIONS } from '@jmac/cv-engine';
+import { ACCENTS, BREAK_SECTIONS, FONTS } from '@jmac/cv-engine';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../store';
+import { FoldCard } from './FoldCard';
 
-/** Fit-to-pages and "start on a new page" options. */
+/** How the CV looks besides its template: colour, font, number of pages and sections that start on a new page. */
 export function LayoutCard() {
   const { t } = useTranslation();
   const settings = useEditorStore((s) => s.cv.settings);
   const updateSettings = useEditorStore((s) => s.updateSettings);
   const setBreak = useEditorStore((s) => s.setBreak);
 
+  const accent = settings.accent.toLowerCase();
+
   return (
-    <div className="card">
-      <h2>{t('card.layout')}</h2>
+    <FoldCard id="look" title={t('editor.look')} optional>
+      <div className="row">
+        <div className="field">
+          <span className="field-label" id="accent-label">
+            {t('label.accent')}
+          </span>
+          <div className="swatches" role="group" aria-labelledby="accent-label">
+            {ACCENTS.map((color) => (
+              <button
+                key={color}
+                type="button"
+                className={`swatch${color === accent ? ' active' : ''}`}
+                style={{ background: color }}
+                title={color}
+                aria-label={color}
+                aria-pressed={color === accent}
+                onClick={() => {
+                  updateSettings({ accent: color });
+                }}
+              />
+            ))}
+            <input
+              type="color"
+              value={accent}
+              title={t('label.accent')}
+              aria-label={t('label.accent')}
+              onChange={(event) => {
+                updateSettings({ accent: event.target.value });
+              }}
+            />
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor="fontSelect">{t('label.font')}</label>
+          <select
+            id="fontSelect"
+            value={settings.font}
+            onChange={(event) => {
+              updateSettings({ font: event.target.value });
+            }}
+          >
+            {FONTS.map((font) => (
+              <option key={font.id} value={font.id}>
+                {font.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       <div className="field">
         <label htmlFor="fitSelect">{t('label.fit')}</label>
         <select
@@ -45,6 +95,6 @@ export function LayoutCard() {
         </div>
         <small className="hint">{t('hint.breaks')}</small>
       </fieldset>
-    </div>
+    </FoldCard>
   );
 }

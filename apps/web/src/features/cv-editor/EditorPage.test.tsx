@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { get, set } from 'idb-keyval';
 import i18n from '../../i18n';
@@ -6,6 +6,7 @@ import { resetAuth } from '../../shared/auth';
 import * as desktopApp from '../../shared/auth/desktopApp';
 import { createLocalAuth } from '../../shared/auth/localAuth';
 import { fakeAuth } from '../../test/auth';
+import { chooseFromMore } from '../../test/editorMenu';
 import { renderApp } from '../../test-utils';
 import {
   clearStorage,
@@ -46,7 +47,7 @@ describe('EditorPage sign-in button', () => {
     resetAuth(createLocalAuth(''));
     await openEditor();
 
-    await userEvent.click(screen.getByRole('link', { name: 'Sign in to keep CVs in the app' }));
+    await chooseFromMore(userEvent.setup(), 'Sign in to keep CVs in the app');
 
     expect(open).toHaveBeenCalledExactlyOnceWith('/cvs');
     expect(
@@ -59,7 +60,7 @@ describe('EditorPage sign-in button', () => {
     fakeAuth(null);
     await openEditor();
 
-    await userEvent.click(screen.getByRole('link', { name: 'Sign in to keep CVs in the app' }));
+    await chooseFromMore(userEvent.setup(), 'Sign in to keep CVs in the app');
 
     expect(open).not.toHaveBeenCalled();
   });
@@ -74,6 +75,7 @@ describe('EditorPage (guest mode)', () => {
     await i18n.changeLanguage('en');
     useEditorStore.getState().updateSettings({ lang: 'en' });
     vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fakeAuth(null);
   });
 
   it('edits personal details and persists them in IndexedDB', async () => {
@@ -117,7 +119,8 @@ describe('EditorPage (guest mode)', () => {
     const user = userEvent.setup();
     await openEditor();
 
-    await user.click(screen.getByRole('button', { name: 'Load example' }));
+    await chooseFromMore(user, 'Load example');
+    await user.click(screen.getByRole('button', { name: 'Show all templates (41)' }));
     await user.click(screen.getByRole('radio', { name: 'Terminal' }));
     await user.click(screen.getByRole('button', { name: 'PL' }));
 
@@ -187,7 +190,7 @@ describe('EditorPage (guest mode)', () => {
     await openEditor();
     await user.type(screen.getByLabelText('Full name'), 'Jane Doe');
 
-    await user.click(screen.getByRole('button', { name: 'Export JSON' }));
+    await chooseFromMore(user, 'Export JSON');
 
     const blob = createObjectURL.mock.calls[0]?.[0] as Blob;
     const exported = JSON.parse(await blob.text()) as {
@@ -203,14 +206,14 @@ describe('EditorPage (guest mode)', () => {
     await openEditor();
     await user.type(screen.getByLabelText('Full name'), 'Version A');
 
-    await user.click(screen.getByRole('button', { name: /Saved CVs/ }));
+    await chooseFromMore(user, /^Saved CVs/);
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Save current' }));
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
 
     await user.clear(screen.getByLabelText('Full name'));
     await user.type(screen.getByLabelText('Full name'), 'Version B');
-    await user.click(screen.getByRole('button', { name: /Saved CVs/ }));
+    await chooseFromMore(user, /^Saved CVs/);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Load' }));
 
     expect(cv().personal.fullName).toBe('Version A');
@@ -218,7 +221,7 @@ describe('EditorPage (guest mode)', () => {
       expect(await get(STORAGE_KEYS.saved)).toHaveLength(1);
     });
 
-    await user.click(screen.getByRole('button', { name: /Saved CVs/ }));
+    await chooseFromMore(user, /^Saved CVs/);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete/ }));
     expect(useEditorStore.getState().saved).toHaveLength(0);
   });
@@ -277,6 +280,136 @@ describe('EditorPage (guest mode)', () => {
     setPath('extra.disability', true);
     expect(cv().personal.fullName).toBe('Jane');
     expect(cv().extra.disability).toBe(true);
+  });
+
+  it('shows four tools, and the rest under More in the order they are needed', async () => {
+    const user = userEvent.setup();
+    await openEditor();
+
+    const tools = screen.getByRole('region', { name: 'CV tools' });
+    expect(
+      within(tools)
+        .getAllByRole('button')
+        .map((button) => button.textContent.replace('▾', '').trim()),
+    ).toEqual(['Save', 'EN', 'PL', 'More', 'Download PDF']);
+
+    await user.click(within(tools).getByRole('button', { name: 'More' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Open from the app',
+      'Saved CVs',
+      'Keep a copy in this browser',
+      'Sign in to keep CVs in the app',
+      'Load example',
+      'Export JSON',
+      'Import JSON',
+      'Clear all fields',
+    ]);
+  });
+
+  it('the More menu works with the keyboard only', async () => {
+    const user = userEvent.setup();
+    await openEditor();
+    const more = screen.getByRole('button', { name: 'More' });
+    more.focus();
+
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Open from the app' })).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getByRole('menuitem', { name: 'Clear all fields' })).toHaveFocus();
+    await user.keyboard('{Home}{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Saved CVs' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(more).toHaveFocus();
+
+    await user.keyboard('{Enter}{ArrowDown}{Enter}');
+    expect(screen.getByRole('dialog', { name: 'Saved CVs' })).toBeVisible();
+  });
+
+  it('clears only after a yes', async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await openEditor();
+    await user.type(screen.getByLabelText('Full name'), 'Jane');
+
+    await chooseFromMore(user, 'Clear all fields');
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(cv().personal.fullName).toBe('Jane');
+
+    confirm.mockReturnValue(true);
+    await chooseFromMore(user, 'Clear all fields');
+    expect(cv().personal.fullName).toBe('');
+  });
+
+  it('keeps a copy in this browser from Save when nobody is signed in', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, 'prompt').mockReturnValue('Before the interview');
+    await openEditor();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save the CV' });
+    expect(within(dialog).getByText(/stays in this browser by itself/)).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Keep a copy in this browser' }));
+
+    expect(useEditorStore.getState().saved.map((saved) => saved.name)).toEqual([
+      'Before the interview',
+    ]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows the chosen template and a few others, and all of them when asked', async () => {
+    const user = userEvent.setup();
+    await openEditor();
+    const names = () =>
+      screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'));
+    expect(names()).toEqual(['Awesome', 'ATS Clean', 'Modern', 'Classic']);
+
+    await user.click(screen.getByRole('button', { name: 'Show all templates (41)' }));
+    expect(names()).toHaveLength(41);
+    await user.click(screen.getByRole('radio', { name: 'Terminal' }));
+    await user.click(screen.getByRole('button', { name: 'Show fewer templates' }));
+
+    expect(names()).toEqual(['Terminal', 'Awesome', 'ATS Clean', 'Modern']);
+    expect(screen.getByRole('radio', { name: 'Terminal' })).toBeChecked();
+  });
+
+  it('starts empty optional sections folded, opens filled ones and remembers the choice', async () => {
+    const user = userEvent.setup();
+    await set(STORAGE_KEYS.current, {
+      settings: { lang: 'en' },
+      projects: [{ name: 'GlucoTracker' }],
+    });
+    await openEditor();
+    const section = (name: RegExp) => screen.getByRole('button', { name });
+
+    expect(section(/^Personal details/)).toHaveAttribute('aria-expanded', 'true');
+    expect(section(/^Projects/)).toHaveAttribute('aria-expanded', 'true');
+    expect(section(/^Interests/)).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('textbox', { name: /^Interests/ })).not.toBeInTheDocument();
+
+    await user.click(section(/^Interests/));
+    await user.click(section(/^Projects/));
+    expect(section(/^Projects/)).toHaveTextContent('1');
+    cleanup();
+    await openEditor();
+
+    expect(section(/^Interests/)).toHaveAttribute('aria-expanded', 'true');
+    expect(section(/^Projects/)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('a section does not close under the user who empties it', async () => {
+    const user = userEvent.setup();
+    await set(STORAGE_KEYS.current, { settings: { lang: 'en' }, consent: 'I agree' });
+    await openEditor();
+
+    await user.clear(screen.getByDisplayValue('I agree'));
+
+    expect(cv().consent).toBe('');
+    expect(screen.getByRole('button', { name: /^Consent clause/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   it('shows the hidden preview when printing on a narrow screen', async () => {

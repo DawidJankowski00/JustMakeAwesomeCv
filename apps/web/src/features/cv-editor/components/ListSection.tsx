@@ -2,6 +2,10 @@ import { mergeList, stacks, type ListDef } from '@jmac/cv-engine';
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../store';
+import { FoldCard } from './FoldCard';
+
+/** Sections every CV has; the others start folded while they are empty. */
+const NEEDED = new Set<ListDef['key']>(['experience', 'education']);
 
 /** A repeatable section (experience, education, projects, certifications, languages). */
 export function ListSection({ def }: { def: ListDef }) {
@@ -20,9 +24,19 @@ export function ListSection({ def }: { def: ListDef }) {
     }
   }, [items.length]);
 
+  const filled = items.filter((item) =>
+    Object.values(item).some((value) => typeof value === 'string' && value.trim() !== ''),
+  ).length;
+
   return (
-    <div className="card" ref={card}>
-      <h2>{t(`list.${def.key}`)}</h2>
+    <FoldCard
+      ref={card}
+      id={def.key}
+      title={t(`list.${def.key}`)}
+      optional={!NEEDED.has(def.key)}
+      filled={filled > 0}
+      note={String(filled)}
+    >
       {items.length === 0 && <p className="empty">{t('empty')}</p>}
       {items.map((item, index) => {
         const entryLabel = `${t(`list.${def.key}.item`)} ${String(index + 1)}`;
@@ -184,6 +198,6 @@ export function ListSection({ def }: { def: ListDef }) {
       >
         + {t(`list.${def.key}.add`)}
       </button>
-    </div>
+    </FoldCard>
   );
 }

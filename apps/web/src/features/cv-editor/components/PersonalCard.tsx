@@ -2,6 +2,7 @@ import type { Personal } from '@jmac/cv-engine';
 import { useId, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../store';
+import { FoldCard } from './FoldCard';
 
 const MAX_PHOTO_SIZE = 400;
 
@@ -85,8 +86,11 @@ export function PersonalCard() {
   };
 
   return (
-    <div className="card">
-      <h2>{t('card.personal')}</h2>
+    <FoldCard
+      id="personal"
+      title={t('card.personal')}
+      filled={Object.values(personal).some((value) => value !== '')}
+    >
       <div className="photo-row">
         <div
           className="photo-preview"
@@ -132,6 +136,6 @@ export function PersonalCard() {
           ))}
         </div>
       ))}
-    </div>
+    </FoldCard>
   );
 }

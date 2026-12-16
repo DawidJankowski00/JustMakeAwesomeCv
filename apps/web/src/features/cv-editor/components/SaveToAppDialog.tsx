@@ -30,7 +30,8 @@ export function SaveToAppDialog({
   onClose,
 }: {
   defaultName: string;
-  onSaved: (result: SavedToApp) => void;
+  /** `withPdf`: the user asked for the PDF too. */
+  onSaved: (result: SavedToApp, withPdf: boolean) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -76,7 +77,7 @@ export function SaveToAppDialog({
     };
   }, [asVersion, cvId]);
 
-  const save = async (overwrite: boolean) => {
+  const save = async (overwrite: boolean, withPdf: boolean) => {
     const { cv } = useEditorStore.getState();
     const target: SaveTarget = {
       cvId: chosen?.id ?? null,
@@ -97,7 +98,7 @@ export function SaveToAppDialog({
       }
 
       await client.invalidateQueries({ queryKey: ['cvs'] });
-      onSaved({ ...result, mainFailed, unchanged: useEditorStore.getState().cv === cv });
+      onSaved({ ...result, mainFailed, unchanged: useEditorStore.getState().cv === cv }, withPdf);
     } catch (failure) {
       setSaving(false);
       const changed = failure instanceof ApiError && failure.status === 412;
@@ -109,12 +110,15 @@ export function SaveToAppDialog({
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (ready && !saving) {
-      void save(false);
+      // Enter and the first button save; the other button also prints.
+      const button = (event.nativeEvent as SubmitEvent).submitter;
+      void save(false, button?.getAttribute('value') === 'pdf');
     }
   };
 
   return (
     <AppDialog title={t('appCv.saveTitle')} onClose={onClose}>
+      <p className="app-note">{t('appCv.saveNote')}</p>
       <form className="app-form" onSubmit={submit}>
         <fieldset>
           <legend className="sr-only">{t('appCv.saveTitle')}</legend>
@@ -204,7 +208,7 @@ export function SaveToAppDialog({
               type="button"
               className="btn small"
               disabled={saving}
-              onClick={() => void save(true)}
+              onClick={() => void save(true, false)}
             >
               {t('cloud.conflictOverwrite')}
             </button>
@@ -216,6 +220,9 @@ export function SaveToAppDialog({
           </button>
           <button type="submit" className="btn primary" disabled={!ready || saving}>
             {saving ? t('cloud.saving') : t('cloud.save')}
+          </button>
+          <button type="submit" value="pdf" className="btn" disabled={!ready || saving}>
+            {t('appCv.saveAndPdf')}
           </button>
         </div>
       </form>
