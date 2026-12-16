@@ -355,7 +355,7 @@ export const en = {
   'profile.cancel': 'Cancel',
   'profile.translate.proposeEn': 'Propose English',
   'profile.translate.proposePl': 'Propose Polish',
-  'profile.translate.proposeFor': 'Propose with AI: {name}',
+  'profile.translate.proposeFor': '{action}: {name}',
   'profile.translate.proposed': 'Proposed by AI from the other language. Check it before you save.',
   'profile.translate.changed':
     'No proposal: the translation changed {facts}. Write it yourself or try again.',
