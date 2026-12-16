@@ -7,6 +7,7 @@ import { resetCloudEditor } from '../../features/cv-editor/cloudStore';
 import { resetEditorStore } from '../../features/cv-editor/store';
 import { fakeAuth } from '../../test/auth';
 import { FakeCvApi } from '../../test/fakeApi';
+import { FakeOffersApi } from '../../test/fakeOffersApi';
 import { server } from '../../test/server';
 import { renderApp } from '../../test-utils';
 
@@ -28,7 +29,7 @@ describe('main menu', { timeout: 20_000 }, () => {
     await clear();
     await i18n.changeLanguage('en');
     api = new FakeCvApi();
-    server.use(...api.handlers());
+    server.use(...api.handlers(), ...new FakeOffersApi().handlers());
   });
 
   it('has the same entries on the home page, in the creator and on the account pages', async () => {

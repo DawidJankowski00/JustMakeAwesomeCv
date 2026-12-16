@@ -34,7 +34,7 @@ test('a guest goes from the home page to the creator and back, and the CV stays'
   ).toBeLessThanOrEqual(0);
 
   await open(page, 'Home');
-  await expect(page.getByRole('link', { name: 'Create your CV' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Saved job offers' })).toBeVisible();
   await open(page, 'CV creator');
   await expect(page.getByLabel('Full name')).toHaveValue('Menu Person');
 });
@@ -66,7 +66,7 @@ test('the menu leads a signed-in user through the app', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'My CVs' })).toBeVisible();
 
   await open(page, 'Home');
-  await expect(page.getByRole('link', { name: 'Create your CV' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Saved job offers' })).toBeVisible();
   await open(page, 'CV creator');
   await creatorInEnglish(page);
   expect(await violations(page)).toEqual([]);
