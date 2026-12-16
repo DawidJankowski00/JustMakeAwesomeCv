@@ -6,6 +6,7 @@ using Jmac.Desktop.Core.Local;
 using Jmac.Desktop.Core.Platform;
 using Jmac.Desktop.Core.Profile;
 using Jmac.Desktop.Core.Resources;
+using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Core.Users;
 
 namespace Jmac.Desktop.Core.ViewModels;
@@ -19,8 +20,27 @@ public sealed record ProfileSectionTab(EntryKind? Kind, string Title, int Count,
 }
 
 /// <summary>An entry of the selected section as the list shows it.</summary>
-public sealed record EntryRow(ProfileEntry Entry, string Heading, string Details, string? Rows, bool IsFirst, bool IsLast)
+public sealed partial class EntryRow(ProfileEntry entry, string heading, string details, string? rows, bool isFirst, bool isLast) : ObservableObject
 {
+    public ProfileEntry Entry { get; } = entry;
+
+    public string Heading { get; } = heading;
+
+    public string Details { get; } = details;
+
+    public string? Rows { get; } = rows;
+
+    /// <summary>Moving and deleting are shown.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MoreText), nameof(MoreName))]
+    public partial bool IsMoreOpen { get; set; }
+
+    private string More => Texts.Get(IsMoreOpen ? "mySkills.less" : "mySkills.more");
+
+    public string MoreText => $"{More} {(IsMoreOpen ? "▴" : "▾")}";
+
+    public string MoreName => $"{More}: {Heading}";
+
     public string EditName => Texts.Format("mySkills.editNamed", Heading);
 
     public string DeleteName => Texts.Format("mySkills.deleteNamed", Heading);
@@ -29,9 +49,12 @@ public sealed record EntryRow(ProfileEntry Entry, string Heading, string Details
 
     public string MoveDownName => Texts.Format("mySkills.moveDown", Heading);
 
-    public bool CanMoveUp => !IsFirst;
+    public bool CanMoveUp { get; } = !isFirst;
 
-    public bool CanMoveDown => !IsLast;
+    public bool CanMoveDown { get; } = !isLast;
+
+    [RelayCommand]
+    private void ToggleMore() => IsMoreOpen = !IsMoreOpen;
 }
 
 /// <summary>A difference between the user's version and the one saved elsewhere meanwhile.</summary>
@@ -47,8 +70,12 @@ public sealed record ConflictLine(string Label, string Mine, string Theirs)
 /// </summary>
 public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 {
+    /// <summary>Whether the optional fields of the forms stay open (kept on this computer).</summary>
+    private const string MoreOpenKey = "profile.moreDetails";
+
+    /// <summary>The same order as in the web app.</summary>
     private static readonly EntryKind?[] Order =
-        [null, EntryKind.Certifications, EntryKind.Educations, EntryKind.Languages, EntryKind.Projects, EntryKind.Experiences];
+        [null, EntryKind.Experiences, EntryKind.Projects, EntryKind.Certifications, EntryKind.Educations, EntryKind.Languages];
 
     private readonly ProfileEditor _editor;
     private readonly IUserConfirmation _confirmation;
@@ -56,6 +83,8 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
     private readonly INavigator _navigator;
     private readonly TimeProvider _time;
     private readonly IProfileTranslator? _translator;
+    private readonly ISettingsStore? _settings;
+    private bool _moreOpen;
     private EditableProfile _profile = new([], []);
 
     /// <summary>The account the page shows (the page lives as long as the app, across sign-ins).</summary>
@@ -71,8 +100,9 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
     public MySkillsViewModel(
         ProfileEditor editor, IUserConfirmation confirmation, IAuthService auth, INavigator navigator, TimeProvider time,
         IGitHubProjects? github = null, IProfileProposalsClient? proposals = null, IProfileTranslator? translator = null,
-        IProfileDocuments? documents = null, Platform.IFileChooser? files = null)
+        IProfileDocuments? documents = null, Platform.IFileChooser? files = null, ISettingsStore? settings = null)
     {
+        _settings = settings;
         _translator = translator;
         if (translator is not null)
         {
@@ -86,6 +116,15 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
         _navigator = navigator;
         _time = time;
         Skills = new SkillListViewModel(editor, time);
+        Skills.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(SkillListViewModel.IsEditing) or nameof(SkillListViewModel.IsDirty))
+            {
+                OnPropertyChanged(nameof(CanAddSkills));
+                OnPropertyChanged(nameof(HasUnsavedSkills));
+                EditSkillCommand.NotifyCanExecuteChanged();
+            }
+        };
         if (github is not null)
         {
             GitHub = new GitHubImportViewModel(github, auth, navigator) { Open = OpenProposalAsync };
@@ -101,6 +140,15 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
                     ShowSections();
                 },
             };
+
+            // The tab is there only while something waits.
+            Proposals.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ProposalsInboxViewModel.PendingCount))
+                {
+                    ShowSections();
+                }
+            };
         }
 
         ShowSections();
@@ -108,18 +156,21 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 
     public SkillListViewModel Skills { get; }
 
-    /// <summary>Projects from GitHub (shown in the projects section).</summary>
+    /// <summary>Projects from GitHub (shown on "Add from a file or GitHub").</summary>
     public GitHubImportViewModel? GitHub { get; }
 
-    /// <summary>Profile proposals inbox (shown in the Proposals tab).</summary>
+    /// <summary>Profile proposals inbox (shown in the Proposals tab, its PDF on "Add from a file or GitHub").</summary>
     public ProposalsInboxViewModel? Proposals { get; }
 
     /// <summary>Texts of positions and projects in one language only (shown in those sections); null without AI.</summary>
     public MissingLanguagesViewModel? MissingLanguages { get; }
 
-    public bool ShowsMissingLanguages => MissingLanguages is not null && !IsProposals && Section is EntryKind.Experiences or EntryKind.Projects && Editor is null;
+    public bool ShowsMissingLanguages => MissingLanguages is not null && !IsProposals && !IsImport && Section is EntryKind.Experiences or EntryKind.Projects && Editor is null;
 
-    public bool CanImportProjects => !IsProposals && GitHub is not null && Section == EntryKind.Projects && Editor is null;
+    public bool CanImportProjects => ShowsImport && GitHub is not null;
+
+    /// <summary>There is something to add from: a file or GitHub.</summary>
+    public bool CanAddFrom => GitHub is not null || Proposals is { CanAddFromPdf: true };
 
     [ObservableProperty]
     public partial IReadOnlyList<ProfileSectionTab> Sections { get; set; } = [];
@@ -129,14 +180,25 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsSkills), nameof(IsEntryList), nameof(CanImportProjects), nameof(SectionTitle), nameof(ShowsMissingLanguages))]
     public partial bool IsProposals { get; set; }
 
+    /// <summary>True on "Add from a file or GitHub", the one place to fill the library from outside.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSkills), nameof(IsEntryList), nameof(ShowsImport), nameof(CanImportProjects), nameof(ShowsMissingLanguages))]
+    public partial bool IsImport { get; set; }
+
+    /// <summary>The page's content while no proposed project is open as a form.</summary>
+    public bool ShowsImport => IsImport && Editor is null;
+
+    /// <summary>The way to the inbox when nothing waits too: what was saved automatically is listed there.</summary>
+    public string ProposalsText => Texts.Format("mySkills.reviewProposals", Proposals?.PendingCount ?? 0);
+
     /// <summary>The selected section's kind of entries; null: the skills.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSkills), nameof(IsEntryList), nameof(CanImportProjects), nameof(SectionTitle), nameof(AddText), nameof(EmptyText), nameof(ShowsMissingLanguages))]
     public partial EntryKind? Section { get; set; }
 
-    public bool IsSkills => !IsProposals && Section is null;
+    public bool IsSkills => !IsProposals && !IsImport && Section is null;
 
-    public bool IsEntryList => !IsProposals && Section is not null && Editor is null;
+    public bool IsEntryList => !IsProposals && !IsImport && Section is not null && Editor is null;
 
     public string SectionTitle => IsProposals ? Texts.Get("proposals.title") : SectionName(Section);
 
@@ -151,17 +213,25 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 
     /// <summary>The form of the entry being added or changed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEntryList), nameof(IsEditing), nameof(CanImportProjects), nameof(ShowsMissingLanguages))]
+    [NotifyPropertyChangedFor(nameof(IsEntryList), nameof(IsEditing), nameof(ShowsImport), nameof(CanImportProjects), nameof(ShowsMissingLanguages))]
     public partial EntryEditorViewModel? Editor { get; set; }
 
     public bool IsEditing => Editor is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
-    [NotifyCanExecuteChangedFor(nameof(SaveEntryCommand), nameof(SaveSkillsCommand), nameof(KeepMineCommand), nameof(UseTheirsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveEntryCommand), nameof(SaveSkillsCommand), nameof(EditSkillCommand), nameof(KeepMineCommand), nameof(UseTheirsCommand))]
     public partial bool IsBusy { get; set; }
 
     public bool IsIdle => !IsBusy;
+
+    /// <summary>Skills are added while no skill's fields are open: each change is saved on its own.</summary>
+    public bool CanAddSkills => !Skills.IsEditing;
+
+    public bool CanEditSkill => IsIdle && !Skills.IsEditing && !Skills.IsDirty;
+
+    /// <summary>A change of the list that could not be saved: saved again or discarded.</summary>
+    public bool HasUnsavedSkills => Skills.IsDirty && !Skills.IsEditing;
 
     /// <summary>What was done or what went wrong.</summary>
     [ObservableProperty]
@@ -186,11 +256,17 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
             CloseConflict();
             Editor = null;
             Section = null;
+            IsImport = false;
             Status = null;
             GitHub?.Clear();
             Skills.Replace([]);
             Show(new EditableProfile([], []));
             _shownFor = account;
+        }
+
+        if (_settings is not null)
+        {
+            _moreOpen = await _settings.GetAsync(MoreOpenKey, cancellationToken) == "true";
         }
 
         await RunAsync(async () =>
@@ -204,20 +280,65 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
         });
     }
 
-    /// <summary>Shows another section; an open form with changes asks first (unsaved skills stay).</summary>
+    /// <summary>Shows another section; an open form with changes asks first.</summary>
     [RelayCommand]
     private async Task SelectSectionAsync(ProfileSectionTab? tab)
     {
-        if (tab is null || (tab.IsProposals == IsProposals && tab.Kind == Section) || !await LeaveFormAsync())
+        if (tab is null || (!IsImport && tab.IsProposals == IsProposals && tab.Kind == Section) || !await LeaveFormAsync())
         {
             return;
         }
 
+        ShowPlace(tab.Kind, tab.IsProposals);
+    }
+
+    /// <summary>"Add from a file or GitHub".</summary>
+    [RelayCommand]
+    private async Task OpenImportAsync()
+    {
+        if (!IsImport && await LeaveFormAsync())
+        {
+            ShowPlace(null, isImport: true);
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenProposalsAsync()
+    {
+        if (!IsProposals && await LeaveFormAsync())
+        {
+            ShowPlace(null, isProposals: true);
+        }
+    }
+
+    private void ShowPlace(EntryKind? section, bool isProposals = false, bool isImport = false)
+    {
         Status = null;
-        IsProposals = tab.IsProposals;
-        Section = tab.IsProposals ? null : tab.Kind;
+        IsProposals = isProposals;
+        IsImport = isImport;
+        Section = section;
         ShowSections();
         ShowEntries();
+    }
+
+    /// <summary>Folds or shows the optional fields of the open form (a skill's when given); the next form opens the same way.</summary>
+    [RelayCommand]
+    private async Task ToggleMoreAsync(SkillRowModel? row)
+    {
+        _moreOpen = !(row?.IsMoreOpen ?? Editor?.IsMoreOpen ?? _moreOpen);
+        if (row is not null)
+        {
+            row.IsMoreOpen = _moreOpen;
+        }
+        else if (Editor is { } form)
+        {
+            form.IsMoreOpen = _moreOpen;
+        }
+
+        if (_settings is not null)
+        {
+            await _settings.SetAsync(MoreOpenKey, _moreOpen ? "true" : null, CancellationToken.None);
+        }
     }
 
     [RelayCommand]
@@ -226,7 +347,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
         if (Section is { } kind)
         {
             Status = null;
-            Editor = new EntryEditorViewModel(kind, null, translator: _translator);
+            Editor = new EntryEditorViewModel(kind, null, translator: _translator) { IsMoreOpen = _moreOpen };
         }
     }
 
@@ -236,7 +357,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
         if (row is not null)
         {
             Status = null;
-            Editor = new EntryEditorViewModel(row.Entry.Kind, row.Entry, translator: _translator);
+            Editor = new EntryEditorViewModel(row.Entry.Kind, row.Entry, translator: _translator) { IsMoreOpen = _moreOpen };
         }
     }
 
@@ -303,8 +424,77 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private Task MoveDownAsync(EntryRow? row) => MoveAsync(row, 1);
 
+    /// <summary>Enter in the field that adds a skill: a known one is added and saved at once.</summary>
+    [RelayCommand]
+    private async Task AddTypedSkillAsync(CancellationToken cancellationToken)
+    {
+        if (CanAddSkills && IsIdle && await Skills.AddTypedAsync(cancellationToken) is { } name)
+        {
+            await SaveSkillsAsync(Texts.Format("mySkills.saved", name));
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddSkillAsync(SkillSuggestion? suggestion)
+    {
+        if (CanAddSkills && IsIdle && suggestion is not null)
+        {
+            Skills.AddCommand.Execute(suggestion);
+            await SaveSkillsAsync(Texts.Format("mySkills.saved", suggestion.Skill.Name));
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddNewSkillAsync()
+    {
+        if (CanAddSkills && IsIdle && Skills.CanAddNew)
+        {
+            var name = Skills.Query.Trim();
+            Skills.AddNewCommand.Execute(null);
+            await SaveSkillsAsync(Texts.Format("mySkills.saved", name));
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditSkill))]
+    private void EditSkill(SkillRowModel? row)
+    {
+        if (row is not null)
+        {
+            Status = null;
+            row.IsMoreOpen = _moreOpen;
+            Skills.Open(row);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveSkillAsync(SkillRowModel? row)
+    {
+        if (row is null || IsBusy
+            || !await _confirmation.ConfirmAsync(
+                Texts.Get("mySkills.remove"), Texts.Format("mySkills.confirmDelete", row.Name), Texts.Get("mySkills.remove"), Texts.Get("mySkills.cancel")))
+        {
+            return;
+        }
+
+        Skills.RemoveCommand.Execute(row);
+        await SaveSkillsAsync(Texts.Format("mySkills.deleted", row.Name));
+    }
+
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private async Task SaveSkillsAsync()
+    {
+        if (Skills.IsEditing && !Skills.IsDirty)
+        {
+            DiscardSkills();
+            return;
+        }
+
+        var open = Skills.Rows.FirstOrDefault(row => row.IsOpen);
+        await SaveSkillsAsync(open is null ? null : Texts.Format("mySkills.saved", open.Name));
+    }
+
+    /// <param name="done">What was done, said once it is saved; null: "Skills saved."</param>
+    private async Task SaveSkillsAsync(string? done)
     {
         if (Skills.Validate() is { } invalid)
         {
@@ -323,7 +513,9 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
 
             CloseConflict();
             Show(await _editor.GetAsync(CancellationToken.None));
-            Status = message;
+
+            // A name merged into another one is always said.
+            Status = done is not null && message == Texts.Get("mySkills.skillsSaved") ? done : message;
         });
     }
 
@@ -366,7 +558,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
         Show(await _editor.GetAsync(CancellationToken.None));
         var existing = _profile.Of(EntryKind.Projects).FirstOrDefault(project => project.Id is not null && project.Id == proposal.Repository.ProjectId);
         Status = null;
-        Editor = new EntryEditorViewModel(EntryKind.Projects, existing, GitHubDrafts.Merge(existing, proposal), Notes(proposal, existing), _translator);
+        Editor = new EntryEditorViewModel(EntryKind.Projects, existing, GitHubDrafts.Merge(existing, proposal), Notes(proposal, existing), _translator) { IsMoreOpen = _moreOpen };
     }
 
     private static List<string> Notes(ProjectProposal proposal, ProfileEntry? existing)
@@ -428,6 +620,12 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
             {
                 // Also after a failure in the middle: the list shows what the server holds.
                 Show(await _editor.GetAsync(CancellationToken.None));
+
+                // The moved entry can be moved on without opening its menu again.
+                if (Entries.FirstOrDefault(other => other.Entry.Id == id) is { } moved)
+                {
+                    moved.IsMoreOpen = row.IsMoreOpen;
+                }
             }
         });
     }
@@ -435,7 +633,7 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
     /// <summary>Closes the form; with changes only after the user confirms.</summary>
     private async Task<bool> LeaveFormAsync()
     {
-        if (Editor is { IsChanged: true }
+        if ((Editor is { IsChanged: true } || Skills is { IsEditing: true, IsDirty: true })
             && !await _confirmation.ConfirmAsync(
                 Texts.Get("mySkills.discard"), Texts.Get("mySkills.confirmDiscard"), Texts.Get("mySkills.discard"), Texts.Get("mySkills.keepEditing")))
         {
@@ -446,6 +644,11 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
         {
             CloseConflict();
             Editor = null;
+        }
+
+        if (Skills.IsEditing)
+        {
+            DiscardSkills();
         }
 
         return true;
@@ -534,14 +737,15 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
                 kind,
                 SectionName(kind),
                 kind is { } entries ? _profile.Of(entries).Count : _profile.Skills.Count,
-                !IsProposals && kind == Section))
+                !IsProposals && !IsImport && kind == Section))
             .ToList();
-        if (Proposals is not null)
+        if (Proposals is not null && (Proposals.PendingCount > 0 || IsProposals))
         {
             tabs.Add(new ProfileSectionTab(null, Texts.Get("proposals.tab"), Proposals.PendingCount, IsProposals, IsProposals: true));
         }
 
         Sections = tabs;
+        OnPropertyChanged(nameof(ProposalsText));
     }
 
     private void ShowEntries()
@@ -564,8 +768,8 @@ public sealed partial class MySkillsViewModel : ObservableObject, IDisposable
                 ProfileForms.Heading(entry),
                 ProfileForms.Details(entry, today),
                 entry.Items.Count > 0 ? Texts.Format(rows, entry.Items.Count) : null,
-                IsFirst: i == 0,
-                IsLast: i == list.Count - 1));
+                isFirst: i == 0,
+                isLast: i == list.Count - 1));
         }
 
         HasNoEntries = list.Count == 0;

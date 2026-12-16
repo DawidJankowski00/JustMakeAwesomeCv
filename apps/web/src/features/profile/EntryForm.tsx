@@ -106,8 +106,8 @@ export function EntryForm({
   const proposalNote = (target: string) =>
     proposals[target] ? <p className="mt-1 text-sm text-slate-600">{proposals[target]}</p> : null;
 
-  // A folded field is shown first and focused after that.
-  const focusNext = useRef<string | null>(null);
+  // The opened form takes the focus; a folded field with an error is shown first and focused after that.
+  const focusNext = useRef<string | null>(id(spec.fields[0]?.name ?? ''));
   useEffect(() => {
     if (focusNext.current) {
       document.getElementById(focusNext.current)?.focus();

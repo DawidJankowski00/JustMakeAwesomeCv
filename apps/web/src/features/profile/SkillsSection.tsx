@@ -36,8 +36,8 @@ function SkillForm({
   const id = (field: string) => `${prefix}-${field}`;
   const { name } = skill.skill;
 
-  // A folded field is shown first and focused after that.
-  const focusNext = useRef<string | null>(null);
+  // The opened form takes the focus; a folded field with an error is shown first and focused after that.
+  const focusNext = useRef<string | null>(id('level'));
   useEffect(() => {
     if (focusNext.current) {
       document.getElementById(focusNext.current)?.focus();

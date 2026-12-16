@@ -156,6 +156,20 @@ public sealed class ProfileProposalsTests
         Assert.Contains(dropSkill.Id, proposals.DroppedIds);
         Assert.Empty(vm.Proposals.Pending);
         Assert.True(vm.Proposals.HasNoPending);
+
+        // Nothing waits: the tab goes away once it is left, and what was saved automatically stays reachable.
+        Assert.Equal(0, Assert.Single(vm.Sections, s => s.IsProposals).Count);
+        await vm.OpenImportCommand.ExecuteAsync(null);
+        Assert.True(vm.ShowsImport);
+        Assert.False(vm.IsSkills);
+        Assert.DoesNotContain(vm.Sections, s => s.IsProposals || s.IsSelected);
+        Assert.Contains("(0)", vm.ProposalsText, StringComparison.Ordinal);
+        await vm.OpenProposalsCommand.ExecuteAsync(null);
+        Assert.True(vm.IsProposals);
+        Assert.Single(vm.Proposals.AutoSaved);
+        await vm.SelectSectionCommand.ExecuteAsync(vm.Sections[0]);
+        Assert.True(vm.IsSkills);
+        Assert.DoesNotContain(vm.Sections, s => s.IsProposals);
     }
 
     [Fact]

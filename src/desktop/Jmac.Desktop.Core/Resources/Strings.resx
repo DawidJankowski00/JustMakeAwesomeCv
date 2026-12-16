@@ -414,6 +414,33 @@
   <data name="mySkills.refresh" xml:space="preserve">
     <value>Refresh</value>
   </data>
+  <data name="mySkills.addFrom" xml:space="preserve">
+    <value>Add from a file or GitHub</value>
+  </data>
+  <data name="mySkills.reviewProposals" xml:space="preserve">
+    <value>Proposals to review ({0}) and what was saved automatically</value>
+  </data>
+  <data name="mySkills.more" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="mySkills.less" xml:space="preserve">
+    <value>Less</value>
+  </data>
+  <data name="mySkills.moreDetails" xml:space="preserve">
+    <value>More details</value>
+  </data>
+  <data name="mySkills.moreFilled" xml:space="preserve">
+    <value>More details ({0} filled in)</value>
+  </data>
+  <data name="mySkills.moveUpText" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="mySkills.moveDownText" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="mySkills.removeFromList" xml:space="preserve">
+    <value>Remove from the list</value>
+  </data>
   <data name="mySkills.sectionSelected" xml:space="preserve">
     <value>{0}, selected</value>
   </data>
@@ -496,10 +523,10 @@
     <value>Delete "{0}"? CVs made earlier keep their copy.</value>
   </data>
   <data name="mySkills.moveUp" xml:space="preserve">
-    <value>Move {0} up</value>
+    <value>Move up: {0}</value>
   </data>
   <data name="mySkills.moveDown" xml:space="preserve">
-    <value>Move {0} down</value>
+    <value>Move down: {0}</value>
   </data>
   <data name="mySkills.edit" xml:space="preserve">
     <value>Edit</value>
@@ -2004,15 +2031,6 @@
   <data name="proposals.approvedAllNew" xml:space="preserve">
     <value>Approved {0} new proposals.</value>
   </data>
-  <data name="translate.proposeEn" xml:space="preserve">
-    <value>Propose English</value>
-  </data>
-  <data name="translate.proposePl" xml:space="preserve">
-    <value>Propose Polish</value>
-  </data>
-  <data name="translate.proposeFor" xml:space="preserve">
-    <value>Propose with AI: {0}</value>
-  </data>
   <data name="translate.proposed" xml:space="preserve">
     <value>Proposed by AI from the other language. Check it before you save.</value>
   </data>
@@ -2034,8 +2052,8 @@
   <data name="translate.failed" xml:space="preserve">
     <value>The proposals could not be made. Try again later.</value>
   </data>
-  <data name="translate.fillAll" xml:space="preserve">
-    <value>Fill in the missing languages ({0})</value>
+  <data name="translate.hint" xml:space="preserve">
+    <value>Texts in one language only: {0}.</value>
   </data>
   <data name="translate.title" xml:space="preserve">
     <value>Missing languages</value>

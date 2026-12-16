@@ -57,6 +57,38 @@ public sealed partial class SkillRowModel : ObservableObject
     [ObservableProperty]
     public partial string? Error { get; set; }
 
+    /// <summary>The fields of this skill are shown (one skill at a time).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsClosed))]
+    public partial bool IsOpen { get; set; }
+
+    public bool IsClosed => !IsOpen;
+
+    /// <summary>The year of the last use and the note are shown too.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MoreText))]
+    public partial bool IsMoreOpen { get; set; }
+
+    public string MoreText => MoreLabel(new[] { LastUsedYear, Note }.Count(text => !string.IsNullOrWhiteSpace(text)), IsMoreOpen);
+
+    /// <summary>"More details (2 filled in)" with the arrow of its state, for every form of the page.</summary>
+    internal static string MoreLabel(int filled, bool isOpen) =>
+        $"{(filled > 0 ? Texts.Format("mySkills.moreFilled", filled) : Texts.Get("mySkills.moreDetails"))} {(isOpen ? "▴" : "▾")}";
+
+    /// <summary>The category and the values that are set, as the list shows them.</summary>
+    public string ListText
+    {
+        get
+        {
+            var values = SummaryOf(Level?.Value, ProfileForms.Number(Years), (short?)ProfileForms.Number(LastUsedYear), highlighted: false, Note);
+            return values == Texts.Get("mySkills.noDetails") ? Details : $"{Details} · {values}";
+        }
+    }
+
+    public string EditTitle => Texts.Format("mySkills.editTitle", Name);
+
+    public string EditName => Texts.Format("mySkills.editNamed", Name);
+
     public string LevelName => Texts.Format("mySkills.levelOf", Name);
 
     public string YearsName => Texts.Format("mySkills.yearsOf", Name);
@@ -76,6 +108,9 @@ public sealed partial class SkillRowModel : ObservableObject
             ?? (Note.Trim().Length > ProfileForms.SkillNoteMaxLength
                 ? Labelled("mySkills.col.note", Texts.Format("mySkills.error.tooLong", ProfileForms.SkillNoteMaxLength))
                 : null);
+
+        // A folded field to correct is shown.
+        IsMoreOpen |= Error is not null && ProfileForms.YearsError(Years) is null;
         return Error is null;
     }
 
@@ -121,8 +156,9 @@ public sealed partial class SkillRowModel : ObservableObject
 public sealed record SkillSuggestion(CatalogSkill Skill, string Text);
 
 /// <summary>
-/// The user's skills, edited as one list and saved together (the API replaces the whole list). A name is looked up in the
-/// catalogue while it is typed, so "k8s" adds Kubernetes instead of a second name for it.
+/// The user's skills: a list with the fields of one skill open at a time. The API replaces the whole list, so every change
+/// sends all of it. A name is looked up in the catalogue while it is typed, so "k8s" adds Kubernetes instead of a second
+/// name for it.
 /// </summary>
 public sealed partial class SkillListViewModel : ObservableObject, IDisposable
 {
@@ -151,6 +187,10 @@ public sealed partial class SkillListViewModel : ObservableObject, IDisposable
     /// <summary>The list has changes that are not saved.</summary>
     [ObservableProperty]
     public partial bool IsDirty { get; set; }
+
+    /// <summary>The fields of a skill are open.</summary>
+    [ObservableProperty]
+    public partial bool IsEditing { get; set; }
 
     [ObservableProperty]
     public partial string Query { get; set; } = string.Empty;
@@ -182,10 +222,10 @@ public sealed partial class SkillListViewModel : ObservableObject, IDisposable
 
     internal IReadOnlyList<EditableSkill> Original => _original;
 
-    /// <summary>Shows a list read from the server; the user's unsaved changes are never replaced.</summary>
+    /// <summary>Shows a list read from the server; the user's unsaved changes and open fields are never replaced.</summary>
     public void Show(IReadOnlyList<EditableSkill> skills)
     {
-        if (IsDirty)
+        if (IsDirty || IsEditing)
         {
             return;
         }
@@ -205,7 +245,20 @@ public sealed partial class SkillListViewModel : ObservableObject, IDisposable
         }
 
         IsDirty = false;
+        IsEditing = false;
         OnPropertyChanged(nameof(IsEmpty));
+    }
+
+    /// <summary>Shows the fields of this skill, and of no other.</summary>
+    public void Open(SkillRowModel row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        foreach (var other in Rows)
+        {
+            other.IsOpen = other == row;
+        }
+
+        IsEditing = true;
     }
 
     /// <summary>The user keeps their list after a conflict: it is now made from what the server has.</summary>
@@ -225,6 +278,41 @@ public sealed partial class SkillListViewModel : ObservableObject, IDisposable
         AddRow(new SkillRowModel(suggestion.Skill.Id, suggestion.Skill.Name, suggestion.Skill.Category, suggestion.Skill.IsApproved, null, Changed));
     }
 
+    /// <summary>
+    /// Enter: adds the skill with exactly the typed name, or the only one the catalogue finds for it ("k8s"). With more of
+    /// them, or none, the user chooses from what the page shows. Returns the name of the added skill, or null.
+    /// </summary>
+    public async Task<string?> AddTypedAsync(CancellationToken cancellationToken)
+    {
+        var name = Query.Trim();
+        if (name.Length == 0)
+        {
+            return null;
+        }
+
+        IReadOnlyList<CatalogSkill> found;
+        try
+        {
+            found = await _editor.SearchSkillsAsync(name, cancellationToken);
+        }
+        catch (Exception failure) when (failure is ApiUnavailableException or ApiRejectedException or SessionExpiredException)
+        {
+            // Nothing can be recognised without the catalogue; a new skill can still be added with its button.
+            return null;
+        }
+
+        var skill = found.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)) ?? (found.Count == 1 ? found[0] : null);
+
+        // Something else was typed while the catalogue answered, or the skill is already listed.
+        if (skill is null || Query.Trim() != name || Rows.Any(row => row.SkillId == skill.Id))
+        {
+            return null;
+        }
+
+        AddRow(new SkillRowModel(skill.Id, skill.Name, skill.Category, skill.IsApproved, null, Changed));
+        return skill.Name;
+    }
+
     [RelayCommand(CanExecute = nameof(CanAddNew))]
     private void AddNew()
     {
@@ -240,6 +328,7 @@ public sealed partial class SkillListViewModel : ObservableObject, IDisposable
     {
         if (row is not null && Rows.Remove(row))
         {
+            IsEditing = Rows.Any(other => other.IsOpen);
             Changed();
             OnPropertyChanged(nameof(IsEmpty));
         }

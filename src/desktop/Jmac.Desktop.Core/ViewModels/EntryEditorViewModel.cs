@@ -54,17 +54,9 @@ public sealed partial class EntryFieldModel : ObservableObject
     [ObservableProperty]
     public partial string? Error { get; set; }
 
-    /// <summary>"Propose English" is offered: the field is empty and its other language has text.</summary>
-    [ObservableProperty]
-    public partial bool CanPropose { get; set; }
-
     /// <summary>What became of the AI's proposal for this field.</summary>
     [ObservableProperty]
     public partial string? ProposalNote { get; set; }
-
-    public string ProposeText => Texts.Get(Spec.Name.EndsWith("En", StringComparison.Ordinal) ? "translate.proposeEn" : "translate.proposePl");
-
-    public string ProposeName => Texts.Format("translate.proposeFor", Texts.Get(Spec.Label));
 
     /// <summary>The text changed (the form offers proposals again).</summary>
     public event EventHandler? Edited;
@@ -123,20 +115,10 @@ public sealed partial class EntryItemModel : ObservableObject
     public partial string? ErrorEn { get; set; }
 
     [ObservableProperty]
-    public partial bool CanProposePl { get; set; }
-
-    [ObservableProperty]
-    public partial bool CanProposeEn { get; set; }
-
-    [ObservableProperty]
     public partial string? NotePl { get; set; }
 
     [ObservableProperty]
     public partial string? NoteEn { get; set; }
-
-    public string ProposePlName => Texts.Format("translate.proposeFor", LabelPl);
-
-    public string ProposeEnName => Texts.Format("translate.proposeFor", LabelEn);
 
     /// <summary>A text changed (the form offers proposals again).</summary>
     public event EventHandler? Edited;
@@ -147,7 +129,7 @@ public sealed partial class EntryItemModel : ObservableObject
 
     /// <summary>"Bullet 2", also in the names of the row's controls for a screen reader.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LabelPl), nameof(LabelEn), nameof(KindName), nameof(MoveUpName), nameof(MoveDownName), nameof(RemoveName), nameof(ProposePlName), nameof(ProposeEnName))]
+    [NotifyPropertyChangedFor(nameof(LabelPl), nameof(LabelEn), nameof(KindName), nameof(MoveUpName), nameof(MoveDownName), nameof(RemoveName))]
     public partial string Name { get; set; } = string.Empty;
 
     public string LabelPl => Texts.Format("mySkills.itemPl", Name);
@@ -233,9 +215,25 @@ public sealed partial class EntryEditorViewModel : ObservableObject
 
     public IReadOnlyList<EntryFieldModel> Fields { get; }
 
+    /// <summary>The fields always shown.</summary>
+    public IReadOnlyList<EntryFieldModel> MainFields => [.. Fields.Where(f => !f.Spec.IsMore)];
+
+    /// <summary>The optional fields, folded under More details.</summary>
+    public IReadOnlyList<EntryFieldModel> MoreFields => [.. Fields.Where(f => f.Spec.IsMore)];
+
+    public bool HasMore => HasPublicFlag || MoreFields.Count > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MoreText))]
+    public partial bool IsMoreOpen { get; set; }
+
+    /// <summary>"More details (2 filled in)".</summary>
+    public string MoreText => SkillRowModel.MoreLabel(MoreFields.Count(f => !string.IsNullOrWhiteSpace(f.Text)) + (IsPublic ? 1 : 0), IsMoreOpen);
+
     public bool HasPublicFlag => _form.HasPublicFlag;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MoreText))]
     public partial bool IsPublic { get; set; }
 
     public bool HasItems => _form.HasItems;
@@ -256,13 +254,13 @@ public sealed partial class EntryEditorViewModel : ObservableObject
     /// <summary>Texts with one language only, when the AI can propose the other one.</summary>
     public int MissingCount => _translator is null ? 0 : Gaps().Count;
 
-    /// <summary>"Fill in the missing languages" is offered for more than one text.</summary>
-    public bool HasManyMissing => MissingCount > 1;
+    public bool HasMissing => MissingCount > 0;
 
-    public string FillAllText => Texts.Format("translate.fillAll", MissingCount);
+    /// <summary>The one hint about texts in one language, next to the button that fills them in.</summary>
+    public string MissingText => Texts.Format("translate.hint", MissingCount);
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ProposeFieldCommand), nameof(ProposePlCommand), nameof(ProposeEnCommand), nameof(ProposeMissingCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ProposeMissingCommand))]
     public partial bool IsTranslating { get; set; }
 
     public bool CanAsk => !IsTranslating;
@@ -270,15 +268,6 @@ public sealed partial class EntryEditorViewModel : ObservableObject
     /// <summary>What the AI is doing or did, or why it could not.</summary>
     [ObservableProperty]
     public partial string? TranslateStatus { get; set; }
-
-    [RelayCommand(CanExecute = nameof(CanAsk))]
-    private Task ProposeFieldAsync(EntryFieldModel? field) => ProposeAsync(Gaps().Where(gap => gap.Owner == field).ToList());
-
-    [RelayCommand(CanExecute = nameof(CanAsk))]
-    private Task ProposePlAsync(EntryItemModel? item) => ProposeAsync(Gaps().Where(gap => gap.Owner == item && !gap.ToEnglish).ToList());
-
-    [RelayCommand(CanExecute = nameof(CanAsk))]
-    private Task ProposeEnAsync(EntryItemModel? item) => ProposeAsync(Gaps().Where(gap => gap.Owner == item && gap.ToEnglish).ToList());
 
     [RelayCommand(CanExecute = nameof(CanAsk))]
     private Task ProposeMissingAsync() => ProposeAsync(Gaps());
@@ -330,7 +319,7 @@ public sealed partial class EntryEditorViewModel : ObservableObject
     }
 
     /// <summary>An empty text whose other language has text: where it is and how to fill it.</summary>
-    private sealed record Gap(TextToTranslate Text, object Owner, bool ToEnglish, Func<bool> IsEmpty, Action<string> Fill, Action<string?> Note);
+    private sealed record Gap(TextToTranslate Text, Func<bool> IsEmpty, Action<string> Fill, Action<string?> Note);
 
     private List<Gap> Gaps()
     {
@@ -343,8 +332,6 @@ public sealed partial class EntryEditorViewModel : ObservableObject
                 var toEnglish = target.Spec.Name.EndsWith("En", StringComparison.Ordinal);
                 gaps.Add(new Gap(
                     new TextToTranslate($"f:{source.Spec.Name}", toEnglish ? "pl" : "en", source.Text.Trim()),
-                    target,
-                    toEnglish,
                     () => string.IsNullOrWhiteSpace(target.Text),
                     text => target.Text = text,
                     note => target.ProposalNote = note));
@@ -357,13 +344,13 @@ public sealed partial class EntryEditorViewModel : ObservableObject
             if (string.IsNullOrWhiteSpace(item.TextEn) && !string.IsNullOrWhiteSpace(item.TextPl))
             {
                 gaps.Add(new Gap(
-                    new TextToTranslate($"i:{i}:pl", "pl", item.TextPl.Trim()), item, true,
+                    new TextToTranslate($"i:{i}:pl", "pl", item.TextPl.Trim()),
                     () => string.IsNullOrWhiteSpace(item.TextEn), text => item.TextEn = text, note => item.NoteEn = note));
             }
             else if (string.IsNullOrWhiteSpace(item.TextPl) && !string.IsNullOrWhiteSpace(item.TextEn))
             {
                 gaps.Add(new Gap(
-                    new TextToTranslate($"i:{i}:en", "en", item.TextEn.Trim()), item, false,
+                    new TextToTranslate($"i:{i}:en", "en", item.TextEn.Trim()),
                     () => string.IsNullOrWhiteSpace(item.TextPl), text => item.TextPl = text, note => item.NotePl = note));
             }
         }
@@ -371,24 +358,13 @@ public sealed partial class EntryEditorViewModel : ObservableObject
         return gaps;
     }
 
-    /// <summary>Offers a proposal exactly where a text has one language only.</summary>
+    /// <summary>The texts that depend on what is filled in.</summary>
     private void Refresh()
     {
-        var gaps = _translator is null ? [] : Gaps();
-        foreach (var field in Fields)
-        {
-            field.CanPropose = gaps.Any(gap => gap.Owner == field);
-        }
-
-        foreach (var item in Items)
-        {
-            item.CanProposeEn = gaps.Any(gap => gap.Owner == item && gap.ToEnglish);
-            item.CanProposePl = gaps.Any(gap => gap.Owner == item && !gap.ToEnglish);
-        }
-
         OnPropertyChanged(nameof(MissingCount));
-        OnPropertyChanged(nameof(HasManyMissing));
-        OnPropertyChanged(nameof(FillAllText));
+        OnPropertyChanged(nameof(HasMissing));
+        OnPropertyChanged(nameof(MissingText));
+        OnPropertyChanged(nameof(MoreText));
     }
 
     private EntryItemModel Watched(EntryItemModel item)
@@ -427,6 +403,9 @@ public sealed partial class EntryEditorViewModel : ObservableObject
         {
             valid &= field.Validate();
         }
+
+        // A folded field to correct is shown.
+        IsMoreOpen |= MoreFields.Any(field => field.Error is not null);
 
         foreach (var item in Items)
         {
