@@ -172,7 +172,8 @@ describe('offers', { timeout: 20_000 }, () => {
       'title',
       'company',
     ]);
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    // The header has a list of its own: the language.
+    expect(within(screen.getByRole('main')).queryByRole('combobox')).not.toBeInTheDocument();
 
     const details = screen.getByRole('button', { name: 'More details' });
     expect(details).toHaveAttribute('aria-expanded', 'false');
@@ -753,7 +754,8 @@ describe('offers', { timeout: 20_000 }, () => {
       await user.paste(offerText);
       await user.click(screen.getByRole('button', { name: 'Fill in' }));
       expect(await screen.findByRole('button', { name: 'Reading the offer…' })).toBeDisabled();
-      await user.type(screen.getByLabelText('Location'), 'Gdańsk');
+      await user.click(screen.getByRole('button', { name: 'More details' }));
+      await user.type(screen.getByRole('textbox', { name: 'Location' }), 'Gdańsk');
       release();
 
       expect(await screen.findByText(/^Filled in [0-9]+ fields/)).toBeInTheDocument();
