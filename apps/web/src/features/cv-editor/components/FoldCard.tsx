@@ -1,6 +1,9 @@
-import { useId, useState, type ReactNode, type Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { readFold, writeFold } from '../folds';
+import { FoldCard as SharedFoldCard } from '../../../shared/ui/FoldCard';
+
+/** The editor has its own look (editor.css). */
+const CLASSES = { card: 'card fold', side: 'fold-side' };
 
 /**
  * A section of the form that folds. It starts as the user left it the last time; otherwise the sections every CV needs
@@ -25,44 +28,29 @@ export function FoldCard({
   filled?: boolean;
   /** Shown next to the title of a closed section instead of "filled in", e.g. how many entries it has. */
   note?: string;
-  ref?: Ref<HTMLDivElement>;
+  ref?: Ref<HTMLElement>;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const contentId = useId();
-  const [chosen, setChosen] = useState(() => readFold(id));
   // Stays true: a section does not close under the user who empties it.
   const [wasFilled, setWasFilled] = useState(filled);
   if (filled && !wasFilled) {
     setWasFilled(true);
   }
 
-  const open = chosen ?? (!optional || wasFilled);
-
   return (
-    <div className="card fold" ref={ref}>
-      <h2>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={contentId}
-          onClick={() => {
-            setChosen(!open);
-            writeFold(id, !open);
-          }}
-        >
-          <span id={titleId}>{title}</span>
-          <span className="fold-side">
-            {!open && filled && <small>{note ?? t('editor.filled')}</small>}
-            <span className="fold-arrow" aria-hidden="true">
-              {open ? '▴' : '▾'}
-            </span>
-          </span>
-        </button>
-      </h2>
-      <div id={contentId} hidden={!open}>
-        {children}
-      </div>
-    </div>
+    <SharedFoldCard
+      store="editor"
+      id={id}
+      title={title}
+      titleId={titleId}
+      note={filled && <small>{note ?? t('editor.filled')}</small>}
+      defaultOpen={!optional || wasFilled}
+      region={false}
+      classes={CLASSES}
+      ref={ref}
+    >
+      {children}
+    </SharedFoldCard>
   );
 }

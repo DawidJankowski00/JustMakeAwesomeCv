@@ -20,7 +20,7 @@ test('a CV made for an offer is edited in the creator and its newest version is 
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel(/Position/).fill('Backend Developer');
   await page.getByLabel(/Company/).fill('Acme E2E');
-  await page.getByRole('button', { name: 'Add offer' }).click();
+  await page.getByRole('button', { name: 'Save offer' }).click();
   await expect(page.getByRole('heading', { name: 'Backend Developer' })).toBeVisible();
   const offerId = new URL(page.url()).pathname.split('/').at(-1);
   const created = await page.request.post('/api/v1/cvs', {

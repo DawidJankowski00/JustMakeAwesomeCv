@@ -17,7 +17,7 @@ import { useAuth } from '../../shared/auth';
 import { openDesktopApp } from '../../shared/auth/desktopApp';
 import { ListSection } from './components/ListSection';
 import { LayoutCard } from './components/LayoutCard';
-import { MoreMenu, type MenuEntry } from './components/MoreMenu';
+import { MoreMenu, type MenuEntry } from '../../shared/ui/MoreMenu';
 import { PersonalCard } from './components/PersonalCard';
 import { OpenFromAppDialog } from './components/OpenFromAppDialog';
 import { PreviewPane } from './components/PreviewPane';
@@ -373,7 +373,7 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
               </button>
             ))}
           </div>
-          <MoreMenu entries={more} />
+          <MoreMenu entries={more} label={t('editor.more')} className="btn ghost" />
           <input
             ref={importFile}
             type="file"

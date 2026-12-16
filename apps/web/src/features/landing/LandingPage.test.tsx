@@ -83,7 +83,7 @@ describe('home page', { timeout: 20_000 }, () => {
       'Tester',
     );
     await user.type(screen.getByLabelText(/Company/), 'Hooli');
-    await user.click(screen.getByRole('button', { name: 'Add offer' }));
+    await user.click(screen.getByRole('button', { name: 'Save offer' }));
     await waitFor(() => {
       expect(router.state.location.pathname).toMatch(/^\/offers\/(?!new)/);
     });

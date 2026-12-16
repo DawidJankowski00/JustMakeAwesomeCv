@@ -37,8 +37,9 @@ async function profileAndOffer(page: Page, suffix: string) {
   await page.goto('/offers/new');
   await page.getByLabel(/Position/).fill(`.NET Developer ${suffix}`);
   await page.getByLabel(/Company/).fill('Acme Tailor');
+  await page.getByRole('button', { name: /^More details/ }).click();
   await page.getByLabel('Description').fill('We need C#, Docker and Kubernetes. Fully remote.');
-  await page.getByRole('button', { name: 'Add offer' }).click();
+  await page.getByRole('button', { name: 'Save offer' }).click();
   await expect(page.getByRole('heading', { name: `.NET Developer ${suffix}` })).toBeVisible();
 }
 

@@ -41,6 +41,29 @@ export const emptyOfferForm = (url = ''): OfferFormValues => ({
   cvLanguage: '',
 });
 
+/** The optional fields that count as filled in; a currency or a period says nothing without an amount. */
+const OPTIONAL_FIELDS = [
+  'location',
+  'workMode',
+  'seniority',
+  'contractTypes',
+  'salaryMin',
+  'salaryMax',
+  'cvLanguage',
+  'description',
+  'notes',
+] as const satisfies readonly (keyof OfferFormValues)[];
+
+/** How many optional fields hold something. */
+export function countOptional(form: OfferFormValues): number {
+  const empty = emptyOfferForm();
+  return OPTIONAL_FIELDS.filter((name) => form[name].trim() !== empty[name]).length;
+}
+
+/** Whether a field is one of the optional ones. */
+export const isOptional = (name: keyof OfferFormValues) =>
+  (OPTIONAL_FIELDS as readonly (keyof OfferFormValues)[]).includes(name);
+
 export const offerToForm = (offer: OfferDetails): OfferFormValues => ({
   url: offer.sourceUrl ?? '',
   title: offer.title,

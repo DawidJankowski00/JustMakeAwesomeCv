@@ -19,7 +19,7 @@ test('a generated CV is assigned to an offer, loaded and deleted', async ({ page
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByLabel(/Position/).fill('Backend Developer');
   await page.getByLabel(/Company/).fill('Acme E2E');
-  await page.getByRole('button', { name: 'Add offer' }).click();
+  await page.getByRole('button', { name: 'Save offer' }).click();
   await expect(page.getByRole('heading', { name: 'Backend Developer' })).toBeVisible();
   const created = await page.request.post('/api/v1/cvs', {
     headers: { Authorization: token },
