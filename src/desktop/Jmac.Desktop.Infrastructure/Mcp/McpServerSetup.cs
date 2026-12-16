@@ -102,7 +102,7 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
         TryDelete(aside);
         if (target.Exists && target.Length == source.Length && target.LastWriteTimeUtc == source.LastWriteTimeUtc)
         {
-            return new McpServerInstall(target.FullName, UpdateWaiting: false, DataDirectoryArgument);
+            return Installed(target.FullName, aside);
         }
 
         // Its own name: another copy of the app may be installing at the same moment.
@@ -125,7 +125,8 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
             }
 
             PutInPlace(incoming, target.FullName);
-            return new McpServerInstall(target.FullName, UpdateWaiting: false, DataDirectoryArgument);
+            TryDelete(aside);
+            return Installed(target.FullName, aside);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -141,6 +142,10 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
             return target.Exists ? new McpServerInstall(target.FullName, UpdateWaiting: true, DataDirectoryArgument) : null;
         }
     }
+
+    /// <summary>The server moved aside can be deleted unless something still runs it.</summary>
+    private McpServerInstall Installed(string executablePath, string aside) =>
+        new(executablePath, UpdateWaiting: false, DataDirectoryArgument, OlderRunning: File.Exists(aside));
 
     private string WriteBundle(string executablePath)
     {
@@ -191,9 +196,12 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
     /// <summary>The server's version as a semantic version (the bundle's version), from its file.</summary>
     private static string Version(string executablePath)
     {
-        var product = FileVersionInfo.GetVersionInfo(executablePath).ProductVersion ?? string.Empty;
+        var product = ReadVersion(executablePath) ?? string.Empty;
         return SemanticVersion().Match(product) is { Success: true } match ? match.Value : "1.0.0";
     }
+
+    /// <summary>The version a server's program carries; null when it has none.</summary>
+    internal static string? ReadVersion(string executablePath) => FileVersionInfo.GetVersionInfo(executablePath).ProductVersion;
 
     [GeneratedRegex(@"^\d+\.\d+\.\d+")]
     private static partial Regex SemanticVersion();

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:l="clr-namespace:Jmac.Desktop.Platform"
+             xmlns:views="clr-namespace:Jmac.Desktop.Views"
+             xmlns:vm="clr-namespace:Jmac.Desktop.Core.ViewModels;assembly=Jmac.Desktop.Core"
+             x:Class="Jmac.Desktop.Views.PartVersionsView"
+             x:DataType="vm:PartVersionsViewModel">
+    <ContentView.Resources>
+        <views:HasValueConverter x:Key="HasValue" />
+    </ContentView.Resources>
+
+    <!-- Every part of the app with its version; a part that is behind says what happens next. -->
+    <VerticalStackLayout Spacing="10">
+        <Label Text="{l:Text parts.title}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" />
+        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Parts}" Spacing="8">
+            <BindableLayout.ItemTemplate>
+                <DataTemplate x:DataType="vm:PartVersionRow">
+                    <VerticalStackLayout Spacing="2" SemanticProperties.Description="{Binding Description}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Label Text="{Binding Name}" LineBreakMode="WordWrap" />
+                            <Label Grid.Column="1" Text="{Binding Version}" />
+                        </Grid>
+                        <Label Text="{Binding Note}" IsVisible="{Binding Note, Converter={StaticResource HasValue}}"
+                               Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </BindableLayout.ItemTemplate>
+        </VerticalStackLayout>
+        <Label Text="{l:Text parts.failed}" IsVisible="{Binding HasFailed}" Style="{StaticResource Muted}" />
+        <Button Text="{l:Text parts.refresh}" Command="{Binding LoadCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start" />
+    </VerticalStackLayout>
+</ContentView>

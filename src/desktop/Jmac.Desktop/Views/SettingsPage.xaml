@@ -315,6 +315,7 @@
                         <ActivityIndicator IsRunning="{Binding Updates.IsBusy}" IsVisible="{Binding Updates.IsBusy}" HeightRequest="18" WidthRequest="18" />
                     </HorizontalStackLayout>
                     <Label Text="{Binding Updates.Status}" SemanticProperties.Description="{Binding Updates.Status}" />
+                    <views:PartVersionsView x:Name="PartVersions" />
                 </VerticalStackLayout>
             </Border>
 

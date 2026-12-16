@@ -1491,6 +1491,63 @@
   <data name="updates.status.Failed" xml:space="preserve">
     <value>The update did not work. Check the connection and try again with Check now.</value>
   </data>
+  <data name="parts.title" xml:space="preserve">
+    <value>Versions of all parts</value>
+  </data>
+  <data name="parts.App" xml:space="preserve">
+    <value>Desktop app</value>
+  </data>
+  <data name="parts.Server" xml:space="preserve">
+    <value>Local server with the web app</value>
+  </data>
+  <data name="parts.Extension" xml:space="preserve">
+    <value>Browser extension</value>
+  </data>
+  <data name="parts.Mcp" xml:space="preserve">
+    <value>MCP server (Claude Code and Claude Desktop)</value>
+  </data>
+  <data name="parts.notInstalled" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="parts.notRunning" xml:space="preserve">
+    <value>Does not answer</value>
+  </data>
+  <data name="parts.unknownVersion" xml:space="preserve">
+    <value>Version unknown</value>
+  </data>
+  <data name="parts.refresh" xml:space="preserve">
+    <value>Refresh versions</value>
+  </data>
+  <data name="parts.failed" xml:space="preserve">
+    <value>The versions could not be read. Try again with Refresh versions.</value>
+  </data>
+  <data name="parts.note.appWaiting" xml:space="preserve">
+    <value>Version {0} is downloaded: click Restart now, or it is installed the next time the app starts. It updates every part below.</value>
+  </data>
+  <data name="parts.note.serverBehind" xml:space="preserve">
+    <value>A server of another version is still running. Close the app completely (also in the tray) and open it again: it then starts its own server.</value>
+  </data>
+  <data name="parts.note.serverNotRunning" xml:space="preserve">
+    <value>Close the app completely (also in the tray) and open it again to start the server.</value>
+  </data>
+  <data name="parts.note.extensionCurrent" xml:space="preserve">
+    <value>This is the version in the extension folder. An open browser switches to it by itself, usually within 15 minutes; if its extensions page still shows an older one, click Reload there.</value>
+  </data>
+  <data name="parts.note.extensionBehind" xml:space="preserve">
+    <value>Version {0} could not be put in the extension folder yet. Close the browser and click Refresh versions.</value>
+  </data>
+  <data name="parts.note.extensionNotConnected" xml:space="preserve">
+    <value>No browser is connected yet: install the extension and connect it with a code (both in these settings).</value>
+  </data>
+  <data name="parts.note.mcpWaiting" xml:space="preserve">
+    <value>Claude still runs the earlier server. Close Claude Code and Claude Desktop and open them again to use this version.</value>
+  </data>
+  <data name="parts.note.mcpBehind" xml:space="preserve">
+    <value>Version {0} could not replace the server yet. Close Claude Code and Claude Desktop and click Refresh versions.</value>
+  </data>
+  <data name="parts.note.notInstalled" xml:space="preserve">
+    <value>It comes with the installed app. If it is missing there, run the installer again; your data stays.</value>
+  </data>
   <data name="mcp.title" xml:space="preserve">
     <value>Claude (MCP server)</value>
   </data>

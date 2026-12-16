@@ -106,6 +106,7 @@ public static class MauiProgram
         builder.Services.AddTransient<NewOfferPage>();
         builder.Services.AddTransient<StartViewModel>();
         builder.Services.AddTransient<SettingsViewModel>();
+        builder.Services.AddTransient<PartVersionsViewModel>();
         builder.Services.AddTransient<SignInPage>();
         builder.Services.AddTransient<StartPage>();
         builder.Services.AddTransient<SettingsPage>();
