@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw';
 import i18n from '../../i18n';
 import { fakeAuth } from '../../test/auth';
 import { FakeCvApi } from '../../test/fakeApi';
+import { FakeOffersApi } from '../../test/fakeOffersApi';
 import { server } from '../../test/server';
 import { renderApp } from '../../test-utils';
 import { resetCloudEditor } from './cloudStore';
@@ -53,7 +54,8 @@ describe('editor of a CV in the account', { timeout: 20_000 }, () => {
     await clear();
     await i18n.changeLanguage('en');
     api = new FakeCvApi();
-    server.use(...api.handlers());
+    // The home page, where some tests leave to, lists the offers too.
+    server.use(...api.handlers(), ...new FakeOffersApi().handlers());
     fakeAuth();
   });
 
@@ -109,7 +111,7 @@ describe('editor of a CV in the account', { timeout: 20_000 }, () => {
 
     await user.click(screen.getByRole('link', { name: 'Home' }));
 
-    await screen.findByRole('link', { name: 'Create your CV' });
+    await screen.findByRole('link', { name: 'Saved job offers' });
     expect(confirm).not.toHaveBeenCalled();
     expect(await get(draftKey(cv.id))).toMatchObject({
       cv: { personal: { fullName: 'Jane Unsaved' } },
@@ -137,7 +139,7 @@ describe('editor of a CV in the account', { timeout: 20_000 }, () => {
 
       confirm.mockReturnValue(true);
       await user.click(screen.getByRole('link', { name: 'Home' }));
-      await screen.findByRole('link', { name: 'Create your CV' });
+      await screen.findByRole('link', { name: 'Saved job offers' });
     } finally {
       put.mockRestore();
     }

@@ -230,7 +230,7 @@ describe('EditorPage (guest mode)', () => {
     await user.type(screen.getByLabelText('Full name'), 'Quick');
     await user.click(screen.getByRole('link', { name: 'Home' }));
 
-    await screen.findByRole('link', { name: 'Create your CV' });
+    await screen.findByRole('link', { name: 'Saved job offers' });
     expect(await get(STORAGE_KEYS.current)).toMatchObject({ personal: { fullName: 'Quick' } });
   });
 
