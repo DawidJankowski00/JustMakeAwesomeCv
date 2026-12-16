@@ -15,6 +15,13 @@ export const pl: Translation = {
   'home.noCvs': 'Nie ma jeszcze zapisanych CV.',
   'home.changed': 'zmieniono {date}',
   'landing.language': 'Język',
+  'version.bar': 'Wersja aplikacji',
+  'version.ready': 'Nowa wersja jest gotowa.',
+  'version.refresh': 'Odśwież',
+  'version.refreshing': 'Odświeżanie…',
+  'version.unsaved': 'Na tej stronie mogą być niezapisane zmiany. Odświeżyć i je stracić?',
+  'version.unreachable':
+    'Aplikacja nie odpowiada. Być może się aktualizuje: ta strona połączy się ponownie sama, a to, co wpisano, zostaje.',
   'editor.title': 'Edytor CV',
   'editor.toolbar': 'Narzędzia CV',
   'editor.saveFailed':

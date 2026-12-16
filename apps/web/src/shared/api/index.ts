@@ -2,6 +2,7 @@ import { ApiError, createApiClient } from '@jmac/api-client';
 import { QueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth';
 import { apiUrl } from '../config';
+import { checkVersion } from '../version/appVersion';
 
 export { ApiError, newIdempotencyKey, unwrap, unwrapWithETag } from '@jmac/api-client';
 export type { Schemas } from '@jmac/api-client';
@@ -13,7 +14,18 @@ export const api = createApiClient({
     useAuth.getState().expire();
   },
   // Resolved on every call, so test interceptors installed after this module loads still apply.
-  fetch: (input) => globalThis.fetch(input),
+  fetch: async (input) => {
+    try {
+      return await globalThis.fetch(input);
+    } catch (error) {
+      // No answer at all (a cancelled request is not a TypeError): the app may be restarting for an update.
+      if (error instanceof TypeError && new URL(apiUrl).origin === window.location.origin) {
+        void checkVersion();
+      }
+
+      throw error;
+    }
+  },
 });
 
 /** Client errors (4xx) are final; network errors and 5xx are retried once. */

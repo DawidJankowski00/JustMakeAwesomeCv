@@ -31,7 +31,8 @@ import {
   SummaryCard,
 } from './components/TextCards';
 import { Toast } from './components/Toast';
-import { leaveGuestCv, startPersistence, useEditorStore } from './store';
+import { keepOnRefresh } from '../../shared/version/appVersion';
+import { keepGuestCv, leaveGuestCv, startPersistence, useEditorStore } from './store';
 import './editor.css';
 
 function defaultCvName(cv: CvState): string {
@@ -98,12 +99,16 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
       return;
     }
 
+    const stopKeeping = keepOnRefresh(keepGuestCv);
     const stop = startPersistence();
     if (useEditorStore.getState().source !== 'guest') {
       void hydrate();
     }
 
-    return stop;
+    return () => {
+      stopKeeping();
+      stop();
+    };
   }, [hydrate, isCloud]);
 
   useEffect(() => {

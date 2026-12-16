@@ -1,5 +1,6 @@
 import { Outlet, useRouterState } from '@tanstack/react-router';
 import { useSignInWhenSignedOut } from '../auth/useSignInWhenSignedOut';
+import { VersionBar } from '../version/VersionBar';
 import { MainMenu } from './MainMenu';
 
 /**
@@ -16,6 +17,7 @@ export function MenuLayout() {
       className={`flex min-h-dvh flex-col bg-slate-50 text-slate-900${inCreator ? ' min-[901px]:h-dvh' : ''}`}
     >
       <MainMenu languageChoice={!inCreator} />
+      <VersionBar />
       <Outlet />
     </div>
   );
