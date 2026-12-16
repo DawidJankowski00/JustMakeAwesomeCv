@@ -124,6 +124,37 @@ describe('a new version while the page is open', { timeout: 20_000 }, () => {
     });
   });
 
+  it('asks also about what was typed while the new version was being prepared', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem('jmac:refreshedTo', NEW);
+    let prepared: (() => void) | undefined;
+    vi.spyOn(platform, 'updateWorker').mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          prepared = resolve;
+        }),
+    );
+    await renderApp('/offers/new');
+    const position = await screen.findByLabelText(/Position/, undefined, { timeout: 10_000 });
+    served = NEW;
+    await look();
+
+    await user.click(await screen.findByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByRole('button', { name: 'Refreshing…' })).toBeDisabled();
+    await user.type(position, 'Dev');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    act(() => {
+      prepared?.();
+    });
+
+    await waitFor(() => {
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+    expect(reload).not.toHaveBeenCalled();
+    expect(position).toHaveValue('Dev');
+    expect(await screen.findByRole('button', { name: 'Refresh' })).toBeEnabled();
+  });
+
   it('keeps the unsaved changes of a CV and does not ask about them', async () => {
     const user = userEvent.setup();
     const cv = cvs.seed('My CV', toDocument(emptyState('en')));

@@ -5,6 +5,17 @@ import { useTranslation } from 'react-i18next';
 import { buttonClass } from '../ui/styles';
 import { isSafeToRefresh, pageLeft, refreshPage, useAppVersion, watchVersion } from './appVersion';
 
+/** Refreshes for the user; asks first when that would lose something, also when it was typed while preparing. */
+async function refreshAsked(question: string): Promise<void> {
+  if ((await isSafeToRefresh()) && (await refreshPage())) {
+    return;
+  }
+
+  if (window.confirm(question)) {
+    await refreshPage({ mayLose: true });
+  }
+}
+
 /** Says under the main menu that the app was updated, or that it does not answer. Shows nothing otherwise. */
 export function VersionBar() {
   const { t } = useTranslation();
@@ -42,11 +53,7 @@ export function VersionBar() {
           className={buttonClass}
           disabled={refreshing}
           onClick={() => {
-            void isSafeToRefresh().then((safe) => {
-              if (safe || window.confirm(t('version.unsaved'))) {
-                return refreshPage();
-              }
-            });
+            void refreshAsked(t('version.unsaved'));
           }}
         >
           {t(refreshing ? 'version.refreshing' : 'version.refresh')}

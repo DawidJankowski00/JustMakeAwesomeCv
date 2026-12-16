@@ -34,12 +34,13 @@ function entryOf(page: Document): string | null {
 
 const runningEntry = entryOf(document);
 
-/** What differs in tests: there is no built page and no way to reload. */
+/** What differs in tests: there is no built page, no service worker and no way to reload. */
 export const platform = {
   runningEntry: () => runningEntry,
   reload: () => {
     window.location.reload();
   },
+  updateWorker: () => updateServiceWorker(),
 };
 
 /** Set when something was typed, chosen or pressed on this page: it may hold changes that are not saved. */
@@ -128,29 +129,31 @@ async function updateServiceWorker(): Promise<void> {
 }
 
 /**
- * Loads the new version. The caller has made sure that nothing is lost; preparing it takes a moment, so an automatic
- * refresh is given up when the user started to work on the page meanwhile.
+ * Loads the new version. Preparing it takes a moment in which the user may go on working: an automatic refresh is
+ * then given up, and one asked for by the user too when it would lose something they did not agree to lose.
+ * Answers false when it was given up.
  */
-export async function refreshPage({ automatic = false } = {}): Promise<void> {
+export async function refreshPage({ automatic = false, mayLose = false } = {}): Promise<boolean> {
   if (useAppVersion.getState().refreshing) {
-    return;
+    return true;
   }
 
   useAppVersion.setState({ refreshing: true });
   try {
-    await updateServiceWorker();
+    await platform.updateWorker();
   } catch {
     // The reload shows what there is; a page that stays old says so again.
   }
 
   // Once more just before the reload: the creator stores what was typed meanwhile.
   const safe = await isSafeToRefresh();
-  if (automatic && (touched || !safe)) {
+  if ((automatic && touched) || (!safe && !mayLose)) {
     useAppVersion.setState({ refreshing: false });
-    return;
+    return false;
   }
 
   platform.reload();
+  return true;
 }
 
 let checking: Promise<void> | undefined;
