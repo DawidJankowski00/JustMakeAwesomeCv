@@ -32,6 +32,7 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(List<StageDto>))]
 [JsonSerializable(typeof(PageDto<OfferSummary>))]
 [JsonSerializable(typeof(OfferDetailsDto))]
+[JsonSerializable(typeof(List<TimelineEntryDto>))]
 [JsonSerializable(typeof(CreateOfferDto))]
 [JsonSerializable(typeof(ChangeStageDto))]
 [JsonSerializable(typeof(AppendNoteDto))]
@@ -184,6 +185,7 @@ public static class DesktopInfrastructure
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(60))
             .AddHttpMessageHandler<AccessTokenHandler>();
         services.AddTransient<IOfferClient, OfferClient>();
+        services.AddTransient<IOfferHistory, OfferClient>();
         services.AddSingleton<IOfferStore, OfferStore>();
         services.AddSingleton<IPendingChanges, PendingChangeStore>();
         services.AddSingleton<IReminderStore, ReminderStore>();
