@@ -1453,7 +1453,13 @@
     <value>Wersja deweloperska</value>
   </data>
   <data name="updates.automatic" xml:space="preserve">
-    <value>Sprawdzaj aktualizacje przy uruchomieniu aplikacji</value>
+    <value>Sprawdzaj aktualizacje przy uruchomieniu i w trakcie działania aplikacji</value>
+  </data>
+  <data name="updates.notice.title" xml:space="preserve">
+    <value>Wersja {0} jest gotowa</value>
+  </data>
+  <data name="updates.notice.body" xml:space="preserve">
+    <value>Zainstaluje się przy następnym uruchomieniu aplikacji. Otwórz aplikację, aby uruchomić ją ponownie teraz.</value>
   </data>
   <data name="updates.check" xml:space="preserve">
     <value>Sprawdź teraz</value>

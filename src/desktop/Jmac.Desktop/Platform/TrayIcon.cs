@@ -78,7 +78,7 @@ public sealed class TrayIcon(IServiceProvider services) : IDisposable
     }
 
     /// <summary>The app's window in front, restored when it was minimized or hidden in the tray.</summary>
-    private static void ShowWindow()
+    internal static void ShowWindow()
     {
         if ((Application.Current?.Windows is { Count: > 0 } windows ? windows[0] : null)?.Handler?.PlatformView is not Microsoft.UI.Xaml.Window window)
         {

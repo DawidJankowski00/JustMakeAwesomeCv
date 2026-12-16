@@ -170,12 +170,12 @@ In **Settings → Data folder and backups**:
 
 ## Updates
 
-The installed app updates itself from the [releases page](https://github.com/DawidJankowski00/JustMakeAwesomeCv/releases). On start it checks for a new version (it asks GitHub only for the list of releases; nothing about you is sent) and downloads it in the background, usually as a small delta package. When ready, a banner shows **Version x.y.z is ready**:
+The installed app updates itself from the [releases page](https://github.com/DawidJankowski00/JustMakeAwesomeCv/releases). When it starts, every 6 hours while it runs and soon after the computer wakes up, it checks for a new version (it asks GitHub only for the list of releases; nothing about you is sent) and downloads it in the background, usually as a small delta package. When ready, a banner shows **Version x.y.z is ready** (and, when the window is minimized or hidden in the tray, a Windows notification that opens the app). The app never restarts by itself:
 
 - it installs automatically on the next start, or
 - **Restart now** stops the local server, installs the update and restarts the app without touching your data folder.
 
-Manage update checks under **Settings → Updates** (**Check for updates when the app starts**, **Check now**). With the automatic check off, nothing is downloaded until you click **Check now**. Without a connection the check says the update did not work, and the app keeps working as it is.
+Manage update checks under **Settings → Updates** (**Check for updates when the app starts and while it runs**, **Check now**). With the automatic check off, nothing is checked or downloaded until you click **Check now**. Without a connection the check says the update did not work, the app keeps working as it is and tries again at the next check.
 
 **Version 0.4.0 and earlier** cannot update themselves (they have no update address): install the next version once by hand with its `JustMakeAwsomeCv-win-Setup.exe` from the releases page, over the installed one. Your data stays. From then on updates come by themselves.
 
