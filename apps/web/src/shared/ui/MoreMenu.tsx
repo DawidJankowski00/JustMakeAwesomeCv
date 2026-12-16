@@ -118,7 +118,7 @@ export function MoreMenu({
       {open && (
         <div
           id={menuId}
-          className={`more-menu absolute left-0 top-full z-30 mt-1 min-w-60 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg ${align === 'right' ? 'sm:left-auto sm:right-0' : ''}`}
+          className={`more-menu absolute left-0 top-full z-30 mt-1 w-max min-w-40 max-w-60 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg ${align === 'right' ? 'sm:left-auto sm:right-0' : ''}`}
           role="menu"
           aria-label={name ?? label}
         >

@@ -759,6 +759,8 @@
       top: 100%;
       left: 16px;
       right: 16px;
+      width: auto;
+      max-width: none;
     }
     .preview-pane {
       display: none;
