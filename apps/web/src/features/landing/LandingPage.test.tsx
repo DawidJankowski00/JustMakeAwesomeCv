@@ -71,6 +71,28 @@ describe('home page', { timeout: 20_000 }, () => {
     expect(shown[0]).toHaveAttribute('href', `/editor/${String(others[4]?.id)}`);
   });
 
+  it('shows a new offer at once after coming back', async () => {
+    const user = userEvent.setup();
+    fakeAuth();
+    const router = await renderApp('/');
+    expect(await page().findByText('No offers yet. Add the first one.')).toBeVisible();
+
+    await user.click(page().getByRole('link', { name: 'Add an offer' }));
+    await user.type(
+      await screen.findByLabelText(/Position/, undefined, { timeout: 10_000 }),
+      'Tester',
+    );
+    await user.type(screen.getByLabelText(/Company/), 'Hooli');
+    await user.click(screen.getByRole('button', { name: 'Add offer' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toMatch(/^\/offers\/(?!new)/);
+    });
+
+    // Well within the time for which the list read before counts as fresh.
+    await router.navigate({ to: '/' });
+    expect(await page().findByRole('link', { name: 'Tester' })).toBeVisible();
+  });
+
   it('says when there are no offers and no CVs yet', async () => {
     fakeAuth();
     await renderApp('/');

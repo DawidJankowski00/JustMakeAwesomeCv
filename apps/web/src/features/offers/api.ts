@@ -377,6 +377,8 @@ export function useChangeStage() {
 export function invalidateOffers(client: QueryClient, id?: string) {
   return Promise.all([
     client.invalidateQueries({ queryKey: ['offers', 'list'] }),
+    // The last changed offers on the home page; not under 'list', whose cached data has pages.
+    client.invalidateQueries({ queryKey: ['offers', 'recent'] }),
     client.invalidateQueries({ queryKey: offerKeys.board }),
     client.invalidateQueries({ queryKey: offerKeys.stats }),
     ...(id

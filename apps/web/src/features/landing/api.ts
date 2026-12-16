@@ -4,7 +4,7 @@ import { api, unwrap } from '../../shared/api';
 /** How many of the last changed offers and CVs the home page shows. */
 export const RECENT = 5;
 
-/** The last changed offers. The key starts like the ones of the offer pages, so their changes refresh it. */
+/** The last changed offers. Every change of an offer refreshes this key (invalidateOffers in features/offers). */
 export function useRecentOffers() {
   return useQuery({
     queryKey: ['offers', 'recent'],
