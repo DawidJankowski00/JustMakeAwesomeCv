@@ -65,9 +65,13 @@ public partial class App : Application
             }
 
 #if WINDOWS
-            if (StartMinimized && window.Handler?.PlatformView is Microsoft.UI.Xaml.Window winUiWindow)
+            if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window winUiWindow)
             {
-                winUiWindow.AppWindow.Hide();
+                _tray.KeepOnClose(winUiWindow.AppWindow);
+                if (StartMinimized)
+                {
+                    winUiWindow.AppWindow.Hide();
+                }
             }
 #endif
         };

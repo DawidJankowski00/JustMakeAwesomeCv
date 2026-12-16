@@ -34,7 +34,7 @@ public sealed class TrayIcon(IServiceProvider services) : IDisposable
 
         menu.Items.Add(Item("tray.newFromClipboard", () => _ = NewOfferFromClipboardAsync()));
         menu.Items.Add(new Microsoft.UI.Xaml.Controls.MenuFlyoutSeparator());
-        menu.Items.Add(Item("tray.quit", () => Application.Current?.Quit()));
+        menu.Items.Add(Item("tray.quit", Quit));
 
         _icon = new H.NotifyIcon.TaskbarIcon
         {
@@ -70,6 +70,27 @@ public sealed class TrayIcon(IServiceProvider services) : IDisposable
     }
 
 #if WINDOWS
+    /// <summary>The close button and Alt+F4 hide the window in the tray; see <see cref="CloseToTray"/> for when they end the app.</summary>
+    public void KeepOnClose(Microsoft.UI.Windowing.AppWindow window)
+    {
+        var closing = services.GetRequiredService<CloseToTray>();
+        window.Closing += (sender, args) =>
+        {
+            if (closing.Hides(trayIconShown: _icon is { IsCreated: true }, WindowsSession.IsEnding))
+            {
+                args.Cancel = true;
+                sender.Hide();
+                _ = closing.TellOnceAsync(CancellationToken.None);
+            }
+        };
+    }
+
+    private void Quit()
+    {
+        services.GetRequiredService<CloseToTray>().Quit();
+        Application.Current?.Quit();
+    }
+
     private static Microsoft.UI.Xaml.Controls.MenuFlyoutItem Item(string text, Action action)
     {
         var item = new Microsoft.UI.Xaml.Controls.MenuFlyoutItem { Text = Texts.Get(text) };
