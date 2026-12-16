@@ -712,6 +712,7 @@ describe('profile library', { timeout: 20_000 }, () => {
     let form = screen.getByRole('form', { name: 'New certificate' });
     await user.type(within(form).getByLabelText(/Certificate/), 'AZ-204');
     await user.type(within(form).getByLabelText('Issuer'), 'Microsoft');
+    await user.click(within(form).getByRole('button', { name: /^More details/ }));
     await user.type(within(form).getByLabelText('Expires'), '2027-05-31');
     await user.click(within(form).getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('heading', { name: 'AZ-204' })).toBeVisible();
