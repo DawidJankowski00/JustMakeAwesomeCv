@@ -112,7 +112,7 @@ The data folder is outside `AppData` on purpose: Windows gives programs started 
 
 While the app runs, its icon sits in the notification area of the taskbar. Closing the main window hides the window to the tray so the local server, web app and browser extension keep working; the first time, a Windows notification says so. Only **Quit** (or signing out of Windows) ends the app. If the icon cannot be shown, closing the window ends the app.
 
-Click the tray icon to bring the window back. Right-click menu:
+Click the tray icon to bring the window back; starting the app again (for example from the Start menu) does the same, so only one app runs. Right-click menu:
 
 - **Open JustMakeAwsomeCv:** shows the desktop window.
 - **Open web app:** opens the web app in your browser, signed in automatically.

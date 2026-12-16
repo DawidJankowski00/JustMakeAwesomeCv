@@ -22,6 +22,18 @@ public static class Program
             return;
         }
 
+        // Before anything that stops the local API or applies an update: both belong to the app that already runs.
+        if (SingleInstance.Applies(args))
+        {
+            var minimized = Jmac.Desktop.App.StartMinimized;
+            if (Task.Run(() => SingleInstance.StartAsync(DataDirectory(), minimized)).GetAwaiter().GetResult() is not { } instance)
+            {
+                return;
+            }
+
+            Jmac.Desktop.App.Instance = instance;
+        }
+
         UpdateStartup.StopLocalApiIfUpdatePending();
 
         // Here, not in a library: the packaging tool checks that the app's own Main makes this call. An address any web
@@ -51,9 +63,11 @@ public static class Program
         }
 
         Jmac.Desktop.App.WebAppAtStart = returnPath;
-        var dataDirectory = Environment.GetEnvironmentVariable("JMAC_DATA_DIR") is { Length: > 0 } custom ? custom : DesktopPaths.CurrentDataDirectory();
         using var current = System.Diagnostics.Process.GetCurrentProcess();
         var running = System.Diagnostics.Process.GetProcessesByName(current.ProcessName).Length > 1;
-        return Task.Run(() => new WebAppOpener(dataDirectory).TryOpenAsync(returnPath, running ? TimeSpan.FromSeconds(25) : TimeSpan.Zero)).GetAwaiter().GetResult();
+        return Task.Run(() => new WebAppOpener(DataDirectory()).TryOpenAsync(returnPath, running ? TimeSpan.FromSeconds(25) : TimeSpan.Zero)).GetAwaiter().GetResult();
     }
+
+    private static string DataDirectory() =>
+        Environment.GetEnvironmentVariable("JMAC_DATA_DIR") is { Length: > 0 } custom ? custom : DesktopPaths.CurrentDataDirectory();
 }

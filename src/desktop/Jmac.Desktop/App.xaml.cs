@@ -38,6 +38,9 @@ public partial class App : Application
     /// <summary>True when launched with <c>--minimized</c> (Start with Windows): starts hidden in the tray.</summary>
     internal static bool StartMinimized { get; set; }
 
+    /// <summary>Answers later starts of the app with this data folder (Windows): they show this window and end.</summary>
+    internal static Jmac.Desktop.Infrastructure.LocalApi.SingleInstance? Instance { get; set; }
+
     /// <summary>The page of the web app to open after the start (the app was started by its sign-in button).</summary>
     internal static string? WebAppAtStart { get; set; }
 
@@ -73,10 +76,18 @@ public partial class App : Application
                     winUiWindow.AppWindow.Hide();
                 }
             }
+
+            Instance?.ShowWith(() => Dispatcher.DispatchAsync(() =>
+            {
+                TrayIcon.ShowWindow();
+                return Windows.Count > 0;
+            }));
 #endif
         };
         window.Destroying += (_, _) =>
         {
+            // First: a start that comes while this app is ending opens its own window.
+            Instance?.Dispose();
             _tray.Dispose();
 
             // The API this app started stops with it (asked first, ended after a few seconds); the Job Object ends it anyway
