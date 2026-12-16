@@ -32,6 +32,7 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(List<StageDto>))]
 [JsonSerializable(typeof(PageDto<OfferSummary>))]
 [JsonSerializable(typeof(OfferDetailsDto))]
+[JsonSerializable(typeof(List<TimelineEntryDto>))]
 [JsonSerializable(typeof(CreateOfferDto))]
 [JsonSerializable(typeof(ChangeStageDto))]
 [JsonSerializable(typeof(AppendNoteDto))]
