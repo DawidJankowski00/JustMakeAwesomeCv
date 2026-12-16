@@ -144,12 +144,13 @@ export function OfferCvCard({ offer, etag }: { offer: OfferDetails; etag: string
           value={choice}
           listeners={listeners}
           onChange={(next) => {
+            // A choice made on the keyboard waits for the button.
             if (next && !busy && !byKeyboard()) {
+              setChoice(null);
               save(next);
+            } else {
+              setChoice(next);
             }
-
-            // Shown until it is saved; a choice made on the keyboard waits for the button.
-            setChoice(next);
           }}
         />
         {choice && (

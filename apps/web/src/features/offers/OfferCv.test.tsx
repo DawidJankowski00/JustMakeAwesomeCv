@@ -118,10 +118,15 @@ describe('the CV of an offer', { timeout: 20_000 }, () => {
     await user.keyboard('{ArrowDown}');
     fireEvent.change(list, { target: { value: cv.id } });
 
+    // Only a choice that was not saved yet has the button.
     const use = section.getByRole('button', { name: 'Use this CV' });
+    // A request sent by the choice itself would have arrived by now.
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(api.requests.some((r) => r.method === 'PUT')).toBe(false);
+    expect(section.getByText('No CV chosen')).toBeInTheDocument();
     await user.click(use);
     expect(await section.findByText('Backend CV v1')).toBeInTheDocument();
+    expect(api.requests.filter((r) => r.method === 'PUT')).toHaveLength(1);
   });
 
   it('stays chosen when the PDF cannot be made, which can then be asked for again', async () => {
