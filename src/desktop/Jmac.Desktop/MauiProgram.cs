@@ -82,6 +82,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<Jmac.Desktop.Core.Files.IRecycleBin, SystemRecycleBin>();
         // The tray icon and the new offer it starts from the clipboard.
         builder.Services.AddSingleton<Jmac.Desktop.Core.Offers.NewOfferDraft>();
+        builder.Services.AddSingleton<CloseToTray>();
         builder.Services.AddSingleton<TrayIcon>();
         // Reminders to follow up as system notifications (the app's own: the MCP server never shows any).
         builder.Services.AddSingleton<SystemNotifications>();
