@@ -13,7 +13,11 @@
   --primary-dark: #1d4ed8;
   --radius: 10px;
 
-  min-height: 100vh;
+  /* Below the main menu: the rest of the window. */
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   font-family:
     'Inter',
     system-ui,
@@ -38,35 +42,9 @@
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
-    padding: 10px 20px;
+    padding: 10px 16px;
     background: var(--panel);
     border-bottom: 1px solid var(--border);
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    color: inherit;
-    text-decoration: none;
-  }
-  .brand strong {
-    display: block;
-    font-size: 18px;
-  }
-  .brand small {
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .logo {
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 9px;
-    background: linear-gradient(135deg, var(--primary), #8b5cf6);
-    color: #fff;
-    font-weight: 800;
-    letter-spacing: 0.5px;
   }
   .actions {
     display: flex;
@@ -257,7 +235,9 @@
   .layout {
     display: grid;
     grid-template-columns: minmax(380px, 520px) 1fr;
-    height: calc(100vh - 59px);
+    grid-template-rows: minmax(0, 1fr);
+    flex: 1;
+    min-height: 0;
   }
   .editor {
     overflow-y: auto;
@@ -703,7 +683,7 @@
   @media (max-width: 900px) {
     .layout {
       grid-template-columns: 1fr;
-      height: auto;
+      grid-template-rows: auto;
     }
     .editor {
       border-right: none;

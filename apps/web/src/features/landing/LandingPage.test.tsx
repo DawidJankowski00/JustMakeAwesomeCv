@@ -11,7 +11,9 @@ describe('LandingPage', () => {
   it('renders the product name, the editor link and the development status', async () => {
     await renderApp('/');
 
-    expect(screen.getByRole('heading', { level: 1, name: 'JustMakeAwsomeCv' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'JustMakeAwesomeCv' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Create your CV' })).toHaveAttribute('href', '/editor');
     expect(screen.getByRole('status')).toHaveTextContent('Early development');
   });

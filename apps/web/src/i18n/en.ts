@@ -1,6 +1,6 @@
 /** Strings of the app shell. Editor and CV strings come from the CVMaker dictionary in @jmac/cv-engine. */
 export const en = {
-  'landing.title': 'JustMakeAwsomeCv',
+  'landing.title': 'JustMakeAwesomeCv',
   'landing.tagline': 'Build a CV that fits the job — and keep every application under control.',
   'landing.status':
     'Early development. Guest mode works fully in your browser; sign in to keep your CVs in the app on this computer.',
@@ -9,12 +9,14 @@ export const en = {
   'landing.features.ai': 'AI that tailors your CV using only facts from your profile',
   'landing.cta': 'Create your CV',
   'landing.language': 'Language',
-  'editor.home': 'Home',
   'editor.title': 'CV editor',
+  'editor.toolbar': 'CV tools',
   'editor.saveFailed': 'Could not save in this browser (storage full or blocked).',
   'nav.main': 'Main navigation',
+  'nav.menu': 'Menu',
+  'nav.home': 'Home',
+  'nav.creator': 'CV creator',
   'nav.cvs': 'My CVs',
-  'nav.editor': 'Guest editor',
   'nav.signIn': 'Sign in',
   'nav.signOut': 'Sign out',
   'nav.signedInAs': 'Signed in as {name}',

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useBlocker, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
@@ -67,6 +67,15 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
     };
   }, [phase, cvId, syncDraft]);
 
+  // Unsaved edits are kept as a draft when the user leaves. Only when this browser cannot store it, ask first.
+  useBlocker({
+    shouldBlockFn: async ({ current, next }) =>
+      current.pathname !== next.pathname &&
+      !(await syncDraft()) &&
+      !window.confirm(t('cloud.leave')),
+    enableBeforeUnload: false,
+  });
+
   const save = useCallback(
     async (overwrite = false) => {
       const result = await useCloudEditor
@@ -93,7 +102,7 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
 
   if (phase === 'failed') {
     return (
-      <div className="min-h-screen bg-slate-50 px-4 py-16 text-slate-900">
+      <div className="px-4 py-16">
         <main className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-8">
           <h1 className="text-xl font-semibold">{t('cloud.loadFailed')}</h1>
           <p role="alert" className="mt-2 text-slate-700">
