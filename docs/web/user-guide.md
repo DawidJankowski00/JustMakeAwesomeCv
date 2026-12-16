@@ -2,6 +2,12 @@
 
 The web app builds CVs and keeps your job search in one place: job offers with their recruitment stages and files, the profile library your CVs are built from, and statistics. In the local edition, the web app is served directly by your [desktop app](../desktop/user-guide.md) at `http://127.0.0.1:47820` (no cloud account required). It works in any modern browser, in English or Polish, and everything except the optional AI features works offline.
 
+## Main menu
+
+The same menu is at the top of every page, also in the CV creator: **Home**, **CV creator**, **My CVs**, **Offers**, **My skills**, **Statistics** and **Settings**. The current page is highlighted. In a narrow window the menu opens with the **Menu** button.
+
+You can leave the CV creator through the menu at any time: changes you have not saved are kept in this browser and come back when you open the CV again. Only when the browser cannot keep them (its storage is full or blocked) does the app ask first. Without signing in you can use **Home** and **CV creator**; the other pages ask you to sign in and then open.
+
 ## Opening and signing in
 
 1. Make sure the **JustMakeAwesomeCv desktop app** is running (it stays in the system tray when you close its window).
@@ -12,7 +18,7 @@ If you open `http://127.0.0.1:47820` without an active session, click **Sign in 
 
 ### Guest mode (without signing in)
 
-Choose **Continue without an account**, or **Guest editor** in the navigation bar:
+Choose **Continue without an account**, or **CV creator** in the main menu:
 
 - The editor has 41 templates and a live A4 preview. Fill in the sections on the left; the preview updates as you type.
 - Guest CVs are kept in this browser's storage only and work offline once loaded.

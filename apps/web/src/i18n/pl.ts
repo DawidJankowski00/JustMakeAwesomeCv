@@ -1,7 +1,7 @@
 import type { Translation } from './en';
 
 export const pl: Translation = {
-  'landing.title': 'JustMakeAwsomeCv',
+  'landing.title': 'JustMakeAwesomeCv',
   'landing.tagline': 'Stwórz CV dopasowane do oferty i miej wszystkie rekrutacje pod kontrolą.',
   'landing.status':
     'Wczesna faza rozwoju. Tryb gościa działa w całości w Twojej przeglądarce; zaloguj się, aby trzymać CV w aplikacji na tym komputerze.',
@@ -10,13 +10,15 @@ export const pl: Translation = {
   'landing.features.ai': 'AI dopasowujące CV wyłącznie na podstawie faktów z Twojego profilu',
   'landing.cta': 'Utwórz CV',
   'landing.language': 'Język',
-  'editor.home': 'Strona główna',
   'editor.title': 'Edytor CV',
+  'editor.toolbar': 'Narzędzia CV',
   'editor.saveFailed':
     'Nie udało się zapisać w tej przeglądarce (brak miejsca lub zablokowany zapis).',
   'nav.main': 'Nawigacja główna',
+  'nav.menu': 'Menu',
+  'nav.home': 'Strona główna',
+  'nav.creator': 'Kreator CV',
   'nav.cvs': 'Moje CV',
-  'nav.editor': 'Edytor (gość)',
   'nav.signIn': 'Zaloguj się',
   'nav.signOut': 'Wyloguj się',
   'nav.signedInAs': 'Zalogowano jako {name}',

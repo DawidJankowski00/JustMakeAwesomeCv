@@ -215,22 +215,8 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
 
   return (
     <div className={`cvmaker${showPreview ? ' show-preview' : ''}`}>
-      <header className="topbar">
-        <Link to="/" className="brand" title={t('editor.home')}>
-          <span className="logo" aria-hidden="true">
-            CV
-          </span>
-          <div>
-            <strong>JustMakeAwsomeCv</strong>
-            <small>{t('app.tagline')}</small>
-          </div>
-        </Link>
+      <section className="topbar" aria-label={t('editor.toolbar')}>
         <div className="actions">
-          {!isCloud && authStatus === 'signedIn' && (
-            <Link to="/cvs" className="btn ghost">
-              {t('nav.cvs')}
-            </Link>
-          )}
           {!isCloud && authStatus === 'signedOut' && (
             <Link
               to="/signin"
@@ -366,7 +352,7 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
             {t('btn.pdf')}
           </button>
         </div>
-      </header>
+      </section>
 
       <main className="layout">
         <h1 className="sr-only">{t('editor.title')}</h1>

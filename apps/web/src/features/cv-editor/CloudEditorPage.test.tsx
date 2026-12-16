@@ -100,6 +100,49 @@ describe('editor of a CV in the account', { timeout: 20_000 }, () => {
     expect(api.current(cv.id)?.content).toMatchObject({ personal: { fullName: 'Jane X' } });
   });
 
+  it('keeps unsaved edits when the user leaves through the main menu', async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const cv = api.seed('Backend CV', content('Jane'));
+    await openCv(cv.id);
+    await user.type(screen.getByLabelText('Full name'), ' Unsaved');
+
+    await user.click(screen.getByRole('link', { name: 'Home' }));
+
+    await screen.findByRole('link', { name: 'Create your CV' });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(await get(draftKey(cv.id))).toMatchObject({
+      cv: { personal: { fullName: 'Jane Unsaved' } },
+    });
+  });
+
+  it('asks before leaving when this browser cannot keep the unsaved edits', async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const cv = api.seed('Backend CV', content('Jane'));
+    const router = await openCv(cv.id);
+    await user.type(screen.getByLabelText('Full name'), ' Unsaved');
+    // A full or blocked browser storage.
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+
+    try {
+      await user.click(screen.getByRole('link', { name: 'Home' }));
+      await waitFor(() => {
+        expect(confirm).toHaveBeenCalledWith('You have unsaved changes. Leave anyway?');
+      });
+      expect(router.state.location.pathname).toBe(`/editor/${cv.id}`);
+      expect(screen.getByLabelText('Full name')).toHaveValue('Jane Unsaved');
+
+      confirm.mockReturnValue(true);
+      await user.click(screen.getByRole('link', { name: 'Home' }));
+      await screen.findByRole('link', { name: 'Create your CV' });
+    } finally {
+      put.mockRestore();
+    }
+  });
+
   it('keeps unsaved edits as a draft and restores them', async () => {
     const user = userEvent.setup();
     const cv = api.seed('Draft CV', content('Jane'));

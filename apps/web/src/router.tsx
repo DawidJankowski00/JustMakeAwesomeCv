@@ -11,7 +11,7 @@ import { LandingPage } from './features/landing/LandingPage';
 import { isProfileSection, type ProfileSection } from './features/profile/sections';
 import { authReady, useAuth } from './shared/auth';
 import { safeReturnPath } from './shared/auth/returnPath';
-import { AppLayout } from './shared/ui/AppLayout';
+import { AppLayout, MenuLayout } from './shared/ui/AppLayout';
 
 const rootRoute = createRootRoute({ component: Outlet });
 
@@ -24,8 +24,15 @@ async function requireAccount({ location }: { location: { href: string } }) {
   }
 }
 
-const landingRoute = createRoute({
+/** Every page except the sign-in has the main menu. */
+const menuRoute = createRoute({
   getParentRoute: () => rootRoute,
+  id: 'menu',
+  component: MenuLayout,
+});
+
+const landingRoute = createRoute({
+  getParentRoute: () => menuRoute,
   path: '/',
   component: LandingPage,
 });
@@ -42,7 +49,7 @@ const signInRoute = createRoute({
 });
 
 const editorRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => menuRoute,
   path: '/editor',
   validateSearch: (search: Record<string, unknown>): { app?: 'save' | 'open' } =>
     search.app === 'save' || search.app === 'open' ? { app: search.app } : {},
@@ -51,7 +58,7 @@ const editorRoute = createRoute({
 });
 
 const cloudEditorRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => menuRoute,
   path: '/editor/$cvId',
   beforeLoad: requireAccount,
   component: lazyRouteComponent(
@@ -61,7 +68,7 @@ const cloudEditorRoute = createRoute({
 });
 
 const accountRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => menuRoute,
   id: 'account',
   beforeLoad: requireAccount,
   component: AppLayout,
@@ -134,20 +141,22 @@ const settingsRoute = createRoute({
 });
 
 export const routeTree = rootRoute.addChildren([
-  landingRoute,
   signInRoute,
-  editorRoute,
-  cloudEditorRoute,
-  accountRoute.addChildren([
-    cvsRoute,
-    offersRoute,
-    boardRoute,
-    newOfferRoute,
-    offerRoute,
-    tailorRoute,
-    profileRoute,
-    statsRoute,
-    settingsRoute,
+  menuRoute.addChildren([
+    landingRoute,
+    editorRoute,
+    cloudEditorRoute,
+    accountRoute.addChildren([
+      cvsRoute,
+      offersRoute,
+      boardRoute,
+      newOfferRoute,
+      offerRoute,
+      tailorRoute,
+      profileRoute,
+      statsRoute,
+      settingsRoute,
+    ]),
   ]),
 ]);
 

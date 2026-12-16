@@ -41,8 +41,11 @@ interface CloudEditorState {
   saved: { etag: string | null; versionNo: number; json: string; name: string };
   open: (cvId: string, options?: { useDraft?: boolean }) => Promise<void>;
   setName: (name: string) => void;
-  /** Compares the editor with the last saved version and keeps a draft of unsaved edits. */
-  syncDraft: () => Promise<void>;
+  /**
+   * Compares the editor with the last saved version and keeps a draft of unsaved edits.
+   * False when there are unsaved edits and this browser could not store them.
+   */
+  syncDraft: () => Promise<boolean>;
   save: (options?: { overwrite?: boolean; fallbackName?: string }) => Promise<SaveResult>;
 }
 
@@ -130,15 +133,17 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
     const { cv, source } = useEditorStore.getState();
     // The editor may already show another CV (or the guest CV): never store that as this CV's draft.
     if (!cvId || phase !== 'ready' || source !== `cloud:${cvId}`) {
-      return;
+      return true;
     }
 
     const dirty = serialize(cv) !== saved.json || name !== saved.name;
     setState({ dirty });
     try {
       await (dirty ? set(draftKey(cvId), { name, cv } satisfies Draft) : del(draftKey(cvId)));
+      return true;
     } catch {
       // Without browser storage the draft lives only in memory; saving still works.
+      return !dirty;
     }
   },
 
