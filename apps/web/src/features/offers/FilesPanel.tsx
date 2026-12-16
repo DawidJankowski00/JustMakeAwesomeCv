@@ -13,6 +13,7 @@ import {
   useOfferFiles,
   useUploadFile,
 } from './files';
+import { FoldCard } from './disclosure';
 import { buttonClass, inputClass } from './hooks';
 
 const sizeLabel = (bytes: number) =>
@@ -277,13 +278,11 @@ export function FilesPanel({ offerId, folders }: { offerId: string; folders: Fol
   const sorted = [...folders].sort((a, b) => a.sortOrder - b.sortOrder);
 
   return (
-    <section
-      aria-labelledby="files-title"
-      className="rounded-xl border border-slate-200 bg-white p-6"
+    <FoldCard
+      id="files"
+      title={t('files.title')}
+      note={files.isSuccess ? String(available.length) : undefined}
     >
-      <h2 id="files-title" className="text-xl font-semibold">
-        {t('files.title')}
-      </h2>
       <p role="status" className={message ? 'mt-3 rounded-md bg-slate-100 p-2 text-sm' : 'sr-only'}>
         {message}
       </p>
@@ -333,6 +332,6 @@ export function FilesPanel({ offerId, folders }: { offerId: string; folders: Fol
           {t('files.newFolder')}
         </button>
       </form>
-    </section>
+    </FoldCard>
   );
 }

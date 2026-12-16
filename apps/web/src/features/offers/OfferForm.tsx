@@ -1,7 +1,7 @@
 import { useId, type ReactNode, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PERIODS, WORK_MODES } from './api';
-import { inputClass, primaryClass } from './hooks';
+import { buttonClass, inputClass, primaryClass } from './hooks';
 import type { OfferFormValues } from './offerFormValues';
 
 interface OfferFormProps {
@@ -14,6 +14,8 @@ interface OfferFormProps {
   extra?: ReactNode;
   /** Shown next to the submit button (errors). */
   error?: string;
+  /** Shows a button that closes the form without saving. */
+  onCancel?: () => void;
 }
 
 /** Offer fields shared by "New offer" and the offer details. */
@@ -25,6 +27,7 @@ export function OfferForm({
   busy,
   extra,
   error,
+  onCancel,
 }: OfferFormProps) {
   const { t } = useTranslation();
   const prefix = useId();
@@ -131,6 +134,11 @@ export function OfferForm({
         <button type="submit" className={primaryClass} disabled={busy}>
           {submitLabel}
         </button>
+        {onCancel && (
+          <button type="button" className={buttonClass} onClick={onCancel}>
+            {t('offer.cancel')}
+          </button>
+        )}
         {error && (
           <p role="alert" className="text-red-700">
             {error}

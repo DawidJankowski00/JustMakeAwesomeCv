@@ -46,7 +46,9 @@ describe('offers', { timeout: 20_000 }, () => {
     expect(within(table).getAllByRole('row')).toHaveLength(3);
     expect(within(table).getByText('12,000–18,000 PLN per month')).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText('Stage'), 'In progress');
+    expect(screen.queryByRole('combobox', { name: 'Stage' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Stage' }), 'In progress');
     await waitFor(() => {
       expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
     });
@@ -60,6 +62,22 @@ describe('offers', { timeout: 20_000 }, () => {
       expect(query?.get('q')).toBe('front');
     });
     expect(screen.getByRole('link', { name: 'Frontend Developer' })).toBeInTheDocument();
+
+    // The folded filters say how many there are, and go away together; the search stays.
+    await user.click(screen.getByRole('button', { name: 'Filters (2)' }));
+    expect(screen.queryByRole('combobox', { name: 'Stage' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    });
+    await user.type(screen.getByLabelText('Search offers'), 'end');
+    await waitFor(() => {
+      const query = listRequests().at(-1)?.url.searchParams;
+      expect(query?.get('q')).toBe('frontend');
+      expect(query?.has('inProgress')).toBe(false);
+      expect(query?.has('workMode')).toBe(false);
+    });
   });
 
   it('changes the stage from the table at once and keeps it after the API confirms', async () => {
@@ -160,8 +178,8 @@ describe('offers', { timeout: 20_000 }, () => {
     const etag = api.etag(offer.id);
     await renderApp(`/offers/${offer.id}`);
 
-    const notes = await screen.findByRole('textbox', { name: 'Notes' }, { timeout: 10_000 });
-    await user.type(notes, 'Ask about the team');
+    await user.click(await screen.findByRole('button', { name: 'Edit' }, { timeout: 10_000 }));
+    await user.type(screen.getByRole('textbox', { name: 'Notes' }), 'Ask about the team');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Offer saved.')).toBeInTheDocument();
@@ -170,7 +188,9 @@ describe('offers', { timeout: 20_000 }, () => {
     expect(put?.body).toMatchObject({ notes: 'Ask about the team', title: 'Data Engineer' });
 
     api.changeElsewhere(offer.id, { title: 'Senior Data Engineer' });
-    await user.type(notes, '!');
+    expect(screen.getByText('Ask about the team')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(screen.getByRole('textbox', { name: 'Notes' }), '!');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This offer was changed elsewhere.');
@@ -183,13 +203,136 @@ describe('offers', { timeout: 20_000 }, () => {
 
     const stage = await screen.findByRole('combobox', { name: 'Stage' }, { timeout: 10_000 });
     await screen.findByRole('option', { name: 'Technical interview' });
+    await user.click(screen.getByRole('button', { name: 'Add a note' }));
     await user.selectOptions(stage, 'Technical interview');
     await user.type(screen.getByLabelText('Note (optional)'), 'With the CTO');
+    expect(api.offers.get(offer.id)?.offer.stage).toBe('Applied');
     await user.click(screen.getByRole('button', { name: 'Change stage' }));
 
+    await user.click(screen.getByRole('button', { name: /^Timeline/ }));
     const timeline = screen.getByRole('region', { name: 'Timeline' });
     expect(await within(timeline).findByText('Applied → Technical interview')).toBeInTheDocument();
     expect(within(timeline).getByText('With the CTO')).toBeInTheDocument();
+  });
+
+  it('changes the stage at once when it is chosen', async () => {
+    const user = userEvent.setup();
+    const offer = api.seed({ title: 'Data Engineer', company: 'Umbrella' });
+    await renderApp(`/offers/${offer.id}`);
+
+    const stage = await screen.findByRole('combobox', { name: 'Stage' }, { timeout: 10_000 });
+    await screen.findByRole('option', { name: 'HR contact' });
+    await user.selectOptions(stage, 'HR contact');
+
+    expect(await screen.findByText('"Data Engineer" moved to HR contact.')).toBeInTheDocument();
+    expect(api.offers.get(offer.id)?.offer.stage).toBe('HrContact');
+    expect(screen.queryByRole('button', { name: 'Change stage' })).not.toBeInTheDocument();
+  });
+
+  it('a stage chosen on the keyboard waits for the button', async () => {
+    const user = userEvent.setup();
+    const offer = api.seed({ title: 'Data Engineer', company: 'Umbrella' });
+    await renderApp(`/offers/${offer.id}`);
+
+    const stage = await screen.findByRole('combobox', { name: 'Stage' }, { timeout: 10_000 });
+    await screen.findByRole('option', { name: 'HR contact' });
+    stage.focus();
+    await user.keyboard('{ArrowDown}');
+    fireEvent.change(stage, { target: { value: 'HrContact' } });
+
+    expect(api.requests.some((r) => r.url.pathname.endsWith('/stage'))).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Change stage' }));
+    expect(await screen.findByText('"Data Engineer" moved to HR contact.')).toBeInTheDocument();
+  });
+
+  it('shows the facts to read, and the fields only after Edit', async () => {
+    const user = userEvent.setup();
+    const offer = api.seed({
+      title: 'Data Engineer',
+      company: 'Umbrella',
+      seniority: 'Senior',
+      notes: 'Ask about the team',
+      descriptionText: `We build things. ${'x'.repeat(1000)} The last sentence.`,
+    });
+    await renderApp(`/offers/${offer.id}`);
+
+    const details = within(
+      await screen.findByRole('region', { name: 'Details' }, { timeout: 10_000 }),
+    );
+    expect(details.getByText('Senior')).toBeInTheDocument();
+    expect(details.getByText('Ask about the team')).toBeInTheDocument();
+    expect(details.queryByText(/The last sentence/)).not.toBeInTheDocument();
+    await user.click(details.getByRole('button', { name: 'Show the whole description' }));
+    expect(details.getByText(/The last sentence/)).toBeInTheDocument();
+    expect(details.queryByRole('textbox')).not.toBeInTheDocument();
+
+    await user.click(details.getByRole('button', { name: 'Edit' }));
+    expect(details.getByLabelText('Offer link')).toHaveFocus();
+    expect(details.getByRole('textbox', { name: 'Notes' })).toHaveValue('Ask about the team');
+    await user.click(details.getByRole('button', { name: 'Cancel' }));
+    expect(details.getByRole('button', { name: 'Edit' })).toHaveFocus();
+  });
+
+  it('asks before unsaved changes of the details are lost', async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const offer = api.seed({ title: 'Data Engineer', company: 'Umbrella' });
+    const router = await renderApp(`/offers/${offer.id}`);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }, { timeout: 10_000 }));
+
+    await user.type(screen.getByRole('textbox', { name: 'Notes' }), 'Draft');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('link', { name: /All offers/ }));
+    await waitFor(() => {
+      expect(confirm).toHaveBeenCalledTimes(2);
+    });
+    expect(router.state.location.pathname).toBe(`/offers/${offer.id}`);
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('Draft');
+
+    confirm.mockReturnValue(true);
+    await user.click(screen.getByRole('link', { name: /All offers/ }));
+    expect(await screen.findByRole('heading', { name: 'Job offers' })).toBeInTheDocument();
+    expect(api.requests.some((r) => r.method === 'PUT')).toBe(false);
+  });
+
+  it('shows the reminder that comes first and marks it as done', async () => {
+    const user = userEvent.setup();
+    const offer = api.seed({ title: 'Data Engineer', company: 'Umbrella' });
+    api.remind(offer.id, 'Thank the recruiter', '2099-02-01T10:00:00Z');
+    api.remind(offer.id, 'Call back', '2020-01-01T10:00:00Z');
+    await renderApp(`/offers/${offer.id}`);
+
+    const next = within(
+      await screen.findByRole('region', { name: 'Next step' }, { timeout: 10_000 }),
+    );
+    expect(await next.findByText('Call back')).toBeInTheDocument();
+    expect(next.getByText(/2020.*, overdue$/)).toBeInTheDocument();
+    await user.click(next.getByRole('button', { name: 'Mark as done' }));
+
+    expect(await next.findByText('Thank the recruiter')).toBeInTheDocument();
+    expect(next.queryByText(/overdue/)).not.toBeInTheDocument();
+  });
+
+  it('keeps files and history folded, and remembers what was opened', async () => {
+    const user = userEvent.setup();
+    const offer = api.seed({ title: 'Data Engineer', company: 'Umbrella' });
+    const other = api.seed({ title: 'Tester', company: 'Hooli' });
+    const router = await renderApp(`/offers/${offer.id}`);
+
+    const files = await screen.findByRole('button', { name: /^Files/ }, { timeout: 10_000 });
+    expect(files).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: 'Recruitment tasks' })).not.toBeInTheDocument();
+    await user.click(files);
+    expect(screen.getByRole('region', { name: 'Recruitment tasks' })).toBeInTheDocument();
+
+    await router.navigate({ to: '/offers/$offerId', params: { offerId: other.id } });
+    await screen.findByRole('heading', { name: 'Tester' });
+    expect(screen.getByRole('button', { name: /^Files/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /^Timeline/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   it('deletes an offer and returns to the list', async () => {
@@ -197,9 +340,8 @@ describe('offers', { timeout: 20_000 }, () => {
     const offer = api.seed({ title: 'To remove', company: 'Acme' });
     await renderApp(`/offers/${offer.id}`);
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Delete offer' }, { timeout: 10_000 }),
-    );
+    await user.click(await screen.findByRole('button', { name: 'More' }, { timeout: 10_000 }));
+    await user.click(screen.getByRole('button', { name: 'Delete offer' }));
 
     expect(await screen.findByText('No offers yet. Add the first one.')).toBeInTheDocument();
     expect(api.offers.size).toBe(0);
@@ -210,9 +352,8 @@ describe('offers', { timeout: 20_000 }, () => {
     const offer = api.seed({ title: 'Data Engineer', company: 'Umbrella' });
     await renderApp(`/offers/${offer.id}`);
 
-    const input = await screen.findByLabelText('Add files to Recruitment tasks', undefined, {
-      timeout: 10_000,
-    });
+    await user.click(await screen.findByRole('button', { name: /^Files/ }, { timeout: 10_000 }));
+    const input = screen.getByLabelText('Add files to Recruitment tasks');
     await user.upload(input, new File(['%PDF-1.7 task'], 'task.pdf', { type: 'application/pdf' }));
 
     expect(await screen.findByText('task.pdf uploaded.')).toBeInTheDocument();
@@ -239,7 +380,8 @@ describe('offers', { timeout: 20_000 }, () => {
     const offer = api.seed({ title: 'Data Engineer', company: 'Umbrella' });
     await renderApp(`/offers/${offer.id}`);
 
-    const input = await screen.findByLabelText('Add files to CV', undefined, { timeout: 10_000 });
+    await user.click(await screen.findByRole('button', { name: /^Files/ }, { timeout: 10_000 }));
+    const input = screen.getByLabelText('Add files to CV');
     await user.upload(input, new File(['MZ'], 'setup.exe'));
 
     expect(
@@ -288,7 +430,8 @@ describe('offers', { timeout: 20_000 }, () => {
     const offer = api.seed({ title: 'No salary yet', company: 'Acme' });
     await renderApp(`/offers/${offer.id}`);
 
-    const period = await screen.findByLabelText('Period', undefined, { timeout: 10_000 });
+    await user.click(await screen.findByRole('button', { name: 'Edit' }, { timeout: 10_000 }));
+    const period = screen.getByLabelText('Period');
     expect(period).toHaveValue('Month');
     expect(screen.getByLabelText('Currency')).toHaveValue('PLN');
     await user.type(screen.getByLabelText('Salary from'), '15000');
@@ -370,9 +513,8 @@ describe('offers', { timeout: 20_000 }, () => {
     );
     await renderApp(`/offers/${offer.id}`);
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Delete offer' }, { timeout: 10_000 }),
-    );
+    await user.click(await screen.findByRole('button', { name: 'More' }, { timeout: 10_000 }));
+    await user.click(screen.getByRole('button', { name: 'Delete offer' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This offer no longer exists.');
     expect(screen.getByRole('heading', { name: 'Stays' })).toBeInTheDocument();
