@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -27,26 +28,35 @@ const TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
 };
 
-const entryIn = (html: string) => /src="(\/assets\/main-[^"]+\.js)"/.exec(html)?.[1] ?? '';
-
-/** The same app under another entry name, as the next build would have. */
+/**
+ * The same app as the next build would have it: every script has a new name, and so has every place that loads it. A
+ * script that changed under its old name would be taken from the stored app, which no real build does.
+ */
 function nextBuild(): string {
   const folder = mkdtempSync(join(tmpdir(), 'jmac-web-next-'));
   cpSync(dist, folder, { recursive: true });
-  const entry = entryIn(readFileSync(join(folder, 'index.html'), 'utf8')).replace('/assets/', '');
-  const renamed = entry.replace('main-', 'main-next-');
+  const assets = join(folder, 'assets');
+  const scripts = new Map(
+    readdirSync(assets)
+      .filter((name) => name.endsWith('.js'))
+      .map((name) => [name, name.replace('-', '-next-')]),
+  );
   for (const path of readdirSync(folder, { recursive: true, encoding: 'utf8' })) {
     if (/\.(html|js)$/.test(path)) {
       const file = join(folder, path);
-      const text = readFileSync(file, 'utf8')
-        .replaceAll(entry, renamed)
-        .replace(/(url:"index\.html",revision:")[^"]+/, '$1next');
-      writeFileSync(file, text);
+      let text = readFileSync(file, 'utf8');
+      for (const [name, renamed] of scripts) {
+        text = text.replaceAll(name, renamed);
+      }
+
+      writeFileSync(file, text.replace(/(url:"[^"]+\.html",revision:")[^"]+/g, '$1next'));
     }
   }
 
-  cpSync(join(folder, 'assets', entry), join(folder, 'assets', renamed));
-  rmSync(join(folder, 'assets', entry));
+  for (const [name, renamed] of scripts) {
+    renameSync(join(assets, name), join(assets, renamed));
+  }
+
   return folder;
 }
 
