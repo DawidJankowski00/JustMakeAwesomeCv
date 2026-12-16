@@ -47,6 +47,13 @@ internal sealed class CvVersions(CvDbContext db, CvPdfs pdfs, IFileStorage stora
          select new CvVersionInfo(version.Id, document.Id, document.Name, version.VersionNo, document.Language))
         .FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<CvVersionInfo>> FindAllAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken cancellationToken) =>
+        await (from document in db.Documents.AsNoTracking()
+               join version in db.Versions.AsNoTracking() on document.Id equals version.CvDocumentId
+               where versionIds.Contains(version.Id)
+               select new CvVersionInfo(version.Id, document.Id, document.Name, version.VersionNo, document.Language))
+            .ToListAsync(cancellationToken);
+
     public async Task<Result<byte[]>?> GetPdfAsync(Guid versionId, CancellationToken cancellationToken)
     {
         // Through the document too: the versions of a deleted CV are gone for its user.

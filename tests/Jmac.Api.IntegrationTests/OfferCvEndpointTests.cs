@@ -46,6 +46,25 @@ public sealed class OfferCvEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Lists_which_offers_go_with_which_cv_version()
+    {
+        var cv = await CreateCvAsync(_client, "Backend CV", "first");
+        var deleted = await CreateCvAsync(_client, "Old CV", "x");
+        var offer = await CreateOfferAsync(_client);
+        var other = await CreateOfferAsync(_client);
+        await CreateOfferAsync(_client);
+        await SetAsync(_client, offer.Id, new SetOfferCvRequest(cv.Id));
+        await SetAsync(_client, other.Id, new SetOfferCvRequest(deleted.Id));
+        await _client.PutJsonAsync($"/api/v1/cvs/{cv.Id}", new UpdateCvRequest("Renamed", Content("second")));
+        (await _client.DeleteAsync(Uri($"/api/v1/cvs/{deleted.Id}"), Ct)).EnsureSuccessStatusCode();
+
+        var use = Assert.Single(await _client.GetJsonAsync<List<OfferCvUse>>("/api/v1/offers/cv-uses"));
+
+        Assert.Equal(new OfferCvUse(offer.Id, offer.Title, "Acme", cv.Id, 1), use);
+        Assert.Empty(await factory.CreateClientForNewUser().GetJsonAsync<List<OfferCvUse>>("/api/v1/offers/cv-uses"));
+    }
+
+    [Fact]
     public async Task A_new_offer_can_come_with_a_cv()
     {
         var cv = await CreateCvAsync(_client, "Backend CV", "x");

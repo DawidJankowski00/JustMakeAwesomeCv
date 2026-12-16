@@ -318,6 +318,25 @@ export class FakeOffersApi {
         return this.json(offer, offer.id, 201);
       }),
 
+      http.get('*/api/v1/offers/cv-uses', async ({ request }) => {
+        await this.record(request);
+        const uses: Schemas['OfferCvUse'][] = [];
+        for (const { offer } of this.offers.values()) {
+          const match = /^(.+)-v(\d+)$/.exec(offer.sentCvVersionId ?? '');
+          if (match) {
+            uses.push({
+              offerId: offer.id,
+              title: offer.title,
+              company: offer.company,
+              cvId: match[1] ?? '',
+              versionNo: Number(match[2]),
+            });
+          }
+        }
+
+        return HttpResponse.json(uses);
+      }),
+
       http.get('*/api/v1/offers/:id', async ({ request, params }) => {
         await this.record(request);
         const stored = this.offers.get(String(params.id));

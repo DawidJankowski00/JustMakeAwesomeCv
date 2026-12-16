@@ -94,6 +94,30 @@
         }
       }
     },
+    "/api/v1/offers/cv-uses": {
+      "get": {
+        "tags": [
+          "Offers"
+        ],
+        "summary": "Lists the offers that go with a saved CV, with the CV and its version; CVs deleted since are left out.",
+        "operationId": "ListOfferCvUses",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OfferCvUse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stats/funnel": {
       "get": {
         "tags": [
@@ -6758,6 +6782,37 @@
             "$ref": "#/components/schemas/SettingsResponse"
           }
         }
+      },
+      "OfferCvUse": {
+        "required": [
+          "offerId",
+          "title",
+          "company",
+          "cvId",
+          "versionNo"
+        ],
+        "type": "object",
+        "properties": {
+          "offerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "cvId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionNo": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "An offer and the saved CV version it goes with."
       },
       "OfferDetails": {
         "required": [

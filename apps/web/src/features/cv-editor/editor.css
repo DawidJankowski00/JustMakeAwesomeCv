@@ -199,6 +199,26 @@
     flex-direction: column;
     gap: 8px;
   }
+  .saved-tabs {
+    display: flex;
+    gap: 6px;
+  }
+  .saved-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+  }
+  .saved-item.wraps {
+    flex-wrap: wrap;
+  }
+  .saved-item.wraps .saved-info {
+    min-width: 200px;
+  }
+  .saved-item.wraps > .app-form,
+  .saved-item.wraps > .app-alert {
+    width: 100%;
+  }
   .saved-item {
     display: flex;
     align-items: center;

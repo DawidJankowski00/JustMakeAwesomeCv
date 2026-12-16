@@ -385,11 +385,18 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
         {t(showPreview ? 'mobile.edit' : 'mobile.preview')}
       </button>
 
-      {savedOpen && (
+      {(savedOpen || appAction === 'generated') && (
         <SavedModal
           defaultName={defaultCvName(cv)}
+          initialTab={appAction === 'generated' ? 'generated' : 'browser'}
+          onLoadGenerated={(generated) => {
+            openAppCv(generated.id);
+          }}
           onClose={() => {
             setSavedOpen(false);
+            if (appAction === 'generated') {
+              closeApp();
+            }
           }}
         />
       )}
