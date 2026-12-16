@@ -1,12 +1,24 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useBlocker, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { errorKey } from '../../shared/api';
+import { api, errorKey, unwrapWithETag } from '../../shared/api';
 import { useSignInWhenSignedOut } from '../../shared/auth/useSignInWhenSignedOut';
+import { useAppCvs } from './appCvs';
 import { useCloudEditor } from './cloudStore';
 import { EditorPage } from './EditorPage';
 import { useEditorStore } from './store';
+
+/** The offer the CV was made for, when there is one and it still exists (the same cache as the offer's page). */
+function useSourceOffer(cvId: string) {
+  const id = useAppCvs().data?.find((cv) => cv.id === cvId)?.sourceOfferId ?? null;
+  return useQuery({
+    queryKey: ['offers', 'detail', id],
+    enabled: id !== null,
+    queryFn: () =>
+      unwrapWithETag(api.GET('/api/v1/offers/{id}', { params: { path: { id: id ?? '' } } })),
+  }).data?.data;
+}
 
 /**
  * Editor of a CV stored in the account. A save that meets newer changes made elsewhere (412) lets the
@@ -23,6 +35,7 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
   const saving = useCloudEditor((s) => s.saving);
   const conflict = useCloudEditor((s) => s.conflict);
   const draftRestored = useCloudEditor((s) => s.draftRestored);
+  const sourceOffer = useSourceOffer(cvId);
   const { open, setName, syncDraft } = useCloudEditor.getState();
   // Unsaved edits stay in the draft, so the editor can go to the sign-in page when the session ends.
   useSignInWhenSignedOut();
@@ -141,6 +154,16 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
               <Link to="/cvs" className="btn ghost">
                 ← {t('cloud.back')}
               </Link>
+              {sourceOffer && (
+                <Link
+                  to="/offers/$offerId"
+                  params={{ offerId: sourceOffer.id }}
+                  className="btn ghost"
+                  title={`${sourceOffer.title} — ${sourceOffer.company}`}
+                >
+                  ← {t('cloud.backToOffer')}
+                </Link>
+              )}
               <input
                 className="cloud-name"
                 aria-label={t('cloud.name')}

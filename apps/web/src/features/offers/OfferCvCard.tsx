@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, errorKey } from '../../shared/api';
-import type { OfferDetails } from './api';
+import type { CvSummary, OfferDetails } from './api';
 import { useAddCvPdf, useCvPdfState, useSetOfferCv, type CvChoice } from './cvChoice';
 import { CvSelect } from './CvSelect';
 import { buttonClass } from './hooks';
+import { OfferCvList } from './OfferCvList';
+import { cvsOfOffer, useChosenCv, useDeleteOfferCv, useFreshCvs } from './offerCvs';
 
 /** The saved CV the offer goes with and its PDF in the CV folder. */
 export function OfferCvCard({ offer, etag }: { offer: OfferDetails; etag: string | null }) {
@@ -16,7 +18,13 @@ export function OfferCvCard({ offer, etag }: { offer: OfferDetails; etag: string
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const attached = offer.sentCvVersionId !== null;
-  const busy = setCv.isPending || pdf?.status === 'pending';
+  const cvs = useFreshCvs();
+  const made = cvsOfOffer(cvs.data ?? [], offer.id);
+  const chosen = useChosenCv(offer, cvs.data ?? []);
+  // The offer keeps the version it was given; a newer one is only offered.
+  const newer = chosen && chosen.versionNo < chosen.cv.currentVersionNo ? chosen : null;
+  const remove = useDeleteOfferCv();
+  const busy = setCv.isPending || remove.isPending || pdf?.status === 'pending';
 
   const save = (next: CvChoice | null) => {
     setMessage('');
@@ -43,6 +51,33 @@ export function OfferCvCard({ offer, etag }: { offer: OfferDetails; etag: string
     );
   };
 
+  const newest = (cv: CvSummary): CvChoice => ({ cvId: cv.id, versionNo: cv.currentVersionNo });
+
+  const use = (cv: CvSummary) => {
+    const current = offer.sentCvLabel ?? t('offerCv.unnamed');
+    if (!attached || window.confirm(t('offerCv.confirmReplace', { current, name: cv.name }))) {
+      save(newest(cv));
+    }
+  };
+
+  const askAndDelete = (cv: CvSummary) => {
+    const question = chosen?.cv.id === cv.id ? 'offerCv.confirmDeleteChosen' : 'cvs.confirmDelete';
+    if (!window.confirm(t(question, { name: cv.name }))) {
+      return;
+    }
+
+    setMessage('');
+    setError('');
+    remove.mutate(cv.id, {
+      onSuccess: () => {
+        setMessage(t('cvs.deleted'));
+      },
+      onError: (failure) => {
+        setError(t(errorKey(failure), { defaultValue: t('error.unknown') }));
+      },
+    });
+  };
+
   return (
     <section
       aria-labelledby="offer-cv-title"
@@ -54,6 +89,35 @@ export function OfferCvCard({ offer, etag }: { offer: OfferDetails; etag: string
       <p className="mt-2 break-words">
         {attached ? (offer.sentCvLabel ?? t('offerCv.unnamed')) : t('offerCv.notChosen')}
       </p>
+      {newer && (
+        <div className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-slate-900">
+          <p>
+            {t('offerCv.olderVersion', {
+              used: newer.versionNo,
+              newest: newer.cv.currentVersionNo,
+            })}
+          </p>
+          <button
+            type="button"
+            className={`${buttonClass} mt-2`}
+            disabled={busy}
+            onClick={() => {
+              save(newest(newer.cv));
+            }}
+          >
+            {t('offerCv.useNewest', { n: newer.cv.currentVersionNo })}
+          </button>
+        </div>
+      )}
+      {made.length > 0 && (
+        <OfferCvList
+          cvs={made}
+          chosenId={chosen?.cv.id ?? null}
+          busy={busy}
+          onUse={use}
+          onDelete={askAndDelete}
+        />
+      )}
       <form
         className="mt-4 grid gap-3"
         onSubmit={(event) => {
