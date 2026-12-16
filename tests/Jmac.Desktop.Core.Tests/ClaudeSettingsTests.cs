@@ -20,7 +20,7 @@ public sealed class ClaudeSettingsTests : IDisposable
         new(new SettingsService(_store, new Uri("https://api.example.com/"), Path.GetTempPath()), new FakeThemes(), mcpSettings: new McpSettings(_store), mcpCalls: _calls, mcpServer: _server, shell: _shell);
 
     [Fact]
-    public async Task Changes_by_claude_are_off_until_allowed_and_saved_with_the_other_settings()
+    public async Task Changes_by_claude_are_off_until_allowed_and_saved_at_once()
     {
         var model = Model();
         await model.LoadCommand.ExecuteAsync(null);
@@ -29,8 +29,7 @@ public sealed class ClaudeSettingsTests : IDisposable
         Assert.False(await new McpSettings(_store).GetWritesAllowedAsync(Ct));
 
         model.AllowClaudeChanges = true;
-        Assert.False(await new McpSettings(_store).GetWritesAllowedAsync(Ct));
-        await model.SaveCommand.ExecuteAsync(null);
+        await model.SaveTask;
         Assert.True(await new McpSettings(_store).GetWritesAllowedAsync(Ct));
 
         var reopened = Model();
@@ -38,7 +37,7 @@ public sealed class ClaudeSettingsTests : IDisposable
         Assert.True(reopened.AllowClaudeChanges);
 
         reopened.AllowClaudeChanges = false;
-        await reopened.SaveCommand.ExecuteAsync(null);
+        await reopened.SaveTask;
         Assert.Null(await _store.GetAsync("mcp.writes", Ct));
     }
 

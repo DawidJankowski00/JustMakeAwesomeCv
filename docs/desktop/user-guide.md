@@ -19,15 +19,15 @@ If you prefer not to install, `JustMakeAwsomeCv-win-Portable.zip` contains the s
 
 1. The desktop app starts its local server automatically in the background (you briefly see **Starting JustMakeAwsomeCv…**).
 2. On the **Welcome** page, enter **Your name**, an optional **E-mail for the CVs**, choose your **Language** (English or Polish) and click **Start**. No cloud sign-in or password is needed.
-3. The app creates your **working folder** (by default `Documents/JustMakeAwsomeCv`), where each job offer gets its own folder. You can change the working folder later in **Settings**.
+3. The app creates your **working folder** (by default `Documents/JustMakeAwsomeCv`), where each job offer gets its own folder. You can change the working folder later in **Settings → General**.
 
 ## Web app and browser extension
 
 The local server serves the full web app (CV editor with 41 templates, profile library, offers and statistics) directly in your browser:
 
-- Choose **Open web app** in **Settings → Web app and browser extension** or from the tray icon menu. Your browser opens and signs you in automatically using a one-time link. See the [web app user guide](../web/user-guide.md).
-- To save job offers directly from JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn, open **Settings → Web app and browser extension**, click **Install the extension** for step-by-step setup, then click **Connect the browser extension** to generate an 8-character pairing code (valid for 5 minutes). See the [browser extension user guide](../extension/user-guide.md).
-- **Connected browsers and extensions** in the same section lists every browser and extension paired with your local server. You can **Disconnect** a single entry or choose **Sign out everywhere** to revoke all browser and extension tokens at once.
+- Choose **Open web app** in **Settings → Web app and extension** or from the tray icon menu. Your browser opens and signs you in automatically using a one-time link. See the [web app user guide](../web/user-guide.md).
+- To save job offers directly from JustJoinIT, theprotocol.it, OLX, praca.pl and LinkedIn, open **Settings → Web app and extension**, click **Install the extension** for step-by-step setup, then click **Connect the browser extension** to generate an 8-character pairing code (valid for 5 minutes). See the [browser extension user guide](../extension/user-guide.md).
+- **Connected browsers and extensions** under **Advanced** in the same section lists every browser and extension paired with your local server. You can **Disconnect** a single entry or choose **Sign out everywhere** to revoke all browser and extension tokens at once.
 
 ## Offers
 
@@ -40,7 +40,7 @@ The local server serves the full web app (CV editor with 41 templates, profile l
 - **New offer** (Ctrl+N / Cmd+N). While you type, the app warns about an existing offer with the same company, title or link. Under **Fill in from the offer's text**, paste the posting and choose **Fill in**: AI fills in the empty fields and leaves what you typed (see [AI](#ai)).
 - **CV for this offer.** Choose one of your saved CVs in the new offer form or in an offer's **CV** tab (the CVs made for the offer come first). The offer remembers the version you chose and its PDF is added to the offer's `CV` folder. Offline, the choice waits on this computer and is sent by the next sync. If the PDF cannot be made, the choice stays; choose the CV again later. Removing the choice keeps the files.
 - **Reminders.** In an offer's details, choose **Reminders** and add one for a date (e.g. "call back"); it arrives at 9:00 that day as a Windows notification, and clicking it opens the offer. **Done** marks it completed. What you typed and did not add waits for you with that offer until you close the app. Claude can add reminders too.
-- **Follow-up reminders.** An offer still waiting for a reply (applied or in progress) with no changes for 7 days is marked "to follow up" (configurable in **Settings**). **Remind me in a week** postpones the reminder. On Windows, a system notification alerts you (turn off in **Settings**).
+- **Follow-up reminders.** An offer still waiting for a reply (applied or in progress) with no changes for 7 days is marked "to follow up" (configurable in **Settings**). **Remind me in a week** postpones the reminder. On Windows, a system notification alerts you (turn off in **Settings → General**).
 - **Match.** **Check match** in the **CV** tab compares the offer's requirements with your profile and main CV and shows what matches and what is missing.
 
 ## Local sync and offline work
@@ -83,17 +83,17 @@ AI features are optional — without AI configured, every other feature in the d
 
 The key is stored encrypted on your computer (Windows DPAPI or macOS Keychain), is never logged and is never shown again after saving. Only the offer text or profile data needed for an AI action you trigger is sent to Google Gemini.
 
-**AI models.** Under the key, **AI models** shows the model of each AI feature (reading offers, the match, GitHub projects, translations, reading CV PDFs). Each one uses the recommended **Default** model. You can choose another model from the list Gemini gives for your key (**Refresh the list** reads it again); the choice is saved at once and kept in `server/ai-models.json`. Choose **Default** to go back: the default follows the app's updates. Other models were not checked with the app: their answers may be slower or worse, and their free daily limits differ.
+**AI models.** Under **Advanced** in **Settings → AI**, **AI models** shows the model of each AI feature (reading offers, the match, GitHub projects, translations, reading CV PDFs). Each one uses the recommended **Default** model. You can choose another model from the list Gemini gives for your key (**Refresh the list** reads it again); the choice is saved at once and kept in `server/ai-models.json`. Choose **Default** to go back: the default follows the app's updates. Other models were not checked with the app: their answers may be slower or worse, and their free daily limits differ.
 
 ### Claude Code on this computer (optional, for offer extraction, GitHub projects, translations and CV PDFs)
 
-In **Settings → Where the AI runs**, you can choose **Claude Code on this computer** for **Fill in** on new offers, for GitHub projects, for translations of your profile texts and for reading CV PDFs instead of your Gemini key. Install [Claude Code](https://claude.com/claude-code), run `claude` once to sign in, then click **Test Claude Code** in Settings. On Windows the app also finds the copy of Claude Code that comes with Claude Desktop (the newest one in `%LocalAppData%\Claude-Data`); that copy is not signed in on its own: the test names the program to run once in a terminal to sign in. Claude Code runs without tools in an empty temporary folder, and the local server validates its answer by the same rules.
+In **Settings → AI → Where the AI runs**, you can choose **Claude Code on this computer** for **Fill in** on new offers, for GitHub projects, for translations of your profile texts and for reading CV PDFs instead of your Gemini key. Install [Claude Code](https://claude.com/claude-code), run `claude` once to sign in, then click **Test Claude Code**, shown after you choose it. On Windows the app also finds the copy of Claude Code that comes with Claude Desktop (the newest one in `%LocalAppData%\Claude-Data`); that copy is not signed in on its own: the test names the program to run once in a terminal to sign in. Claude Code runs without tools in an empty temporary folder, and the local server validates its answer by the same rules.
 
 ## Claude (MCP server)
 
 The desktop app ships a local MCP server so [Claude Code](https://claude.com/claude-code) and Claude Desktop can work with your offers, stages, notes, offer files, profile and CVs. It syncs directly with your local server using the local computer key — no cloud sign-in is required.
 
-Connect it in **Settings → Claude (MCP server)**:
+Connect it in **Settings → Claude**:
 
 - **Copy the command for Claude Code** copies `claude mcp add --scope user jmac -- "<the server's path>"`. Run it once in a terminal; Claude Code then has the server in every folder.
 - **Add to Claude Desktop** prepares an extension (`jmac.mcpb`) and opens it: confirm the installation in Claude Desktop. The extension starts the server installed by the app, so app updates reach Claude Desktop the next time it starts the server; you do not add the extension again. An extension added with an older version of the app carries its own server and does not update: add it once more. If the installed server is missing, the extension uses the copy it came with; open the desktop app to install it again.
@@ -104,9 +104,9 @@ What Claude can do:
   - Your profile: **get_profile** (everything or chosen sections), or one whole section of **My skills**: **get_skills**, **get_experiences**, **get_projects**, **get_certifications**, **get_educations**, **get_languages**. The address of a project that is not public is left out.
   - Your CVs: **get_main_cv** (the main CV in Polish or English), **list_cvs** and **get_cv** (any CV).
 - **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change a stage, append a note, add a reminder, save a new text file in an offer folder, propose profile skills and projects from your public GitHub repositories, or propose profile entries from a CV or LinkedIn text (pasted in the chat or a PDF in an offer folder). Nothing is ever deleted or overwritten; rate-limited to 5 changes per minute and 20 per session.
-- **Profile proposals:** when Claude scans your public GitHub repositories, the local server reads GitHub directly (up to 3 repositories per AI call; remaining names are returned for follow-up calls) and places verified skills and projects in **My skills → Proposals** with evidence and duplicate/similarity checks (**Approve**, **Edit**, **Merge**, **Drop**, **Approve all new**). By default every proposal waits for your approval; you can optionally enable **Automatically save new profile proposals from Claude** and enter **Your GitHub login** in **Settings** (automatic saving applies only to your configured GitHub login; duplicates, similar items and other accounts still wait for approval; auto-saved items appear under **Saved by Claude**). With **propose_profile_entries**, Claude passes the text of your CV and the entries it found in it; the local server keeps only the entries written in that text, by the same rules as **Add from a PDF**.
+- **Profile proposals:** when Claude scans your public GitHub repositories, the local server reads GitHub directly (up to 3 repositories per AI call; remaining names are returned for follow-up calls) and places verified skills and projects in **My skills → Proposals** with evidence and duplicate/similarity checks (**Approve**, **Edit**, **Merge**, **Drop**, **Approve all new**). By default every proposal waits for your approval; you can optionally enable **Automatically save new profile proposals from Claude** and enter **Your GitHub login** in **Settings → Claude** (automatic saving applies only to your configured GitHub login; duplicates, similar items and other accounts still wait for approval; auto-saved items appear under **Saved by Claude**). With **propose_profile_entries**, Claude passes the text of your CV and the entries it found in it; the local server keeps only the entries written in that text, by the same rules as **Add from a PDF**.
 - **Ready-made scenarios** (prompts in Claude): prepare for an interview, follow up on applications, analyse an offer, weekly summary.
-- **What Claude did recently** lists every MCP call without storing the content of offers, notes or files.
+- **What Claude did recently** (**Settings → Claude → Advanced**) lists every MCP call without storing the content of offers, notes or files.
 
 The MCP executable is installed in `<data folder>\mcp`, outside the app's version folder, so app updates do not interrupt an active Claude conversation.
 
@@ -123,7 +123,7 @@ Click the tray icon to bring the window back; starting the app again (for exampl
 - **New offer from the clipboard:** copies a job link (checks duplicates immediately) or offer text (ready for **Fill in**) into a new offer.
 - **Quit:** stops the local server cleanly and exits the app.
 
-Tick **Start with Windows (minimized to the tray)** in **Settings** if you want the local server ready automatically when you sign in to Windows.
+Tick **Start with Windows (minimized to the tray)** in **Settings → General** if you want the local server ready automatically when you sign in to Windows.
 
 ## Keyboard shortcuts
 
@@ -140,7 +140,7 @@ Everything you own lives in your **data folder** and **working folder**, never i
 
 | What | Where |
 | --- | --- |
-| Offer folders and files | Your working folder (default: `Documents\JustMakeAwsomeCv`; configurable in **Settings**) |
+| Offer folders and files | Your working folder (default: `Documents\JustMakeAwsomeCv`; configurable in **Settings → General**) |
 | User data folder | `%UserProfile%\JustMakeAwsomeCv` |
 | Installed application | `%LocalAppData%\JustMakeAwsomeCv` |
 
@@ -166,7 +166,7 @@ Earlier versions kept the data in `%LocalAppData%\Jmac.Desktop\Jmac.Desktop\Data
 
 The local server automatically creates a **daily backup** (keeping the last 7) and a **pre-upgrade backup** before every database migration.
 
-In **Settings → Data folder and backups**:
+In **Settings → Data and backups**:
 
 - **Open data folder** opens the folder in File Explorer (copy it to an external drive or cloud backup if you want an off-device copy).
 - **Back up now** creates an immediate backup in `server/backups/`.
@@ -185,16 +185,16 @@ Manage update checks under **Settings → Updates** (**Check for updates when th
 
 ## Settings overview
 
-- **Theme** and **Language** (English or Polish; language change applies after restart).
-- **Start with Windows (minimized to the tray)** (Windows).
-- **Local server port** (default `47820`; change only if another program uses that port).
-- **Working folder** (where offer folders are kept).
-- **Web app and browser extension** (open web app, install/pair extension, connected clients, sign out everywhere).
-- **AI** (Gemini API key, test/remove, the model of each AI feature, where offer extraction runs, Claude Code path).
-- **Data folder and backups** (open folder, back up now, restore backup).
-- **Remind me with a system notification** for follow-ups (Windows).
-- **Claude (MCP server)** (connect Claude Code / Claude Desktop, allow changes, recent call log).
-- **Updates** (current version, automatic check, check now).
+The settings have sections; under each name one line says whether it is set up (for example **Not set up: no Gemini key**). The command palette (Ctrl+K) opens a section directly: type its name.
+
+A choice (a list or a tick) is saved as soon as you make it. A value you type (a folder, a port, an address) has its own **Save** button, shown once you change it. What happened is said next to the setting; a choice that could not be saved goes back to the previous one.
+
+- **General:** theme, language (English or Polish; applies after a restart), working folder (where offer folders are kept), **Start with Windows (minimized to the tray)** and the notifications for follow-ups (Windows).
+- **AI:** where the AI runs, the Gemini API key (save, test, remove). **Advanced:** the path of Claude Code and the model of each AI feature.
+- **Web app and extension:** open the web app, install and connect the browser extension. **Advanced:** **Local server port** (default `47820`; change only if another program uses that port), connected browsers and extensions, **Sign out everywhere**.
+- **Claude:** connect Claude Code or Claude Desktop, allow changes, automatic saving of proposals. **Advanced:** the path of the server and what Claude did recently.
+- **Data and backups:** open the data folder, back up now and, apart, restore a backup.
+- **Updates:** the current version, **Check now** and the automatic check.
 
 ## Uninstall
 
@@ -204,9 +204,9 @@ Open **Settings → Apps → Installed apps → JustMakeAwsomeCv → Uninstall**
 
 ## Troubleshooting
 
-- **"The app could not start its local server" or port `47820` is busy.** Choose **Open the log** to see the cause. If another program uses port `47820`, change **Local server port** in **Settings** (choose any free port between `1024` and `65535`) and update the port in the browser extension popup if paired.
+- **"The app could not start its local server" or port `47820` is busy.** Choose **Open the log** to see the cause. If another program uses port `47820`, change **Local server port** in **Settings → Web app and extension → Advanced** (choose any free port between `1024` and `65535`) and update the port in the browser extension popup if paired.
 - **PDF generation says no browser is available.** Server-side CV PDF rendering uses your installed Microsoft Edge or Google Chrome in headless mode. Install Edge or Chrome, or use **Download PDF** (browser print dialog) in the web app.
 - **AI buttons say no key is configured or key is invalid.** Open **Settings → AI**, enter a valid Gemini API key from Google AI Studio and click **Save key** and **Test**.
-- **Claude Code is not found or not signed in.** Install Claude Code, or enter its full path in **Settings → AI**. When the test says it is not signed in, run the program it names once in a terminal and sign in.
-- **Claude shows old offers, or says it was started by a packaged app.** Start the desktop app from the Start menu once, then connect Claude again in **Settings → Claude (MCP server)** (remove the earlier connection first).
+- **Claude Code is not found or not signed in.** Install Claude Code, or enter its full path in **Settings → AI → Advanced**. When the test says it is not signed in, run the program it names once in a terminal and sign in.
+- **Claude shows old offers, or says it was started by a packaged app.** Start the desktop app from the Start menu once, then connect Claude again in **Settings → Claude** (remove the earlier connection first).
 - **The web app or extension cannot connect.** Make sure the desktop app is running (check the system tray icon on Windows).

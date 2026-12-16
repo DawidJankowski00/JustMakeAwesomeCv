@@ -40,10 +40,10 @@ public sealed class SettingsTests
         await model.LoadCommand.ExecuteAsync(null);
 
         model.Theme = model.Themes.Single(t => t.Value == AppTheme.Dark);
-        await model.SaveCommand.ExecuteAsync(null);
+        await model.SaveTask;
 
         Assert.Equal([AppTheme.Dark], _themes.Applied);
-        Assert.Equal("Saved.", model.Message);
+        Assert.Equal("Saved.", model.ThemeNote.Text);
         Assert.Equal(new AppSettings(AppTheme.Dark, AppLanguage.System, DefaultApi, DefaultFolder, DefaultApi), await Service().LoadAsync(Ct));
         // The default server is not stored, so a new build's default reaches the user.
         Assert.False(_store.Values.ContainsKey("api.baseUrl"));
@@ -57,10 +57,12 @@ public sealed class SettingsTests
         await model.LoadCommand.ExecuteAsync(null);
 
         model.Language = model.Languages.Single(l => l.Value == AppLanguage.Polish);
+        await model.SaveTask;
         model.ApiAddress = "http://localhost:5180/";
-        await model.SaveCommand.ExecuteAsync(null);
+        await model.SaveApiAddressCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Saved. Restart", model.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Saved. Restart", model.LanguageNote.Text, StringComparison.Ordinal);
+        Assert.StartsWith("Saved. Restart", model.ApiAddressNote.Text, StringComparison.Ordinal);
         Assert.Equal("http://localhost:5180/", _store.Values["api.baseUrl"]);
         Assert.Equal("Polish", _store.Values["app.language"]);
     }
@@ -77,9 +79,9 @@ public sealed class SettingsTests
         await model.LoadCommand.ExecuteAsync(null);
 
         model.ApiAddress = address;
-        await model.SaveCommand.ExecuteAsync(null);
+        await model.SaveApiAddressCommand.ExecuteAsync(null);
 
-        Assert.Equal("Enter an absolute http or https address without a query.", model.Error);
+        Assert.Equal(("Enter an absolute http or https address without a query.", true), (model.ApiAddressNote.Text, model.ApiAddressNote.IsError));
         Assert.Empty(_themes.Applied);
         Assert.Empty(_store.Values);
     }

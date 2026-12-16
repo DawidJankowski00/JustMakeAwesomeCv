@@ -17,8 +17,9 @@ public sealed record Choice<T>(T Value, string Label)
 }
 
 /// <summary>
-/// Settings of this computer: theme (applied at once), working folder (used by the next sync), language and
-/// server address (used after a restart, because the texts and the API client are set up at start-up).
+/// Settings of this computer, in sections. Every choice is saved on its own as soon as it is made; a typed value (a path, a
+/// port, an address) is saved by the button next to it, because a half-typed one must not be used. The theme is applied at
+/// once, the working folder is used by the next sync, the language and the server address after a restart.
 /// </summary>
 public sealed partial class SettingsViewModel(
     SettingsService settings,
@@ -42,15 +43,14 @@ public sealed partial class SettingsViewModel(
     Local.IExtensionSetup? extensionSetup = null,
     TimeProvider? time = null,
     GeminiModelsViewModel? geminiModels = null,
-    Profile.IProfileProposalsClient? proposals = null)
+    Profile.IProfileProposalsClient? proposals = null,
+    SettingsLink? link = null)
     : ObservableObject, IDisposable
 {
     /// <summary>The Gemini model of each AI feature; null where the app has none (tests, the cloud edition).</summary>
     public GeminiModelsViewModel? GeminiModels => geminiModels;
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private AppSettings? _saved;
-    private int _savedPort = Local.LocalPortSettings.DefaultPort;
     private CancellationTokenSource? _pairingTimerCts;
 
     /// <summary>The local edition talks only to its own API: no server address to change.</summary>
@@ -80,22 +80,27 @@ public sealed partial class SettingsViewModel(
     public partial Choice<AppLanguage>? Language { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsApiAddressChanged))]
     public partial string ApiAddress { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWorkingFolderChanged))]
     public partial string WorkingFolder { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWebAddressChanged))]
     public partial string WebAddress { get; set; } = string.Empty;
 
     public IReadOnlyList<Choice<Ai.AiProvider>> AiProviders { get; } =
         [.. Enum.GetValues<Ai.AiProvider>().Select(provider => new Choice<Ai.AiProvider>(provider, Texts.Get($"ai.provider.{provider}")))];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsClaudeCodeChosen))]
     public partial Choice<Ai.AiProvider>? AiProvider { get; set; }
 
     /// <summary>The Claude Code program; empty: found on the PATH.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsClaudePathChanged))]
     public partial string ClaudePath { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -118,7 +123,7 @@ public sealed partial class SettingsViewModel(
         AiStatus = Texts.Get("ai.testing");
         try
         {
-            // The typed program is checked, not saved: only Save changes the settings.
+            // The typed program is checked, not saved: only its Save button changes the setting.
             var status = await localAi.CheckAsync(string.IsNullOrWhiteSpace(ClaudePath) ? null : ClaudePath.Trim(), cancellationToken);
             AiStatus = Texts.Format($"ai.status.{status.State}", status.Version ?? string.Empty, status.Path ?? string.Empty);
         }
@@ -276,10 +281,12 @@ public sealed partial class SettingsViewModel(
     /// <summary>The app's updates (version, check, restart); null where the app has none (tests).</summary>
     public AppUpdater? Updates => updater;
 
+    public bool HasUpdater => updater is not null;
+
     /// <summary>The calls shown in the settings.</summary>
     public const int ShownCalls = 30;
 
-    /// <summary>Claude may make changes through the MCP server (saved with the other settings).</summary>
+    /// <summary>Claude may make changes through the MCP server (saved at once).</summary>
     [ObservableProperty]
     public partial bool AllowClaudeChanges { get; set; }
 
@@ -289,6 +296,7 @@ public sealed partial class SettingsViewModel(
 
     /// <summary>The user's own GitHub login; automatic saving applies only when scanning this account.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsProposalGitHubAccountChanged))]
     public partial string ProposalGitHubAccount { get; set; } = string.Empty;
 
     public bool HasProposalAutoSave => proposals is not null;
@@ -399,9 +407,10 @@ public sealed partial class SettingsViewModel(
         }
 
         HasNoClaudeCalls = ClaudeCalls.Count == 0;
+        DescribeSections();
     }
 
-    /// <summary>A system notification when an application waits for a follow-up (saved with the other settings).</summary>
+    /// <summary>A system notification when an application waits for a follow-up (saved at once).</summary>
     [ObservableProperty]
     public partial bool ReminderNotices { get; set; } = true;
 
@@ -417,6 +426,7 @@ public sealed partial class SettingsViewModel(
 
     /// <summary>Loopback port of the local API (1024–65535; changing restarts the local API).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLocalPortChanged))]
     public partial string LocalPort { get; set; } = Local.LocalPortSettings.DefaultPort.ToString(CultureInfo.InvariantCulture);
 
     [ObservableProperty]
@@ -612,6 +622,7 @@ public sealed partial class SettingsViewModel(
         ExtensionPairStatus = count > 0
             ? Texts.Format("local.extension.paired", count)
             : Texts.Get("local.extension.notPaired");
+        DescribeSections();
     }
 
     [RelayCommand]
@@ -715,6 +726,7 @@ public sealed partial class SettingsViewModel(
         }
 
         HasNoBackups = Backups.Count == 0;
+        DescribeSections();
         SelectedBackup = Backups.FirstOrDefault(b => b.FileName == previousSelection) ?? Backups.FirstOrDefault();
     }
 
@@ -791,6 +803,7 @@ public sealed partial class SettingsViewModel(
     public void Dispose()
     {
         StopPairingCountdown();
+        StopFollowing();
     }
 
     internal void UpdatePairingCountdown(DateTimeOffset expiresAt)
@@ -850,192 +863,6 @@ public sealed partial class SettingsViewModel(
             cts.Cancel();
             cts.Dispose();
         }
-    }
-
-    [ObservableProperty]
-    public partial string? Error { get; set; }
-
-    [ObservableProperty]
-    public partial string? Message { get; set; }
-
-    [RelayCommand]
-    private async Task LoadAsync(CancellationToken cancellationToken)
-    {
-        _saved = await settings.LoadAsync(cancellationToken);
-        Theme = Themes.First(choice => choice.Value == _saved.Theme);
-        Language = Languages.First(choice => choice.Value == _saved.Language);
-        ApiAddress = _saved.ApiBaseUrl.AbsoluteUri;
-        WorkingFolder = _saved.WorkingFolder;
-        WebAddress = _saved.WebBaseUrl.AbsoluteUri;
-        if (aiSettings is not null)
-        {
-            var provider = await aiSettings.GetProviderAsync(cancellationToken);
-            AiProvider = AiProviders.First(choice => choice.Value == provider);
-            ClaudePath = await aiSettings.GetClaudePathAsync(cancellationToken) ?? string.Empty;
-        }
-
-        if (updateSettings is not null)
-        {
-            AutomaticUpdates = await updateSettings.GetAutomaticAsync(cancellationToken);
-        }
-
-        if (mcpSettings is not null)
-        {
-            AllowClaudeChanges = await mcpSettings.GetWritesAllowedAsync(cancellationToken);
-        }
-
-        if (proposals is not null)
-        {
-            try
-            {
-                var proposalSettings = await proposals.GetSettingsAsync(cancellationToken);
-                AutoSaveProposals = proposalSettings.AutoSaveNew;
-                ProposalGitHubAccount = proposalSettings.GitHubAccount ?? string.Empty;
-            }
-            catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException or Users.ApiRejectedException)
-            {
-                AutoSaveProposals = false;
-                ProposalGitHubAccount = string.Empty;
-            }
-        }
-
-        if (reminderNotices is not null)
-        {
-            ReminderNotices = await reminderNotices.GetEnabledAsync(cancellationToken);
-        }
-
-        if (autoStart is { Supported: true })
-        {
-            StartWithWindows = autoStart.IsEnabled();
-        }
-
-        if (localApi is { Enabled: true })
-        {
-            _savedPort = localApi.Port;
-            LocalPort = _savedPort.ToString(CultureInfo.InvariantCulture);
-            await RefreshClientsAsync(cancellationToken);
-            await RefreshBackupsAsync(cancellationToken);
-            await LoadExtensionFolderAsync(cancellationToken);
-        }
-
-        await RefreshClaudeCallsAsync(cancellationToken);
-        await LoadClaudeServerAsync(cancellationToken);
-        await LoadGeminiKeyAsync(cancellationToken);
-
-        AiStatus = null;
-        WebAppStatus = null;
-        ClientsStatus = null;
-        ExtensionStatus = null;
-        DataStatus = null;
-        Error = null;
-        Message = null;
-    }
-
-    [RelayCommand]
-    private async Task SaveAsync(CancellationToken cancellationToken)
-    {
-        Message = null;
-        if (!SettingsService.IsApiAddress(ApiAddress, out var api))
-        {
-            Error = Texts.Get("error.apiAddress");
-            return;
-        }
-
-        if (!SettingsService.IsWorkingFolder(WorkingFolder, out var folder))
-        {
-            Error = Texts.Get("error.workingFolder");
-            return;
-        }
-
-        if (!SettingsService.IsApiAddress(WebAddress, out var web))
-        {
-            Error = Texts.Get("error.webAddress");
-            return;
-        }
-
-        var nextPort = _savedPort;
-        if (localApi is { Enabled: true } && !Local.LocalPortSettings.TryParsePort(LocalPort, out nextPort))
-        {
-            Error = Texts.Get("error.localPort");
-            return;
-        }
-
-        Error = null;
-        var updated = new AppSettings(Theme?.Value ?? AppTheme.System, Language?.Value ?? AppLanguage.System, api, folder, web);
-        await settings.SaveAsync(updated, cancellationToken);
-        themes.Apply(updated.Theme);
-        if (aiSettings is not null)
-        {
-            await aiSettings.SetProviderAsync(AiProvider?.Value ?? Ai.AiProvider.Server, cancellationToken);
-            await aiSettings.SetClaudePathAsync(ClaudePath, cancellationToken);
-        }
-
-        if (updateSettings is not null)
-        {
-            await updateSettings.SetAutomaticAsync(AutomaticUpdates, cancellationToken);
-        }
-
-        if (mcpSettings is not null)
-        {
-            await mcpSettings.SetWritesAllowedAsync(AllowClaudeChanges, cancellationToken);
-        }
-
-        if (proposals is not null)
-        {
-            try
-            {
-                var account = string.IsNullOrWhiteSpace(ProposalGitHubAccount) ? null : ProposalGitHubAccount.Trim();
-                await proposals.UpdateSettingsAsync(AutoSaveProposals, account, cancellationToken);
-            }
-            catch (Exception exception) when (exception is Users.ApiUnavailableException or Users.SessionExpiredException or Users.ApiRejectedException)
-            {
-                // API unavailable while saving settings; local settings still saved.
-            }
-        }
-
-        if (reminderNotices is not null)
-        {
-            await reminderNotices.SetEnabledAsync(ReminderNotices, cancellationToken);
-        }
-
-        if (autoStart is { Supported: true })
-        {
-            autoStart.SetEnabled(StartWithWindows);
-        }
-
-        var portChanged = false;
-        if (localApi is { Enabled: true } && nextPort != _savedPort)
-        {
-            var switched = await localApi.ChangePortAsync(nextPort, cancellationToken);
-            if (!switched.Ready)
-            {
-                Error = Texts.Format("settings.portFailed", nextPort, switched.Message ?? string.Empty);
-                LocalPort = _savedPort.ToString(CultureInfo.InvariantCulture);
-                return;
-            }
-
-            if (portSettings is not null)
-            {
-                await portSettings.SetPortAsync(nextPort, cancellationToken);
-            }
-
-            _savedPort = nextPort;
-            ApiAddress = localApi.BaseAddress.AbsoluteUri;
-            WebAddress = localApi.BaseAddress.AbsoluteUri;
-            portChanged = true;
-        }
-
-        var restart = _saved is not null && (_saved.Language != updated.Language || (CanChangeServer && _saved.ApiBaseUrl != updated.ApiBaseUrl));
-        if (portChanged)
-        {
-            Message = Texts.Format("settings.portChanged", _savedPort);
-        }
-        else
-        {
-            Message = Texts.Get(restart ? "settings.restart" : "settings.saved");
-        }
-
-        _saved = updated;
     }
 }
 

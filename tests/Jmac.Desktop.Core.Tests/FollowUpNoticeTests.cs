@@ -158,7 +158,7 @@ public sealed class FollowUpNoticeTests : IDisposable
     }
 
     [Fact]
-    public async Task The_setting_is_saved_with_the_other_settings()
+    public async Task The_setting_is_saved_at_once()
     {
         var model = new SettingsViewModel(
             new SettingsService(_settings, new Uri("https://api.example.com/"), Path.GetTempPath()), new FakeThemes(), reminderNotices: _notifier);
@@ -167,7 +167,7 @@ public sealed class FollowUpNoticeTests : IDisposable
         Assert.True(model.ReminderNotices);
 
         model.ReminderNotices = false;
-        await model.SaveCommand.ExecuteAsync(null);
+        await model.SaveTask;
 
         Assert.False(await _notifier.GetEnabledAsync(Ct));
     }

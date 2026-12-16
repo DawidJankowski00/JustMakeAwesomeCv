@@ -263,6 +263,22 @@ public sealed class BoardAndMatchTests : IDisposable
     }
 
     [Fact]
+    public async Task The_palette_opens_a_section_of_the_settings()
+    {
+        var link = new SettingsLink();
+        var navigator = new FakeNavigator();
+        var palette = new CommandPaletteViewModel(Create(), navigator, link);
+        palette.Open();
+        Assert.DoesNotContain(palette.Items, item => item.Title == "Settings: Updates");
+
+        palette.Query = "updates";
+        await palette.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(SettingsSection.Updates, link.Take());
+        Assert.Equal("page:Settings", navigator.Visits[^1]);
+    }
+
+    [Fact]
     public async Task The_palette_moves_the_selected_offer_to_another_stage()
     {
         var offer = ServerOffer("Developer");
@@ -324,12 +340,14 @@ public sealed class WebAddressSettingsTests
         Assert.Equal("http://localhost:5173/", model.WebAddress);
 
         model.WebAddress = "app.example.com";
-        await model.SaveCommand.ExecuteAsync(null);
-        Assert.Equal("Enter the full http or https address of the web app.", model.Error);
+        await model.SaveWebAddressCommand.ExecuteAsync(null);
+        Assert.Equal(("Enter the full http or https address of the web app.", true), (model.WebAddressNote.Text, model.WebAddressNote.IsError));
+        Assert.True(model.IsWebAddressChanged);
 
         model.WebAddress = "https://app.example.com/";
-        await model.SaveCommand.ExecuteAsync(null);
-        Assert.Null(model.Error);
+        await model.SaveWebAddressCommand.ExecuteAsync(null);
+        Assert.False(model.WebAddressNote.IsError);
+        Assert.False(model.IsWebAddressChanged);
         Assert.Equal(new Uri("https://app.example.com/"), (await service.LoadAsync(TestContext.Current.CancellationToken)).WebBaseUrl);
     }
 }

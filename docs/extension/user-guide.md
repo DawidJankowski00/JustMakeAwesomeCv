@@ -6,11 +6,11 @@ The extension saves the job offer you have open directly to your local [JustMake
 
 The desktop app ships the unpacked browser extension and keeps it up to date in `<data folder>\extension` (on Windows: `%UserProfile%\JustMakeAwsomeCv\extension`). Because Chrome loads it directly from that folder in developer mode, it needs no Chrome Web Store account and updates alongside the desktop app.
 
-1. Make sure the desktop app is running, then open **Settings → Web app and browser extension** and click **Install the extension**.
+1. Make sure the desktop app is running, then open **Settings → Web app and extension** and click **Install the extension**.
 2. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge) — you can click **Copy chrome://extensions** in Settings.
 3. Turn on **Developer mode** in the top-right corner.
 4. Click **Load unpacked** and select the `<data folder>\extension` folder shown in Settings (use **Copy folder path** to paste it directly). Pin the extension to the toolbar.
-5. In the desktop app Settings, click **Connect the browser extension** to generate an 8-character pairing code (valid for 5 minutes).
+5. In the same section of the desktop app, click **Connect the browser extension** to generate an 8-character pairing code (valid for 5 minutes).
 6. Open the extension popup, enter the pairing code (and the **Local API port** if you changed it from `47820`), and click **Connect**. Click **Check connection** in the desktop app to confirm it is paired.
 
 ## Updates
@@ -44,12 +44,12 @@ The popup shows your connection status, offers waiting to be sent, and offers re
 - The extension reads a page only when you click the button, press the shortcut or use the right-click menu. It never reads pages in the background.
 - On LinkedIn it reads only the job posting you currently have open. It sends no requests to LinkedIn, never opens other pages and collects no third-party personal data.
 - It communicates only with your local JustMakeAwesomeCv API on `127.0.0.1` (default port `47820`). Nothing is sent to any external server.
-- **Disconnect** in the popup removes the pairing token and clears the extension's stored state (queued offers, recent offers and drafts). You can also revoke the extension from the desktop app under **Settings → Web app and browser extension → Connected browsers and extensions**.
+- **Disconnect** in the popup removes the pairing token and clears the extension's stored state (queued offers, recent offers and drafts). You can also revoke the extension from the desktop app under **Settings → Web app and extension → Advanced → Connected browsers and extensions**.
 
 ## Troubleshooting
 
 - **No button on an offer page:** reload the page. The button appears only on individual offer pages of the five supported portals.
 - **"Open the JustMakeAwsomeCv side panel from the browser toolbar":** the browser blocked opening the panel automatically; click the extension's toolbar icon to open it.
 - **The extension still has the old version:** it tries each new version once. Click the reload icon on its card in `chrome://extensions` (or `edge://extensions`), and check that it was loaded from the folder shown in the desktop app's **Settings**.
-- **Cannot reach the local server:** make sure the desktop app is running (check the system tray on Windows) and that **Local API port** in the extension matches **Settings → Local server port** in the desktop app (default `47820`).
-- **The connection ended (expired or revoked):** generate a new 8-character pairing code in the desktop app (**Settings → Web app and browser extension → Connect the browser extension**) and enter it in the extension popup.
+- **Cannot reach the local server:** make sure the desktop app is running (check the system tray on Windows) and that **Local API port** in the extension matches **Settings → Web app and extension → Advanced → Local server port** in the desktop app (default `47820`).
+- **The connection ended (expired or revoked):** generate a new 8-character pairing code in the desktop app (**Settings → Web app and extension → Connect the browser extension**) and enter it in the extension popup.

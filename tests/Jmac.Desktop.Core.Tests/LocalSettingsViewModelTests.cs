@@ -150,30 +150,37 @@ public sealed class LocalSettingsViewModelTests : IDisposable
         Assert.False(model.StartWithWindows);
         Assert.Equal("47820", model.LocalPort);
 
-        // Invalid port rejected before saving.
+        // Ticked: saved at once, without the port typed in another section.
         model.LocalPort = "80";
-        await model.SaveCommand.ExecuteAsync(null);
-        Assert.NotNull(model.Error);
+        model.StartWithWindows = true;
+        await model.SaveTask;
+        Assert.True(_autoStart.Enabled);
+        Assert.Empty(_localApi.PortChanges);
+
+        // Invalid port rejected before saving.
+        await model.SaveLocalPortCommand.ExecuteAsync(null);
+        Assert.True(model.LocalPortNote.IsError);
         Assert.Empty(_localApi.PortChanges);
 
         // Valid port restarts API and persists.
-        model.StartWithWindows = true;
         model.LocalPort = "47855";
-        await model.SaveCommand.ExecuteAsync(null);
+        await model.SaveLocalPortCommand.ExecuteAsync(null);
 
-        Assert.Null(model.Error);
-        Assert.True(_autoStart.Enabled);
+        Assert.False(model.LocalPortNote.IsError);
         Assert.Equal([47855], _localApi.PortChanges);
         Assert.Equal(47855, await new LocalPortSettings(_store).GetPortAsync(47820, Ct));
-        Assert.Contains("47855", model.Message, StringComparison.Ordinal);
+        Assert.Contains("47855", model.LocalPortNote.Text, StringComparison.Ordinal);
+        Assert.False(model.IsLocalPortChanged);
 
         // Failed port switch rolls back the input and shows the error.
         _localApi.NextPortChangeResult = new LocalApiStart(false, "Port 47899 is in use.");
         model.LocalPort = "47899";
-        await model.SaveCommand.ExecuteAsync(null);
+        await model.SaveLocalPortCommand.ExecuteAsync(null);
 
-        Assert.Contains("47899", model.Error, StringComparison.Ordinal);
+        Assert.True(model.LocalPortNote.IsError);
+        Assert.Contains("47899", model.LocalPortNote.Text, StringComparison.Ordinal);
         Assert.Equal("47855", model.LocalPort);
+        Assert.Equal(47855, await new LocalPortSettings(_store).GetPortAsync(47820, Ct));
     }
 
     [Fact]
@@ -208,6 +215,26 @@ public sealed class LocalSettingsViewModelTests : IDisposable
 
         Assert.True(model.ExtensionPaired);
         Assert.Contains("1", model.ExtensionPairStatus, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_sections_say_whether_the_extension_is_connected_and_when_the_last_backup_was_made()
+    {
+        var now = _time.GetUtcNow();
+        using var model = CreateModel();
+        await model.LoadCommand.ExecuteAsync(null);
+        string State(SettingsSection section) => model.Sections.Single(s => s.Section == section).State;
+
+        Assert.Equal([SettingsSection.General, SettingsSection.Ai, SettingsSection.WebApp, SettingsSection.Data], model.Sections.Select(s => s.Section));
+        Assert.Equal("Extension not connected", State(SettingsSection.WebApp));
+        Assert.Equal("No backup yet", State(SettingsSection.Data));
+
+        _admin.Clients.Add(new LocalClientItem(Guid.CreateVersion7(), LocalClientKind.Extension, "Chrome", null, now, now, null));
+        await model.CheckExtensionPairedCommand.ExecuteAsync(null);
+        await model.CreateBackupCommand.ExecuteAsync(null);
+
+        Assert.Equal("Extension connected", State(SettingsSection.WebApp));
+        Assert.Equal($"Last backup: {model.Backups[0].CreatedAt}", State(SettingsSection.Data));
     }
 
     private sealed class FakeExtensionSetup : IExtensionSetup

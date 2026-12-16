@@ -123,9 +123,9 @@ public sealed class WorkingFolderSettingsTests
         await model.LoadCommand.ExecuteAsync(null);
 
         model.WorkingFolder = "Documents";
-        await model.SaveCommand.ExecuteAsync(null);
+        await model.SaveWorkingFolderCommand.ExecuteAsync(null);
 
-        Assert.Equal("Enter the full path of a folder.", model.Error);
+        Assert.Equal(("Enter the full path of a folder.", true), (model.WorkingFolderNote.Text, model.WorkingFolderNote.IsError));
         Assert.False(_store.Values.ContainsKey("files.workingFolder"));
     }
 }
