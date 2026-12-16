@@ -61,9 +61,9 @@ public sealed class IdempotencyFilter : IEndpointFilter
 
         // Only completed outcomes are stored; server errors may succeed on a later retry, and so may a request
         // refused because the resource changed meanwhile (412: nothing was done, and keeping the answer would refuse
-        // every retry of the key). The response is saved even if the client disconnected meanwhile, because the
-        // operation itself has completed.
-        if (result is IStatusCodeHttpResult { StatusCode: { } status } && status < 500 && status != StatusCodes.Status412PreconditionFailed)
+        // every retry of the key) or because a limit was reached (429: it passes). The response is saved even if
+        // the client disconnected meanwhile, because the operation itself has completed.
+        if (result is IStatusCodeHttpResult { StatusCode: { } status } && status < 500 && status is not (StatusCodes.Status412PreconditionFailed or StatusCodes.Status429TooManyRequests))
         {
             var body = result is IValueHttpResult { Value: { } value } ? JsonSerializer.Serialize(value, value.GetType(), json) : null;
             var etag = http.Response.Headers.ETag.ToString();

@@ -4060,6 +4060,159 @@
         }
       }
     },
+    "/api/v1/ai/generated-cvs": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Saves a choice of profile facts made outside the app as a new CV on the base CV, not tied to an offer; facts outside the profile are refused.",
+        "operationId": "GenerateCv",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateCvRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedCvResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai/offers/{offerId}/generated-cvs": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Saves a choice of profile facts made outside the app as a new CV of the offer, with the match when the offer's skills were read before.",
+        "operationId": "GenerateCvForOffer",
+        "parameters": [
+          {
+            "name": "offerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateCvRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedCvResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ai/usage": {
       "get": {
         "tags": [
@@ -6415,6 +6568,91 @@
           }
         },
         "description": "Offers that reached a recruitment stage (directly or by skipping it)."
+      },
+      "GenerateCvRequest": {
+        "required": [
+          "selection"
+        ],
+        "type": "object",
+        "properties": {
+          "selection": {
+            "description": "The chosen facts, the headline and the summary.",
+            "$ref": "#/components/schemas/TailoringSelection"
+          },
+          "baseCvId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The CV that gives the personal data, template, education and languages; null for the main CV in the language.",
+            "format": "uuid"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`pl` or `en`; null takes the offer's CV language, then the base CV's."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the CV; null for its headline with the date."
+          }
+        },
+        "description": "A choice of profile facts, made outside the app, to save at once as a new CV."
+      },
+      "GeneratedCvResponse": {
+        "required": [
+          "id",
+          "name",
+          "language",
+          "baseCvId",
+          "sourceOfferId",
+          "createdAt",
+          "match"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "baseCvId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceOfferId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "match": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MatchResult"
+              }
+            ]
+          }
+        },
+        "description": "The CV that was saved. Match is null without an offer, and when the offer's skills were not read yet."
       },
       "GitHubProjectDraft": {
         "required": [
