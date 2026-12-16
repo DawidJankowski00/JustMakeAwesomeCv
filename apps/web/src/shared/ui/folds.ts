@@ -4,6 +4,7 @@ import { useState } from 'react';
 const STORES = {
   editor: 'jmac:editor:sections',
   offers: 'jmac:offers:sections',
+  profile: 'jmac:profile:sections',
 } as const;
 
 export type FoldStore = keyof typeof STORES;

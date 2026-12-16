@@ -125,6 +125,15 @@ test('my skills: add from the overview, edit an entry and filter everything', as
   await expectNoSeriousViolations(page);
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('"AZ-204" saved.')).toBeVisible();
+  // The only entry cannot be moved; the keyboard goes through its menu and closes it.
+  const entryMenu = page.getByRole('button', { name: 'More: AZ-204' });
+  await entryMenu.click();
+  await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeFocused();
+  await expectNoSeriousViolations(page);
+  await page.keyboard.press('Escape');
+  await expect(entryMenu).toBeFocused();
   await page.reload();
   await expect(page.getByRole('form')).toHaveCount(0);
 

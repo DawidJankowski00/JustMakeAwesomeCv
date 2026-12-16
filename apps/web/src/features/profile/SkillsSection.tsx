@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
+import { useFold } from '../../shared/ui/folds';
+import { MoreDetails } from '../../shared/ui/MoreDetails';
 import { buttonClass, inputClass, primaryClass } from '../../shared/ui/styles';
 import { useChangeSkill, type UserSkill } from './api';
-import { MoreDetails } from './disclosure';
 import { useLeaveGuard } from './leaveGuard';
 import { groupSkills } from './overview';
 import { QuickAddSkill } from './QuickAddSkill';
@@ -32,6 +33,10 @@ function SkillForm({
   const [start] = useState(() => skillToRow(skill));
   const [row, setRow] = useState(start);
   const [errors, setErrors] = useState<Partial<Record<TextField, string>>>({});
+  // Remembered for all the forms of My skills together.
+  const [moreChosen, chooseMore] = useFold('profile', 'more-details');
+  // A folded field that has to be corrected is always shown.
+  const moreOpen = moreChosen === true || Boolean(errors.lastUsedYear ?? errors.note);
   const mayLeave = useLeaveGuard(JSON.stringify(row) !== JSON.stringify(start));
   const id = (field: string) => `${prefix}-${field}`;
   const { name } = skill.skill;
@@ -136,7 +141,10 @@ function SkillForm({
       </label>
       <MoreDetails
         filled={[start.lastUsedYear, start.note].filter(Boolean).length}
-        force={Boolean(errors.lastUsedYear ?? errors.note)}
+        open={moreOpen}
+        onToggle={() => {
+          chooseMore(!moreOpen);
+        }}
       >
         {textField('lastUsedYear', 'profile.skills.col.lastUsed')}
         {textField('note', 'profile.skills.col.note')}

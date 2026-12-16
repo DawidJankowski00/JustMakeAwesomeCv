@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiError } from '../../shared/aiErrors';
 import { ELEMENT_KINDS, type ProjectElementKind } from './api';
-import { MoreDetails } from './disclosure';
 import { useLeaveGuard } from './leaveGuard';
 import {
   applyProposal,
@@ -13,6 +12,8 @@ import {
   useTranslate,
   type MissingText,
 } from './translation';
+import { useFold } from '../../shared/ui/folds';
+import { MoreDetails } from '../../shared/ui/MoreDetails';
 import { buttonClass, inputClass, primaryClass } from '../../shared/ui/styles';
 import {
   emptyItem,
@@ -64,6 +65,8 @@ export function EntryForm({
   const [value, setValue] = useState(start);
   const mayLeave = useLeaveGuard(JSON.stringify(value) !== JSON.stringify(start));
   const [errors, setErrors] = useState<EntryErrors>({});
+  // Remembered for all the forms of My skills together.
+  const [moreChosen, chooseMore] = useFold('profile', 'more-details');
   const id = (name: string) => `${prefix}-${name}`;
   const translate = useTranslate();
   const aiError = useAiError();
@@ -241,6 +244,8 @@ export function EntryForm({
   };
 
   const folded = spec.fields.filter((field) => field.more);
+  // A folded field that has to be corrected is always shown.
+  const moreOpen = moreChosen === true || folded.some((field) => errors[field.name]);
   const items = spec.items;
   const itemName = (index: number) =>
     t(items?.withKind ? 'profile.element' : 'profile.bullet', { n: index + 1 });
@@ -263,7 +268,10 @@ export function EntryForm({
                 : value.fields[field.name]?.trim(),
             ).length
           }
-          force={folded.some((field) => errors[field.name])}
+          open={moreOpen}
+          onToggle={() => {
+            chooseMore(!moreOpen);
+          }}
         >
           {folded.map(renderField)}
         </MoreDetails>
