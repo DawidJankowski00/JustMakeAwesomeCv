@@ -178,8 +178,12 @@ public sealed class ProfileProposalsTests
         Assert.False(vm.AutoSaveProposals);
 
         vm.AutoSaveProposals = true;
+        await vm.SaveTask;
+        Assert.True(proposals.AutoSaveNew);
+        Assert.Null(proposals.GitHubAccount);
+
         vm.ProposalGitHubAccount = "octocat";
-        await vm.SaveCommand.ExecuteAsync(Ct);
+        await vm.SaveProposalGitHubAccountCommand.ExecuteAsync(null);
         Assert.True(proposals.AutoSaveNew);
         Assert.Equal("octocat", proposals.GitHubAccount);
     }

@@ -23,7 +23,7 @@ The web app is updated together with the desktop app. A page that stayed open du
 ## Opening and signing in
 
 1. Make sure the **JustMakeAwesomeCv desktop app** is running (it stays in the system tray when you close its window).
-2. Click **Open web app** in the desktop app (**Settings → Web app and browser extension**) or in the Windows tray icon menu.
+2. Click **Open web app** in the desktop app (**Settings → Web app and extension**) or in the Windows tray icon menu.
 3. Your browser opens with a one-time sign-in link (valid for 60 seconds) and signs you in automatically. Your browser session stays active for 30 days.
 
 If you open `http://127.0.0.1:47820` without an active session, click **Sign in through the desktop app** on the sign-in page (the editor's sign-in button does the same). Your browser asks to open JustMakeAwsomeCv; the app, started if needed, then opens the web app signed in, in your **default browser**. A page waiting in the same browser signs in by itself. If nothing happens, start the app from the Start menu and try again, or continue in guest mode.
@@ -91,7 +91,7 @@ The key is shared with the desktop app, stored encrypted on your computer (DPAPI
 - **Everything stays on this computer.** The local server listens only on `127.0.0.1` (unreachable from the network), uses bearer tokens (no cookies) and blocks requests from other websites.
 - Offer text and uploaded files are treated strictly as untrusted data — never executed or rendered as HTML.
 - Only the text you explicitly submit to an AI action (such as reading an offer's text) is sent to Google Gemini using your own API key.
-- **Sign out** clears this browser's session token. To revoke all browser and extension sessions at once, use **Sign out everywhere** in the desktop app (**Settings → Web app and browser extension**).
+- **Sign out** clears this browser's session token. To revoke all browser and extension sessions at once, use **Sign out everywhere** in the desktop app (**Settings → Web app and extension → Advanced**).
 - Guest CVs remain in this browser's local storage until you move them or clear site data.
 
 ## Keyboard

@@ -99,6 +99,90 @@
   <data name="settings.saved" xml:space="preserve">
     <value>Zapisano.</value>
   </data>
+  <data name="settings.section.General" xml:space="preserve">
+    <value>Ogólne</value>
+  </data>
+  <data name="settings.section.Ai" xml:space="preserve">
+    <value>AI</value>
+  </data>
+  <data name="settings.section.WebApp" xml:space="preserve">
+    <value>Aplikacja webowa i wtyczka</value>
+  </data>
+  <data name="settings.section.Claude" xml:space="preserve">
+    <value>Claude</value>
+  </data>
+  <data name="settings.section.Data" xml:space="preserve">
+    <value>Dane i kopie zapasowe</value>
+  </data>
+  <data name="settings.section.Updates" xml:space="preserve">
+    <value>Aktualizacje</value>
+  </data>
+  <data name="settings.sectionSelected" xml:space="preserve">
+    <value>{0}, wybrana sekcja, {1}</value>
+  </data>
+  <data name="settings.advanced" xml:space="preserve">
+    <value>Zaawansowane</value>
+  </data>
+  <data name="settings.notSaved" xml:space="preserve">
+    <value>Nie zapisano: zostaje poprzednia wartość. Spróbuj później.</value>
+  </data>
+  <data name="settings.state.general" xml:space="preserve">
+    <value>Motyw: {0}; język: {1}</value>
+  </data>
+  <data name="settings.state.aiServer" xml:space="preserve">
+    <value>Działa na serwerze</value>
+  </data>
+  <data name="settings.state.key" xml:space="preserve">
+    <value>Gotowe: Twój klucz Gemini</value>
+  </data>
+  <data name="settings.state.noKey" xml:space="preserve">
+    <value>Do ustawienia: brak klucza Gemini</value>
+  </data>
+  <data name="settings.state.claudeCode" xml:space="preserve">
+    <value>Claude Code; brak klucza Gemini</value>
+  </data>
+  <data name="settings.state.claudeCodeAndKey" xml:space="preserve">
+    <value>Gotowe: Claude Code i Twój klucz Gemini</value>
+  </data>
+  <data name="settings.state.extension" xml:space="preserve">
+    <value>Wtyczka połączona</value>
+  </data>
+  <data name="settings.state.noExtension" xml:space="preserve">
+    <value>Wtyczka niepołączona</value>
+  </data>
+  <data name="settings.state.noClaude" xml:space="preserve">
+    <value>Niedostępne w tej kompilacji</value>
+  </data>
+  <data name="settings.state.claudeUsed" xml:space="preserve">
+    <value>Ostatnio użyty {0}; {1}</value>
+  </data>
+  <data name="settings.state.claudeNotUsed" xml:space="preserve">
+    <value>Jeszcze nieużywany; {0}</value>
+  </data>
+  <data name="settings.state.claudeReads" xml:space="preserve">
+    <value>tylko czyta</value>
+  </data>
+  <data name="settings.state.claudeChanges" xml:space="preserve">
+    <value>może wprowadzać zmiany</value>
+  </data>
+  <data name="settings.state.backup" xml:space="preserve">
+    <value>Ostatnia kopia: {0}</value>
+  </data>
+  <data name="settings.state.noBackup" xml:space="preserve">
+    <value>Brak kopii zapasowej</value>
+  </data>
+  <data name="settings.state.updatesAutomatic" xml:space="preserve">
+    <value>Sprawdzane automatycznie</value>
+  </data>
+  <data name="settings.state.updatesManual" xml:space="preserve">
+    <value>Tylko gdy sprawdzisz</value>
+  </data>
+  <data name="palette.settings" xml:space="preserve">
+    <value>Ustawienia: {0}</value>
+  </data>
+  <data name="local.data.restoreHeading" xml:space="preserve">
+    <value>Przywracanie kopii</value>
+  </data>
   <data name="settings.restart" xml:space="preserve">
     <value>Zapisano. Uruchom aplikację ponownie, aby użyć nowego języka lub adresu serwera.</value>
   </data>
@@ -1342,7 +1426,7 @@
     <value>Sprawdzanie Claude Code…</value>
   </data>
   <data name="ai.status.NotInstalled" xml:space="preserve">
-    <value>Nie znaleziono Claude Code (w PATH, w .local\bin ani przy Claude Desktop). Zainstaluj Claude Code albo podaj jego program powyżej.</value>
+    <value>Nie znaleziono Claude Code (w PATH, w .local\bin ani przy Claude Desktop). Zainstaluj Claude Code albo podaj jego program w sekcji Zaawansowane.</value>
   </data>
   <data name="ai.status.NotSignedIn" xml:space="preserve">
     <value>Claude Code {0} nie jest zalogowany: uruchom raz {1} w terminalu i zaloguj się.</value>

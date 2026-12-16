@@ -142,8 +142,9 @@ public sealed class FillFromTextTests : IDisposable
         Assert.Equal(AiProvider.Server, model.AiProvider?.Value);
 
         model.AiProvider = model.AiProviders.Single(p => p.Value == AiProvider.ClaudeCode);
+        await model.SaveTask;
         model.ClaudePath = "  C:/tools/claude.exe ";
-        await model.SaveCommand.ExecuteAsync(null);
+        await model.SaveClaudePathCommand.ExecuteAsync(null);
         await model.TestLocalAiCommand.ExecuteAsync(null);
 
         Assert.Equal(AiProvider.ClaudeCode, await ai.GetProviderAsync(Ct));

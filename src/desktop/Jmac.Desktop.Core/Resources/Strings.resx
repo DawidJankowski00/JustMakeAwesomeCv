@@ -99,6 +99,90 @@
   <data name="settings.saved" xml:space="preserve">
     <value>Saved.</value>
   </data>
+  <data name="settings.section.General" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="settings.section.Ai" xml:space="preserve">
+    <value>AI</value>
+  </data>
+  <data name="settings.section.WebApp" xml:space="preserve">
+    <value>Web app and extension</value>
+  </data>
+  <data name="settings.section.Claude" xml:space="preserve">
+    <value>Claude</value>
+  </data>
+  <data name="settings.section.Data" xml:space="preserve">
+    <value>Data and backups</value>
+  </data>
+  <data name="settings.section.Updates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="settings.sectionSelected" xml:space="preserve">
+    <value>{0}, selected section, {1}</value>
+  </data>
+  <data name="settings.advanced" xml:space="preserve">
+    <value>Advanced</value>
+  </data>
+  <data name="settings.notSaved" xml:space="preserve">
+    <value>Not saved: the previous value stays. Try again later.</value>
+  </data>
+  <data name="settings.state.general" xml:space="preserve">
+    <value>Theme: {0}; language: {1}</value>
+  </data>
+  <data name="settings.state.aiServer" xml:space="preserve">
+    <value>Runs on the server</value>
+  </data>
+  <data name="settings.state.key" xml:space="preserve">
+    <value>Set up: your Gemini key</value>
+  </data>
+  <data name="settings.state.noKey" xml:space="preserve">
+    <value>Not set up: no Gemini key</value>
+  </data>
+  <data name="settings.state.claudeCode" xml:space="preserve">
+    <value>Claude Code; no Gemini key</value>
+  </data>
+  <data name="settings.state.claudeCodeAndKey" xml:space="preserve">
+    <value>Set up: Claude Code and your Gemini key</value>
+  </data>
+  <data name="settings.state.extension" xml:space="preserve">
+    <value>Extension connected</value>
+  </data>
+  <data name="settings.state.noExtension" xml:space="preserve">
+    <value>Extension not connected</value>
+  </data>
+  <data name="settings.state.noClaude" xml:space="preserve">
+    <value>Not in this build</value>
+  </data>
+  <data name="settings.state.claudeUsed" xml:space="preserve">
+    <value>Last used {0}; {1}</value>
+  </data>
+  <data name="settings.state.claudeNotUsed" xml:space="preserve">
+    <value>Not used yet; {0}</value>
+  </data>
+  <data name="settings.state.claudeReads" xml:space="preserve">
+    <value>reads only</value>
+  </data>
+  <data name="settings.state.claudeChanges" xml:space="preserve">
+    <value>may make changes</value>
+  </data>
+  <data name="settings.state.backup" xml:space="preserve">
+    <value>Last backup: {0}</value>
+  </data>
+  <data name="settings.state.noBackup" xml:space="preserve">
+    <value>No backup yet</value>
+  </data>
+  <data name="settings.state.updatesAutomatic" xml:space="preserve">
+    <value>Checked automatically</value>
+  </data>
+  <data name="settings.state.updatesManual" xml:space="preserve">
+    <value>Only when you check</value>
+  </data>
+  <data name="palette.settings" xml:space="preserve">
+    <value>Settings: {0}</value>
+  </data>
+  <data name="local.data.restoreHeading" xml:space="preserve">
+    <value>Restore a backup</value>
+  </data>
   <data name="settings.restart" xml:space="preserve">
     <value>Saved. Restart the app to use the new language or server address.</value>
   </data>
@@ -1342,7 +1426,7 @@
     <value>Checking Claude Code…</value>
   </data>
   <data name="ai.status.NotInstalled" xml:space="preserve">
-    <value>Claude Code was not found (on the PATH, in .local\bin or with Claude Desktop). Install Claude Code, or give its program above.</value>
+    <value>Claude Code was not found (on the PATH, in .local\bin or with Claude Desktop). Install Claude Code, or give its program under Advanced.</value>
   </data>
   <data name="ai.status.NotSignedIn" xml:space="preserve">
     <value>Claude Code {0} is not signed in: run {1} once in a terminal and sign in.</value>

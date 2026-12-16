@@ -235,7 +235,7 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
-    public async Task The_settings_page_saves_the_automatic_check_with_the_other_settings()
+    public async Task The_settings_page_saves_the_automatic_check_at_once()
     {
         var service = new SettingsService(_store, new Uri("https://api.example.com/"), Path.GetTempPath());
         var updates = new UpdateSettings(_store);
@@ -247,8 +247,7 @@ public sealed class UpdateTests : IDisposable
         Assert.Same(updater, model.Updates);
 
         model.AutomaticUpdates = false;
-        Assert.True(await updates.GetAutomaticAsync(Ct));
-        await model.SaveCommand.ExecuteAsync(null);
+        await model.SaveTask;
         Assert.False(await updates.GetAutomaticAsync(Ct));
 
         var reopened = new SettingsViewModel(service, new FakeThemes(), updateSettings: updates);
@@ -256,7 +255,7 @@ public sealed class UpdateTests : IDisposable
         Assert.False(reopened.AutomaticUpdates);
 
         reopened.AutomaticUpdates = true;
-        await reopened.SaveCommand.ExecuteAsync(null);
+        await reopened.SaveTask;
         Assert.Null(await _store.GetAsync("updates.automatic", Ct));
     }
 

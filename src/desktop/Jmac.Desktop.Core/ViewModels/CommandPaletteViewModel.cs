@@ -19,7 +19,7 @@ public sealed record PaletteItem(string Title, string? Detail, Func<Task> Run)
 /// The command palette (Ctrl+K / Cmd+K): type to find an offer and jump to it, open a page, or run an action (a new offer,
 /// refresh, the board, the selected offer to another stage). Enter runs the first entry.
 /// </summary>
-public sealed partial class CommandPaletteViewModel(OffersViewModel offers, INavigator navigator) : ObservableObject
+public sealed partial class CommandPaletteViewModel(OffersViewModel offers, INavigator navigator, SettingsLink? settings = null) : ObservableObject
 {
     /// <summary>Entries shown at most (the rest is found by typing more).</summary>
     public const int MaxItems = 12;
@@ -53,6 +53,18 @@ public sealed partial class CommandPaletteViewModel(OffersViewModel offers, INav
         await chosen.Run();
     }
 
+    /// <summary>The settings, straight on one section (the sections this app has not stay closed).</summary>
+    private IEnumerable<PaletteItem> SettingsSections() => settings is null
+        ? []
+        : Enum.GetValues<SettingsSection>().Select(section => new PaletteItem(
+            Texts.Format("palette.settings", Texts.Get($"settings.section.{section}")),
+            null,
+            () =>
+            {
+                settings.Ask(section);
+                return navigator.ShowAsync(AppPage.Settings);
+            }));
+
     private void Refresh()
     {
         var term = Query.Trim();
@@ -73,6 +85,7 @@ public sealed partial class CommandPaletteViewModel(OffersViewModel offers, INav
 
         if (term.Length > 0)
         {
+            entries.AddRange(SettingsSections().Where(item => Matches(item.Title)));
             entries.AddRange(offers.Offers
                 .Where(row => Matches(row.Title) || Matches(row.Company))
                 .Select(row => new PaletteItem(row.Title, $"{row.Company} · {row.StageLabel}", async () =>
