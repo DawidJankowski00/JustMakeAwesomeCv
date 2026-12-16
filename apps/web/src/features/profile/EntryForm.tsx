@@ -102,6 +102,9 @@ export function EntryForm({
   const proposeFor = (target: string, name: string) => {
     const text = missing.find((m) => targetOf(value, m.key) === target);
     const note = proposals[target];
+    const action = t(
+      text?.from === 'pl' ? 'profile.translate.proposeEn' : 'profile.translate.proposePl',
+    );
     return (
       <>
         {text && (
@@ -109,12 +112,12 @@ export function EntryForm({
             type="button"
             className={`${buttonClass} mt-1 text-sm`}
             disabled={translate.isPending}
-            aria-label={t('profile.translate.proposeFor', { name })}
+            aria-label={t('profile.translate.proposeFor', { action, name })}
             onClick={() => {
               propose([text]);
             }}
           >
-            {t(text.from === 'pl' ? 'profile.translate.proposeEn' : 'profile.translate.proposePl')}
+            {action}
           </button>
         )}
         {note && <p className="mt-1 text-sm text-slate-600">{note}</p>}
