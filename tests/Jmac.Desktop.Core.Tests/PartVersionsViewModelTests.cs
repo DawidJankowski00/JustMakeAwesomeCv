@@ -40,7 +40,7 @@ public sealed class PartVersionsViewModelTests : IDisposable
 
     [Theory]
     [InlineData(AppPart.App, PartState.Waiting, "Version 1.3.0 is downloaded: click Restart now")]
-    [InlineData(AppPart.Server, PartState.Behind, "Close the app completely")]
+    [InlineData(AppPart.Server, PartState.Behind, "A server of another version is still running. Close the app completely")]
     [InlineData(AppPart.Extension, PartState.Behind, "Version 1.3.0 could not be put in the extension folder yet")]
     [InlineData(AppPart.Extension, PartState.NotConnected, "No browser is connected yet")]
     [InlineData(AppPart.Mcp, PartState.Waiting, "Claude still runs the earlier server")]

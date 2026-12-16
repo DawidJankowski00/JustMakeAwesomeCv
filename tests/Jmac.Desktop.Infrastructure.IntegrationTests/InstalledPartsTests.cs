@@ -71,9 +71,12 @@ public sealed class InstalledPartsTests : IDisposable
             typeof(LocalDataPaths).Assembly.Location, Path.Combine(_options.McpServerDirectory, McpServerSetup.ExecutableName), version, written);
     }
 
+    /// <summary>By address, as the app does: "localhost" tries IPv6 first, which can outlast the probe's timeout.</summary>
+    private Uri ServerAddress => new($"http://127.0.0.1:{_server.Port}/");
+
     private async Task<IReadOnlyList<PartVersion>> ReadAsync(bool localEdition = true) =>
         await new InstalledParts(
-            _updates, _options, new FakeLocalApi(new Uri(_server.Url! + "/"), localEdition), _extension, _mcp, _admin,
+            _updates, _options, new FakeLocalApi(ServerAddress, localEdition), _extension, _mcp, _admin,
             new LocalApiOptions { DataDirectory = _options.DataDirectory, ExpectedVersion = "1.4.0+abc" }).ReadAsync(Ct);
 
     private async Task<PartVersion> ReadAsync(AppPart part) => Assert.Single(await ReadAsync(), found => found.Part == part);
