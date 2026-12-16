@@ -90,6 +90,8 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(CreateCvDraftDto))]
 [JsonSerializable(typeof(CvDraftResponseDto))]
 [JsonSerializable(typeof(IReadOnlyList<CvDraft>))]
+[JsonSerializable(typeof(GenerateCvDto))]
+[JsonSerializable(typeof(GeneratedCv))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ExtractRequestDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ExtractionDto))]
 [JsonSerializable(typeof(Jmac.Desktop.Infrastructure.Ai.ExtractionPromptDto))]
@@ -269,11 +271,12 @@ public static class DesktopInfrastructure
             .AddResilience();
         services.AddTransient<IOfferMatching, MatchClient>();
 
-        // CV drafts (Claude proposes them through the MCP server): no retries, so a draft is never saved twice.
+        // CV drafts and generated CVs (through the MCP server): no retries, so none is ever saved twice.
         services.AddRefitGeneratedClient<ICvDraftApi>(JmacApiSettings.Refit)
             .ConfigureHttpClient(ConfigureBaseAddress)
             .AddHttpMessageHandler<AccessTokenHandler>();
         services.AddTransient<ICvDraftClient, CvDraftClient>();
+        services.AddTransient<IGeneratedCvClient, CvDraftClient>();
         services.AddSingleton<FollowUps>();
         services.AddSingleton<WebApp>();
 

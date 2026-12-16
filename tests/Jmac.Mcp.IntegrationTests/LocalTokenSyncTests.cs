@@ -160,6 +160,80 @@ public sealed class LocalTokenSyncTests(ApiFactory factory) : IClassFixture<ApiF
     }
 
     [Fact]
+    public async Task Process_level_create_cv_saves_a_cv_that_list_cvs_shows_and_nothing_without_the_permission_or_with_an_unknown_id()
+    {
+        await using var data = await McpTestData.CreateAsync(Ct);
+        await data.Services.GetRequiredService<LocalAccountData>().UseAsync(LocalOwner, Ct);
+        await using var localApi = new KestrelLocalApiFactory(factory, data.DataDirectory);
+        localApi.UseKestrel(0);
+        localApi.StartServer();
+        var apiBaseUrl = localApi.ClientOptions.BaseAddress;
+        SharedConnection.From(apiBaseUrl).Save(data.DataDirectory);
+
+        using var apiClient = new HttpClient { BaseAddress = apiBaseUrl };
+        var tokenResponse = await apiClient.PostAsJsonAsync("/api/v1/local/token", new LocalTokenRequest(ReadLocalSecretBase64(data.DataDirectory)), Ct);
+        tokenResponse.EnsureSuccessStatusCode();
+        var token = (await tokenResponse.Content.ReadFromJsonAsync<LocalTokenResponse>(Ct))!;
+        apiClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        var company = $"Contoso {Guid.NewGuid():N}";
+        (await apiClient.PostAsJsonAsync(
+            new Uri("/api/v1/profile/experiences", UriKind.Relative),
+            new { role = "Developer", company, sortOrder = 0, bullets = new[] { new { textEn = "Built an API" } } },
+            Ct)).EnsureSuccessStatusCode();
+        (await apiClient.PostAsJsonAsync(
+            new Uri("/api/v1/cvs", UriKind.Relative),
+            new { name = "Main", isMaster = true, content = new { settings = new { template = "ats", lang = "en" }, summary = "Developer.", experience = Array.Empty<object>() } },
+            Ct)).EnsureSuccessStatusCode();
+
+        await using var mcp = await McpClient.CreateAsync(
+            new StdioClientTransport(new StdioClientTransportOptions
+            {
+                Name = "jmac-create-cv-test",
+                Command = "dotnet",
+                Arguments = [ServerDll, "--data-dir", data.DataDirectory],
+            }),
+            cancellationToken: Ct);
+
+        async Task<JsonNode> AnswerAsync(string tool, Dictionary<string, object?> arguments)
+        {
+            var result = await mcp.CallToolAsync(tool, arguments, cancellationToken: Ct);
+            Assert.False(result.IsError == true, $"{tool}: {ExtractText(result)}");
+            return JsonNode.Parse(((JsonElement)result.StructuredContent!).GetRawText())!;
+        }
+
+        var position = (await AnswerAsync("get_experiences", []))["experiences"]!.AsArray().Single(e => e!["company"]!.GetValue<string>() == company)!;
+        var before = (await AnswerAsync("list_cvs", []))["cvs"]!.AsArray().Count;
+        Dictionary<string, object?> Arguments(string bulletId) => new()
+        {
+            ["summary"] = "A developer who builds services.",
+            ["experiences"] = new[] { new { experienceId = position["id"]!.GetValue<string>(), bulletIds = new[] { bulletId } } },
+            ["skillGroups"] = Array.Empty<object>(),
+            ["language"] = "en",
+        };
+        var valid = Arguments(position["bullets"]![0]!["id"]!.GetValue<string>());
+
+        // The user has not allowed changes (the default).
+        var off = await mcp.CallToolAsync("create_cv", valid, cancellationToken: Ct);
+        Assert.True(off.IsError);
+        Assert.Contains("Changes by Claude are turned off", ExtractText(off), StringComparison.Ordinal);
+
+        await data.Services.GetRequiredService<McpSettings>().SetWritesAllowedAsync(true, Ct);
+        var unknown = Guid.NewGuid().ToString();
+        var refused = await mcp.CallToolAsync("create_cv", Arguments(unknown), cancellationToken: Ct);
+        Assert.True(refused.IsError);
+        Assert.Contains(unknown, ExtractText(refused), StringComparison.Ordinal);
+        Assert.Equal(before, (await AnswerAsync("list_cvs", []))["cvs"]!.AsArray().Count);
+
+        var created = await AnswerAsync("create_cv", valid);
+        var schema = (await mcp.ListToolsAsync(cancellationToken: Ct)).Single(tool => tool.Name == "create_cv").ProtocolTool.OutputSchema!.Value;
+        Assert.Empty(OutputSchema.MissingRequired(schema, created));
+        Assert.Equal("en", created["language"]!.GetValue<string>());
+        var listed = (await AnswerAsync("list_cvs", []))["cvs"]!.AsArray();
+        Assert.Equal(before + 1, listed.Count);
+        Assert.Equal(created["name"]!.GetValue<string>(), listed.Single(cv => cv!["id"]!.GetValue<string>() == created["cvId"]!.GetValue<string>())!["name"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Writes_are_still_refused_while_local_owner_is_unknown()
     {
         await using var data = await McpTestData.CreateAsync(Ct);

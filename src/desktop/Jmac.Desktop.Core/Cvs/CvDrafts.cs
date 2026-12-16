@@ -41,6 +41,23 @@ public sealed class CvDraftRefusedException(string code, IReadOnlyList<string> r
     public IReadOnlyList<string> Reasons { get; } = reasons;
 }
 
+/// <summary>A CV that was saved as generated: a new one, never over another.</summary>
+public sealed record GeneratedCv(Guid Id, string Name, string Language, DateTimeOffset CreatedAt);
+
+/// <summary>Complete CVs made of chosen profile facts, in the user's account.</summary>
+public interface IGeneratedCvClient
+{
+    /// <summary>Checks the choice and saves it as a new CV that belongs to no offer.</summary>
+    /// <param name="proposal">The chosen facts; its notes are not kept.</param>
+    /// <param name="name">The CV's name; null lets the server make one of the headline and the date.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <exception cref="CvDraftRefusedException">The choice names unknown facts, is empty or too long, or names technologies outside the profile.</exception>
+    /// <exception cref="Users.ApiRejectedException">Another refusal (e.g. no base CV, or too many CVs within an hour).</exception>
+    /// <exception cref="Users.ApiUnavailableException">The API could not be reached.</exception>
+    /// <exception cref="Users.SessionExpiredException">The session is no longer valid.</exception>
+    Task<GeneratedCv> GenerateAsync(CvDraftProposal proposal, string? name, CancellationToken cancellationToken);
+}
+
 /// <summary>CV drafts in the user's account.</summary>
 public interface ICvDraftClient
 {
