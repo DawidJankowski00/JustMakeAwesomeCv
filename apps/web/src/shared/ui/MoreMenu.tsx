@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { buttonClass } from './styles';
 
 export interface MenuEntry {
   key: string;
@@ -9,12 +9,29 @@ export interface MenuEntry {
   danger?: boolean;
 }
 
+const itemClass =
+  'w-full cursor-pointer rounded-md px-2.5 py-2 text-left text-sm hover:bg-blue-50 focus:bg-blue-50 focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600';
+
 /**
- * The rarely used tools of the editor behind one button. Keyboard: Enter, Space or an arrow opens it, the arrows, Home
+ * The rarely used tools of a page behind one button. Keyboard: Enter, Space or an arrow opens it, the arrows, Home
  * and End move, Escape closes it and gives the focus back, Tab leaves it.
  */
-export function MoreMenu({ entries }: { entries: MenuEntry[] }) {
-  const { t } = useTranslation();
+export function MoreMenu({
+  entries,
+  label,
+  name,
+  align = 'left',
+  className = buttonClass,
+}: {
+  entries: MenuEntry[];
+  label: string;
+  /** Tells apart the menus of one page; starts with the label. */
+  name?: string;
+  /** The side of the button the menu lines up with; on a narrow screen always the left one. */
+  align?: 'left' | 'right';
+  /** The look of the button. */
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -79,11 +96,12 @@ export function MoreMenu({ entries }: { entries: MenuEntry[] }) {
   };
 
   return (
-    <div className="more" ref={root} onKeyDown={onKeyDown}>
+    <div className="more relative" ref={root} onKeyDown={onKeyDown}>
       <button
         ref={button}
         type="button"
-        className="btn ghost"
+        className={className}
+        aria-label={name}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -95,20 +113,25 @@ export function MoreMenu({ entries }: { entries: MenuEntry[] }) {
           }
         }}
       >
-        {t('editor.more')} <span aria-hidden="true">▾</span>
+        {label} <span aria-hidden="true">▾</span>
       </button>
       {open && (
-        <div id={menuId} className="more-menu" role="menu" aria-label={t('editor.more')}>
+        <div
+          id={menuId}
+          className={`more-menu absolute left-0 top-full z-30 mt-1 w-max min-w-40 max-w-60 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg ${align === 'right' ? 'sm:left-auto sm:right-0' : ''}`}
+          role="menu"
+          aria-label={name ?? label}
+        >
           {ordered.map((entry, index) => (
             <div key={entry.key} role="none">
               {entry.danger && index > 0 && !ordered[index - 1]?.danger && (
-                <div className="more-line" role="separator" />
+                <div className="mx-1 my-1.5 border-t border-slate-200" role="separator" />
               )}
               <button
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
-                className={entry.danger ? 'danger' : undefined}
+                className={`${itemClass} ${entry.danger ? 'text-red-700' : ''}`}
                 onClick={() => {
                   setOpen(false);
                   // A dialog that opens now gives the focus back here when it closes.

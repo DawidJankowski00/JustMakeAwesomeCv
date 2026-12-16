@@ -2,6 +2,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey, newIdempotencyKey } from '../../shared/api';
+import { useFold } from '../../shared/ui/folds';
 import { useCreateOffer, useDuplicates, useStages, type StageId } from './api';
 import { useAddCvPdf, type CvChoice } from './cvChoice';
 import { CvSelect } from './CvSelect';
@@ -10,10 +11,14 @@ import { inputClass, useStageLabel } from './hooks';
 import { OfferForm } from './OfferForm';
 import {
   applyExtraction,
+  countOptional,
   emptyOfferForm,
   formToRequest,
+  isOptional,
   type OfferFormValues,
 } from './offerFormValues';
+
+const DEFAULT_STAGE: StageId = 'Applied';
 
 /** Delays a value, so typing does not send a request per key press. */
 function useDebounced<T>(value: T, delayMs: number): T {
@@ -100,7 +105,11 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
   const create = useCreateOffer();
   const addPdf = useAddCvPdf();
   const [form, setForm] = useState(() => emptyOfferForm(url ?? ''));
-  const [stage, setStage] = useState<StageId>('Applied');
+  const [chosenOpen, chooseOpen] = useFold('offers', 'new-offer-details');
+  // Opened to show what came from the offer's text: not the user's choice, so not remembered.
+  const [showFilled, setShowFilled] = useState(false);
+  const detailsOpen = showFilled || chosenOpen === true;
+  const [stage, setStage] = useState<StageId>(DEFAULT_STAGE);
   const [cv, setCv] = useState<CvChoice | null>(null);
   // One key per form content: resending the same offer after a lost response cannot create it twice;
   // any change to the form makes it a new request with a new key.
@@ -162,6 +171,10 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
         onExtracted={(extraction, text) => {
           const result = applyExtraction(latestForm.current, extraction, text);
           changeForm(result.form);
+          if (result.filled.some(isOptional)) {
+            setShowFilled(true);
+          }
+
           return result.filled.length;
         }}
       />
@@ -174,6 +187,14 @@ export function NewOfferPage({ url }: { url?: string | undefined }) {
           submitLabel={t('offer.create')}
           busy={create.isPending}
           error={error}
+          details={{
+            open: detailsOpen,
+            filled: countOptional(form) + (stage === DEFAULT_STAGE ? 0 : 1) + (cv ? 1 : 0),
+            onToggle: () => {
+              setShowFilled(false);
+              chooseOpen(!detailsOpen);
+            },
+          }}
           extra={
             <>
               <div>

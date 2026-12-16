@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buttonClass, inputClass } from '../../shared/ui/styles';
+import { FoldCard } from '../../shared/ui/FoldCard';
 import { useAiError } from '../../shared/aiErrors';
 import { useExtractOffer, type OfferExtraction } from './api';
 
@@ -55,43 +56,44 @@ export function ExtractPanel({ url, onExtracted }: ExtractPanelProps) {
   };
 
   return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 p-4"
-    >
-      <h2 id={`${id}-title`} className="font-semibold">
-        {t('offer.ai.title')}
-      </h2>
-      <p id={`${id}-hint`} className="mt-1 text-sm text-slate-700">
-        {t('offer.ai.hint')}
-      </p>
-      <label htmlFor={`${id}-text`} className="mt-3 block text-sm font-medium">
-        {t('offer.ai.text')}
-      </label>
-      <textarea
-        id={`${id}-text`}
-        className={inputClass}
-        rows={6}
-        maxLength={MAX_TEXT}
-        value={text}
-        aria-describedby={`${id}-hint`}
-        onChange={(event) => {
-          setText(event.target.value);
-        }}
-      />
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" className={buttonClass} disabled={extract.isPending} onClick={submit}>
-          {extract.isPending ? t('offer.ai.running') : t('offer.ai.submit')}
-        </button>
-        <p role="status" className="text-sm text-slate-800">
-          {message}
+    <div className="mb-6">
+      <FoldCard store="offers" id="new-offer-text" title={t('offer.ai.title')}>
+        <p id={`${id}-hint`} className="mt-3 text-sm text-slate-700">
+          {t('offer.ai.hint')}
         </p>
-      </div>
-      {skills.length > 0 && (
-        <p className="mt-2 text-sm text-slate-700">
-          {t('offer.ai.skills', { skills: skills.join(', ') })}
-        </p>
-      )}
-    </section>
+        <label htmlFor={`${id}-text`} className="mt-3 block text-sm font-medium">
+          {t('offer.ai.text')}
+        </label>
+        <textarea
+          id={`${id}-text`}
+          className={inputClass}
+          rows={6}
+          maxLength={MAX_TEXT}
+          value={text}
+          aria-describedby={`${id}-hint`}
+          onChange={(event) => {
+            setText(event.target.value);
+          }}
+        />
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={extract.isPending}
+            onClick={submit}
+          >
+            {extract.isPending ? t('offer.ai.running') : t('offer.ai.submit')}
+          </button>
+          <p role="status" className="text-sm text-slate-800">
+            {message}
+          </p>
+        </div>
+        {skills.length > 0 && (
+          <p className="mt-2 text-sm text-slate-700">
+            {t('offer.ai.skills', { skills: skills.join(', ') })}
+          </p>
+        )}
+      </FoldCard>
+    </div>
   );
 }

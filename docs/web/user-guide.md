@@ -73,14 +73,14 @@ To get started quickly, **Import from CVMaker** (in **Add from a file or GitHub*
 
 **Offers** shows your job offers as a **Table** or a **Board** (columns by recruitment stage).
 
-- **Add an offer:** click **New offer** (or press `Ctrl+N`), paste a job link anywhere on the page (`Ctrl+V`), or save directly from job portals using the [browser extension](../extension/user-guide.md). While you type, the app warns if the offer or a similar position at the same company is already saved.
-- **Fill in from the offer text:** paste the posting text and let AI extract the title, company, location, salary and skills into empty fields. Review before saving.
+- **Add an offer:** click **New offer** (or press `Ctrl+N`), paste a job link anywhere on the page (`Ctrl+V`), or save directly from job portals using the [browser extension](../extension/user-guide.md). The link, the position and the company are enough (the link is optional): click **Save offer** or press `Enter`. The other fields, the stage and the CV are under **More details**, which says how many of them are filled in and stays open or folded as you left it. While you type, the app warns if the offer or a similar position at the same company is already saved.
+- **Fill in from the offer text:** open it, paste the posting text and click **Fill in**: AI reads the title, company, location, salary and skills into empty fields. **More details** opens to show what was filled in. Review before saving.
 - **Search** is always above the list (it is insensitive to Polish diacritics). **Filters** opens the stage, the portal, the work mode and the order: last change, application date, company, position or stage. The button says how many filters are on, and **Clear filters** removes them.
 - **Change the stage** from the table, by dragging a card on the board, or on the offer's page. There a stage chosen with the mouse is saved at once; on the keyboard, or after **Add a note**, click **Change stage**. On the board, you can also use the keyboard: focus a card's handle, press `Space`, move with arrow keys, and press `Space` again.
 - **CV for this offer:** choose one of your saved CVs when you add an offer or later on the offer's page (the CVs made for the offer come first). The offer remembers the version you chose, also when the CV changes later, and its PDF is added to the offer's `CV` folder (rendered locally by your installed Microsoft Edge or Google Chrome). If the PDF cannot be made, the choice stays and **Add the PDF to the CV folder** tries again. Removing the choice keeps the files.
 - **The offer's page** starts with the **Next step**: the stage, the next reminder (reminders are made in the desktop app; **Mark as done** shows the one after it) and the chosen CV. Below are the details to read. **Edit** opens the fields, and the app asks before unsaved changes are lost. **Delete offer** is under **More**.
 - **Timeline** (the stage changes) and **Files** start folded. Click one to open it; it then stays open on every offer.
-- **Files:** drag and drop or click **Add files** (PDF, DOCX, ZIP, PNG, JPG, TXT, MD and EML, up to 25 MB each), group them in folders, preview, download or delete them. Files sync with the offer's folder in the desktop app.
+- **Files:** choose a folder and click **Add files**, or drop files on a folder (PDF, DOCX, ZIP, PNG, JPG, TXT, MD and EML, up to 25 MB each). Preview, download or delete them. **New folder** is under **More** next to it. Files sync with the offer's folder in the desktop app.
 
 ## Settings (AI — Gemini API key)
 

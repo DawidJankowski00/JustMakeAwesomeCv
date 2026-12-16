@@ -29,7 +29,7 @@ test('from the home page to the offers, and back to the last changed ones', asyn
   await page.getByRole('link', { name: 'New offer' }).click();
   await page.getByLabel(/Position/).fill('Home Page Developer');
   await page.getByLabel(/Company/).fill('Acme');
-  await page.getByRole('button', { name: 'Add offer' }).click();
+  await page.getByRole('button', { name: 'Save offer' }).click();
   await expect(page.getByRole('heading', { name: 'Home Page Developer' })).toBeVisible();
 
   await page

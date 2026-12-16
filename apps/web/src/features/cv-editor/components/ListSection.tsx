@@ -14,7 +14,7 @@ export function ListSection({ def }: { def: ListDef }) {
   const { addItem, removeItem, moveItem, setItemField } = useEditorStore.getState();
   const idPrefix = useId();
   const focusLast = useRef(false);
-  const card = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (focusLast.current) {

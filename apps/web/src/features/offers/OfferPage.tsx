@@ -2,11 +2,12 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
+import { FoldCard } from '../../shared/ui/FoldCard';
+import { MoreMenu } from '../../shared/ui/MoreMenu';
 import { useDeleteOffer, useOffer, useStages, useTimeline } from './api';
 import { FilesPanel } from './FilesPanel';
 import { DetailsCard } from './DetailsCard';
-import { FoldCard, MoreActions } from './disclosure';
-import { buttonClass, useDateFormat, useSalary, useStageLabel } from './hooks';
+import { useDateFormat, useSalary, useStageLabel } from './hooks';
 import { NextStepCard } from './NextStepCard';
 import { OfferCvCard } from './OfferCvCard';
 
@@ -21,7 +22,7 @@ function Timeline({ offerId }: { offerId: string }) {
   });
 
   return (
-    <FoldCard id="timeline" title={t('timeline.title')}>
+    <FoldCard store="offers" id="timeline" title={t('timeline.title')}>
       <ol className="mt-3 space-y-3">
         {[...(timeline.data ?? [])].reverse().map((entry) => (
           <li key={entry.id} className="border-l-2 border-slate-200 pl-3">
@@ -96,26 +97,31 @@ export function OfferPage({ offerId }: { offerId: string }) {
             </a>
           )}
         </div>
-        <MoreActions label={t('offer.more')}>
-          <button
-            type="button"
-            className={`${buttonClass} text-red-700`}
-            disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(t('offer.confirmDelete', { title: details.title }))) {
-                remove.mutate(details.id, {
-                  // The offer is gone: its unsaved changes are not asked about.
-                  onSuccess: () => void navigate({ to: '/offers', ignoreBlocker: true }),
-                  onError: (error) => {
-                    setDeleteError(t(errorKey(error), { defaultValue: t('error.unknown') }));
-                  },
-                });
-              }
-            }}
-          >
-            {t('offer.delete')}
-          </button>
-        </MoreActions>
+        <MoreMenu
+          label={t('offer.more')}
+          align="right"
+          entries={[
+            {
+              key: 'delete',
+              label: t('offer.delete'),
+              danger: true,
+              onSelect: () => {
+                if (
+                  !remove.isPending &&
+                  window.confirm(t('offer.confirmDelete', { title: details.title }))
+                ) {
+                  remove.mutate(details.id, {
+                    // The offer is gone: its unsaved changes are not asked about.
+                    onSuccess: () => void navigate({ to: '/offers', ignoreBlocker: true }),
+                    onError: (error) => {
+                      setDeleteError(t(errorKey(error), { defaultValue: t('error.unknown') }));
+                    },
+                  });
+                }
+              },
+            },
+          ]}
+        />
       </div>
       {deleteError && (
         <p role="alert" className="mb-6 rounded-md bg-red-50 p-3 text-red-800">

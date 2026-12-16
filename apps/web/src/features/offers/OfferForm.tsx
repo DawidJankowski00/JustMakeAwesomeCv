@@ -1,5 +1,6 @@
 import { useId, type ReactNode, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MoreDetails } from '../../shared/ui/MoreDetails';
 import { PERIODS, WORK_MODES } from './api';
 import { buttonClass, inputClass, primaryClass } from './hooks';
 import type { OfferFormValues } from './offerFormValues';
@@ -10,12 +11,14 @@ interface OfferFormProps {
   onSubmit: () => void;
   submitLabel: string;
   busy: boolean;
-  /** Extra fields placed before the submit button (e.g. the stage of a new offer). */
+  /** More optional fields (e.g. the stage of a new offer). */
   extra?: ReactNode;
   /** Shown next to the submit button (errors). */
   error?: string;
   /** Shows a button that closes the form without saving. */
   onCancel?: () => void;
+  /** Folds everything but the link, the position and the company. */
+  details?: { open: boolean; filled: number; onToggle: () => void };
 }
 
 /** Offer fields shared by "New offer" and the offer details. */
@@ -28,6 +31,7 @@ export function OfferForm({
   extra,
   error,
   onCancel,
+  details,
 }: OfferFormProps) {
   const { t } = useTranslation();
   const prefix = useId();
@@ -53,20 +57,8 @@ export function OfferForm({
     onSubmit();
   };
 
-  return (
-    <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit} noValidate>
-      <div className="sm:col-span-2">
-        {label('url', 'offer.field.url')}
-        <input {...field('url')} type="url" inputMode="url" autoComplete="off" maxLength={2048} />
-      </div>
-      <div>
-        {label('title', 'offer.field.title', true)}
-        <input {...field('title')} required maxLength={300} />
-      </div>
-      <div>
-        {label('company', 'offer.field.company', true)}
-        <input {...field('company')} required maxLength={200} />
-      </div>
+  const optional = (
+    <>
       <div>
         {label('location', 'offer.field.location')}
         <input {...field('location')} maxLength={200} />
@@ -130,6 +122,24 @@ export function OfferForm({
         {label('notes', 'offer.field.notes')}
         <textarea {...field('notes')} rows={4} maxLength={20000} />
       </div>
+    </>
+  );
+
+  return (
+    <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit} noValidate>
+      <div className="sm:col-span-2">
+        {label('url', 'offer.field.url')}
+        <input {...field('url')} type="url" inputMode="url" autoComplete="off" maxLength={2048} />
+      </div>
+      <div>
+        {label('title', 'offer.field.title', true)}
+        <input {...field('title')} required maxLength={300} />
+      </div>
+      <div>
+        {label('company', 'offer.field.company', true)}
+        <input {...field('company')} required maxLength={200} />
+      </div>
+      {details ? <MoreDetails {...details}>{optional}</MoreDetails> : optional}
       <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
         <button type="submit" className={primaryClass} disabled={busy}>
           {submitLabel}

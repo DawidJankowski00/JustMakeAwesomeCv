@@ -219,9 +219,10 @@ describe('the CV of an offer', { timeout: 20_000 }, () => {
       'Dev',
     );
     await user.type(screen.getByLabelText(/Company/), 'Hooli');
+    await user.click(screen.getByRole('button', { name: /^More details/ }));
     await screen.findByRole('option', { name: 'Backend CV, version 3 (PL)' });
     await user.selectOptions(screen.getByLabelText('CV for this offer'), cv.id);
-    await user.click(screen.getByRole('button', { name: 'Add offer' }));
+    await user.click(screen.getByRole('button', { name: 'Save offer' }));
 
     const section = within(await card());
     expect(section.getByText('Backend CV v3')).toBeInTheDocument();
@@ -243,9 +244,10 @@ describe('the CV of an offer', { timeout: 20_000 }, () => {
       'Dev',
     );
     await user.type(screen.getByLabelText(/Company/), 'Hooli');
+    await user.click(screen.getByRole('button', { name: /^More details/ }));
     await screen.findByRole('option', { name: /Backend CV/ });
     await user.selectOptions(screen.getByLabelText('CV for this offer'), cv.id);
-    await user.click(screen.getByRole('button', { name: 'Add offer' }));
+    await user.click(screen.getByRole('button', { name: 'Save offer' }));
 
     expect(await within(await card()).findByRole('alert')).toHaveTextContent(
       'The PDF was not added.',
@@ -261,8 +263,9 @@ describe('the CV of an offer', { timeout: 20_000 }, () => {
       'Dev',
     );
     await user.type(screen.getByLabelText(/Company/), 'Hooli');
+    await user.click(screen.getByRole('button', { name: /^More details/ }));
     expect(await screen.findByText('You have no saved CVs yet.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Add offer' }));
+    await user.click(screen.getByRole('button', { name: 'Save offer' }));
 
     expect(await within(await card()).findByText('No CV chosen')).toBeInTheDocument();
     expect(pdfRequests()).toHaveLength(0);
@@ -285,15 +288,16 @@ describe('the CV of an offer', { timeout: 20_000 }, () => {
       'Dev',
     );
     await user.type(screen.getByLabelText(/Company/), 'Hooli');
+    await user.click(screen.getByRole('button', { name: /^More details/ }));
     await screen.findByRole('option', { name: /Backend CV/ });
     await user.selectOptions(screen.getByLabelText('CV for this offer'), cv.id);
-    await user.click(screen.getByRole('button', { name: 'Add offer' }));
+    await user.click(screen.getByRole('button', { name: 'Save offer' }));
     expect(
       await screen.findByText('This version of the CV no longer exists. Choose another CV.'),
     ).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('CV for this offer'), '');
-    await user.click(screen.getByRole('button', { name: 'Add offer' }));
+    await user.click(screen.getByRole('button', { name: 'Save offer' }));
     await card();
     const keys = api.requests
       .filter((r) => r.method === 'POST' && r.url.pathname === '/api/v1/offers')
