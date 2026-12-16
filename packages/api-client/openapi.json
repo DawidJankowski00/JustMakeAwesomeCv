@@ -2954,7 +2954,25 @@
         "tags": [
           "CVs"
         ],
+        "summary": "Lists the CVs, main ones first. Filters: generatedByAi (true: only CVs that began as an AI proposal, false: only the others) and sourceOfferId (only CVs made for that offer).",
         "operationId": "ListCvs",
+        "parameters": [
+          {
+            "name": "generatedByAi",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sourceOfferId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -5169,7 +5187,9 @@
           "versionId",
           "sourceOfferId",
           "updatedAt",
-          "content"
+          "content",
+          "generatedByAi",
+          "createdAt"
         ],
         "type": "object",
         "properties": {
@@ -5213,8 +5233,16 @@
           },
           "content": {
             "$ref": "#/components/schemas/JsonElement"
+          },
+          "generatedByAi": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
-        }
+        },
+        "description": "A CV with the content of one version. GeneratedByAi and CreatedAt describe the CV, not the version."
       },
       "CvSummary": {
         "required": [
@@ -5225,7 +5253,9 @@
           "isMaster",
           "currentVersionNo",
           "sourceOfferId",
-          "updatedAt"
+          "updatedAt",
+          "generatedByAi",
+          "createdAt"
         ],
         "type": "object",
         "properties": {
@@ -5259,8 +5289,16 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "generatedByAi": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
-        }
+        },
+        "description": "A CV in the list. GeneratedByAi: it began as an AI proposal (its first version); later edits by the user do not change that."
       },
       "CvVersionAuthor": {
         "enum": [
