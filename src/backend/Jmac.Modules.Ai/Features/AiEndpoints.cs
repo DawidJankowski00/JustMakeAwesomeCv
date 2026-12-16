@@ -93,6 +93,28 @@ internal static class AiEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        ai.MapPost("/generated-cvs", GenerateAsync)
+            .WithName("GenerateCv")
+            .WithSummary("Saves a choice of profile facts made outside the app as a new CV on the base CV, not tied to an offer; facts outside the profile are refused.")
+            .Validate<GenerateCvRequest>()
+            .Idempotent()
+            .RequireRateLimiting(RateLimitPolicy)
+            .Produces<GeneratedCvResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        ai.MapPost("/offers/{offerId:guid}/generated-cvs", GenerateForOfferAsync)
+            .WithName("GenerateCvForOffer")
+            .WithSummary("Saves a choice of profile facts made outside the app as a new CV of the offer, with the match when the offer's skills were read before.")
+            .Validate<GenerateCvRequest>()
+            .Idempotent()
+            .RequireRateLimiting(RateLimitPolicy)
+            .Produces<GeneratedCvResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
         ai.MapGet("/usage", UsageAsync)
             .WithName("GetAiUsage")
             .WithSummary("Today's AI requests of the user, the daily quota and whether each feature is available.");
@@ -134,6 +156,17 @@ internal static class AiEndpoints
     private static async Task<IResult> DeleteDraftAsync(
         Guid draftId, CvTailor tailor, CancellationToken cancellationToken) =>
         (await tailor.DeleteDraftAsync(draftId, cancellationToken)).Match(_ => TypedResults.NoContent());
+
+    private static Task<IResult> GenerateAsync(GenerateCvRequest request, CvTailor tailor, CancellationToken cancellationToken) =>
+        SaveGeneratedAsync(null, request, tailor, cancellationToken);
+
+    private static Task<IResult> GenerateForOfferAsync(
+        Guid offerId, GenerateCvRequest request, CvTailor tailor, CancellationToken cancellationToken) =>
+        SaveGeneratedAsync(offerId, request, tailor, cancellationToken);
+
+    private static async Task<IResult> SaveGeneratedAsync(
+        Guid? offerId, GenerateCvRequest request, CvTailor tailor, CancellationToken cancellationToken) =>
+        (await tailor.GenerateAsync(offerId, request, cancellationToken)).Match(cv => TypedResults.Created($"/api/v1/cvs/{cv.Id}", cv));
 
     private static async Task<Ok<AiUsageResponse>> UsageAsync(
         AiRunner runner, AiQuotaClock clock, IOptionsMonitor<AiOptions> options, CancellationToken cancellationToken)

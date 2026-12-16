@@ -18,6 +18,7 @@ public static class CvModule
 
         builder.AddModuleDbContext<CvDbContext>(CvDbContext.SchemaName);
         builder.Services.AddScoped<ICvReader, CvReader>();
+        builder.Services.AddScoped<IGeneratedCvs, GeneratedCvs>();
         builder.Services.AddScoped<CvPdfs>();
         builder.Services.AddScoped<ICvVersions, CvVersions>();
         builder.Services.AddValidatorsFromAssemblyContaining<CreateCvRequestValidator>(includeInternalTypes: true);

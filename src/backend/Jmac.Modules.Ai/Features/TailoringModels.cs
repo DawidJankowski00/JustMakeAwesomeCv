@@ -15,6 +15,17 @@ public sealed record TailorCvRequest(Guid? BaseCvId = null, string? Language = n
 /// <summary>A proposal from another provider (e.g. Claude Code on the user's computer) to check and assemble.</summary>
 public sealed record ValidateTailoringRequest(TailoringSelection Selection, Guid? BaseCvId = null, string? Language = null);
 
+/// <summary>A choice of profile facts, made outside the app, to save at once as a new CV.</summary>
+/// <param name="Selection">The chosen facts, the headline and the summary.</param>
+/// <param name="BaseCvId">The CV that gives the personal data, template, education and languages; null for the main CV in the language.</param>
+/// <param name="Language"><c>pl</c> or <c>en</c>; null takes the offer's CV language, then the base CV's.</param>
+/// <param name="Name">The name of the CV; null for its headline with the date.</param>
+public sealed record GenerateCvRequest(TailoringSelection Selection, Guid? BaseCvId = null, string? Language = null, string? Name = null);
+
+/// <summary>The CV that was saved. Match is null without an offer, and when the offer's skills were not read yet.</summary>
+public sealed record GeneratedCvResponse(
+    Guid Id, string Name, string Language, Guid BaseCvId, Guid? SourceOfferId, DateTimeOffset CreatedAt, MatchResult? Match);
+
 /// <summary>The facts chosen for the tailored CV: IDs of the profile library only.</summary>
 public sealed record TailoringSelection(
     string? Title,
@@ -94,33 +105,51 @@ public sealed class ValidateTailoringRequestValidator : AbstractValidator<Valida
 {
     public ValidateTailoringRequestValidator()
     {
-        RuleFor(r => r.Selection).NotNull();
+        RuleFor(r => r.Selection).NotNull().SetValidator(new TailoringSelectionValidator());
         RuleFor(r => r.Language).Must(l => l is "pl" or "en").When(r => r.Language is not null).WithMessage("Use pl or en.");
-        RuleFor(r => r.Selection.Title).MaximumLength(200).When(r => r.Selection is not null);
-        RuleFor(r => r.Selection.Summary).MaximumLength(2000).When(r => r.Selection is not null);
-        RuleFor(r => r.Selection.SkillGroups).NotNull().When(r => r.Selection is not null);
-        RuleFor(r => r.Selection.Experiences).NotNull().When(r => r.Selection is not null);
-        RuleFor(r => r.Selection.Projects).NotNull().When(r => r.Selection is not null);
-        RuleFor(r => r.Selection.CertificationIds).NotNull().When(r => r.Selection is not null);
-        RuleFor(r => r.Selection.Notes).NotNull().When(r => r.Selection is not null);
+    }
+}
+
+public sealed class GenerateCvRequestValidator : AbstractValidator<GenerateCvRequest>
+{
+    public GenerateCvRequestValidator()
+    {
+        RuleFor(r => r.Selection).NotNull().SetValidator(new TailoringSelectionValidator());
+        RuleFor(r => r.Language).Must(l => l is "pl" or "en").When(r => r.Language is not null).WithMessage("Use pl or en.");
+        RuleFor(r => r.Name).NotEmpty().MaximumLength(200).When(r => r.Name is not null);
+    }
+}
+
+/// <summary>The shape of a proposal; whether its IDs are facts of the profile is checked later.</summary>
+internal sealed class TailoringSelectionValidator : AbstractValidator<TailoringSelection>
+{
+    public TailoringSelectionValidator()
+    {
+        RuleFor(r => r.Title).MaximumLength(200);
+        RuleFor(r => r.Summary).MaximumLength(2000);
+        RuleFor(r => r.SkillGroups).NotNull();
+        RuleFor(r => r.Experiences).NotNull();
+        RuleFor(r => r.Projects).NotNull();
+        RuleFor(r => r.CertificationIds).NotNull();
+        RuleFor(r => r.Notes).NotNull();
 
         // Every item and every nested list must be there: a null inside the proposal is a bad request.
-        RuleForEach(r => r.Selection.SkillGroups).NotNull().ChildRules(group =>
+        RuleForEach(r => r.SkillGroups).NotNull().ChildRules(group =>
         {
             group.RuleFor(g => g.Category).NotEmpty().MaximumLength(100);
             group.RuleFor(g => g.SkillIds).NotNull().Must(ids => ids is null || ids.Count <= 100);
-        }).When(r => r.Selection?.SkillGroups is not null);
-        RuleForEach(r => r.Selection.Experiences).NotNull().ChildRules(experience =>
+        }).When(r => r.SkillGroups is not null);
+        RuleForEach(r => r.Experiences).NotNull().ChildRules(experience =>
             experience.RuleFor(e => e.BulletIds).NotNull().Must(ids => ids is null || ids.Count <= 100))
-            .When(r => r.Selection?.Experiences is not null);
-        RuleForEach(r => r.Selection.Projects).NotNull().ChildRules(project =>
+            .When(r => r.Experiences is not null);
+        RuleForEach(r => r.Projects).NotNull().ChildRules(project =>
             project.RuleFor(p => p.ElementIds).NotNull().Must(ids => ids is null || ids.Count <= 100))
-            .When(r => r.Selection?.Projects is not null);
-        RuleForEach(r => r.Selection.Notes).NotNull().MaximumLength(1000).When(r => r.Selection?.Notes is not null);
-        RuleFor(r => r.Selection.Experiences.Count).LessThanOrEqualTo(100).When(r => r.Selection?.Experiences is not null);
-        RuleFor(r => r.Selection.Projects.Count).LessThanOrEqualTo(100).When(r => r.Selection?.Projects is not null);
-        RuleFor(r => r.Selection.SkillGroups.Count).LessThanOrEqualTo(50).When(r => r.Selection?.SkillGroups is not null);
-        RuleFor(r => r.Selection.CertificationIds.Count).LessThanOrEqualTo(100).When(r => r.Selection?.CertificationIds is not null);
-        RuleFor(r => r.Selection.Notes.Count).LessThanOrEqualTo(20).When(r => r.Selection?.Notes is not null);
+            .When(r => r.Projects is not null);
+        RuleForEach(r => r.Notes).NotNull().MaximumLength(1000).When(r => r.Notes is not null);
+        RuleFor(r => r.Experiences.Count).LessThanOrEqualTo(100).When(r => r.Experiences is not null);
+        RuleFor(r => r.Projects.Count).LessThanOrEqualTo(100).When(r => r.Projects is not null);
+        RuleFor(r => r.SkillGroups.Count).LessThanOrEqualTo(50).When(r => r.SkillGroups is not null);
+        RuleFor(r => r.CertificationIds.Count).LessThanOrEqualTo(100).When(r => r.CertificationIds is not null);
+        RuleFor(r => r.Notes.Count).LessThanOrEqualTo(20).When(r => r.Notes is not null);
     }
 }

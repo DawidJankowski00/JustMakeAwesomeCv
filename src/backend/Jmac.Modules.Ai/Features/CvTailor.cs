@@ -30,7 +30,10 @@ internal sealed partial class CvTailor(
     ICvReader cvs,
     IProfileLibraryReader profile,
     ISkillCatalog catalog,
+    IGeneratedCvs generated,
     ICurrentUser currentUser,
+    AiUserLocks userLocks,
+    TimeProvider time,
     IIdGenerator ids,
     IOptionsMonitor<AiOptions> options)
 {
@@ -121,11 +124,7 @@ internal sealed partial class CvTailor(
         var (selection, invalid) = TailoringRules.Normalize(request.Selection, library.Library);
         if (invalid.Count > 0)
         {
-            return new Error(
-                "tailoring_invalid_ids",
-                "The proposal names facts that are not in the profile library (or not of their position or project).",
-                ErrorType.Validation,
-                new Dictionary<string, object?> { ["invalidIds"] = invalid.Distinct().ToList() });
+            return InvalidIds(invalid);
         }
 
         return await RespondAsync(offer, baseCv, library, selection, extraction: null, new ExtractionSource("external", "external", PromptVersion, Cached: false), cancellationToken);
@@ -147,26 +146,13 @@ internal sealed partial class CvTailor(
         }
 
         var (offer, library, baseCv) = context.Value;
-        var tooLong = TailoringRules.TooLong(request.Selection);
-        if (tooLong.Count > 0)
+        var checkedSelection = CheckStrictly(request.Selection, library);
+        if (!checkedSelection.IsSuccess)
         {
-            return new Error(
-                "tailoring_too_long",
-                "The CV would be longer than one page: choose fewer facts.",
-                ErrorType.Validation,
-                new Dictionary<string, object?> { ["limits"] = tooLong });
+            return checkedSelection.Error;
         }
 
-        var (selection, invalid) = TailoringRules.Normalize(request.Selection, library.Library);
-        if (invalid.Count > 0)
-        {
-            return new Error(
-                "tailoring_invalid_ids",
-                "The proposal names facts that are not in the profile library (or not of their position or project).",
-                ErrorType.Validation,
-                new Dictionary<string, object?> { ["invalidIds"] = invalid.Distinct().ToList() });
-        }
-
+        var selection = checkedSelection.Value;
         var waiting = await db.TailoringDrafts.CountAsync(d => d.OfferId == offerId, cancellationToken);
         if (waiting >= MaxDraftsPerOffer)
         {
@@ -179,14 +165,7 @@ internal sealed partial class CvTailor(
         var response = await RespondAsync(offer, baseCv, library, selection, extraction, new ExtractionSource(DraftSource, DraftSource, PromptVersion, Cached: false), cancellationToken);
         if (response.Value.Warnings.Count > 0)
         {
-            return new Error(
-                "tailoring_unknown_technologies",
-                "The title or summary names technologies the profile does not have: write it with facts from the profile only.",
-                ErrorType.Validation,
-                new Dictionary<string, object?>
-                {
-                    ["sentences"] = response.Value.Warnings.Select(w => new { w.Field, w.Text, w.Technologies }).ToList(),
-                });
+            return UnknownTechnologies(response.Value.Warnings);
         }
 
         var draft = new AiTailoringDraft(
@@ -254,16 +233,24 @@ internal sealed partial class CvTailor(
         var offer = await offers.GetAsync(offerId, cancellationToken);
         if (offer is null)
         {
-            return Error.NotFound("offer_not_found", $"The offer {offerId} was not found.");
+            return OfferNotFound(offerId);
         }
 
+        var loaded = await LoadFactsAsync(offer, baseCvId, language, cancellationToken);
+        return loaded.IsSuccess ? (offer, loaded.Value.Library, loaded.Value.BaseCv) : loaded.Error;
+    }
+
+    /// <summary>The profile library in the CV's language and the base CV: the named one, else the main CV in the language.</summary>
+    private async Task<Result<(TailoringLibrary Library, CvForAi? BaseCv)>> LoadFactsAsync(
+        OfferForAi? offer, Guid? baseCvId, string? language, CancellationToken cancellationToken)
+    {
         var facts = await profile.LoadAsync(cancellationToken);
         if (facts.Experiences.Count == 0 && facts.Projects.Count == 0 && facts.Skills.Count == 0)
         {
             return Error.Unprocessable("profile_empty", "The profile library is empty: add experience, projects or skills first.");
         }
 
-        var requested = language ?? (offer.CvLanguage is "pl" or "en" ? offer.CvLanguage : null);
+        var requested = language ?? (offer?.CvLanguage is "pl" or "en" ? offer.CvLanguage : null);
         var baseCv = await cvs.GetAsync(baseCvId, requested ?? "pl", cancellationToken);
         if (baseCvId is not null && baseCv is null)
         {
@@ -271,7 +258,7 @@ internal sealed partial class CvTailor(
         }
 
         var cvLanguage = requested ?? baseCv?.Language ?? "pl";
-        return (offer, TailoringLibrary.Create(facts, cvLanguage), baseCv);
+        return (TailoringLibrary.Create(facts, cvLanguage), baseCv);
     }
 
     /// <summary>One model call, and one more with feedback when it names IDs the library does not have.</summary>
