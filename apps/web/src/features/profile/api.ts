@@ -62,27 +62,50 @@ export const fetchProfile = (client: QueryClient) =>
     staleTime: 0,
   });
 
+const skillSearch = (query: string) => ({
+  queryKey: profileKeys.search(query),
+  staleTime: 5 * 60_000,
+  queryFn: () =>
+    unwrap(api.GET('/api/v1/skills/search', { params: { query: { q: query, limit: 8 } } })),
+});
+
 /** Catalogue suggestions for a skill name (names and aliases, e.g. "k8s" finds Kubernetes). */
 export function useSkillSearch(q: string) {
   const query = q.trim();
-  return useQuery({
-    queryKey: profileKeys.search(query),
-    enabled: query.length > 0,
-    staleTime: 5 * 60_000,
-    queryFn: () =>
-      unwrap(api.GET('/api/v1/skills/search', { params: { query: { q: query, limit: 8 } } })),
-  });
+  return useQuery({ ...skillSearch(query), enabled: query.length > 0 });
 }
 
-export function useReplaceSkills() {
+/** The same search for a name that was just typed, without waiting for a pause in typing. */
+export const searchSkills = (client: QueryClient, name: string) => client.query(skillSearch(name));
+
+/** Puts the saved skills into the cached library, so every list shows them at once. */
+function putSkills(client: QueryClient, skills: UserSkill[]) {
+  client.setQueryData<Profile>(profileKeys.all, (profile) =>
+    profile ? { ...profile, skills } : profile,
+  );
+}
+
+/**
+ * Changes one skill, or takes it off the list (no row), and saves at once. The API replaces the whole
+ * list, so it is read again first: the other skills stay as they are there now.
+ */
+export function useChangeSkill() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (skills: UserSkillRequest[]) =>
-      unwrap(api.PUT('/api/v1/profile/skills', { body: { skills } })),
-    onSuccess: (skills) => {
-      client.setQueryData<Profile>(profileKeys.all, (profile) =>
-        profile ? { ...profile, skills } : profile,
+    mutationFn: async ({ skillId, row }: { skillId: string; row: SkillRow | null }) => {
+      const current = (await unwrap(api.GET('/api/v1/profile'))).skills.map(skillToRow);
+      // Taken off the list elsewhere meanwhile: what the user saves here puts it back.
+      const rows =
+        row && !current.some((other) => other.skillId === skillId) ? [...current, row] : current;
+      const changed = rows.flatMap((other) =>
+        other.skillId !== skillId ? [other] : row ? [row] : [],
       );
+      return unwrap(
+        api.PUT('/api/v1/profile/skills', { body: { skills: rowsToRequest(changed) } }),
+      );
+    },
+    onSuccess: (skills) => {
+      putSkills(client, skills);
     },
   });
 }
@@ -110,9 +133,7 @@ export function useAddSkill() {
       return { added: skills.length > current.length, name: row.name, skills };
     },
     onSuccess: ({ skills }) => {
-      client.setQueryData<Profile>(profileKeys.all, (profile) =>
-        profile ? { ...profile, skills } : profile,
-      );
+      putSkills(client, skills);
     },
   });
 }

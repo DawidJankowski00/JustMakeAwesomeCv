@@ -91,7 +91,7 @@ function ProposalNotes({ opened }: { opened: Opened }) {
  * Projects from a GitHub account: its public repositories, read only when the user asks, and for a
  * chosen one a project to check, correct and save. Nothing is saved before that.
  */
-export function GitHubPanel({ projects, onClose }: { projects: Project[]; onClose: () => void }) {
+export function GitHubPanel({ projects }: { projects: Project[] }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const prefix = useId();
@@ -142,18 +142,7 @@ export function GitHubPanel({ projects, onClose }: { projects: Project[]; onClos
   const shown = list.filter((r) => showAll || (!r.isFork && !r.isArchived));
 
   return (
-    <section
-      aria-labelledby={`${prefix}-title`}
-      className="mb-6 grid gap-4 rounded-xl border border-slate-200 bg-white p-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={`${prefix}-title`} className="text-xl font-semibold">
-          {t('github.title')}
-        </h2>
-        <button type="button" className={buttonClass} onClick={onClose}>
-          {t('github.close')}
-        </button>
-      </div>
+    <div className="grid gap-4">
       <p id={`${prefix}-hint`} className="text-sm text-slate-700">
         {t('github.hint')}
       </p>
@@ -358,32 +347,6 @@ export function GitHubPanel({ projects, onClose }: { projects: Project[]; onClos
           />
         </div>
       )}
-    </section>
-  );
-}
-
-/** The button of the Projects section that opens the panel. */
-export function GitHubImport({ projects }: { projects: Project[] }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  return open ? (
-    <GitHubPanel
-      projects={projects}
-      onClose={() => {
-        setOpen(false);
-      }}
-    />
-  ) : (
-    <p className="mb-4">
-      <button
-        type="button"
-        className={buttonClass}
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        {t('github.open')}
-      </button>
-    </p>
+    </div>
   );
 }

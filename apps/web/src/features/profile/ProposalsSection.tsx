@@ -8,10 +8,7 @@ import {
   useDropProposal,
   useMergeProposal,
   useProposalsInbox,
-  useProposeFromPdf,
-  MAX_PDF_BYTES,
   type ProfileProposal,
-  type ProposeFromDocumentResult,
 } from './proposalsApi';
 
 interface EditDraft {
@@ -62,62 +59,6 @@ function documentDetails(item: ProfileProposal, bullets: (count: number) => stri
           : [];
   const shown = parts.filter((p): p is string => Boolean(p));
   return shown.length > 0 ? shown.join(' · ') : null;
-}
-
-function AddFromPdf({ onStatus }: { onStatus: (message: string) => void }) {
-  const { t } = useTranslation();
-  const propose = useProposeFromPdf();
-
-  const summary = (result: ProposeFromDocumentResult) => {
-    const done = t('proposals.pdf.done', {
-      created: result.created.length,
-      saved: result.autoSaved.length,
-      known: result.skippedIdentical + result.skippedPending,
-      refused: result.refused.length,
-    });
-    return result.unknownSkills.length > 0
-      ? `${done} ${t('proposals.pdf.unknownSkills', { names: result.unknownSkills.join(', ') })}`
-      : done;
-  };
-
-  return (
-    <div className="space-y-1">
-      <label htmlFor="proposal-pdf" className="block text-sm font-medium text-slate-900">
-        {t('proposals.addFromPdf')}
-      </label>
-      <input
-        id="proposal-pdf"
-        type="file"
-        accept="application/pdf,.pdf"
-        disabled={propose.isPending}
-        aria-describedby="proposal-pdf-hint"
-        className="block text-sm"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = '';
-          if (!file) {
-            return;
-          }
-          if (file.size > MAX_PDF_BYTES) {
-            onStatus(t('error.document_too_large'));
-            return;
-          }
-          onStatus(t('proposals.pdf.reading'));
-          propose.mutate(file, {
-            onSuccess: (result) => {
-              onStatus(summary(result));
-            },
-            onError: (err) => {
-              onStatus(t(errorKey(err)));
-            },
-          });
-        }}
-      />
-      <p id="proposal-pdf-hint" className="max-w-3xl text-xs text-slate-600">
-        {t('proposals.addFromPdfHint')}
-      </p>
-    </div>
-  );
 }
 
 export function ProposalsSection() {
@@ -239,9 +180,6 @@ export function ProposalsSection() {
         <div>
           <h2 className="text-xl font-semibold text-slate-900">{t('proposals.title')}</h2>
           <p className="mt-1 max-w-3xl text-sm text-slate-600">{t('proposals.intro')}</p>
-          <div className="mt-3">
-            <AddFromPdf onStatus={setStatusMessage} />
-          </div>
         </div>
         {hasNew && (
           <button

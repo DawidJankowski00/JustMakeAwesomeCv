@@ -91,7 +91,7 @@ describe('proposals from a CV or LinkedIn PDF', () => {
       }),
     );
 
-    await renderApp('/profile?section=proposals');
+    await renderApp('/profile?section=import&open=pdf');
     await user.upload(
       await screen.findByLabelText('Add from a PDF (your CV or LinkedIn profile)'),
       new File(['%PDF-1.7 fake'], 'alex.pdf', { type: 'application/pdf' }),
@@ -104,6 +104,9 @@ describe('proposals from a CV or LinkedIn PDF', () => {
     ).toBeInTheDocument();
     expect(sent).toEqual([{ type: 'application/pdf', size: 13 }]);
     expect(documentRequest).toEqual({ source: 'alex.pdf', text: 'Platform Engineer at Contoso' });
+
+    // The proposal waits in its own tab, which is there only now.
+    await user.click(await screen.findByRole('link', { name: 'Proposals (1)' }));
     expect(await screen.findByText('Platform Engineer, Contoso')).toBeInTheDocument();
     expect(screen.getByText('Gdansk · 2019 – 2021 · Terraform · 1 bullet(s)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
@@ -129,7 +132,7 @@ describe('proposals from a CV or LinkedIn PDF', () => {
       ),
     );
 
-    await renderApp('/profile?section=proposals');
+    await renderApp('/profile?section=import&open=pdf');
     await user.upload(
       await screen.findByLabelText('Add from a PDF (your CV or LinkedIn profile)'),
       new File(['scan'], 'scan.pdf', { type: 'application/pdf' }),

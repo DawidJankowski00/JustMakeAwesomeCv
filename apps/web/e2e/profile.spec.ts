@@ -34,14 +34,16 @@ test('profile: import a CVMaker file, edit a position, add a skill by its alias'
 
   // Import the sample CV into the empty library.
   const sections = page.getByRole('navigation', { name: 'Sections of My skills' });
-  await sections.getByRole('link', { name: 'Import from CVMaker' }).click();
+  await page.getByRole('link', { name: 'Add from a file or GitHub' }).click();
+  await expectNoSeriousViolations(page);
+  await page.getByRole('button', { name: 'Import from CVMaker' }).click();
   await page.getByLabel('CVMaker JSON file').setInputFiles({
     name: 'sample-pl.json',
     mimeType: 'application/json',
     buffer: SAMPLE,
   });
   await expectNoSeriousViolations(page);
-  await page.getByRole('button', { name: 'Import' }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByText('Import finished.')).toBeVisible();
   await expect(page.getByText('Positions: 2', { exact: false })).toBeVisible();
 
@@ -72,18 +74,25 @@ test('profile: import a CVMaker file, edit a position, add a skill by its alias'
 
   // Skills: the import brought C# and others; "ts" finds TypeScript in the catalogue.
   await sections.getByRole('link', { name: 'Skills' }).click();
-  await expect(page.getByRole('rowheader', { name: /^C#/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit C#', exact: true })).toBeVisible();
   await page.getByLabel('Add a skill').fill('ts');
   await page.getByRole('button', { name: /^Add TypeScript/ }).click();
-  await page.getByLabel('Years of TypeScript').fill('3');
+  await expect(page.getByText('"TypeScript" added.')).toBeVisible();
+
+  // Its fields open on demand, for this skill only.
+  await page.getByRole('button', { name: 'Edit TypeScript' }).click();
+  const skill = page.getByRole('form', { name: 'Edit: TypeScript' });
+  await skill.getByLabel('Years').fill('3');
   await expectNoSeriousViolations(page);
-  await page.getByRole('button', { name: 'Save skills' }).click();
-  await expect(page.getByText('Skills saved.')).toBeVisible();
+  await skill.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('"TypeScript" saved.')).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel('Years of TypeScript')).toHaveValue('3');
+  await expect(page.getByRole('listitem').filter({ hasText: 'TypeScript' })).toContainText(
+    'years: 3',
+  );
 
-  // On a phone the wide skills table scrolls inside its box; the page itself does not scroll sideways.
+  // On a phone the page does not scroll sideways.
   await page.setViewportSize({ width: 375, height: 812 });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
@@ -99,9 +108,10 @@ test('my skills: add from the overview, edit an entry and filter everything', as
   await expect(page.getByRole('heading', { name: 'Skills (0)' })).toBeVisible();
   await expectNoSeriousViolations(page);
 
-  // A skill in two clicks, found by its alias and saved at once.
-  await page.getByLabel('Add a skill').fill('k8s');
-  await page.getByRole('button', { name: /^Add Kubernetes/ }).click();
+  // A known skill with one click (into the field) and Enter, found by its alias and saved at once.
+  await page.getByLabel('Add a skill').click();
+  await page.keyboard.type('k8s');
+  await page.keyboard.press('Enter');
   await expect(page.getByText('"Kubernetes" added.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Skills (1)' })).toBeVisible();
 
@@ -110,7 +120,9 @@ test('my skills: add from the overview, edit an entry and filter everything', as
   const form = page.getByRole('form', { name: 'New certificate' });
   await form.getByLabel('Certificate').fill('AZ-204');
   await form.getByLabel('Issuer').fill('Microsoft');
+  await form.getByRole('button', { name: 'More details' }).click();
   await form.getByLabel('Expires').fill('2020-05-31');
+  await expectNoSeriousViolations(page);
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('"AZ-204" saved.')).toBeVisible();
   await page.reload();
@@ -188,7 +200,7 @@ test('my skills: a project from GitHub is checked, corrected and saved', async (
     }),
   );
 
-  await page.goto('/profile?section=projects');
+  await page.goto('/profile?section=import');
   await page.getByLabel('E-mail').fill(`github-${suffix}@example.com`);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('button', { name: 'Add from GitHub' }).click();
@@ -205,14 +217,16 @@ test('my skills: a project from GitHub is checked, corrected and saved', async (
   await expect(page.getByText('"budget" saved.')).toBeVisible();
 
   // An ordinary project of the library, with what the user corrected.
-  await page.reload();
+  await page.goto('/profile?section=projects');
   await page.getByRole('button', { name: 'Edit budget' }).click();
   const edit = page.getByRole('form', { name: 'Edit: budget' });
   await expect(edit.getByLabel('Description (English)')).toHaveValue('Splits household bills.');
   await expect(edit.getByLabel('Element 1 (English)')).toHaveValue('Integration tests');
+  await edit.getByRole('button', { name: /^More details/ }).click();
   await expect(edit.getByLabel(/Public project/)).toBeChecked();
 
   await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/profile?section=import');
   await page.getByRole('button', { name: 'Add from GitHub' }).click();
   await page.getByLabel('GitHub account').fill('ada');
   await page.getByRole('button', { name: 'Show repositories' }).click();

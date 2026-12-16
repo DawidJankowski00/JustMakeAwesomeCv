@@ -1,31 +1,188 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
-import { buttonClass, primaryClass, tableWrapClass } from '../../shared/ui/styles';
-import { AddSkill } from './AddSkill';
-import { useReplaceSkills, type UserSkill } from './api';
-import { skillToRow, rowsToRequest, validateSkills, type SkillRow } from './skills';
+import { buttonClass, inputClass, primaryClass } from '../../shared/ui/styles';
+import { useChangeSkill, type UserSkill } from './api';
+import { MoreDetails } from './disclosure';
+import { useLeaveGuard } from './leaveGuard';
+import { groupSkills } from './overview';
+import { QuickAddSkill } from './QuickAddSkill';
+import { skillToRow, validateSkills, type SkillRow } from './skills';
 
-/**
- * The user's skills, edited as one list and saved together (the API replaces the whole list). Each
- * skill links to the catalogue, so CV tailoring can tell which technologies the user really knows.
- */
-export function SkillsSection({ skills }: { skills: UserSkill[] }) {
+type TextField = 'years' | 'lastUsedYear' | 'note';
+
+/** The form of one skill: the level and the years, with the rest folded. */
+function SkillForm({
+  skill,
+  busy,
+  error,
+  onSubmit,
+  onRemove,
+  onCancel,
+}: {
+  skill: UserSkill;
+  busy: boolean;
+  error: string | null;
+  onSubmit: (row: SkillRow) => void;
+  onRemove: () => void;
+  onCancel: () => void;
+}) {
   const { t } = useTranslation();
   const prefix = useId();
-  // The user's unsaved list; without edits the saved list is shown, so a reload (an import, another
-  // tab) appears at once but never replaces what the user is editing.
-  const [edits, setEdits] = useState<SkillRow[] | null>(null);
-  const rows = edits ?? skills.map(skillToRow);
-  const dirty = edits !== null;
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState('');
-  const save = useReplaceSkills();
-  const addId = `${prefix}-add`;
-  const fieldId = (key: string, field: string) => `${prefix}-${key}-${field}`;
+  const [start] = useState(() => skillToRow(skill));
+  const [row, setRow] = useState(start);
+  const [errors, setErrors] = useState<Partial<Record<TextField, string>>>({});
+  const mayLeave = useLeaveGuard(JSON.stringify(row) !== JSON.stringify(start));
+  const id = (field: string) => `${prefix}-${field}`;
+  const { name } = skill.skill;
 
-  // A control that disappears (a removed row, the Discard button) would drop the keyboard focus on
-  // the page body: the element to focus instead is focused after the next render.
+  // The opened form takes the focus; a folded field with an error is shown first and focused after that.
+  const focusNext = useRef<string | null>(id('level'));
+  useEffect(() => {
+    if (focusNext.current) {
+      document.getElementById(focusNext.current)?.focus();
+      focusNext.current = null;
+    }
+  });
+
+  const change = (patch: Partial<SkillRow>) => {
+    setRow((current) => ({ ...current, ...patch }));
+  };
+
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    const all = validateSkills([row], t);
+    const found: Partial<Record<TextField, string>> = {};
+    for (const field of ['years', 'lastUsedYear', 'note'] as const) {
+      const text = all[`${row.key}.${field}`];
+      if (text) {
+        found[field] = text;
+        focusNext.current ??= id(field);
+      }
+    }
+
+    setErrors(found);
+    if (Object.keys(found).length === 0) {
+      onSubmit(row);
+    }
+  };
+
+  const textField = (field: TextField, label: string) => {
+    const problem = errors[field];
+    return (
+      <div className={field === 'note' ? 'sm:col-span-2' : undefined}>
+        <label htmlFor={id(field)} className="text-sm font-medium">
+          {t(label)}
+        </label>
+        <input
+          id={id(field)}
+          className={inputClass}
+          inputMode={field === 'note' ? 'text' : 'decimal'}
+          maxLength={field === 'note' ? 300 : 5}
+          value={row[field]}
+          {...(problem ? { 'aria-invalid': true, 'aria-describedby': id(`${field}-error`) } : {})}
+          onChange={(event) => {
+            change({ [field]: event.target.value });
+          }}
+        />
+        {problem && (
+          <p id={id(`${field}-error`)} className="mt-1 text-sm text-red-700">
+            {problem}
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <form
+      aria-label={t('profile.editTitle', { name })}
+      className="grid gap-4 rounded-xl border border-blue-200 bg-white p-4 sm:grid-cols-2"
+      onSubmit={submit}
+      noValidate
+    >
+      <h4 className="text-lg font-semibold sm:col-span-2">{t('profile.editTitle', { name })}</h4>
+      <div>
+        <label htmlFor={id('level')} className="text-sm font-medium">
+          {t('profile.skills.col.level')}
+        </label>
+        <select
+          id={id('level')}
+          className={inputClass}
+          value={row.level}
+          onChange={(event) => {
+            change({ level: event.target.value });
+          }}
+        >
+          <option value="">—</option>
+          {[1, 2, 3, 4, 5].map((level) => (
+            <option key={level} value={String(level)}>
+              {t(`profile.skills.level.${String(level)}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+      {textField('years', 'profile.skills.col.years')}
+      <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
+        <input
+          type="checkbox"
+          className="size-4"
+          checked={row.isHighlighted}
+          onChange={(event) => {
+            change({ isHighlighted: event.target.checked });
+          }}
+        />
+        {t('profile.skills.col.highlight')}
+      </label>
+      <MoreDetails
+        filled={[start.lastUsedYear, start.note].filter(Boolean).length}
+        force={Boolean(errors.lastUsedYear ?? errors.note)}
+      >
+        {textField('lastUsedYear', 'profile.skills.col.lastUsed')}
+        {textField('note', 'profile.skills.col.note')}
+      </MoreDetails>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <button type="submit" className={primaryClass} disabled={busy}>
+          {t('profile.save')}
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => {
+            if (mayLeave()) {
+              onCancel();
+            }
+          }}
+        >
+          {t('profile.cancel')}
+        </button>
+        <button type="button" className={buttonClass} disabled={busy} onClick={onRemove}>
+          {t('profile.skills.removeFromList')}
+        </button>
+        {error && (
+          <p role="alert" className="text-red-700">
+            {error}
+          </p>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/**
+ * The user's skills as a list; the fields open for one skill at a time, and each change is saved on its
+ * own. Every skill links to the catalogue, so CV tailoring can tell which technologies the user really knows.
+ */
+export function SkillsSection({ skills }: { skills: UserSkill[] }) {
+  const { t, i18n } = useTranslation();
+  const prefix = useId();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const change = useChangeSkill();
+  const addId = `${prefix}-add`;
+  const editId = (skillId: string) => `${prefix}-edit-${skillId}`;
+
+  // The focused control disappears with the form or the skill: the next one is focused after the render.
   const focusNext = useRef<string | null>(null);
   useEffect(() => {
     if (focusNext.current) {
@@ -34,216 +191,137 @@ export function SkillsSection({ skills }: { skills: UserSkill[] }) {
     }
   });
 
-  const edit = (change: (current: SkillRow[]) => SkillRow[]) => {
-    setEdits(change(rows));
+  const close = (focus: string, said = '') => {
+    change.reset();
+    setEditing(null);
+    setMessage(said);
+    focusNext.current = focus;
   };
 
-  const change = (key: string, patch: Partial<SkillRow>) => {
-    edit((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
-  };
+  const groups = groupSkills(skills);
+  const listed = groups.flatMap((group) => group.skills);
 
-  const submit = () => {
-    const found = validateSkills(rows, t);
-    setErrors(found);
-    const first = Object.keys(found).find((key) => key !== 'count');
-    if (Object.keys(found).length > 0) {
-      setMessage(found.count ?? t('profile.skills.invalid'));
-      if (first) {
-        const [key = '', field = ''] = first.split('.');
-        focusNext.current = fieldId(key, field);
-      }
+  const details = (skill: UserSkill) =>
+    [
+      skill.level === null ? null : t(`profile.skills.level.${String(skill.level)}`),
+      skill.yearsOfExperience === null
+        ? null
+        : t('profile.overview.years', {
+            n: new Intl.NumberFormat(i18n.resolvedLanguage).format(skill.yearsOfExperience),
+          }),
+      skill.lastUsedYear === null
+        ? null
+        : t('profile.skills.lastUsedIn', { year: skill.lastUsedYear }),
+      skill.skill.isApproved ? null : t('profile.skills.unlisted'),
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
-      return;
-    }
-
-    const sent = rows;
-    save.mutate(rowsToRequest(sent), {
-      onSuccess: (saved) => {
-        // The mutation put the saved list into the cache, which `skills` now holds.
-        setEdits(null);
-        setErrors({});
-        // A new name the API resolved to a skill already on the list is merged into it: say so.
-        const kept = new Set(saved.map((skill) => skill.skill.name.toLowerCase()));
-        const merged =
-          saved.length < sent.length
-            ? sent.filter((row) => !row.skillId && !kept.has(row.name.toLowerCase()))
-            : [];
-        setMessage(
-          merged.length > 0
-            ? t('profile.skills.merged', { names: merged.map((row) => row.name).join(', ') })
-            : t('profile.skills.saved'),
-        );
-        focusNext.current = addId;
-      },
-      onError: (error) => {
-        setMessage(t(errorKey(error)));
-      },
-    });
-  };
-
-  const cell = (row: SkillRow, field: 'years' | 'lastUsedYear' | 'note', label: string) => {
-    const id = fieldId(row.key, field);
-    const error = errors[`${row.key}.${field}`];
+  const form = (skill: UserSkill) => {
+    const { id, name } = skill.skill;
     return (
-      <td className="px-2 py-2 align-top">
-        <input
-          id={id}
-          aria-label={t(label, { name: row.name })}
-          className="w-full rounded-md border border-slate-300 bg-white px-2 py-1"
-          inputMode={field === 'note' ? 'text' : 'decimal'}
-          maxLength={field === 'note' ? 300 : 5}
-          value={row[field]}
-          {...(error ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {})}
-          onChange={(event) => {
-            change(row.key, { [field]: event.target.value });
-          }}
-        />
-        {error && (
-          <p id={`${id}-error`} className="mt-1 text-xs text-red-700">
-            {error}
-          </p>
-        )}
-      </td>
+      <SkillForm
+        skill={skill}
+        busy={change.isPending}
+        error={change.error ? t(errorKey(change.error)) : null}
+        onSubmit={(row) => {
+          change.mutate(
+            { skillId: id, row },
+            {
+              onSuccess: () => {
+                close(editId(id), t('profile.saved', { name }));
+              },
+            },
+          );
+        }}
+        onRemove={() => {
+          if (!window.confirm(t('profile.confirmDelete', { name }))) {
+            return;
+          }
+
+          const index = listed.findIndex((other) => other.skill.id === id);
+          const neighbour = listed[index + 1] ?? listed[index - 1];
+          change.mutate(
+            { skillId: id, row: null },
+            {
+              onSuccess: () => {
+                close(
+                  neighbour ? editId(neighbour.skill.id) : addId,
+                  t('profile.deleted', { name }),
+                );
+              },
+            },
+          );
+        }}
+        onCancel={() => {
+          close(editId(id));
+        }}
+      />
     );
   };
 
   return (
     <section aria-labelledby="skills-title" className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="skills-title" className="text-xl font-semibold">
-          {t('profile.section.skills')}
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          {dirty && (
-            <button
-              type="button"
-              className={buttonClass}
-              onClick={() => {
-                setEdits(null);
-                setErrors({});
-                setMessage('');
-                focusNext.current = addId;
-              }}
-            >
-              {t('profile.skills.discard')}
-            </button>
-          )}
-          <button
-            type="button"
-            className={primaryClass}
-            disabled={!dirty || save.isPending}
-            onClick={submit}
-          >
-            {t('profile.skills.save')}
-          </button>
-        </div>
-      </div>
+      <h2 id="skills-title" className="text-xl font-semibold">
+        {t('profile.section.skills')}
+      </h2>
+      <QuickAddSkill skills={skills} inputId={addId} disabled={editing !== null} />
       <p role="status" className={message ? 'text-sm text-slate-700' : 'sr-only'}>
         {message}
       </p>
 
-      <AddSkill
-        rows={rows}
-        inputId={addId}
-        onAdd={(row) => {
-          edit((current) => [...current, row]);
-        }}
-      />
-
-      {rows.length === 0 ? (
+      {skills.length === 0 ? (
         <p className="text-slate-600">{t('profile.empty.skills')}</p>
       ) : (
-        <div className={tableWrapClass}>
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <caption className="sr-only">{t('profile.section.skills')}</caption>
-            <thead className="border-b border-slate-200 bg-slate-50">
-              <tr>
-                <th scope="col" className="px-2 py-2">
-                  {t('profile.skills.col.skill')}
-                </th>
-                <th scope="col" className="px-2 py-2">
-                  {t('profile.skills.col.level')}
-                </th>
-                <th scope="col" className="w-24 px-2 py-2">
-                  {t('profile.skills.col.years')}
-                </th>
-                <th scope="col" className="w-24 px-2 py-2">
-                  {t('profile.skills.col.lastUsed')}
-                </th>
-                <th scope="col" className="px-2 py-2">
-                  {t('profile.skills.col.highlight')}
-                </th>
-                <th scope="col" className="px-2 py-2">
-                  {t('profile.skills.col.note')}
-                </th>
-                <th scope="col" className="px-2 py-2">
-                  <span className="sr-only">{t('profile.skills.col.actions')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.key} className="border-b border-slate-100 last:border-0">
-                  <th scope="row" className="px-2 py-2 align-top font-medium">
-                    {row.name}
-                    <span className="block text-xs font-normal text-slate-600">
-                      {t(`cat.${row.category}`, { defaultValue: row.category })}
-                      {!row.isApproved && ` · ${t('profile.skills.unlisted')}`}
-                    </span>
-                  </th>
-                  <td className="px-2 py-2 align-top">
-                    <select
-                      aria-label={t('profile.skills.levelOf', { name: row.name })}
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1"
-                      value={row.level}
-                      onChange={(event) => {
-                        change(row.key, { level: event.target.value });
-                      }}
-                    >
-                      <option value="">—</option>
-                      {[1, 2, 3, 4, 5].map((level) => (
-                        <option key={level} value={String(level)}>
-                          {t(`profile.skills.level.${String(level)}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  {cell(row, 'years', 'profile.skills.yearsOf')}
-                  {cell(row, 'lastUsedYear', 'profile.skills.lastUsedOf')}
-                  <td className="px-2 py-2 align-top">
-                    <input
-                      type="checkbox"
-                      className="size-4"
-                      aria-label={t('profile.skills.highlightOf', { name: row.name })}
-                      checked={row.isHighlighted}
-                      onChange={(event) => {
-                        change(row.key, { isHighlighted: event.target.checked });
-                      }}
-                    />
-                  </td>
-                  {cell(row, 'note', 'profile.skills.noteOf')}
-                  <td className="px-2 py-2 align-top">
-                    <button
-                      id={fieldId(row.key, 'remove')}
-                      type="button"
-                      className={buttonClass}
-                      aria-label={t('profile.skills.removeOf', { name: row.name })}
-                      onClick={() => {
-                        // The focus moves to the next row's Remove (or the previous one, or the search).
-                        const index = rows.findIndex((r) => r.key === row.key);
-                        const neighbour = rows[index + 1] ?? rows[index - 1];
-                        focusNext.current = neighbour ? fieldId(neighbour.key, 'remove') : addId;
-                        edit((current) => current.filter((r) => r.key !== row.key));
-                      }}
-                    >
-                      {t('profile.remove')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        groups.map((group) => {
+          const category = t(`cat.${group.category}`, { defaultValue: group.category });
+          return (
+            <div key={group.category}>
+              <h3 className="text-sm font-semibold text-slate-700">{category}</h3>
+              <ul
+                aria-label={category}
+                className="mt-1.5 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white"
+              >
+                {group.skills.map((skill) => (
+                  <li key={skill.skill.id} className="px-4 py-2">
+                    {editing === skill.skill.id ? (
+                      form(skill)
+                    ) : (
+                      <div className="flex items-center gap-3">
+                        <div className="min-w-0 flex-1 break-words">
+                          <span className="font-medium">{skill.skill.name}</span>
+                          {skill.isHighlighted && (
+                            <>
+                              <span aria-hidden="true"> ★</span>
+                              <span className="sr-only"> {t('profile.overview.highlighted')}</span>
+                            </>
+                          )}
+                          {details(skill) && (
+                            <span className="ml-2 text-sm text-slate-600">{details(skill)}</span>
+                          )}
+                          {skill.note && <p className="text-sm text-slate-600">{skill.note}</p>}
+                        </div>
+                        <button
+                          id={editId(skill.skill.id)}
+                          type="button"
+                          className={buttonClass}
+                          disabled={editing !== null || change.isPending}
+                          aria-label={t('profile.editNamed', { name: skill.skill.name })}
+                          onClick={() => {
+                            setMessage('');
+                            setEditing(skill.skill.id);
+                          }}
+                        >
+                          {t('profile.edit')}
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })
       )}
     </section>
   );

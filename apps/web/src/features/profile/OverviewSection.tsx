@@ -1,10 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { errorKey } from '../../shared/api';
 import { buttonClass, inputClass } from '../../shared/ui/styles';
-import { AddSkill } from './AddSkill';
-import { useAddSkill, type Profile, type UserSkill } from './api';
+import type { Profile, UserSkill } from './api';
 import {
   expiryOf,
   groupSkills,
@@ -13,7 +11,7 @@ import {
   overviewEntries,
   type OverviewEntry,
 } from './overview';
-import { skillToRow } from './skills';
+import { QuickAddSkill } from './QuickAddSkill';
 import { LANGUAGE_LEVELS, type EntryKindName } from './values';
 
 /** Bullets shown under an entry because the filter found them there. */
@@ -30,7 +28,7 @@ function Card({
   title: string;
   total: number;
   shown: number;
-  actions: ReactNode;
+  actions?: ReactNode;
   wide?: boolean;
   children: ReactNode;
 }) {
@@ -50,7 +48,7 @@ function Card({
               : t('profile.overview.countOf', { n: shown, total })}
           </span>
         </h2>
-        <div className="flex flex-wrap gap-2">{actions}</div>
+        {actions}
       </div>
       <div className="mt-3">{children}</div>
     </section>
@@ -120,19 +118,9 @@ function EntryCard({
       shown={entries.length}
       wide={wide}
       actions={
-        <>
-          <Link to="/profile" search={{ section: kind, open: 'new' }} className={buttonClass}>
-            {t(`profile.add.${kind}`)}
-          </Link>
-          <Link
-            to="/profile"
-            search={{ section: kind }}
-            className={buttonClass}
-            aria-label={t('profile.overview.manageNamed', { name: t(`profile.section.${kind}`) })}
-          >
-            {t('profile.overview.manage')}
-          </Link>
-        </>
+        <Link to="/profile" search={{ section: kind, open: 'new' }} className={buttonClass}>
+          {t(`profile.add.${kind}`)}
+        </Link>
       }
     >
       {entries.length === 0 ? (
@@ -190,8 +178,6 @@ export function OverviewSection({
   const { t } = useTranslation();
   const prefix = useId();
   const [filter, setFilter] = useState('');
-  const [message, setMessage] = useState('');
-  const addSkill = useAddSkill();
   const today = localDay(now);
 
   const levelName = (level: string) =>
@@ -206,11 +192,11 @@ export function OverviewSection({
       matches(filter, [entry.heading, entry.details, ...entry.rows, t(`profile.section.${kind}`)]),
     );
   const kinds: { kind: EntryKindName; wide?: boolean }[] = [
-    { kind: 'certifications', wide: true },
+    { kind: 'experiences', wide: true },
+    { kind: 'projects' },
+    { kind: 'certifications' },
     { kind: 'educations' },
     { kind: 'languages' },
-    { kind: 'projects' },
-    { kind: 'experiences' },
   ];
   const cards = kinds.map(({ kind, wide = false }) => ({ kind, wide, entries: found(kind) }));
   const filtering = filter.trim() !== '';
@@ -248,46 +234,8 @@ export function OverviewSection({
             total={profile.skills.length}
             shown={skills.length}
             wide
-            actions={
-              <Link
-                to="/profile"
-                search={{ section: 'skills' }}
-                className={buttonClass}
-                aria-label={t('profile.overview.manageNamed', {
-                  name: t('profile.section.skills'),
-                })}
-              >
-                {t('profile.overview.manage')}
-              </Link>
-            }
           >
-            {!filtering && (
-              <>
-                <AddSkill
-                  rows={profile.skills.map(skillToRow)}
-                  inputId={`${prefix}-add`}
-                  disabled={addSkill.isPending}
-                  onAdd={(row) => {
-                    setMessage('');
-                    addSkill.mutate(row, {
-                      onSuccess: ({ added, name }) => {
-                        setMessage(
-                          t(added ? 'profile.overview.added' : 'profile.overview.alreadyThere', {
-                            name,
-                          }),
-                        );
-                      },
-                      onError: (error) => {
-                        setMessage(t(errorKey(error), { defaultValue: t('error.unknown') }));
-                      },
-                    });
-                  }}
-                />
-                <p role="status" className={message ? 'mt-2 text-sm text-slate-700' : 'sr-only'}>
-                  {message}
-                </p>
-              </>
-            )}
+            {!filtering && <QuickAddSkill skills={profile.skills} inputId={`${prefix}-add`} />}
             {skills.length === 0 ? (
               <p className="mt-3 text-slate-600">{t('profile.empty.skills')}</p>
             ) : (

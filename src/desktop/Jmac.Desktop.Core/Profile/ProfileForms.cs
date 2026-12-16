@@ -17,8 +17,11 @@ public enum FieldType
     Level,
 }
 
-/// <summary>A field of an entry's form: the API's name, the key of its label and its limits (the API's).</summary>
-public sealed record FieldSpec(string Name, string Label, int Max, FieldType Type = FieldType.Text, bool Required = false);
+/// <summary>
+/// A field of an entry's form: the API's name, the key of its label and its limits (the API's). <see cref="IsMore"/>: rarely
+/// needed, so folded under More details (the same fields as in the web app).
+/// </summary>
+public sealed record FieldSpec(string Name, string Label, int Max, FieldType Type = FieldType.Text, bool Required = false, bool IsMore = false);
 
 /// <summary>An entry's form: its fields and the rows of a position or a project.</summary>
 public sealed record EntryForm(EntryKind Kind, IReadOnlyList<FieldSpec> Fields, int MaxItems = 0, bool ItemsHaveKind = false, bool HasPublicFlag = false)
@@ -55,8 +58,8 @@ public static class ProfileForms
             new("name", "mySkills.field.certName", 300, Required: true),
             new("issuer", "mySkills.field.issuer", 200),
             new("date", "mySkills.field.date", 40),
-            new("expiresAt", "mySkills.field.expiresAt", 10, FieldType.Date),
-            new("credentialUrl", "mySkills.field.credentialUrl", 500),
+            new("expiresAt", "mySkills.field.expiresAt", 10, FieldType.Date, IsMore: true),
+            new("credentialUrl", "mySkills.field.credentialUrl", 500, IsMore: true),
         ]),
         new EntryForm(EntryKind.Educations,
         [
@@ -64,8 +67,8 @@ public static class ProfileForms
             new("school", "mySkills.field.school", 300),
             new("start", "mySkills.field.start", 40),
             new("end", "mySkills.field.end", 40),
-            new("location", "mySkills.field.location", 400),
-            new("description", "mySkills.field.description", 2000, FieldType.Multiline),
+            new("location", "mySkills.field.location", 400, IsMore: true),
+            new("description", "mySkills.field.description", 2000, FieldType.Multiline, IsMore: true),
         ]),
         new EntryForm(EntryKind.Languages,
         [
@@ -76,7 +79,7 @@ public static class ProfileForms
             EntryKind.Projects,
             [
                 new("name", "mySkills.field.projectName", 200, Required: true),
-                new("link", "mySkills.field.link", 500),
+                new("link", "mySkills.field.link", 500, IsMore: true),
                 new("tech", "mySkills.field.tech", 1000),
                 new("descriptionPl", "mySkills.field.descriptionPl", 2000, FieldType.Multiline),
                 new("descriptionEn", "mySkills.field.descriptionEn", 2000, FieldType.Multiline),
@@ -89,11 +92,11 @@ public static class ProfileForms
             [
                 new("role", "mySkills.field.role", 200, Required: true),
                 new("company", "mySkills.field.company", 300, Required: true),
-                new("location", "mySkills.field.location", 400),
+                new("location", "mySkills.field.location", 400, IsMore: true),
                 new("start", "mySkills.field.start", 40),
                 new("end", "mySkills.field.end", 40),
-                new("tech", "mySkills.field.tech", 1000),
-                new("summary", "mySkills.field.summary", 2000, FieldType.Multiline),
+                new("tech", "mySkills.field.tech", 1000, IsMore: true),
+                new("summary", "mySkills.field.summary", 2000, FieldType.Multiline, IsMore: true),
             ],
             MaxItems: 30),
     }.ToDictionary(form => form.Kind);

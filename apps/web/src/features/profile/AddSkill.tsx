@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buttonClass, inputClass } from '../../shared/ui/styles';
-import { SKILL_CATEGORIES, useSkillSearch, type CatalogSkill } from './api';
+import { searchSkills, SKILL_CATEGORIES, useSkillSearch, type CatalogSkill } from './api';
 import { skillToRow, type SkillRow } from './skills';
 
 /** Delays a value, so typing does not send a request per key press. */
@@ -36,6 +37,7 @@ export function AddSkill({
 }) {
   const { t } = useTranslation();
   const prefix = useId();
+  const client = useQueryClient();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('other');
   const debounced = useDebounced(query, 250);
@@ -63,6 +65,27 @@ export function AddSkill({
     setQuery('');
   };
 
+  /**
+   * Enter adds the skill with exactly this name, or the only one found ("k8s" finds just Kubernetes).
+   * With more of them, or none, the user chooses below.
+   */
+  const addTyped = async (input: HTMLInputElement) => {
+    let matching: CatalogSkill[];
+    try {
+      matching = await searchSkills(client, name);
+    } catch {
+      // Without the catalogue nothing can be recognised; the button for a new skill still works.
+      return;
+    }
+
+    const only = matching.length === 1 ? matching[0] : undefined;
+    const skill = matching.find((other) => other.name.toLowerCase() === name.toLowerCase()) ?? only;
+    // Something else was typed while the catalogue answered.
+    if (skill && !taken(skill) && input.value.trim() === name) {
+      add(skillToRow({ skill, isHighlighted: false }));
+    }
+  };
+
   return (
     <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4">
       <div>
@@ -79,6 +102,15 @@ export function AddSkill({
             aria-describedby={`${prefix}-hint`}
             onChange={(event) => {
               setQuery(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              // Enter that ends the composition of a character is not a choice.
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                if (name && !disabled) {
+                  void addTyped(event.currentTarget);
+                }
+              }
             }}
           />
           <p id={`${prefix}-hint`} className="mt-1 text-sm text-slate-600">

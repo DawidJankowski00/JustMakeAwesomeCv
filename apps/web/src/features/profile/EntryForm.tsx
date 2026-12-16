@@ -1,7 +1,9 @@
-import { useId, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiError } from '../../shared/aiErrors';
 import { ELEMENT_KINDS, type ProjectElementKind } from './api';
+import { MoreDetails } from './disclosure';
+import { useLeaveGuard } from './leaveGuard';
 import {
   applyProposal,
   missingTexts,
@@ -58,7 +60,9 @@ export function EntryForm({
 }: EntryFormProps) {
   const { t } = useTranslation();
   const prefix = useId();
-  const [value, setValue] = useState(initial);
+  const [start] = useState(initial);
+  const [value, setValue] = useState(start);
+  const mayLeave = useLeaveGuard(JSON.stringify(value) !== JSON.stringify(start));
   const [errors, setErrors] = useState<EntryErrors>({});
   const id = (name: string) => `${prefix}-${name}`;
   const translate = useTranslate();
@@ -98,32 +102,18 @@ export function EntryForm({
     });
   };
 
-  /** "Propose English" under an empty field whose other language has text. */
-  const proposeFor = (target: string, name: string) => {
-    const text = missing.find((m) => targetOf(value, m.key) === target);
-    const note = proposals[target];
-    const action = t(
-      text?.from === 'pl' ? 'profile.translate.proposeEn' : 'profile.translate.proposePl',
-    );
-    return (
-      <>
-        {text && (
-          <button
-            type="button"
-            className={`${buttonClass} mt-1 text-sm`}
-            disabled={translate.isPending}
-            aria-label={t('profile.translate.proposeFor', { action, name })}
-            onClick={() => {
-              propose([text]);
-            }}
-          >
-            {action}
-          </button>
-        )}
-        {note && <p className="mt-1 text-sm text-slate-600">{note}</p>}
-      </>
-    );
-  };
+  /** What happened to the proposal for a field, under it. */
+  const proposalNote = (target: string) =>
+    proposals[target] ? <p className="mt-1 text-sm text-slate-600">{proposals[target]}</p> : null;
+
+  // The opened form takes the focus; a folded field with an error is shown first and focused after that.
+  const focusNext = useRef<string | null>(id(spec.fields[0]?.name ?? ''));
+  useEffect(() => {
+    if (focusNext.current) {
+      document.getElementById(focusNext.current)?.focus();
+      focusNext.current = null;
+    }
+  });
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -134,7 +124,7 @@ export function EntryForm({
     } else {
       // Move to the first invalid field, so keyboard and screen reader users find it.
       // Keys are element IDs too: a field, `items.<n>.pl|en`, or `items` (the fieldset).
-      document.getElementById(id(Object.keys(found)[0] ?? ''))?.focus();
+      focusNext.current = id(Object.keys(found)[0] ?? '');
     }
   };
 
@@ -245,11 +235,12 @@ export function EntryForm({
         {label}
         {control}
         {fieldError(field.name)}
-        {field.type === 'textarea' && proposeFor(field.name, t(field.label))}
+        {proposalNote(field.name)}
       </div>
     );
   };
 
+  const folded = spec.fields.filter((field) => field.more);
   const items = spec.items;
   const itemName = (index: number) =>
     t(items?.withKind ? 'profile.element' : 'profile.bullet', { n: index + 1 });
@@ -262,7 +253,21 @@ export function EntryForm({
       noValidate
     >
       <h3 className="text-lg font-semibold sm:col-span-2">{title}</h3>
-      {spec.fields.map(renderField)}
+      {spec.fields.filter((field) => !field.more).map(renderField)}
+      {folded.length > 0 && (
+        <MoreDetails
+          filled={
+            folded.filter((field) =>
+              field.type === 'checkbox'
+                ? value.flags[field.name]
+                : value.fields[field.name]?.trim(),
+            ).length
+          }
+          force={folded.some((field) => errors[field.name])}
+        >
+          {folded.map(renderField)}
+        </MoreDetails>
+      )}
 
       {items && (
         <fieldset
@@ -299,10 +304,7 @@ export function EntryForm({
                   }}
                 />
                 {fieldError(`items.${String(index)}.pl`)}
-                {proposeFor(
-                  `items.${String(index)}.pl`,
-                  t('profile.itemPl', { name: itemName(index) }),
-                )}
+                {proposalNote(`items.${String(index)}.pl`)}
               </div>
               <div>
                 <label htmlFor={id(`items.${String(index)}.en`)} className="text-sm">
@@ -323,10 +325,7 @@ export function EntryForm({
                   }}
                 />
                 {fieldError(`items.${String(index)}.en`)}
-                {proposeFor(
-                  `items.${String(index)}.en`,
-                  t('profile.itemEn', { name: itemName(index) }),
-                )}
+                {proposalNote(`items.${String(index)}.en`)}
               </div>
               <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                 {items.withKind && (
@@ -406,17 +405,22 @@ export function EntryForm({
       )}
 
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        {missing.length > 1 && (
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={translate.isPending}
-            onClick={() => {
-              propose(missing);
-            }}
-          >
-            {t('profile.translate.fillAll', { n: missing.length })}
-          </button>
+        {missing.length > 0 && (
+          <>
+            <p className="text-sm text-slate-700">
+              {t('profile.translate.hint', { n: missing.length })}
+            </p>
+            <button
+              type="button"
+              className={buttonClass}
+              disabled={translate.isPending}
+              onClick={() => {
+                propose(missing);
+              }}
+            >
+              {t('profile.translate.start')}
+            </button>
+          </>
         )}
         <p role="status" className="text-sm text-slate-700">
           {translateStatus}
@@ -427,7 +431,15 @@ export function EntryForm({
         <button type="submit" className={primaryClass} disabled={busy}>
           {t('profile.save')}
         </button>
-        <button type="button" className={buttonClass} onClick={onCancel}>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => {
+            if (mayLeave()) {
+              onCancel();
+            }
+          }}
+        >
           {t('profile.cancel')}
         </button>
         {error && (

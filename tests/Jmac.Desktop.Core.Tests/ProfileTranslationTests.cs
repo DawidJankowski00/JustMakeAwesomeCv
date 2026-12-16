@@ -42,18 +42,18 @@ public sealed class ProfileTranslationTests : IDisposable
         var position = Position(Bullet("Skróciłem budowanie o 50%", null), Bullet("Migracja", "Migration"), Bullet(null, "Wrote the tests"));
         var form = new EntryEditorViewModel(EntryKind.Experiences, position, translator: _translator);
 
-        Assert.Equal([(false, true), (false, false), (true, false)], form.Items.Select(item => (item.CanProposePl, item.CanProposeEn)));
-        Assert.Equal((2, true, "Fill in the missing languages (2)"), (form.MissingCount, form.HasManyMissing, form.FillAllText));
+        Assert.Equal((2, true, "Texts in one language only: 2."), (form.MissingCount, form.HasMissing, form.MissingText));
+        form.Items[2].TextEn = string.Empty;
+        Assert.Equal(1, form.MissingCount);
 
-        await form.ProposeEnCommand.ExecuteAsync(form.Items[0]);
+        await form.ProposeMissingCommand.ExecuteAsync(null);
 
         Assert.Equal("[pl→] Skróciłem budowanie o 50%", form.Items[0].TextEn);
         Assert.Equal("Proposed by AI from the other language. Check it before you save.", form.Items[0].NoteEn);
         Assert.Equal(new TextToTranslate("i:0:pl", "pl", "Skróciłem budowanie o 50%"), Assert.Single(Assert.Single(_translator.Asked)));
         Assert.Equal("Proposals: 1 of 1. Nothing is saved until you save.", form.TranslateStatus);
-        Assert.Equal((false, false), (form.Items[0].CanProposePl, form.Items[0].CanProposeEn));
-        Assert.Equal("Wrote the tests", form.Items[2].TextEn);
-        Assert.Equal(string.Empty, form.Items[2].TextPl);
+        Assert.Equal(("Migracja", "Migration", string.Empty), (form.Items[1].TextPl, form.Items[1].TextEn, form.Items[2].TextPl));
+        Assert.False(form.HasMissing);
         Assert.True(form.IsChanged);
     }
 
@@ -67,7 +67,7 @@ public sealed class ProfileTranslationTests : IDisposable
             ? new TextProposal(text.Key, null, ["24"], ["25"])
             : new TextProposal(text.Key, "Dzieli rachunki", [], []);
         var form = new EntryEditorViewModel(EntryKind.Projects, project, translator: _translator);
-        Assert.True(form.Fields.Single(f => f.Spec.Name == "descriptionPl").CanPropose);
+        Assert.Equal(2, form.MissingCount);
 
         await form.ProposeMissingCommand.ExecuteAsync(null);
 
@@ -84,20 +84,20 @@ public sealed class ProfileTranslationTests : IDisposable
         var form = new EntryEditorViewModel(EntryKind.Experiences, Position(Bullet("Napisałem testy", null)), translator: _translator);
         _translator.Meanwhile = () => form.Items[0].TextEn = "Wrote the tests myself";
 
-        await form.ProposeEnCommand.ExecuteAsync(form.Items[0]);
+        await form.ProposeMissingCommand.ExecuteAsync(null);
         Assert.Equal("Wrote the tests myself", form.Items[0].TextEn);
 
         form.Items[0].TextEn = string.Empty;
         _translator.Meanwhile = null;
         _translator.Failure = new ApiRejectedException(ProfileTranslation.NotConfigured, "No AI.");
-        await form.ProposeEnCommand.ExecuteAsync(form.Items[0]);
+        await form.ProposeMissingCommand.ExecuteAsync(null);
         Assert.StartsWith("AI is not set up: save your Gemini API key in Settings → AI", form.TranslateStatus, StringComparison.Ordinal);
         Assert.Equal(string.Empty, form.Items[0].TextEn);
-        Assert.True(form.Items[0].CanProposeEn);
+        Assert.True(form.HasMissing);
 
         // Without a translator nothing is offered.
         var plain = new EntryEditorViewModel(EntryKind.Experiences, Position(Bullet("Napisałem testy", null)));
-        Assert.Equal((false, 0), (plain.Items[0].CanProposeEn, plain.MissingCount));
+        Assert.Equal((false, 0), (plain.HasMissing, plain.MissingCount));
     }
 
     [Fact]

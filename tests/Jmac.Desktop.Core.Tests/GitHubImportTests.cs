@@ -121,7 +121,7 @@ public sealed class GitHubImportTests : IDisposable
     private async Task ShowAsync(string account = "ada")
     {
         await _model.LoadCommand.ExecuteAsync(null);
-        await _model.SelectSectionCommand.ExecuteAsync(_model.Sections.Single(s => s.Kind == EntryKind.Projects));
+        await _model.OpenImportCommand.ExecuteAsync(null);
         Import.ToggleCommand.Execute(null);
         Import.Account = account;
         await Import.ShowCommand.ExecuteAsync(null);
@@ -135,7 +135,7 @@ public sealed class GitHubImportTests : IDisposable
         _github.Repositories.AddRange([GitHubData.Repository("budget", Guid.NewGuid()), GitHubData.Repository("copy", fork: true), GitHubData.Repository("old", archived: true)]);
         Assert.False(_model.CanImportProjects);
         await _model.LoadCommand.ExecuteAsync(null);
-        await _model.SelectSectionCommand.ExecuteAsync(_model.Sections.Single(s => s.Kind == EntryKind.Projects));
+        await _model.OpenImportCommand.ExecuteAsync(null);
         Assert.True(_model.CanImportProjects);
         Import.ToggleCommand.Execute(null);
         Import.Account = "ada";

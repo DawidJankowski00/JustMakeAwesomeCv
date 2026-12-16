@@ -102,11 +102,11 @@ describe('the overview of My skills', { timeout: 20_000 }, () => {
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Skills (2)',
+      'Experience (1)',
+      'Projects (0)',
       'Certificates (1)',
       'Education (0)',
       'Languages (1)',
-      'Projects (0)',
-      'Experience (1)',
     ]);
     const languages = within(screen.getByRole('list', { name: 'Languages' }));
     expect(languages.getByText('C#').closest('li')).toHaveTextContent(
@@ -294,6 +294,6 @@ describe('the overview of My skills', { timeout: 20_000 }, () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Skills' }, { timeout: 10_000 }),
     ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Save skills' })).toBeVisible();
+    expect(screen.getByLabelText('Add a skill')).toBeVisible();
   });
 });

@@ -1,6 +1,7 @@
 using Jmac.Desktop.Core.Accounts;
 using Jmac.Desktop.Core.Local;
 using Jmac.Desktop.Core.Profile;
+using Jmac.Desktop.Core.Settings;
 using Jmac.Desktop.Core.Users;
 using Jmac.Desktop.Core.ViewModels;
 using Microsoft.Extensions.Time.Testing;
@@ -178,7 +179,7 @@ public sealed class MySkillsTests : IDisposable
         await LoadAsync();
 
         Assert.Equal(
-            ["Skills (1)", "Certificates (2)", "Education (0)", "Languages (0)", "Projects (0)", "Experience (1)"],
+            ["Skills (1)", "Experience (1)", "Projects (0)", "Certificates (2)", "Education (0)", "Languages (0)"],
             _model.Sections.Select(s => s.Text));
         Assert.True(_model.IsSkills);
         Assert.Equal("Docker", Assert.Single(_model.Skills.Rows).Name);
@@ -460,6 +461,64 @@ public sealed class MySkillsTests : IDisposable
     }
 
     [Fact]
+    public async Task Moving_and_deleting_are_folded_and_stay_open_for_the_moved_entry()
+    {
+        _server.Add(EntryKind.Languages, ("name", "A"));
+        _server.Add(EntryKind.Languages, ("name", "B"));
+        await OpenAsync(EntryKind.Languages);
+        Assert.All(_model.Entries, row => Assert.False(row.IsMoreOpen));
+        Assert.Equal(("More ▾", "More: B"), (_model.Entries[1].MoreText, _model.Entries[1].MoreName));
+
+        _model.Entries[1].ToggleMoreCommand.Execute(null);
+        Assert.Equal("Less: B", _model.Entries[1].MoreName);
+        await _model.MoveUpCommand.ExecuteAsync(_model.Entries[1]);
+
+        Assert.Equal([("B", true), ("A", false)], _model.Entries.Select(row => (row.Heading, row.IsMoreOpen)));
+    }
+
+    [Fact]
+    public async Task The_optional_fields_are_folded_with_their_number_and_the_choice_is_kept()
+    {
+        var settings = new MemorySettingsStore();
+        _server.Add(EntryKind.Certifications, ("name", "AZ-204"), ("expiresAt", "2027-05-31"));
+        using (var model = new MySkillsViewModel(new ProfileEditor(_server), _confirmation, _auth, _navigator, _time, settings: settings))
+        {
+            await model.LoadCommand.ExecuteAsync(null);
+            await model.SelectSectionCommand.ExecuteAsync(model.Sections.Single(s => s.Kind == EntryKind.Certifications));
+            model.EditEntryCommand.Execute(model.Entries[0]);
+
+            Assert.Equal(["name", "issuer", "date"], model.Editor!.MainFields.Select(f => f.Spec.Name));
+            Assert.Equal(["expiresAt", "credentialUrl"], model.Editor.MoreFields.Select(f => f.Spec.Name));
+            Assert.Equal((false, "More details (1 filled in) ▾"), (model.Editor.IsMoreOpen, model.Editor.MoreText));
+            await model.ToggleMoreCommand.ExecuteAsync(null);
+            Assert.True(model.Editor.IsMoreOpen);
+        }
+
+        // The app started again.
+        using var next = new MySkillsViewModel(new ProfileEditor(_server), _confirmation, _auth, _navigator, _time, settings: settings);
+        await next.LoadCommand.ExecuteAsync(null);
+        await next.SelectSectionCommand.ExecuteAsync(next.Sections.Single(s => s.Kind == EntryKind.Projects));
+        next.AddEntryCommand.Execute(null);
+        Assert.True(next.Editor!.IsMoreOpen);
+        next.Editor.IsPublic = true;
+        Assert.Equal("More details (1 filled in) ▴", next.Editor.MoreText);
+    }
+
+    [Fact]
+    public async Task A_folded_field_with_an_error_is_shown()
+    {
+        await OpenAsync(EntryKind.Certifications);
+        _model.AddEntryCommand.Execute(null);
+        Field("expiresAt").Text = "2027-05-31";
+        await _model.SaveEntryCommand.ExecuteAsync(null);
+        Assert.False(_model.Editor!.IsMoreOpen);
+
+        Field("expiresAt").Text = "soon";
+        await _model.SaveEntryCommand.ExecuteAsync(null);
+        Assert.True(_model.Editor.IsMoreOpen);
+    }
+
+    [Fact]
     public async Task Leaving_a_changed_form_asks_first()
     {
         _server.Add(EntryKind.Educations, ("degree", "BSc"));
@@ -705,6 +764,148 @@ public sealed class MySkillsTests : IDisposable
         Assert.Equal("Skills saved.", _model.Status);
         Assert.False(_model.Skills.IsDirty);
         Assert.Equal("Skills (1)", _model.Sections[0].Text);
+    }
+
+    [Fact]
+    public async Task Enter_adds_the_known_skill_and_saves_it_at_once()
+    {
+        _server.Know("Kubernetes", "devops", "k8s");
+        _server.Know("Docker");
+        _server.Know("Docker Compose");
+        await LoadAsync();
+
+        // An alias with one match, without waiting for the suggestions.
+        _model.Skills.Query = "k8s";
+        await _model.AddTypedSkillCommand.ExecuteAsync(null);
+        Assert.Equal(("\"Kubernetes\" saved.", string.Empty, false), (_model.Status, _model.Skills.Query, _model.Skills.IsDirty));
+
+        // The exact name wins over longer ones; a beginning of several is not a choice.
+        _model.Skills.Query = "Dock";
+        await _model.AddTypedSkillCommand.ExecuteAsync(null);
+        Assert.Single(_server.Skills);
+        _model.Skills.Query = "docker";
+        await _model.AddTypedSkillCommand.ExecuteAsync(null);
+        Assert.Equal(["Kubernetes", "Docker"], _server.Skills.Select(s => s.Skill.Name));
+
+        // Neither an unknown name nor a listed one is added.
+        foreach (var name in new[] { "Own Tool", "k8s", " " })
+        {
+            _model.Skills.Query = name;
+            await _model.AddTypedSkillCommand.ExecuteAsync(null);
+        }
+
+        Assert.Equal(2, _server.Skills.Count);
+    }
+
+    [Fact]
+    public async Task A_suggestion_and_a_new_name_are_saved_at_once()
+    {
+        _server.Know("Docker");
+        await LoadAsync();
+        await SearchAsync("Dock");
+        await _model.AddSkillCommand.ExecuteAsync(_model.Skills.Suggestions[0]);
+        await SearchAsync("Own Tool");
+        await _model.AddNewSkillCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Docker", "Own Tool"], _server.Skills.Select(s => s.Skill.Name));
+        Assert.Equal("\"Own Tool\" saved.", _model.Status);
+        Assert.False(_model.HasUnsavedSkills);
+    }
+
+    [Fact]
+    public async Task The_fields_of_one_skill_are_open_at_a_time()
+    {
+        _server.Skills.Add(new EditableSkill(_server.Know("Docker"), 4, 3, 2026, true, null));
+        _server.Skills.Add(new EditableSkill(_server.Know("Git", "tools"), null, null, null, false, null));
+        await LoadAsync();
+        Assert.All(_model.Skills.Rows, row => Assert.False(row.IsOpen));
+        Assert.EndsWith(" · 4 — advanced · years: 3 · 2026", _model.Skills.Rows[0].ListText, StringComparison.Ordinal);
+        Assert.Equal(ProfileForms.CategoryName("tools"), _model.Skills.Rows[1].ListText);
+
+        _model.EditSkillCommand.Execute(_model.Skills.Rows[0]);
+        Assert.Equal([true, false], _model.Skills.Rows.Select(row => row.IsOpen));
+        Assert.False(_model.EditSkillCommand.CanExecute(_model.Skills.Rows[1]));
+        Assert.False(_model.CanAddSkills);
+        Assert.Equal("More details (1 filled in) ▾", _model.Skills.Rows[0].MoreText);
+
+        _model.Skills.Rows[0].Years = "4";
+        Assert.False(_model.HasUnsavedSkills);
+        await _model.SaveSkillsCommand.ExecuteAsync(null);
+
+        Assert.Equal((4m, "\"Docker\" saved."), (_server.Skills[0].YearsOfExperience, _model.Status));
+        Assert.All(_model.Skills.Rows, row => Assert.False(row.IsOpen));
+        Assert.True(_model.EditSkillCommand.CanExecute(_model.Skills.Rows[1]));
+    }
+
+    [Fact]
+    public async Task Leaving_a_changed_skill_asks_first_and_an_unchanged_one_sends_nothing()
+    {
+        _server.Skills.Add(new EditableSkill(_server.Know("Docker"), null, 3, null, false, null));
+        await LoadAsync();
+        _model.EditSkillCommand.Execute(_model.Skills.Rows[0]);
+        await _model.SaveSkillsCommand.ExecuteAsync(null);
+        Assert.False(_model.Skills.IsEditing);
+        Assert.DoesNotContain("skills", _server.Calls);
+
+        _model.EditSkillCommand.Execute(_model.Skills.Rows[0]);
+        _model.Skills.Rows[0].Years = "9";
+        _confirmation.Answer = false;
+        await _model.CancelEntryCommand.ExecuteAsync(null);
+        await SelectAsync(EntryKind.Projects);
+        Assert.Equal(2, _confirmation.Asked.Count);
+        Assert.True(_model.IsSkills);
+        Assert.Equal("9", _model.Skills.Rows[0].Years);
+
+        _confirmation.Answer = true;
+        await SelectAsync(EntryKind.Projects);
+        Assert.Equal(EntryKind.Projects, _model.Section);
+        Assert.Equal(("3", false), (_model.Skills.Rows[0].Years, _model.Skills.IsDirty));
+    }
+
+    [Fact]
+    public async Task Open_fields_stay_when_the_page_is_read_again()
+    {
+        _server.Skills.Add(new EditableSkill(_server.Know("Docker"), null, null, null, false, null));
+        await LoadAsync();
+        _model.EditSkillCommand.Execute(_model.Skills.Rows[0]);
+
+        await LoadAsync();
+
+        Assert.True(_model.Skills.Rows[0].IsOpen);
+    }
+
+    [Fact]
+    public async Task A_skill_leaves_the_list_only_after_the_user_confirms()
+    {
+        _server.Skills.Add(new EditableSkill(_server.Know("Docker"), null, null, null, false, null));
+        await LoadAsync();
+        _model.EditSkillCommand.Execute(_model.Skills.Rows[0]);
+        _confirmation.Answer = false;
+        await _model.RemoveSkillCommand.ExecuteAsync(_model.Skills.Rows[0]);
+        Assert.Single(_server.Skills);
+
+        _confirmation.Answer = true;
+        await _model.RemoveSkillCommand.ExecuteAsync(_model.Skills.Rows[0]);
+        Assert.Empty(_server.Skills);
+        Assert.Equal("\"Docker\" deleted.", _model.Status);
+        Assert.True(_model.CanAddSkills);
+    }
+
+    [Fact]
+    public async Task An_added_skill_that_could_not_be_saved_can_be_saved_again()
+    {
+        var docker = _server.Know("Docker");
+        await LoadAsync();
+        await SearchAsync("Docker");
+        _server.Failure = new ApiUnavailableException("down");
+        await _model.AddSkillCommand.ExecuteAsync(_model.Skills.Suggestions[0]);
+        Assert.True(_model.HasUnsavedSkills);
+        Assert.False(_model.EditSkillCommand.CanExecute(_model.Skills.Rows[0]));
+
+        _server.Failure = null;
+        await _model.SaveSkillsCommand.ExecuteAsync(null);
+        Assert.Equal(docker, Assert.Single(_server.Skills).Skill);
+        Assert.False(_model.HasUnsavedSkills);
     }
 
     [Fact]

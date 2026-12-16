@@ -10,13 +10,28 @@
     <ContentPage.Resources>
         <views:HasValueConverter x:Key="HasValue" />
         <views:InvertedBoolConverter x:Key="Not" />
+        <DataTemplate x:Key="EntryField" x:DataType="vm:EntryFieldModel">
+            <VerticalStackLayout Spacing="2">
+                <Label Text="{Binding Label}" />
+                <Entry Text="{Binding Text}" IsVisible="{Binding IsLine}" Placeholder="{Binding Placeholder}"
+                       MaxLength="{Binding Spec.Max}" SemanticProperties.Description="{Binding Label}" />
+                <Editor Text="{Binding Text}" IsVisible="{Binding IsMultiline}" HeightRequest="110"
+                        MaxLength="{Binding Spec.Max}" SemanticProperties.Description="{Binding Label}" />
+                <Picker ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}" IsVisible="{Binding IsLevel}" HorizontalOptions="Start"
+                        SemanticProperties.Description="{Binding Label}" />
+                <Label Text="{Binding Error}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />
+                <Label Text="{Binding ProposalNote}" IsVisible="{Binding ProposalNote, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
+            </VerticalStackLayout>
+        </DataTemplate>
     </ContentPage.Resources>
 
     <ScrollView>
         <VerticalStackLayout MaximumWidthRequest="1000" HorizontalOptions="Start" Padding="24" Spacing="14">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
                 <Label Text="{l:Text mySkills.title}" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
-                <Button Grid.Column="1" Text="{l:Text mySkills.refresh}" Command="{Binding LoadCommand}" Style="{StaticResource Secondary}" />
+                <Button Grid.Column="1" Text="{l:Text mySkills.addFrom}" Command="{Binding OpenImportCommand}" Style="{StaticResource Secondary}"
+                        IsVisible="{Binding CanAddFrom}" IsEnabled="{Binding IsIdle}" />
+                <Button Grid.Column="2" Text="{l:Text mySkills.refresh}" Command="{Binding LoadCommand}" Style="{StaticResource Secondary}" />
             </Grid>
             <Label Text="{l:Text mySkills.intro}" Style="{StaticResource Muted}" LineBreakMode="WordWrap" />
 
@@ -71,19 +86,19 @@
                 </VerticalStackLayout>
             </Border>
 
-            <!-- Skills: one list, saved together -->
+            <!-- Skills: a list, the fields of one skill at a time; every change is saved at once -->
             <VerticalStackLayout Spacing="12" IsVisible="{Binding IsSkills}">
-                <Border Style="{StaticResource Card}">
+                <Border Style="{StaticResource Card}" IsEnabled="{Binding CanAddSkills}">
                     <VerticalStackLayout Spacing="8">
                         <Label Text="{l:Text mySkills.addSkill}" />
-                        <Entry Text="{Binding Skills.Query}" MaxLength="100" IsSpellCheckEnabled="False"
+                        <Entry Text="{Binding Skills.Query}" MaxLength="100" IsSpellCheckEnabled="False" ReturnCommand="{Binding AddTypedSkillCommand}"
                                SemanticProperties.Description="{l:Text mySkills.addSkill}" SemanticProperties.Hint="{l:Text mySkills.addHint}" />
                         <Label Text="{l:Text mySkills.addHint}" Style="{StaticResource Muted}" FontSize="12" />
                         <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Skills.Suggestions}" IsVisible="{Binding Skills.HasSuggestions}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SkillSuggestion">
                                     <Button Text="{Binding Text}" Margin="0,0,8,8" Style="{StaticResource Secondary}"
-                                            Command="{Binding Skills.AddCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                            Command="{Binding AddSkillCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
                                             CommandParameter="{Binding .}" />
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
@@ -92,12 +107,13 @@
                         <HorizontalStackLayout Spacing="8" IsVisible="{Binding Skills.CanAddNew}">
                             <Picker ItemsSource="{Binding Skills.NewCategories}" SelectedItem="{Binding Skills.NewCategory}"
                                     SemanticProperties.Description="{l:Text mySkills.categoryLabel}" />
-                            <Button Text="{Binding Skills.AddNewText}" Command="{Binding Skills.AddNewCommand}" Style="{StaticResource Secondary}" />
+                            <Button Text="{Binding Skills.AddNewText}" Command="{Binding AddNewSkillCommand}" Style="{StaticResource Secondary}" />
                         </HorizontalStackLayout>
                     </VerticalStackLayout>
                 </Border>
 
-                <HorizontalStackLayout Spacing="8" IsVisible="{Binding Skills.IsDirty}">
+                <!-- Only when a change of the list could not be saved -->
+                <HorizontalStackLayout Spacing="8" IsVisible="{Binding HasUnsavedSkills}">
                     <Button Text="{l:Text mySkills.saveSkills}" Command="{Binding SaveSkillsCommand}" />
                     <Button Text="{l:Text mySkills.discardSkills}" Command="{Binding DiscardSkillsCommand}" Style="{StaticResource Secondary}" />
                 </HorizontalStackLayout>
@@ -107,39 +123,58 @@
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="vm:SkillRowModel">
                             <Border Style="{StaticResource Card}" Padding="12">
-                                <VerticalStackLayout Spacing="6">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                        <VerticalStackLayout>
-                                            <Label Text="{Binding Name}" FontAttributes="Bold" />
-                                            <Label Text="{Binding Details}" Style="{StaticResource Muted}" FontSize="12" />
+                                <VerticalStackLayout>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding IsClosed}">
+                                        <VerticalStackLayout VerticalOptions="Center">
+                                            <HorizontalStackLayout Spacing="6">
+                                                <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                                <Label Text="★" IsVisible="{Binding IsHighlighted}" SemanticProperties.Description="{l:Text mySkills.col.highlight}" />
+                                            </HorizontalStackLayout>
+                                            <Label Text="{Binding ListText}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
                                         </VerticalStackLayout>
-                                        <Button Grid.Column="1" Text="{l:Text mySkills.remove}" Style="{StaticResource Secondary}"
-                                                Command="{Binding Skills.RemoveCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
-                                                CommandParameter="{Binding .}" SemanticProperties.Description="{Binding RemoveName}" />
+                                        <Button Grid.Column="1" Text="{l:Text mySkills.edit}" Style="{StaticResource Secondary}"
+                                                Command="{Binding EditSkillCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                CommandParameter="{Binding .}" SemanticProperties.Description="{Binding EditName}" />
                                     </Grid>
-                                    <FlexLayout Wrap="Wrap" AlignItems="End">
-                                        <VerticalStackLayout Margin="0,0,12,0">
-                                            <Label Text="{l:Text mySkills.col.level}" Style="{StaticResource Muted}" FontSize="12" />
-                                            <Picker ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}" WidthRequest="180" SemanticProperties.Description="{Binding LevelName}" />
-                                        </VerticalStackLayout>
-                                        <VerticalStackLayout Margin="0,0,12,0">
-                                            <Label Text="{l:Text mySkills.col.years}" Style="{StaticResource Muted}" FontSize="12" />
-                                            <Entry Text="{Binding Years}" MaxLength="5" WidthRequest="90" SemanticProperties.Description="{Binding YearsName}" />
-                                        </VerticalStackLayout>
-                                        <VerticalStackLayout Margin="0,0,12,0">
-                                            <Label Text="{l:Text mySkills.col.lastUsed}" Style="{StaticResource Muted}" FontSize="12" />
-                                            <Entry Text="{Binding LastUsedYear}" MaxLength="5" WidthRequest="110" SemanticProperties.Description="{Binding LastUsedName}" />
-                                        </VerticalStackLayout>
-                                        <VerticalStackLayout Margin="0,0,12,0">
-                                            <Label Text="{l:Text mySkills.col.note}" Style="{StaticResource Muted}" FontSize="12" />
-                                            <Entry Text="{Binding Note}" MaxLength="300" WidthRequest="260" SemanticProperties.Description="{Binding NoteName}" />
-                                        </VerticalStackLayout>
-                                        <HorizontalStackLayout Spacing="2">
-                                            <CheckBox IsChecked="{Binding IsHighlighted}" SemanticProperties.Description="{Binding HighlightName}" />
-                                            <Label Text="{l:Text mySkills.col.highlight}" VerticalOptions="Center" />
+                                    <VerticalStackLayout Spacing="8" IsVisible="{Binding IsOpen}">
+                                        <Label Text="{Binding EditTitle}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" />
+                                        <FlexLayout Wrap="Wrap" AlignItems="End">
+                                            <VerticalStackLayout Margin="0,0,12,0">
+                                                <Label Text="{l:Text mySkills.col.level}" Style="{StaticResource Muted}" FontSize="12" />
+                                                <Picker ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}" WidthRequest="180" SemanticProperties.Description="{Binding LevelName}" />
+                                            </VerticalStackLayout>
+                                            <VerticalStackLayout Margin="0,0,12,0">
+                                                <Label Text="{l:Text mySkills.col.years}" Style="{StaticResource Muted}" FontSize="12" />
+                                                <Entry Text="{Binding Years}" MaxLength="5" WidthRequest="90" SemanticProperties.Description="{Binding YearsName}" />
+                                            </VerticalStackLayout>
+                                            <HorizontalStackLayout Spacing="2">
+                                                <CheckBox IsChecked="{Binding IsHighlighted}" SemanticProperties.Description="{Binding HighlightName}" />
+                                                <Label Text="{l:Text mySkills.col.highlight}" VerticalOptions="Center" />
+                                            </HorizontalStackLayout>
+                                        </FlexLayout>
+                                        <Button Text="{Binding MoreText}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
+                                                Command="{Binding ToggleMoreCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                        <FlexLayout Wrap="Wrap" AlignItems="End" IsVisible="{Binding IsMoreOpen}">
+                                            <VerticalStackLayout Margin="0,0,12,0">
+                                                <Label Text="{l:Text mySkills.col.lastUsed}" Style="{StaticResource Muted}" FontSize="12" />
+                                                <Entry Text="{Binding LastUsedYear}" MaxLength="5" WidthRequest="110" SemanticProperties.Description="{Binding LastUsedName}" />
+                                            </VerticalStackLayout>
+                                            <VerticalStackLayout Margin="0,0,12,0">
+                                                <Label Text="{l:Text mySkills.col.note}" Style="{StaticResource Muted}" FontSize="12" />
+                                                <Entry Text="{Binding Note}" MaxLength="300" WidthRequest="260" SemanticProperties.Description="{Binding NoteName}" />
+                                            </VerticalStackLayout>
+                                        </FlexLayout>
+                                        <Label Text="{Binding Error}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />
+                                        <HorizontalStackLayout Spacing="8">
+                                            <Button Text="{l:Text mySkills.save}" Command="{Binding SaveSkillsCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}" />
+                                            <Button Text="{l:Text mySkills.cancel}" Style="{StaticResource Secondary}"
+                                                    Command="{Binding CancelEntryCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}" />
+                                            <Button Text="{l:Text mySkills.removeFromList}" Style="{StaticResource Secondary}"
+                                                    Command="{Binding RemoveSkillCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                    CommandParameter="{Binding .}" SemanticProperties.Description="{Binding RemoveName}" />
                                         </HorizontalStackLayout>
-                                    </FlexLayout>
-                                    <Label Text="{Binding Error}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />
+                                    </VerticalStackLayout>
                                 </VerticalStackLayout>
                             </Border>
                         </DataTemplate>
@@ -147,54 +182,77 @@
                 </VerticalStackLayout>
             </VerticalStackLayout>
 
-            <!-- Projects from GitHub: read only on the user's click; a proposal opens as the form below -->
-            <Border Style="{StaticResource Card}" IsVisible="{Binding CanImportProjects}">
-                <VerticalStackLayout Spacing="10">
-                    <Button Text="{l:Text github.open}" Command="{Binding GitHub.ToggleCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start" />
-                    <VerticalStackLayout Spacing="10" IsVisible="{Binding GitHub.IsOpen, FallbackValue=False}">
-                        <Label Text="{l:Text github.hint}" Style="{StaticResource Muted}" LineBreakMode="WordWrap" />
-                        <Label Text="{l:Text github.account}" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <Entry Text="{Binding GitHub.Account}" MaxLength="100" IsSpellCheckEnabled="False"
-                                   SemanticProperties.Description="{l:Text github.account}" ReturnCommand="{Binding GitHub.ShowCommand}" />
-                            <Button Grid.Column="1" Text="{l:Text github.show}" Command="{Binding GitHub.ShowCommand}" />
-                        </Grid>
+            <!-- The one place to fill the library from outside -->
+            <VerticalStackLayout Spacing="12" IsVisible="{Binding ShowsImport}">
+                <Label Text="{l:Text mySkills.addFrom}" Style="{StaticResource Subheading}" SemanticProperties.HeadingLevel="Level2" />
+                <Border Style="{StaticResource Card}" IsVisible="{Binding Proposals.CanAddFromPdf, FallbackValue=False}">
+                    <VerticalStackLayout Spacing="8">
                         <HorizontalStackLayout Spacing="8">
-                            <ActivityIndicator IsRunning="{Binding GitHub.IsBusy, FallbackValue=False}" IsVisible="{Binding GitHub.IsBusy, FallbackValue=False}" HeightRequest="18" WidthRequest="18" />
-                            <Label Text="{Binding GitHub.Status}" IsVisible="{Binding GitHub.Status, Converter={StaticResource HasValue}}"
-                                   LineBreakMode="WordWrap" VerticalOptions="Center" SemanticProperties.Description="{Binding GitHub.Status}" />
+                            <Button Text="{l:Text proposals.addFromPdf}" Command="{Binding Proposals.AddFromPdfCommand}"
+                                    Style="{StaticResource Secondary}" SemanticProperties.Hint="{l:Text proposals.addFromPdfHint}" />
+                            <ActivityIndicator IsRunning="{Binding Proposals.IsReading, FallbackValue=False}"
+                                               IsVisible="{Binding Proposals.IsReading, FallbackValue=False}" HeightRequest="24" />
                         </HorizontalStackLayout>
-                        <Button Text="{l:Text fill.tryServer}" Command="{Binding GitHub.DescribeOnServerCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
-                                IsVisible="{Binding GitHub.CanTryServer, FallbackValue=False}" />
-                        <HorizontalStackLayout Spacing="2" IsVisible="{Binding GitHub.HasRepositories, FallbackValue=False}">
-                            <CheckBox IsChecked="{Binding GitHub.ShowAll}" SemanticProperties.Description="{l:Text github.showAll}" />
-                            <Label Text="{l:Text github.showAll}" VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding GitHub.Repositories}" Spacing="8">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="vm:RepositoryRow">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                        <VerticalStackLayout Spacing="2">
-                                            <Label Text="{Binding Name}" FontAttributes="Bold" LineBreakMode="WordWrap" />
-                                            <Label Text="{Binding Marks}" IsVisible="{Binding Marks, Converter={StaticResource HasValue}}" FontSize="12" />
-                                            <Label Text="{Binding Description}" IsVisible="{Binding Description, Converter={StaticResource HasValue}}" LineBreakMode="WordWrap" />
-                                            <Label Text="{Binding Details}" IsVisible="{Binding Details, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
-                                        </VerticalStackLayout>
-                                        <HorizontalStackLayout Grid.Column="1" Spacing="6">
-                                            <Button Text="{l:Text github.describe}" Style="{StaticResource Secondary}" SemanticProperties.Description="{Binding DescribeName}"
-                                                    Command="{Binding GitHub.DescribeCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
-                                                    CommandParameter="{Binding .}" />
-                                            <Button Text="{l:Text github.plain}" Style="{StaticResource Secondary}" SemanticProperties.Description="{Binding PlainName}"
-                                                    Command="{Binding GitHub.FillInCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
-                                                    CommandParameter="{Binding .}" />
-                                        </HorizontalStackLayout>
-                                    </Grid>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
+                        <Label Text="{l:Text proposals.addFromPdfHint}" Style="{StaticResource Muted}" LineBreakMode="WordWrap" />
+                        <Label Text="{Binding Proposals.Status}"
+                               IsVisible="{Binding Proposals.Status, Converter={StaticResource HasValue}, FallbackValue=False}"
+                               Style="{StaticResource Muted}"
+                               SemanticProperties.Description="{Binding Proposals.Status}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Projects from GitHub: read only on the user's click; a proposal opens as the form below -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding CanImportProjects}">
+                    <VerticalStackLayout Spacing="10">
+                        <Button Text="{l:Text github.open}" Command="{Binding GitHub.ToggleCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start" />
+                        <VerticalStackLayout Spacing="10" IsVisible="{Binding GitHub.IsOpen, FallbackValue=False}">
+                            <Label Text="{l:Text github.hint}" Style="{StaticResource Muted}" LineBreakMode="WordWrap" />
+                            <Label Text="{l:Text github.account}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Entry Text="{Binding GitHub.Account}" MaxLength="100" IsSpellCheckEnabled="False"
+                                       SemanticProperties.Description="{l:Text github.account}" ReturnCommand="{Binding GitHub.ShowCommand}" />
+                                <Button Grid.Column="1" Text="{l:Text github.show}" Command="{Binding GitHub.ShowCommand}" />
+                            </Grid>
+                            <HorizontalStackLayout Spacing="8">
+                                <ActivityIndicator IsRunning="{Binding GitHub.IsBusy, FallbackValue=False}" IsVisible="{Binding GitHub.IsBusy, FallbackValue=False}" HeightRequest="18" WidthRequest="18" />
+                                <Label Text="{Binding GitHub.Status}" IsVisible="{Binding GitHub.Status, Converter={StaticResource HasValue}}"
+                                       LineBreakMode="WordWrap" VerticalOptions="Center" SemanticProperties.Description="{Binding GitHub.Status}" />
+                            </HorizontalStackLayout>
+                            <Button Text="{l:Text fill.tryServer}" Command="{Binding GitHub.DescribeOnServerCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
+                                    IsVisible="{Binding GitHub.CanTryServer, FallbackValue=False}" />
+                            <HorizontalStackLayout Spacing="2" IsVisible="{Binding GitHub.HasRepositories, FallbackValue=False}">
+                                <CheckBox IsChecked="{Binding GitHub.ShowAll}" SemanticProperties.Description="{l:Text github.showAll}" />
+                                <Label Text="{l:Text github.showAll}" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding GitHub.Repositories}" Spacing="8">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:RepositoryRow">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                            <VerticalStackLayout Spacing="2">
+                                                <Label Text="{Binding Name}" FontAttributes="Bold" LineBreakMode="WordWrap" />
+                                                <Label Text="{Binding Marks}" IsVisible="{Binding Marks, Converter={StaticResource HasValue}}" FontSize="12" />
+                                                <Label Text="{Binding Description}" IsVisible="{Binding Description, Converter={StaticResource HasValue}}" LineBreakMode="WordWrap" />
+                                                <Label Text="{Binding Details}" IsVisible="{Binding Details, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
+                                            </VerticalStackLayout>
+                                            <HorizontalStackLayout Grid.Column="1" Spacing="6">
+                                                <Button Text="{l:Text github.describe}" Style="{StaticResource Secondary}" SemanticProperties.Description="{Binding DescribeName}"
+                                                        Command="{Binding GitHub.DescribeCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                        CommandParameter="{Binding .}" />
+                                                <Button Text="{l:Text github.plain}" Style="{StaticResource Secondary}" SemanticProperties.Description="{Binding PlainName}"
+                                                        Command="{Binding GitHub.FillInCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                        CommandParameter="{Binding .}" />
+                                            </HorizontalStackLayout>
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
                         </VerticalStackLayout>
                     </VerticalStackLayout>
-                </VerticalStackLayout>
-            </Border>
+                </Border>
+
+                <Button Text="{Binding ProposalsText}" Command="{Binding OpenProposalsCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
+                        IsVisible="{Binding Proposals, Converter={StaticResource HasValue}}" />
+            </VerticalStackLayout>
 
             <!-- Texts in one language only: proposals for all of them, saved only when chosen -->
             <ContentView IsVisible="{Binding ShowsMissingLanguages}">
@@ -249,22 +307,26 @@
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="vm:EntryRow">
                             <Border Style="{StaticResource Card}" Padding="12">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
                                     <VerticalStackLayout Spacing="2">
                                         <Label Text="{Binding Heading}" FontAttributes="Bold" LineBreakMode="WordWrap" />
                                         <Label Text="{Binding Details}" IsVisible="{Binding Details, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
                                         <Label Text="{Binding Rows}" IsVisible="{Binding Rows, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" />
                                     </VerticalStackLayout>
                                     <HorizontalStackLayout Grid.Column="1" Spacing="6">
-                                        <Button Text="↑" Style="{StaticResource Secondary}" IsEnabled="{Binding CanMoveUp}"
-                                                Command="{Binding MoveUpCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
-                                                CommandParameter="{Binding .}" SemanticProperties.Description="{Binding MoveUpName}" />
-                                        <Button Text="↓" Style="{StaticResource Secondary}" IsEnabled="{Binding CanMoveDown}"
-                                                Command="{Binding MoveDownCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
-                                                CommandParameter="{Binding .}" SemanticProperties.Description="{Binding MoveDownName}" />
                                         <Button Text="{l:Text mySkills.edit}" Style="{StaticResource Secondary}"
                                                 Command="{Binding EditEntryCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
                                                 CommandParameter="{Binding .}" SemanticProperties.Description="{Binding EditName}" />
+                                        <Button Text="{Binding MoreText}" Style="{StaticResource Secondary}" Command="{Binding ToggleMoreCommand}"
+                                                SemanticProperties.Description="{Binding MoreName}" />
+                                    </HorizontalStackLayout>
+                                    <HorizontalStackLayout Grid.Row="1" Grid.ColumnSpan="2" Spacing="6" HorizontalOptions="End" Margin="0,8,0,0" IsVisible="{Binding IsMoreOpen}">
+                                        <Button Text="{l:Text mySkills.moveUpText}" Style="{StaticResource Secondary}" IsEnabled="{Binding CanMoveUp}"
+                                                Command="{Binding MoveUpCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                CommandParameter="{Binding .}" SemanticProperties.Description="{Binding MoveUpName}" />
+                                        <Button Text="{l:Text mySkills.moveDownText}" Style="{StaticResource Secondary}" IsEnabled="{Binding CanMoveDown}"
+                                                Command="{Binding MoveDownCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
+                                                CommandParameter="{Binding .}" SemanticProperties.Description="{Binding MoveDownName}" />
                                         <Button Text="{l:Text mySkills.delete}" Style="{StaticResource Secondary}"
                                                 Command="{Binding DeleteEntryCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
                                                 CommandParameter="{Binding .}" SemanticProperties.Description="{Binding DeleteName}" />
@@ -287,31 +349,19 @@
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Editor.Fields}" Spacing="8">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:EntryFieldModel">
-                                <VerticalStackLayout Spacing="2">
-                                    <Label Text="{Binding Label}" />
-                                    <Entry Text="{Binding Text}" IsVisible="{Binding IsLine}" Placeholder="{Binding Placeholder}"
-                                           MaxLength="{Binding Spec.Max}" SemanticProperties.Description="{Binding Label}" />
-                                    <Editor Text="{Binding Text}" IsVisible="{Binding IsMultiline}" HeightRequest="110"
-                                            MaxLength="{Binding Spec.Max}" SemanticProperties.Description="{Binding Label}" />
-                                    <Picker ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}" IsVisible="{Binding IsLevel}" HorizontalOptions="Start"
-                                            SemanticProperties.Description="{Binding Label}" />
-                                    <Label Text="{Binding Error}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />
-                                    <Button Text="{Binding ProposeText}" IsVisible="{Binding CanPropose}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
-                                            SemanticProperties.Description="{Binding ProposeName}"
-                                            Command="{Binding Editor.ProposeFieldCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
-                                            CommandParameter="{Binding .}" />
-                                    <Label Text="{Binding ProposalNote}" IsVisible="{Binding ProposalNote, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
-                                </VerticalStackLayout>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Editor.MainFields}" Spacing="8" BindableLayout.ItemTemplate="{StaticResource EntryField}" />
+
+                    <!-- The optional fields -->
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding Editor.HasMore, FallbackValue=False}">
+                        <Button Text="{Binding Editor.MoreText}" Command="{Binding ToggleMoreCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start" />
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding Editor.IsMoreOpen, FallbackValue=False}">
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Editor.MoreFields}" Spacing="8" BindableLayout.ItemTemplate="{StaticResource EntryField}" />
+                            <HorizontalStackLayout Spacing="4" IsVisible="{Binding Editor.HasPublicFlag, FallbackValue=False}">
+                                <CheckBox IsChecked="{Binding Editor.IsPublic}" SemanticProperties.Description="{l:Text mySkills.field.isPublic}" />
+                                <Label Text="{l:Text mySkills.field.isPublic}" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
-                    <HorizontalStackLayout Spacing="4" IsVisible="{Binding Editor.HasPublicFlag, FallbackValue=False}">
-                        <CheckBox IsChecked="{Binding Editor.IsPublic}" SemanticProperties.Description="{l:Text mySkills.field.isPublic}" />
-                        <Label Text="{l:Text mySkills.field.isPublic}" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
 
                     <!-- Bullets of a position, elements of a project -->
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding Editor.HasItems, FallbackValue=False}">
@@ -325,18 +375,10 @@
                                             <Label Text="{Binding LabelPl}" FontSize="12" />
                                             <Editor Text="{Binding TextPl}" HeightRequest="70" MaxLength="1000" SemanticProperties.Description="{Binding LabelPl}" />
                                             <Label Text="{Binding ErrorPl}" IsVisible="{Binding ErrorPl, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />
-                                            <Button Text="{l:Text translate.proposePl}" IsVisible="{Binding CanProposePl}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
-                                                    SemanticProperties.Description="{Binding ProposePlName}"
-                                                    Command="{Binding Editor.ProposePlCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
-                                                    CommandParameter="{Binding .}" />
                                             <Label Text="{Binding NotePl}" IsVisible="{Binding NotePl, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
                                             <Label Text="{Binding LabelEn}" FontSize="12" />
                                             <Editor Text="{Binding TextEn}" HeightRequest="70" MaxLength="1000" SemanticProperties.Description="{Binding LabelEn}" />
                                             <Label Text="{Binding ErrorEn}" IsVisible="{Binding ErrorEn, Converter={StaticResource HasValue}}" Style="{StaticResource Error}" />
-                                            <Button Text="{l:Text translate.proposeEn}" IsVisible="{Binding CanProposeEn}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
-                                                    SemanticProperties.Description="{Binding ProposeEnName}"
-                                                    Command="{Binding Editor.ProposeEnCommand, Source={RelativeSource AncestorType={x:Type vm:MySkillsViewModel}}, x:DataType=vm:MySkillsViewModel}"
-                                                    CommandParameter="{Binding .}" />
                                             <Label Text="{Binding NoteEn}" IsVisible="{Binding NoteEn, Converter={StaticResource HasValue}}" Style="{StaticResource Muted}" FontSize="12" LineBreakMode="WordWrap" />
                                             <HorizontalStackLayout Spacing="6">
                                                 <Picker ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" IsVisible="{Binding HasKind}" SemanticProperties.Description="{Binding KindName}" />
@@ -359,8 +401,10 @@
                         <Button Text="{Binding Editor.AddItemText}" Command="{Binding Editor.AddItemCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start" />
                     </VerticalStackLayout>
 
-                    <Button Text="{Binding Editor.FillAllText}" Command="{Binding Editor.ProposeMissingCommand}" Style="{StaticResource Secondary}" HorizontalOptions="Start"
-                            IsVisible="{Binding Editor.HasManyMissing, FallbackValue=False}" />
+                    <HorizontalStackLayout Spacing="8" IsVisible="{Binding Editor.HasMissing, FallbackValue=False}">
+                        <Label Text="{Binding Editor.MissingText}" VerticalOptions="Center" />
+                        <Button Text="{l:Text translate.start}" Command="{Binding Editor.ProposeMissingCommand}" Style="{StaticResource Secondary}" />
+                    </HorizontalStackLayout>
                     <HorizontalStackLayout Spacing="8" IsVisible="{Binding Editor.TranslateStatus, Converter={StaticResource HasValue}, FallbackValue=False}">
                         <ActivityIndicator IsRunning="{Binding Editor.IsTranslating, FallbackValue=False}" IsVisible="{Binding Editor.IsTranslating, FallbackValue=False}" HeightRequest="18" WidthRequest="18" />
                         <Label Text="{Binding Editor.TranslateStatus}" LineBreakMode="WordWrap" VerticalOptions="Center" SemanticProperties.Description="{Binding Editor.TranslateStatus}" />
@@ -383,15 +427,6 @@
                             SemanticProperties.Description="{l:Text proposals.approveAllNew}" />
                 </Grid>
                 <Label Text="{l:Text proposals.intro}" Style="{StaticResource Muted}" LineBreakMode="WordWrap" />
-                <VerticalStackLayout Spacing="6" IsVisible="{Binding Proposals.CanAddFromPdf, FallbackValue=False}">
-                    <HorizontalStackLayout Spacing="8">
-                        <Button Text="{l:Text proposals.addFromPdf}" Command="{Binding Proposals.AddFromPdfCommand}"
-                                Style="{StaticResource Secondary}" SemanticProperties.Hint="{l:Text proposals.addFromPdfHint}" />
-                        <ActivityIndicator IsRunning="{Binding Proposals.IsReading, FallbackValue=False}"
-                                           IsVisible="{Binding Proposals.IsReading, FallbackValue=False}" HeightRequest="24" />
-                    </HorizontalStackLayout>
-                    <Label Text="{l:Text proposals.addFromPdfHint}" Style="{StaticResource Muted}" LineBreakMode="WordWrap" />
-                </VerticalStackLayout>
                 <Label Text="{Binding Proposals.Status}"
                        IsVisible="{Binding Proposals.Status, Converter={StaticResource HasValue}, FallbackValue=False}"
                        Style="{StaticResource Muted}"

@@ -72,17 +72,13 @@ describe('the other language of profile texts', { timeout: 20_000 }, () => {
     return { job, user, form: screen.getByRole('form', { name: 'Edit: Developer — Acme' }) };
   };
 
-  it('proposes the empty language of a field, and only saving the form saves it', async () => {
+  it('proposes the missing language in one step, and only saving the form saves it', async () => {
     answer(() => 'Cut the build time by 50%');
     const { job, user, form } = await editPosition();
 
-    // Only the empty field whose other language has text gets the button.
-    expect(
-      within(form).queryByRole('button', { name: 'Propose English: Bullet 2 (English)' }),
-    ).toBeNull();
-    await user.click(
-      within(form).getByRole('button', { name: 'Propose English: Bullet 1 (English)' }),
-    );
+    // One hint for the form, only for the text whose other language is empty.
+    expect(within(form).getByText('Texts in one language only: 1.')).toBeVisible();
+    await user.click(within(form).getByRole('button', { name: 'Fill in the missing languages' }));
 
     expect(
       await within(form).findByText(
@@ -99,6 +95,7 @@ describe('the other language of profile texts', { timeout: 20_000 }, () => {
       'Proposals: 1 of 1. Nothing is saved until you save.',
     );
     expect(sent('PUT', `/api/v1/profile/experiences/${job.id}`)).toHaveLength(0);
+    expect(within(form).queryByText(/^Texts in one language only/)).toBeNull();
 
     await user.clear(within(form).getByLabelText('Bullet 1 (English)'));
     await user.type(
@@ -127,7 +124,7 @@ describe('the other language of profile texts', { timeout: 20_000 }, () => {
       .getAllByRole('button')
       .filter((button) => button.hasAttribute('aria-label') && /\p{L}/u.test(button.textContent));
 
-    expect(named.map((button) => button.textContent)).toContain('Propose English');
+    expect(named.map((button) => button.textContent)).toContain('Remove');
     for (const button of named) {
       expect(button.getAttribute('aria-label')).toContain(button.textContent);
     }
@@ -137,9 +134,7 @@ describe('the other language of profile texts', { timeout: 20_000 }, () => {
     answer(() => ({ missing: ['50'], added: ['40'] }));
     const { user, form } = await editPosition();
 
-    await user.click(
-      within(form).getByRole('button', { name: 'Propose English: Bullet 1 (English)' }),
-    );
+    await user.click(within(form).getByRole('button', { name: 'Fill in the missing languages' }));
 
     expect(
       await within(form).findByText(
@@ -160,9 +155,7 @@ describe('the other language of profile texts', { timeout: 20_000 }, () => {
     );
     const { user, form } = await editPosition();
 
-    await user.click(
-      within(form).getByRole('button', { name: 'Propose English: Bullet 1 (English)' }),
-    );
+    await user.click(within(form).getByRole('button', { name: 'Fill in the missing languages' }));
 
     expect(await within(form).findByRole('status')).toHaveTextContent(
       'AI is not set up: save your Gemini API key in the desktop app (Settings) to get proposals.',

@@ -498,6 +498,33 @@
   <data name="mySkills.refresh" xml:space="preserve">
     <value>Odśwież</value>
   </data>
+  <data name="mySkills.addFrom" xml:space="preserve">
+    <value>Dodaj z pliku lub GitHuba</value>
+  </data>
+  <data name="mySkills.reviewProposals" xml:space="preserve">
+    <value>Propozycje do sprawdzenia ({0}) i to, co zapisano automatycznie</value>
+  </data>
+  <data name="mySkills.more" xml:space="preserve">
+    <value>Więcej</value>
+  </data>
+  <data name="mySkills.less" xml:space="preserve">
+    <value>Mniej</value>
+  </data>
+  <data name="mySkills.moreDetails" xml:space="preserve">
+    <value>Więcej szczegółów</value>
+  </data>
+  <data name="mySkills.moreFilled" xml:space="preserve">
+    <value>Więcej szczegółów (wypełnione: {0})</value>
+  </data>
+  <data name="mySkills.moveUpText" xml:space="preserve">
+    <value>Przesuń wyżej</value>
+  </data>
+  <data name="mySkills.moveDownText" xml:space="preserve">
+    <value>Przesuń niżej</value>
+  </data>
+  <data name="mySkills.removeFromList" xml:space="preserve">
+    <value>Usuń z listy</value>
+  </data>
   <data name="mySkills.sectionSelected" xml:space="preserve">
     <value>{0}, wybrana</value>
   </data>
@@ -580,10 +607,10 @@
     <value>Usunąć „{0}”? Wcześniej utworzone CV zachowają swoją kopię.</value>
   </data>
   <data name="mySkills.moveUp" xml:space="preserve">
-    <value>Przesuń {0} wyżej</value>
+    <value>Przesuń wyżej: {0}</value>
   </data>
   <data name="mySkills.moveDown" xml:space="preserve">
-    <value>Przesuń {0} niżej</value>
+    <value>Przesuń niżej: {0}</value>
   </data>
   <data name="mySkills.edit" xml:space="preserve">
     <value>Edytuj</value>
@@ -2082,15 +2109,6 @@
   <data name="proposals.approvedAllNew" xml:space="preserve">
     <value>Zatwierdzono nowe propozycje: {0}.</value>
   </data>
-  <data name="translate.proposeEn" xml:space="preserve">
-    <value>Zaproponuj po angielsku</value>
-  </data>
-  <data name="translate.proposePl" xml:space="preserve">
-    <value>Zaproponuj po polsku</value>
-  </data>
-  <data name="translate.proposeFor" xml:space="preserve">
-    <value>Zaproponuj z AI: {0}</value>
-  </data>
   <data name="translate.proposed" xml:space="preserve">
     <value>Propozycja AI z drugiego języka. Sprawdź ją przed zapisaniem.</value>
   </data>
@@ -2112,8 +2130,8 @@
   <data name="translate.failed" xml:space="preserve">
     <value>Nie udało się przygotować propozycji. Spróbuj później.</value>
   </data>
-  <data name="translate.fillAll" xml:space="preserve">
-    <value>Uzupełnij brakujące języki ({0})</value>
+  <data name="translate.hint" xml:space="preserve">
+    <value>Teksty tylko w jednym języku: {0}.</value>
   </data>
   <data name="translate.title" xml:space="preserve">
     <value>Brakujące języki</value>

@@ -45,6 +45,8 @@ export interface FieldSpec {
   required?: boolean;
   /** Spans both columns of the form. */
   wide?: boolean;
+  /** Rarely needed: folded under More details. */
+  more?: boolean;
 }
 
 /** What the form needs from a spec: its fields and child rows (the same for every kind). */
@@ -115,11 +117,18 @@ export const experienceSpec: EntrySpec<'experiences'> = {
   fields: [
     { name: 'role', label: 'profile.field.role', max: 200, required: true },
     { name: 'company', label: 'profile.field.company', max: 300, required: true },
-    { name: 'location', label: 'profile.field.location', max: 400 },
+    { name: 'location', label: 'profile.field.location', max: 400, more: true },
     { name: 'start', label: 'profile.field.start', max: 40 },
     { name: 'end', label: 'profile.field.end', max: 40 },
-    { name: 'tech', label: 'profile.field.tech', max: 1000, wide: true },
-    { name: 'summary', label: 'profile.field.summary', type: 'textarea', max: 2000, wide: true },
+    { name: 'tech', label: 'profile.field.tech', max: 1000, wide: true, more: true },
+    {
+      name: 'summary',
+      label: 'profile.field.summary',
+      type: 'textarea',
+      max: 2000,
+      wide: true,
+      more: true,
+    },
   ],
   items: { label: 'profile.bullets', max: 30, withKind: false },
   toValues: (e?: Experience) =>
@@ -162,7 +171,7 @@ export const projectSpec: EntrySpec<'projects'> = {
   kind: 'projects',
   fields: [
     { name: 'name', label: 'profile.field.projectName', max: 200, required: true },
-    { name: 'link', label: 'profile.field.link', type: 'url', max: 500 },
+    { name: 'link', label: 'profile.field.link', type: 'url', max: 500, more: true },
     { name: 'tech', label: 'profile.field.tech', max: 1000, wide: true },
     {
       name: 'descriptionPl',
@@ -176,7 +185,13 @@ export const projectSpec: EntrySpec<'projects'> = {
       type: 'textarea',
       max: 2000,
     },
-    { name: 'isPublic', label: 'profile.field.isPublic', type: 'checkbox', wide: true },
+    {
+      name: 'isPublic',
+      label: 'profile.field.isPublic',
+      type: 'checkbox',
+      wide: true,
+      more: true,
+    },
   ],
   items: { label: 'profile.elements', max: 40, withKind: true },
   toValues: (p?: Project) =>
@@ -216,13 +231,14 @@ export const certificationSpec: EntrySpec<'certifications'> = {
     { name: 'name', label: 'profile.field.certName', max: 300, required: true },
     { name: 'issuer', label: 'profile.field.issuer', max: 200 },
     { name: 'date', label: 'profile.field.date', max: 40 },
-    { name: 'expiresAt', label: 'profile.field.expiresAt', type: 'date' },
+    { name: 'expiresAt', label: 'profile.field.expiresAt', type: 'date', more: true },
     {
       name: 'credentialUrl',
       label: 'profile.field.credentialUrl',
       type: 'url',
       max: 500,
       wide: true,
+      more: true,
     },
   ],
   toValues: (c?: Certification) =>
@@ -252,13 +268,14 @@ export const educationSpec: EntrySpec<'educations'> = {
     { name: 'school', label: 'profile.field.school', max: 300 },
     { name: 'start', label: 'profile.field.start', max: 40 },
     { name: 'end', label: 'profile.field.end', max: 40 },
-    { name: 'location', label: 'profile.field.location', max: 400, wide: true },
+    { name: 'location', label: 'profile.field.location', max: 400, wide: true, more: true },
     {
       name: 'description',
       label: 'profile.field.description',
       type: 'textarea',
       max: 2000,
       wide: true,
+      more: true,
     },
   ],
   toValues: (e?: Education) =>
