@@ -25,6 +25,14 @@ export function readBuildConfig(env: NodeJS.ProcessEnv = process.env): Extension
   };
 }
 
+/**
+ * The manifest's version: the release's (`JMAC_VERSION`), as the numbers Chrome accepts, so a browser that
+ * is open during an app update can tell the new files from the old ones; package.json's otherwise.
+ */
+export function manifestVersion(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return /^\d{1,5}(\.\d{1,5}){1,3}(?=$|[-+])/.exec(env.JMAC_VERSION?.trim() ?? '')?.[0];
+}
+
 export const defineBuildConfig = (config: ExtensionConfig) => ({
   __JMAC_CONFIG__: JSON.stringify(config),
 });

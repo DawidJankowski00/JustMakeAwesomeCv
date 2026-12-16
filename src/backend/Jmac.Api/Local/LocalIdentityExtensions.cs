@@ -118,6 +118,7 @@ internal static class LocalIdentityExtensions
 
         local.MapLocalClientPairingEndpoints();
         local.MapLocalOwnerEndpoints();
+        local.MapLocalExtensionEndpoints();
     }
 
     private static async Task<Results<Ok<LocalTokenResponse>, ProblemHttpResult>> ExchangeTokenAsync(

@@ -1,6 +1,8 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { track } from '../background/busy';
 import { forgetDraft, handleMessage, saveFromTab } from '../background/handler';
+import { checkForNewVersion, scheduleVersionChecks, VERSION_ALARM } from '../background/newVersion';
 import { FLUSH_ALARM, flushQueue, restoreQueue } from '../background/save';
 import { translator } from '../shared/i18n';
 import { portalMatches } from '../shared/portals';
@@ -27,7 +29,7 @@ export default defineBackground(() => {
       return false;
     }
 
-    result.then(
+    track(result).then(
       (value) => {
         sendResponse({ ok: true, value } satisfies Envelope);
       },
@@ -47,12 +49,12 @@ export default defineBackground(() => {
 
   browser.contextMenus.onClicked.addListener((info, tab) => {
     if (info.menuItemId === MENU_ID) {
-      void saveFromTab(tab);
+      void track(saveFromTab(tab));
     }
   });
   browser.commands.onCommand.addListener((command, tab) => {
     if (command === 'save-offer') {
-      void saveFromTab(tab);
+      void track(saveFromTab(tab));
     }
   });
 
@@ -63,10 +65,13 @@ export default defineBackground(() => {
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === FLUSH_ALARM) {
       void flushQueue();
+    } else if (alarm.name === VERSION_ALARM) {
+      void checkForNewVersion();
     }
   });
   self.addEventListener('online', () => {
     void flushQueue();
   });
   void restoreQueue().then(flushQueue);
+  void scheduleVersionChecks();
 });

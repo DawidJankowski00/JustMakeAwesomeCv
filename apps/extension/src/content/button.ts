@@ -1,7 +1,8 @@
 import { formatDate, stageKey, translator, type Language } from '../shared/i18n';
 import type { OfferStatus } from '../shared/messages';
 
-export type ButtonState = OfferStatus | { kind: 'loading' };
+/** `outdated`: the extension was reloaded, so this page's copy can do nothing until a refresh. */
+export type ButtonState = OfferStatus | { kind: 'loading' } | { kind: 'outdated' };
 
 /** Styles of the button inside its shadow root (the page's styles do not reach it, and vice versa). */
 export const buttonCss = `
@@ -30,6 +31,8 @@ export function buttonLabel(state: ButtonState, language: Language): string {
       const date = state.offer.appliedAt ? formatDate(language, state.offer.appliedAt) : '';
       return date ? t('button.saved', { stage, date }) : t('button.savedNoDate', { stage });
     }
+    case 'outdated':
+      return t('button.outdated');
     default:
       return t('button.save');
   }
