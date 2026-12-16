@@ -1596,6 +1596,63 @@
   <data name="updates.status.Failed" xml:space="preserve">
     <value>Aktualizacja się nie udała. Sprawdź połączenie i spróbuj ponownie przyciskiem Sprawdź teraz.</value>
   </data>
+  <data name="parts.title" xml:space="preserve">
+    <value>Wersje wszystkich części</value>
+  </data>
+  <data name="parts.App" xml:space="preserve">
+    <value>Aplikacja na komputer</value>
+  </data>
+  <data name="parts.Server" xml:space="preserve">
+    <value>Lokalny serwer z aplikacją w przeglądarce</value>
+  </data>
+  <data name="parts.Extension" xml:space="preserve">
+    <value>Rozszerzenie przeglądarki</value>
+  </data>
+  <data name="parts.Mcp" xml:space="preserve">
+    <value>Serwer MCP (Claude Code i Claude Desktop)</value>
+  </data>
+  <data name="parts.notInstalled" xml:space="preserve">
+    <value>Brak</value>
+  </data>
+  <data name="parts.notRunning" xml:space="preserve">
+    <value>Nie odpowiada</value>
+  </data>
+  <data name="parts.unknownVersion" xml:space="preserve">
+    <value>Wersja nieznana</value>
+  </data>
+  <data name="parts.refresh" xml:space="preserve">
+    <value>Odśwież wersje</value>
+  </data>
+  <data name="parts.failed" xml:space="preserve">
+    <value>Nie udało się odczytać wersji. Spróbuj ponownie przyciskiem Odśwież wersje.</value>
+  </data>
+  <data name="parts.note.appWaiting" xml:space="preserve">
+    <value>Wersja {0} jest pobrana: kliknij Uruchom ponownie teraz albo zainstaluje się przy następnym uruchomieniu aplikacji. Zaktualizuje wszystkie części poniżej.</value>
+  </data>
+  <data name="parts.note.serverBehind" xml:space="preserve">
+    <value>Nadal działa serwer w innej wersji. Zamknij całkiem aplikację (także w zasobniku) i otwórz ją ponownie: uruchomi wtedy własny serwer.</value>
+  </data>
+  <data name="parts.note.serverNotRunning" xml:space="preserve">
+    <value>Zamknij całkiem aplikację (także w zasobniku) i otwórz ją ponownie, aby uruchomić serwer.</value>
+  </data>
+  <data name="parts.note.extensionCurrent" xml:space="preserve">
+    <value>To wersja w folderze rozszerzenia. Otwarta przeglądarka przejdzie na nią sama, zwykle w ciągu 15 minut; jeśli na stronie rozszerzeń nadal widać starszą, kliknij tam Odśwież.</value>
+  </data>
+  <data name="parts.note.extensionBehind" xml:space="preserve">
+    <value>Wersji {0} nie udało się jeszcze wgrać do folderu rozszerzenia. Zamknij przeglądarkę i kliknij Odśwież wersje.</value>
+  </data>
+  <data name="parts.note.extensionNotConnected" xml:space="preserve">
+    <value>Żadna przeglądarka nie jest jeszcze połączona: zainstaluj rozszerzenie i połącz je kodem (oba kroki są w tych ustawieniach).</value>
+  </data>
+  <data name="parts.note.mcpWaiting" xml:space="preserve">
+    <value>Claude nadal używa wcześniejszego serwera. Zamknij Claude Code i Claude Desktop i otwórz je ponownie, aby używać tej wersji.</value>
+  </data>
+  <data name="parts.note.mcpBehind" xml:space="preserve">
+    <value>Wersja {0} nie mogła jeszcze zastąpić serwera. Zamknij Claude Code i Claude Desktop i kliknij Odśwież wersje.</value>
+  </data>
+  <data name="parts.note.notInstalled" xml:space="preserve">
+    <value>Jest częścią zainstalowanej aplikacji. Jeśli jej tam brakuje, uruchom ponownie instalator; dane zostaną.</value>
+  </data>
   <data name="mcp.title" xml:space="preserve">
     <value>Claude (serwer MCP)</value>
   </data>

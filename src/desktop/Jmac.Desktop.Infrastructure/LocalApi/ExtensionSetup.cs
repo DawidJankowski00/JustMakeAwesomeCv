@@ -16,6 +16,9 @@ public sealed class ExtensionSetup(DesktopOptions options) : IExtensionSetup, ID
 
     public string InstallDirectory => Path.Combine(options.DataDirectory, "extension");
 
+    /// <summary>The manifest of the extension installed in a data folder.</summary>
+    internal static string InstalledManifest(string dataDirectory) => Path.Combine(dataDirectory, "extension", ManifestFileName);
+
     public void Dispose() => _working.Dispose();
 
     public async Task<ExtensionInstall?> InstallAsync(CancellationToken cancellationToken)
@@ -138,14 +141,15 @@ public sealed class ExtensionSetup(DesktopOptions options) : IExtensionSetup, ID
         }
     }
 
-    private static string? ReadVersion(string manifestPath)
+    /// <summary>The version in a manifest; null when there is none or it cannot be read.</summary>
+    internal static string? ReadVersion(string manifestPath)
     {
         try
         {
             var node = JsonNode.Parse(File.ReadAllText(manifestPath));
             return node?["version"]?.GetValue<string>();
         }
-        catch (Exception exception) when (exception is IOException or System.Text.Json.JsonException or InvalidOperationException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
         {
             return null;
         }

@@ -182,6 +182,15 @@ The installed app updates itself from the [releases page](https://github.com/Daw
 
 Manage update checks under **Settings → Updates** (**Check for updates when the app starts and while it runs**, **Check now**). With the automatic check off, nothing is checked or downloaded until you click **Check now**. Without a connection the check says the update did not work, the app keeps working as it is and tries again at the next check.
 
+One update covers every part of the app. **Versions of all parts** (below the update status) lists them with the version each one has now:
+
+- **Desktop app**: a downloaded version waits for **Restart now** or the next start.
+- **Local server with the web app**: starts with the app in the same version. When another version still runs or the server does not answer, close the app completely (also in the tray) and open it again.
+- **Browser extension**: the version in the extension folder, which the app replaces at its start. An open browser switches to it by itself, usually within 15 minutes; the browser's extensions page shows the version it runs (**Reload** there takes the new one at once). The list also says when no browser is connected yet.
+- **MCP server (Claude Code and Claude Desktop)**: one server for both. When Claude still runs the earlier one, close Claude Code and Claude Desktop and open them again.
+
+A part that is behind says what happens next or what to click; **Refresh versions** checks again and tries to replace a part that was in use.
+
 **Version 0.4.0 and earlier** cannot update themselves (they have no update address): install the next version once by hand with its `JustMakeAwsomeCv-win-Setup.exe` from the releases page, over the installed one. Your data stays. From then on updates come by themselves.
 
 ## Settings overview
@@ -195,7 +204,7 @@ A choice (a list or a tick) is saved as soon as you make it. A value you type (a
 - **Web app and extension:** open the web app, install and connect the browser extension. **Advanced:** **Local server port** (default `47820`; change only if another program uses that port), connected browsers and extensions, **Sign out everywhere**.
 - **Claude:** connect Claude Code or Claude Desktop, allow changes, automatic saving of proposals. **Advanced:** the path of the server and what Claude did recently.
 - **Data and backups:** open the data folder, back up now and, apart, restore a backup.
-- **Updates:** the current version, **Check now** and the automatic check.
+- **Updates:** the current version, **Check now**, the automatic check and **Versions of all parts**.
 
 ## Uninstall
 

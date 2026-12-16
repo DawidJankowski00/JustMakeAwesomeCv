@@ -34,7 +34,8 @@ public sealed class McpSettings(ISettingsStore store)
 /// <param name="ExecutablePath">What Claude starts.</param>
 /// <param name="UpdateWaiting">A newer server came with the app, but the installed one could not be replaced yet (it is running).</param>
 /// <param name="DataDirectory">The data folder to pass to the server; null when the server finds it by itself.</param>
-public sealed record McpServerInstall(string ExecutablePath, bool UpdateWaiting, string? DataDirectory = null);
+/// <param name="OlderRunning">The installed server is the new one, but Claude still runs the one it replaced.</param>
+public sealed record McpServerInstall(string ExecutablePath, bool UpdateWaiting, string? DataDirectory = null, bool OlderRunning = false);
 
 /// <summary>Installs the MCP server that comes with the app and prepares the ways to connect Claude to it.</summary>
 public interface IMcpServerSetup

@@ -5,17 +5,20 @@ namespace Jmac.Desktop.Views;
 public partial class SettingsPage : ContentPage
 {
     private readonly SettingsViewModel _model;
+    private readonly PartVersionsViewModel _parts;
 
-    public SettingsPage(SettingsViewModel model)
+    public SettingsPage(SettingsViewModel model, PartVersionsViewModel parts)
     {
         InitializeComponent();
         BindingContext = _model = model;
+        PartVersions.BindingContext = _parts = parts;
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
         _model.LoadCommand.Execute(null);
+        _parts.LoadCommand.Execute(null);
     }
 
     /// <summary>Narrower than this, the list of the sections stands above the section instead of next to it.</summary>

@@ -26,6 +26,35 @@ The version is `major.minor.patch` (and optionally a `-suffix`). Windows shows t
 
 The **Desktop release** workflow (`.github/workflows/desktop-release.yml`) does the same from a `desktop-v*` tag when Actions are on (repository variable `DESKTOP_RELEASES_REPO` and secret `DESKTOP_RELEASES_TOKEN`: a fine-grained token with **Contents: read and write** on the repository the apps update from). It is not used while Actions are off.
 
+## Checking a release
+
+### The test of the whole update
+
+`WholeUpdateTests` (in `tests/Jmac.Desktop.Infrastructure.IntegrationTests`) goes through an update as a user has it. Run it before every release:
+
+```powershell
+dotnet test -c Release --project tests/Jmac.Desktop.Infrastructure.IntegrationTests -- --filter-class Jmac.Desktop.Infrastructure.IntegrationTests.WholeUpdateTests
+```
+
+Version N runs with an offer and its file, a CV, settings, a protected key, a signed-in browser and a paired extension. It finds version N+1 in a local feed, downloads it and restarts into it. Then the test checks the version of every part (the same list as in **Settings → Updates**), the served web app, the backup made before the migration, the migrated database, and that the CV, the offer, the files, the settings, the keys and the pairing are all there.
+
+It works in its own temporary folder on its own free port, so it never meets an installed app. Three things differ from a real release:
+
+- both versions are the current build with another version number, and version N gets its older database by taking back one migration;
+- the test replaces the app folder itself; in an installed app Velopack's `Update.exe` does it;
+- the MCP server and the extension are only installed, not started.
+
+### By hand, before publishing
+
+The steps below need an installed app, a real browser or Claude Desktop. Use a Windows account (or a virtual machine) without your own data, install the previous release, then update it from a local feed as in [Trying an update locally](#trying-an-update-locally-windows).
+
+1. In the previous version: add an offer with a file and a CV, connect the extension, add the server to Claude Code and Claude Desktop, and leave the browser and Claude open.
+2. **Settings → Updates** finds and downloads the new version; **Desktop app** says it is downloaded. Click **Restart now**: the app comes back by itself.
+3. **Versions of all parts** shows the new version for all four parts. **MCP server** may say that Claude still runs the earlier one.
+4. Browser: within about 15 minutes, with the extension's popup and side panel closed, its extensions page shows the new version without a click. The extension is still connected and saves an offer.
+5. Claude Desktop and Claude Code: close and open both, ask for your offers, then click **Refresh versions**: the note about the earlier server is gone. Claude Desktop did not need the extension again.
+6. The offer, its file, the CV and the settings are there; **Data folder and backups** lists a backup made before the update when the release has a database migration.
+
 ## Code signing
 
 The package is not signed: SmartScreen warns the first time ("More info → Run anyway"). To remove the warning, use Azure Trusted Signing (about 10 USD a month): pass `--azureTrustedSignFile` to `vpk pack`.
