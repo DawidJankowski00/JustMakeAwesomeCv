@@ -11,6 +11,7 @@ using Jmac.SharedKernel.Results;
 using Jmac.SharedKernel.Users;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,6 +19,9 @@ namespace Jmac.Modules.Offers.Features;
 
 /// <summary>The CV an offer goes with; no <see cref="CvId"/>: none. Without <see cref="VersionNo"/>: its current version.</summary>
 public sealed record SetOfferCvRequest(Guid? CvId, int? VersionNo = null);
+
+/// <summary>An offer and the saved CV version it goes with.</summary>
+public sealed record OfferCvUse(Guid OfferId, string Title, string Company, Guid CvId, int VersionNo);
 
 public sealed class SetOfferCvRequestValidator : AbstractValidator<SetOfferCvRequest>
 {
@@ -35,6 +39,9 @@ internal static class OfferCvEndpoints
 
     public static RouteGroupBuilder MapOfferCvEndpoints(this RouteGroupBuilder api)
     {
+        api.MapGet("/offers/cv-uses", ListUsesAsync).WithName("ListOfferCvUses").WithTags("Offers").RequireAuthorization()
+            .WithSummary("Lists the offers that go with a saved CV, with the CV and its version; CVs deleted since are left out.");
+
         var cv = api.MapGroup("/offers/{id:guid}/cv").WithTags("Offers").RequireAuthorization();
         cv.MapPut("/", SetAsync).WithName("SetOfferCv").Validate<SetOfferCvRequest>().Idempotent()
             .WithSummary("Sets or clears the CV version the offer goes with. Send If-Match with the ETag to avoid overwriting newer changes.")
@@ -52,6 +59,20 @@ internal static class OfferCvEndpoints
         await versions.FindAsync(cvId, versionNo, cancellationToken) is { } found
             ? Result<CvVersionInfo>.Success(found)
             : Error.Validation("cv_version_invalid", "The CV version does not exist.");
+
+    private static async Task<Ok<List<OfferCvUse>>> ListUsesAsync(OffersDbContext db, ICvVersions versions, CancellationToken cancellationToken)
+    {
+        var offers = await db.Offers.AsNoTracking()
+            .Where(o => o.SentCvVersionId != null)
+            .OrderByDescending(o => o.UpdatedAt)
+            .Select(o => new { o.Id, o.Title, o.Company, VersionId = o.SentCvVersionId!.Value })
+            .ToListAsync(cancellationToken);
+        var found = (await versions.FindAllAsync([.. offers.Select(o => o.VersionId).Distinct()], cancellationToken)).ToDictionary(v => v.VersionId);
+        return TypedResults.Ok(offers
+            .Where(o => found.ContainsKey(o.VersionId))
+            .Select(o => new OfferCvUse(o.Id, o.Title, o.Company, found[o.VersionId].CvId, found[o.VersionId].VersionNo))
+            .ToList());
+    }
 
     private static async Task<IResult> SetAsync(
         Guid id, SetOfferCvRequest request, HttpContext http, OffersDbContext db, ICvVersions versions, CancellationToken cancellationToken)

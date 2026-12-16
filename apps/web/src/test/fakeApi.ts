@@ -17,6 +17,7 @@ interface StoredCv {
   id: string;
   name: string;
   isMaster: boolean;
+  sourceOfferId: string | null;
   rowVersion: number;
   createdAt: string;
   updatedAt: string;
@@ -64,6 +65,7 @@ export class FakeCvApi {
       id: `cv-${String(this.nextId++)}`,
       name,
       isMaster: false,
+      sourceOfferId: null,
       rowVersion: 1,
       createdAt: this.now(),
       updatedAt: this.now(),
@@ -74,6 +76,14 @@ export class FakeCvApi {
     }
 
     this.cvs.set(cv.id, cv);
+    return cv;
+  }
+
+  /** Adds a CV made by AI, for an offer when its ID is given. */
+  seedGenerated(name: string, content: unknown, sourceOfferId: string | null = null): StoredCv {
+    const cv = this.seed(name);
+    this.addVersion(cv, content, 'Ai', null);
+    cv.sourceOfferId = sourceOfferId;
     return cv;
   }
 
@@ -121,7 +131,7 @@ export class FakeCvApi {
       isMaster: cv.isMaster,
       versionNo: version?.versionNo ?? 0,
       versionId: version?.id ?? null,
-      sourceOfferId: null,
+      sourceOfferId: cv.sourceOfferId,
       updatedAt: cv.updatedAt,
       content,
       generatedByAi: cv.versions[0]?.createdBy === 'Ai',
