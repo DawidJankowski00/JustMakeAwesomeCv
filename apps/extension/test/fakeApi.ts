@@ -165,6 +165,7 @@ export function useFakeApi() {
         appliedAt: body.stage === 'Applied' ? now : null,
         cvLanguage: body.cvLanguage ?? null,
         sentCvVersionId: null,
+        sentCvLabel: null,
         expiresAt: null,
         notes: body.notes ?? null,
         rating: null,

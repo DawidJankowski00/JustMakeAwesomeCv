@@ -67,7 +67,9 @@ public sealed class ExtensionSetup(DesktopOptions options) : IExtensionSetup, ID
             return new ExtensionInstall(targetRoot, version, Updated: false);
         }
 
-        foreach (var (relative, sourceFile) in sourceFiles)
+        // The manifest last: a running extension reloads itself as soon as the folder says it has a newer version, so by then
+        // every other file must be there.
+        foreach (var (relative, sourceFile) in sourceFiles.OrderBy(file => file.Key.Equals(ManifestFileName, StringComparison.OrdinalIgnoreCase)))
         {
             var destination = Path.Combine(targetRoot, relative);
             var destinationDir = Path.GetDirectoryName(destination);

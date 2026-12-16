@@ -56,7 +56,40 @@ export function createOfferButton(ctx: ContentScriptContext) {
     }
   }
 
+  /**
+   * The extension was reloaded (an app update): this copy can reach nothing any more, so instead of a
+   * button that silently fails the page says that it needs a refresh.
+   */
+  function showOutdated() {
+    if (!ui) {
+      return;
+    }
+
+    unmount();
+    const host = document.createElement('jmac-outdated');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    style.textContent = buttonCss;
+    const root = document.createElement('div');
+    shadow.append(style, root);
+    renderButton(root, {
+      state: { kind: 'outdated' },
+      language,
+      floating: true,
+      hint: translator(language)('button.outdatedHint'),
+      onClick: () => {
+        window.location.reload();
+      },
+    });
+    document.body.append(host);
+  }
+
   function onClick() {
+    if (ctx.isInvalid) {
+      // Noticed only now: the notice has taken the button's place.
+      return;
+    }
+
     if (state.kind === 'saved') {
       window.open(`${config.webUrl}/offers/${state.offer.id}`, '_blank', 'noopener');
       return;
@@ -145,5 +178,5 @@ export function createOfferButton(ctx: ContentScriptContext) {
     }
   }
 
-  return { update, refresh, unmount };
+  return { update, refresh, unmount, showOutdated };
 }
