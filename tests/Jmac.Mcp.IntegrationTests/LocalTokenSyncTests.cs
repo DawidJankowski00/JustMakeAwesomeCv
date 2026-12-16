@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Jmac.Api.Auth;
 using Jmac.Api.IntegrationTests.Infrastructure;
 using Jmac.Api.Local;
@@ -95,6 +96,67 @@ public sealed class LocalTokenSyncTests(ApiFactory factory) : IClassFixture<ApiF
         }
 
         Assert.True(synced, $"Offer '{uniqueTitle}' queued by the MCP process did not sync to the local API within 25 s.");
+    }
+
+    [Fact]
+    public async Task Process_level_profile_and_main_cv_tools_answer_with_every_property_their_schemas_require()
+    {
+        await using var data = await McpTestData.CreateAsync(Ct);
+        await data.Services.GetRequiredService<LocalAccountData>().UseAsync(LocalOwner, Ct);
+        await using var localApi = new KestrelLocalApiFactory(factory, data.DataDirectory);
+        localApi.UseKestrel(0);
+        localApi.StartServer();
+        var apiBaseUrl = localApi.ClientOptions.BaseAddress;
+        SharedConnection.From(apiBaseUrl).Save(data.DataDirectory);
+
+        using var apiClient = new HttpClient { BaseAddress = apiBaseUrl };
+        var tokenResponse = await apiClient.PostAsJsonAsync("/api/v1/local/token", new LocalTokenRequest(ReadLocalSecretBase64(data.DataDirectory)), Ct);
+        tokenResponse.EnsureSuccessStatusCode();
+        var token = (await tokenResponse.Content.ReadFromJsonAsync<LocalTokenResponse>(Ct))!;
+        apiClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+
+        // Entries with nothing but what is required: the answers still carry their empty properties.
+        async Task SaveAsync(string path, object body) => (await apiClient.PostAsJsonAsync(new Uri(path, UriKind.Relative), body, Ct)).EnsureSuccessStatusCode();
+        (await apiClient.PutAsJsonAsync(new Uri("/api/v1/profile/skills", UriKind.Relative), new { skills = new[] { new { name = "C#" } } }, Ct)).EnsureSuccessStatusCode();
+        await SaveAsync("/api/v1/profile/experiences", new { role = "Developer", company = "Contoso", sortOrder = 0, bullets = new[] { new { textEn = "Built an API" } } });
+        await SaveAsync("/api/v1/profile/projects", new { name = "Tool", isPublic = false, sortOrder = 0, elements = Array.Empty<object>() });
+        await SaveAsync("/api/v1/profile/certifications", new { name = "AZ-204", sortOrder = 0 });
+        await SaveAsync("/api/v1/profile/educations", new { degree = "BSc", sortOrder = 0 });
+        await SaveAsync("/api/v1/profile/languages", new { name = "English", sortOrder = 0 });
+        await SaveAsync("/api/v1/cvs", new { name = "Main", isMaster = true, content = new { settings = new { template = "ats", lang = "en" }, summary = "Developer.", experience = Array.Empty<object>() } });
+
+        await using var mcp = await McpClient.CreateAsync(
+            new StdioClientTransport(new StdioClientTransportOptions
+            {
+                Name = "jmac-sections-test",
+                Command = "dotnet",
+                Arguments = [ServerDll, "--data-dir", data.DataDirectory],
+            }),
+            cancellationToken: Ct);
+        var schemas = (await mcp.ListToolsAsync(cancellationToken: Ct)).ToDictionary(tool => tool.Name, tool => tool.ProtocolTool.OutputSchema!.Value);
+
+        (string Tool, string? List)[] calls =
+        [
+            ("get_profile", null), ("get_skills", "skills"), ("get_experiences", "experiences"), ("get_projects", "projects"),
+            ("get_certifications", "certifications"), ("get_educations", "educations"), ("get_languages", "languages"), ("get_main_cv", null),
+        ];
+        foreach (var (tool, list) in calls)
+        {
+            var arguments = tool == "get_main_cv" ? new Dictionary<string, object?> { ["language"] = "en" } : [];
+            var result = await mcp.CallToolAsync(tool, arguments, cancellationToken: Ct);
+            Assert.False(result.IsError == true, $"{tool}: {ExtractText(result)}");
+            var answer = JsonNode.Parse(((JsonElement)result.StructuredContent!).GetRawText())!;
+            var missing = OutputSchema.MissingRequired(schemas[tool], answer);
+            Assert.True(missing.Count == 0, $"{tool}: required but missing: {string.Join(", ", missing)}");
+            if (list is not null)
+            {
+                Assert.NotEmpty(answer[list]!.AsArray());
+            }
+        }
+
+        var unknown = await mcp.CallToolAsync("get_main_cv", new Dictionary<string, object?> { ["language"] = "de" }, cancellationToken: Ct);
+        Assert.True(unknown.IsError);
+        Assert.Contains("must be pl or en", ExtractText(unknown), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -149,6 +149,24 @@ public sealed record ProfileResult(
     IReadOnlyList<ProfileEducation>? Educations,
     IReadOnlyList<ProfileLanguage>? Languages);
 
+[Description("All skills of the user.")]
+public sealed record SkillList(IReadOnlyList<ProfileSkill> Skills);
+
+[Description("All positions of the user.")]
+public sealed record ExperienceList(IReadOnlyList<ProfileExperience> Experiences);
+
+[Description("All projects of the user.")]
+public sealed record ProjectList(IReadOnlyList<ProfileProject> Projects);
+
+[Description("All certificates of the user.")]
+public sealed record CertificationList(IReadOnlyList<ProfileCertification> Certifications);
+
+[Description("All schools and degrees of the user.")]
+public sealed record EducationList(IReadOnlyList<ProfileEducation> Educations);
+
+[Description("All languages the user speaks.")]
+public sealed record LanguageList(IReadOnlyList<ProfileLanguage> Languages);
+
 [Description("A CV of the user.")]
 public sealed record CvItem(
     Guid Id,

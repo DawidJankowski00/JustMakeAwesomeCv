@@ -3,7 +3,7 @@ using Refit;
 
 namespace Jmac.Desktop.Infrastructure.Api;
 
-public sealed record SkillDto(string Name, string Category);
+public sealed record SkillDto(Guid Id, string Name, string Category);
 
 public sealed record UserSkillDto(SkillDto Skill, byte? Level, decimal? YearsOfExperience, short? LastUsedYear, bool IsHighlighted, string? Note);
 
@@ -17,7 +17,7 @@ public sealed record ProfileDto(
     IReadOnlyList<ProfileLanguage> Languages)
 {
     public ProfileLibrary ToLibrary() => new(
-        [.. Skills.Select(s => new ProfileSkill(s.Skill.Name, s.Skill.Category, s.Level, s.YearsOfExperience, s.LastUsedYear, s.IsHighlighted, s.Note))],
+        [.. Skills.Select(s => new ProfileSkill(s.Skill.Id, s.Skill.Name, s.Skill.Category, s.Level, s.YearsOfExperience, s.LastUsedYear, s.IsHighlighted, s.Note))],
         Experiences,
         Projects,
         Certifications,
