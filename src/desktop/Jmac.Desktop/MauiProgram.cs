@@ -16,10 +16,11 @@ namespace Jmac.Desktop;
 
 /// <summary>The build's settings (embedded appsettings.json).</summary>
 /// <param name="UpdateUrl">Where the installed app looks for new versions (set by the release build); null: no updates.</param>
+/// <param name="UpdateCheckHours">How often the running app looks for a new version (default 6, at least 1).</param>
 /// <param name="LocalEdition">The app starts its own API on 127.0.0.1 and signs in with this computer's key.</param>
 /// <param name="LocalApiPort">The local API's port (default 47820).</param>
 internal sealed record BuildSettings(
-    Uri ApiBaseUrl, Uri? WebBaseUrl = null, string? UpdateUrl = null, bool LocalEdition = false, int? LocalApiPort = null);
+    Uri ApiBaseUrl, Uri? WebBaseUrl = null, string? UpdateUrl = null, bool LocalEdition = false, int? LocalApiPort = null, double? UpdateCheckHours = null);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(BuildSettings))]
@@ -86,6 +87,10 @@ public static class MauiProgram
         builder.Services.AddSingleton<SystemNotifications>();
         builder.Services.AddSingleton<Jmac.Desktop.Core.Offers.ISystemNotifications>(provider => provider.GetRequiredService<SystemNotifications>());
         builder.Services.AddSingleton<Jmac.Desktop.Core.Offers.FollowUpNotifier>();
+        // Looks for a new version while the app runs.
+        builder.Services.AddSingleton(Jmac.Desktop.Core.Updates.UpdateSchedule.FromHours(build.UpdateCheckHours));
+        builder.Services.AddSingleton<Jmac.Desktop.Core.Updates.IAppWindow, MauiAppWindow>();
+        builder.Services.AddSingleton<Jmac.Desktop.Core.Updates.UpdateChecks>();
 
         builder.Services.AddTransient<StartupViewModel>();
         builder.Services.AddTransient<StartupPage>();
