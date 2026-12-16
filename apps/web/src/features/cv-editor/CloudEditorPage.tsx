@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useBlocker, useParams } from '@tanstack/react-router';
+import { Link, useBlocker, useNavigate, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, errorKey, unwrapWithETag } from '../../shared/api';
@@ -28,6 +28,7 @@ function useSourceOffer(cvId: string) {
 export function CloudEditorPage({ cvId }: { cvId: string }) {
   const { t } = useTranslation();
   const client = useQueryClient();
+  const navigate = useNavigate();
   // Until this CV is opened, the store may still describe the previously opened one.
   const phase = useCloudEditor((s) => (s.cvId === cvId ? s.phase : 'loading'));
   const error = useCloudEditor((s) => s.error);
@@ -152,11 +153,15 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
       <EditorPage
         cloud={{
           onSave: () => void save(),
+          menu: [
+            {
+              key: 'cvs',
+              label: `← ${t('cloud.back')}`,
+              onSelect: () => void navigate({ to: '/cvs' }),
+            },
+          ],
           toolbar: (
             <>
-              <Link to="/cvs" className="btn ghost">
-                ← {t('cloud.back')}
-              </Link>
               {sourceOffer && (
                 <Link
                   to="/offers/$offerId"

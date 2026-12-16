@@ -1,5 +1,7 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { chooseFromMore } from './editorMenu';
 
 /** Text of the first page of the user's CV in the preview iframe. */
 async function previewText(page: Page): Promise<string> {
@@ -44,7 +46,7 @@ test.beforeEach(async ({ page }) => {
 test('guest builds a CV that is previewed on A4 pages and kept after a reload', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await chooseFromMore(page, 'Load example');
   await page.getByRole('radio', { name: 'ATS' }).click();
   await page.getByLabel('Full name').fill('Jane <i>Doe</i>');
 
@@ -59,11 +61,12 @@ test('guest builds a CV that is previewed on A4 pages and kept after a reload', 
 });
 
 test('fit to one page shrinks a two-page CV', async ({ page }) => {
-  await page.getByRole('button', { name: 'Load example' }).click();
+  await chooseFromMore(page, 'Load example');
   await page.getByRole('radio', { name: 'Awesome' }).click();
   const sheets = page.locator('iframe.preview-frame').first().contentFrame().locator('.sheet');
   await expect(sheets).toHaveCount(2);
 
+  await page.getByRole('button', { name: 'Colour, font and pages' }).click();
   await page.getByLabel('Fit to pages').selectOption('1');
 
   await expect(page.getByRole('status').filter({ hasText: 'A4' })).toContainText('scaled to');
@@ -73,7 +76,7 @@ test('fit to one page shrinks a two-page CV', async ({ page }) => {
 test('exported JSON can be imported again', async ({ page }) => {
   await page.getByLabel('Full name').fill('Round Trip');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export JSON' }).click();
+  await chooseFromMore(page, 'Export JSON');
   const file = await (await download).path();
   const exported = JSON.parse(await readFile(file, 'utf8')) as {
     schemaVersion: number;
@@ -82,7 +85,7 @@ test('exported JSON can be imported again', async ({ page }) => {
   expect(exported.schemaVersion).toBe(1);
   expect(exported.personal.fullName).toBe('Round Trip');
 
-  await page.getByRole('button', { name: 'Clear' }).click();
+  await chooseFromMore(page, 'Clear all fields');
   await expect(page.getByLabel('Full name')).toHaveValue('');
   await page.getByLabel('Import JSON').setInputFiles(file);
 
@@ -156,6 +159,33 @@ test('Download PDF on a narrow screen shows the preview and prints it', async ({
   await expect
     .poll(() => page.evaluate(() => (window as Window & { printed?: string[] }).printed))
     .toEqual(['Small_Screen_CV']);
+});
+
+test('the first field is in view, and the menu and the save dialog are accessible', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByLabel('Full name')).toBeInViewport({ ratio: 1 });
+
+  const audit = async () => {
+    const results = await new AxeBuilder({ page }).exclude('iframe').analyze();
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  };
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await audit();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Save the CV' })).toBeVisible();
+  await audit();
+});
+
+test('on a phone the More menu stays on the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('button', { name: 'More' }).click();
+  for (const item of await page.getByRole('menuitem').all()) {
+    await expect(item).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test('preview frames are named for assistive technology', async ({ page }) => {

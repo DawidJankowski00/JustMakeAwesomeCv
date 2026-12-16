@@ -2,6 +2,7 @@ import { createTranslator, mergeSkills, stacks } from '@jmac/cv-engine';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../store';
+import { FoldCard } from './FoldCard';
 
 export function SummaryCard() {
   const { t } = useTranslation();
@@ -10,8 +11,7 @@ export function SummaryCard() {
   const id = useId();
 
   return (
-    <div className="card">
-      <h2 id={id}>{t('card.summary')}</h2>
+    <FoldCard id="summary" title={t('card.summary')} titleId={id} filled={summary.trim() !== ''}>
       <div className="field">
         <textarea
           aria-labelledby={id}
@@ -23,7 +23,7 @@ export function SummaryCard() {
           }}
         />
       </div>
-    </div>
+    </FoldCard>
   );
 }
 
@@ -38,8 +38,7 @@ export function SkillsCard() {
   const id = useId();
 
   return (
-    <div className="card">
-      <h2>{t('card.skills')}</h2>
+    <FoldCard id="skills" title={t('card.skills')} filled={skills.trim() !== ''}>
       <div className="field">
         <span className="field-label">{t('stacks.title')}</span>
         <div className="presets">
@@ -78,7 +77,7 @@ export function SkillsCard() {
         {/* Static markup from the built-in dictionary (<code> only). */}
         <small className="hint" dangerouslySetInnerHTML={{ __html: t('hint.skills') }} />
       </div>
-    </div>
+    </FoldCard>
   );
 }
 
@@ -89,8 +88,7 @@ export function InterestsCard() {
   const id = useId();
 
   return (
-    <div className="card">
-      <h2>{t('card.interests')}</h2>
+    <FoldCard id="interests" title={t('card.interests')} optional filled={interests.trim() !== ''}>
       <div className="field">
         <label htmlFor={id}>{t('label.interests')}</label>
         <input
@@ -102,7 +100,7 @@ export function InterestsCard() {
           }}
         />
       </div>
-    </div>
+    </FoldCard>
   );
 }
 
@@ -113,8 +111,12 @@ export function ExtraCard() {
   const id = useId();
 
   return (
-    <div className="card">
-      <h2>{t('card.extra')}</h2>
+    <FoldCard
+      id="extra"
+      title={t('card.extra')}
+      optional
+      filled={extra.disability || extra.disabilityDegree !== '' || extra.other.trim() !== ''}
+    >
       <label className="check">
         <input
           type="checkbox"
@@ -153,7 +155,7 @@ export function ExtraCard() {
           }}
         />
       </div>
-    </div>
+    </FoldCard>
   );
 }
 
@@ -164,8 +166,13 @@ export function ConsentCard() {
   const id = useId();
 
   return (
-    <div className="card">
-      <h2 id={id}>{t('card.consent')}</h2>
+    <FoldCard
+      id="consent"
+      title={t('card.consent')}
+      titleId={id}
+      optional
+      filled={consent.trim() !== ''}
+    >
       <div className="field">
         <textarea
           aria-labelledby={id}
@@ -186,6 +193,6 @@ export function ConsentCard() {
       >
         {t('btn.consent')}
       </button>
-    </div>
+    </FoldCard>
   );
 }

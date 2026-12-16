@@ -24,6 +24,18 @@ export const en = {
   'editor.title': 'CV editor',
   'editor.toolbar': 'CV tools',
   'editor.saveFailed': 'Could not save in this browser (storage full or blocked).',
+  'editor.more': 'More',
+  'editor.filled': 'filled in',
+  'editor.look': 'Colour, font and pages',
+  'editor.allTemplates': 'Show all templates ({n})',
+  'editor.fewerTemplates': 'Show fewer templates',
+  'editor.keepCopy': 'Keep a copy in this browser',
+  'editor.saveTitle': 'Save the CV',
+  'editor.saveKept': 'This CV stays in this browser by itself, also after you close the page.',
+  'editor.saveApp':
+    'Save it to the app to keep its versions and use it for your offers. You sign in first.',
+  'editor.saveCopy':
+    'A copy in this browser lets you come back to the CV as it is now: More, Saved CVs.',
   'nav.main': 'Main navigation',
   'nav.menu': 'Menu',
   'nav.home': 'Home',
@@ -123,6 +135,8 @@ export const en = {
   'appCv.saveButton': 'Save to the app',
   'appCv.openButton': 'Open from the app',
   'appCv.saveTitle': 'Save the CV to the app',
+  'appCv.saveNote': 'From then on you edit it in the app; this browser no longer keeps it.',
+  'appCv.saveAndPdf': 'Save and download PDF',
   'appCv.openTitle': 'Open a saved CV',
   'appCv.openNote': 'The CV of this browser stays in it and is back when you open the editor.',
   'appCv.openLoses':

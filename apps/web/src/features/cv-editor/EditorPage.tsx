@@ -9,7 +9,7 @@ import {
   type CvState,
   type Language,
 } from '@jmac/cv-engine';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CvFrameHandle } from '../../cv-frame/CvFrame';
@@ -17,10 +17,12 @@ import { useAuth } from '../../shared/auth';
 import { openDesktopApp } from '../../shared/auth/desktopApp';
 import { ListSection } from './components/ListSection';
 import { LayoutCard } from './components/LayoutCard';
+import { MoreMenu, type MenuEntry } from './components/MoreMenu';
 import { PersonalCard } from './components/PersonalCard';
 import { OpenFromAppDialog } from './components/OpenFromAppDialog';
 import { PreviewPane } from './components/PreviewPane';
 import { SavedModal } from './components/SavedModal';
+import { SaveChoiceDialog } from './components/SaveChoiceDialog';
 import { SaveToAppDialog, type SavedToApp } from './components/SaveToAppDialog';
 import { StyleCard } from './components/StyleCard';
 import {
@@ -65,6 +67,8 @@ export interface CloudControls {
   toolbar: ReactNode;
   /** Ctrl+S */
   onSave: () => void;
+  /** The first entries of the More menu. */
+  menu: MenuEntry[];
 }
 
 /**
@@ -84,14 +88,17 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
   const { hydrate, updateSettings, replace, loadSample, clear, saveCurrent, showToast } =
     useEditorStore.getState();
   const preview = useRef<CvFrameHandle>(null);
+  const importFile = useRef<HTMLInputElement>(null);
   const [savedOpen, setSavedOpen] = useState(false);
+  const [choosingSave, setChoosingSave] = useState(false);
   const navigate = useNavigate();
   // Saving to the app or opening from it, also after signing in (the address keeps what was asked for).
-  const { app } = useSearch({ strict: false });
+  const { app, print: printAtOnce } = useSearch({ strict: false });
   const appAction = !isCloud && authStatus === 'signedIn' ? app : undefined;
   const closeApp = () => void navigate({ to: '/editor', search: {}, replace: true });
-  const [showPreview, setShowPreview] = useState(false);
-  const [printRequested, setPrintRequested] = useState(false);
+  // A CV that was just saved with "Save and download PDF" is printed as soon as it is laid out.
+  const [showPreview, setShowPreview] = useState(printAtOnce === true);
+  const [printRequested, setPrintRequested] = useState(printAtOnce === true);
   const lang = cv.settings.lang;
 
   useEffect(() => {
@@ -137,7 +144,11 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
   }, [setShowPreview, setPrintRequested]);
   const onPrinted = useCallback(() => {
     setPrintRequested(false);
-  }, []);
+    if (printAtOnce) {
+      // Loading the page again does not print again.
+      void navigate({ to: '.', search: {}, replace: true });
+    }
+  }, [navigate, printAtOnce]);
 
   const onSave = cloud?.onSave;
 
@@ -190,7 +201,7 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
     void navigate({ to: '/editor/$cvId', params: { cvId: id } });
   };
 
-  const onSavedToApp = async (saved: SavedToApp) => {
+  const onSavedToApp = async (saved: SavedToApp, withPdf: boolean) => {
     showToast(
       t(saved.mainFailed ? 'appCv.savedNotMain' : 'appCv.saved', {
         name: saved.name,
@@ -200,12 +211,44 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
     if (!saved.unchanged) {
       // Edits made while it was saving are only here: stay on the guest CV.
       closeApp();
+      if (withPdf) {
+        print();
+      }
+
       return;
     }
 
     // It is in the app now: edited there, and not offered again as a CV of this browser.
     await leaveGuestCv();
-    await navigate({ to: '/editor/$cvId', params: { cvId: saved.id }, replace: true });
+    await navigate({
+      to: '/editor/$cvId',
+      params: { cvId: saved.id },
+      search: withPdf ? { print: true } : {},
+      replace: true,
+    });
+  };
+
+  const openApp = (action: 'save' | 'open') => {
+    void navigate({ to: '/editor', search: { app: action } });
+  };
+
+  // Comes back to the same step after signing in.
+  const signInAnd = (redirect: string) => {
+    if (authKind === 'local') {
+      openDesktopApp(redirect);
+    }
+
+    void navigate({ to: '/signin', search: { redirect } });
+  };
+
+  const keepCopy = () => {
+    const name = window.prompt(t('saved.promptName'), defaultCvName(cv));
+    if (name === null) {
+      return;
+    }
+
+    const entry = saveCurrent(name.trim() || defaultCvName(cv));
+    showToast(t('saved.toastSaved', { name: entry.name }));
   };
 
   const switchLanguage = (next: Language) => {
@@ -213,6 +256,83 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
       updateSettings({ lang: next });
     }
   };
+
+  const guestEntries: MenuEntry[] = isCloud
+    ? []
+    : [
+        ...(authStatus === 'signedIn' || authStatus === 'signedOut'
+          ? [
+              {
+                key: 'open',
+                label: t('appCv.openButton'),
+                onSelect: () => {
+                  if (authStatus === 'signedIn') {
+                    openApp('open');
+                  } else {
+                    signInAnd('/editor?app=open');
+                  }
+                },
+              },
+            ]
+          : []),
+        {
+          key: 'saved',
+          label: savedCount > 0 ? `${t('btn.saved')} (${String(savedCount)})` : t('btn.saved'),
+          onSelect: () => {
+            setSavedOpen(true);
+          },
+        },
+        { key: 'copy', label: t('editor.keepCopy'), onSelect: keepCopy },
+        ...(authStatus === 'signedOut'
+          ? [
+              {
+                key: 'signIn',
+                label: t('guest.signIn'),
+                onSelect: () => {
+                  signInAnd('/cvs');
+                },
+              },
+            ]
+          : []),
+      ];
+
+  const more: MenuEntry[] = [
+    ...(cloud?.menu ?? []),
+    ...guestEntries,
+    {
+      key: 'sample',
+      label: t('btn.sample'),
+      onSelect: () => {
+        if (!hasContent(cv) || window.confirm(t('confirm.sample'))) {
+          loadSample();
+        }
+      },
+    },
+    {
+      key: 'export',
+      label: t('btn.export'),
+      onSelect: () => {
+        download(`${fileBaseName(cv)}.json`, JSON.stringify(toDocument(cv), null, 2));
+      },
+    },
+    {
+      key: 'import',
+      label: t('btn.import'),
+      onSelect: () => {
+        importFile.current?.click();
+      },
+    },
+    {
+      key: 'clear',
+      label: t('btn.clear.title'),
+      danger: true,
+      onSelect: () => {
+        if (window.confirm(t('confirm.clear'))) {
+          clear();
+        }
+      },
+    },
+  ];
 
   if (!hydrated || (!isCloud && source !== 'guest')) {
     return <div className="cvmaker" aria-busy="true" />;
@@ -222,44 +342,20 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
     <div className={`cvmaker${showPreview ? ' show-preview' : ''}`}>
       <section className="topbar" aria-label={t('editor.toolbar')}>
         <div className="actions">
-          {!isCloud && authStatus === 'signedOut' && (
-            <Link
-              to="/signin"
-              search={{ redirect: '/cvs' }}
-              className="btn ghost"
+          {!isCloud && (
+            <button
+              type="button"
+              className="btn"
               onClick={() => {
-                if (authKind === 'local') {
-                  openDesktopApp('/cvs');
+                if (authStatus === 'signedIn') {
+                  openApp('save');
+                } else {
+                  setChoosingSave(true);
                 }
               }}
             >
-              {t('guest.signIn')}
-            </Link>
-          )}
-          {!isCloud && (authStatus === 'signedIn' || authStatus === 'signedOut') && (
-            <>
-              {(['save', 'open'] as const).map((action) =>
-                authStatus === 'signedIn' ? (
-                  <Link key={action} to="/editor" search={{ app: action }} className="btn ghost">
-                    {t(action === 'save' ? 'appCv.saveButton' : 'appCv.openButton')}
-                  </Link>
-                ) : (
-                  <Link
-                    key={action}
-                    to="/signin"
-                    search={{ redirect: `/editor?app=${action}` }}
-                    className="btn ghost"
-                    onClick={() => {
-                      if (authKind === 'local') {
-                        openDesktopApp(`/editor?app=${action}`);
-                      }
-                    }}
-                  >
-                    {t(action === 'save' ? 'appCv.saveButton' : 'appCv.openButton')}
-                  </Link>
-                ),
-              )}
-            </>
+              {t('cloud.save')}
+            </button>
           )}
           {cloud?.toolbar}
           <div className="lang-switch" role="group" aria-label="Language">
@@ -277,82 +373,15 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
               </button>
             ))}
           </div>
-          {!isCloud && (
-            <>
-              <button
-                type="button"
-                className="btn ghost"
-                title={t('btn.saved.title')}
-                onClick={() => {
-                  setSavedOpen(true);
-                }}
-              >
-                <span>{t('btn.saved')}</span>
-                {savedCount > 0 && <span className="badge">{savedCount}</span>}
-              </button>
-              <button
-                type="button"
-                className="btn ghost"
-                title={t('btn.save.title')}
-                onClick={() => {
-                  const name = window.prompt(t('saved.promptName'), defaultCvName(cv));
-                  if (name === null) {
-                    return;
-                  }
-
-                  const entry = saveCurrent(name.trim() || defaultCvName(cv));
-                  showToast(t('saved.toastSaved', { name: entry.name }));
-                }}
-              >
-                {t('btn.save')}
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            className="btn ghost"
-            title={t('btn.sample.title')}
-            onClick={() => {
-              if (hasContent(cv) && !window.confirm(t('confirm.sample'))) {
-                return;
-              }
-
-              loadSample();
-            }}
-          >
-            {t('btn.sample')}
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            title={t('btn.clear.title')}
-            onClick={() => {
-              if (window.confirm(t('confirm.clear'))) {
-                clear();
-              }
-            }}
-          >
-            {t('btn.clear')}
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            title={t('btn.export.title')}
-            onClick={() => {
-              download(`${fileBaseName(cv)}.json`, JSON.stringify(toDocument(cv), null, 2));
-            }}
-          >
-            {t('btn.export')}
-          </button>
-          <label className="btn ghost" title={t('btn.import.title')}>
-            <span>{t('btn.import')}</span>
-            <input
-              type="file"
-              accept="application/json,.json"
-              className="sr-only"
-              onChange={onImport}
-            />
-          </label>
+          <MoreMenu entries={more} />
+          <input
+            ref={importFile}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            aria-label={t('btn.import')}
+            onChange={onImport}
+          />
           <button type="button" className="btn primary" onClick={print}>
             {t('btn.pdf')}
           </button>
@@ -405,10 +434,28 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
           }}
         />
       )}
+      {choosingSave && (
+        <SaveChoiceDialog
+          onSaveToApp={
+            authStatus === 'signedOut'
+              ? () => {
+                  signInAnd('/editor?app=save');
+                }
+              : undefined
+          }
+          onKeepCopy={() => {
+            setChoosingSave(false);
+            keepCopy();
+          }}
+          onClose={() => {
+            setChoosingSave(false);
+          }}
+        />
+      )}
       {appAction === 'save' && (
         <SaveToAppDialog
           defaultName={defaultCvName(cv)}
-          onSaved={(saved) => void onSavedToApp(saved)}
+          onSaved={(saved, withPdf) => void onSavedToApp(saved, withPdf)}
           onClose={closeApp}
         />
       )}

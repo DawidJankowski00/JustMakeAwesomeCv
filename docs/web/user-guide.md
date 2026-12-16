@@ -32,11 +32,16 @@ If you open `http://127.0.0.1:47820` without an active session, click **Sign in 
 
 Choose **Continue without an account**, or **CV creator** in the main menu:
 
-- The editor has 41 templates and a live A4 preview. Fill in the sections on the left; the preview updates as you type.
-- Guest CVs are kept in this browser's storage only and work offline once loaded.
-- **Export JSON** saves the CV as a CVMaker-compatible file. **Import JSON** opens one.
-- **Save to the app** keeps the CV in your local database: as a new CV or as a new version of a saved one in the same language, optionally as the **main CV**. The editor then goes on in the saved CV. When the saved CV was changed elsewhere meanwhile, you are asked first.
-- **Open from the app** lists your saved CVs. The CV of this browser stays in it and is back when you open the guest editor. Without an active session both buttons sign you in through the desktop app first.
+- The editor has a live A4 preview. Fill in the sections on the left; the preview updates as you type. Click a section's title to fold or open it; the editor remembers it. Empty optional sections start folded.
+- Under **Style** you see the chosen template and a few others; **Show all templates** shows all 41. The colour, the font, the number of pages and page breaks are under **Colour, font and pages**.
+- Guest CVs are kept in this browser's storage only, by themselves, and work offline once loaded.
+- **Save** keeps the CV in your local database: as a new CV or as a new version of a saved one in the same language, optionally as the **main CV**. The editor then goes on in the saved CV. When the saved CV was changed elsewhere meanwhile, you are asked first. **Save and download PDF** does both at once. Without an active session, **Save** first says what this browser keeps by itself; from there you sign in through the desktop app and go on saving, or keep a copy in this browser.
+- **More** holds the rest:
+  - **Open from the app** lists your saved CVs. The CV of this browser stays in it and is back when you open the guest editor. Without an active session it signs you in through the desktop app first.
+  - **Saved CVs** shows the copies kept in this browser; **Keep a copy in this browser** adds the CV as it is now.
+  - **Load example** fills the form with an invented person.
+  - **Export JSON** saves the CV as a CVMaker-compatible file. **Import JSON** opens one.
+  - **Clear all fields** empties the form, after asking.
 - **Download PDF** opens the browser's print dialog (choose **Save as PDF** as the printer).
 
 If you created guest CVs before connecting to the desktop app, **My CVs** offers **Move to my account** to copy them into your local database.
