@@ -4,6 +4,7 @@ import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorKey } from '../../shared/api';
 import { useSignInWhenSignedOut } from '../../shared/auth/useSignInWhenSignedOut';
+import { keepOnRefresh } from '../../shared/version/appVersion';
 import { useCloudEditor } from './cloudStore';
 import { EditorPage } from './EditorPage';
 import { useEditorStore } from './store';
@@ -66,6 +67,8 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
       void syncDraft();
     };
   }, [phase, cvId, syncDraft]);
+
+  useEffect(() => keepOnRefresh(syncDraft), [syncDraft]);
 
   // Unsaved edits are kept as a draft when the user leaves. Only when this browser cannot store it, ask first.
   useBlocker({

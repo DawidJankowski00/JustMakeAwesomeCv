@@ -8,6 +8,14 @@ The same menu is at the top of every page, also in the CV creator: **Home**, **C
 
 You can leave the CV creator through the menu at any time: changes you have not saved are kept in this browser and come back when you open the CV again. Only when the browser cannot keep them (its storage is full or blocked) does the app ask first. Without signing in you can use **Home** and **CV creator**; the other pages ask you to sign in and then open.
 
+## When the app is updated
+
+The web app is updated together with the desktop app. A page that stayed open during an update notices it when you come back to it:
+
+- If you changed nothing on the page, it refreshes by itself.
+- Otherwise a bar says **A new version is ready** and waits until you click **Refresh**. Unsaved changes of a CV are kept; about other unsaved forms the app asks first.
+- While the app restarts, the bar says that it is not answering. The page connects again by itself and repeats what failed.
+
 ## Opening and signing in
 
 1. Make sure the **JustMakeAwesomeCv desktop app** is running (it stays in the system tray when you close its window).

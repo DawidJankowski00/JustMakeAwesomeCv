@@ -9,6 +9,13 @@ export const en = {
   'landing.features.ai': 'AI that tailors your CV using only facts from your profile',
   'landing.cta': 'Create your CV',
   'landing.language': 'Language',
+  'version.bar': 'App version',
+  'version.ready': 'A new version is ready.',
+  'version.refresh': 'Refresh',
+  'version.refreshing': 'Refreshing…',
+  'version.unsaved': 'This page may have changes that are not saved. Refresh and lose them?',
+  'version.unreachable':
+    'The app is not answering. It may be updating: this page connects again by itself, and what you typed stays here.',
   'editor.title': 'CV editor',
   'editor.toolbar': 'CV tools',
   'editor.saveFailed': 'Could not save in this browser (storage full or blocked).',
