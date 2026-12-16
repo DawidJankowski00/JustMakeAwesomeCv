@@ -233,12 +233,6 @@ public sealed class AccountTools(LocalData data)
         {
             throw new McpException("The user's profile is empty: ask the user to add positions, projects or skills in the app first. Nothing was saved.");
         }
-        catch (ApiRejectedException rejected) when (rejected.Code == "tailoring_drafts_full")
-        {
-            throw new McpException(
-                "The offer already has the most CV drafts waiting: ask the user to review or discard them in the app (the offer's " +
-                "Tailor CV page) first. Nothing was saved.");
-        }
         catch (ApiRejectedException rejected) when (rejected.Code == "cv_base_missing")
         {
             throw new McpException(

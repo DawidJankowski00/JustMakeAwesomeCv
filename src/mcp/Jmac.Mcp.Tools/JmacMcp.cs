@@ -25,8 +25,7 @@ public static class JmacMcp
         "get_educations and get_languages one whole section each; get_main_cv gives the main CV in Polish or English, " +
         "list_cvs and get_cv any other one. " +
         "It can also save a new offer, change an offer's stage, add a note to an offer, save a text file in an offer's " +
-        "folder, save a CV for a chosen offer as a draft the user approves in the app (tailor_cv_for_offer), save a new CV that is " +
-        "for no single offer (create_cv), both made only of facts chosen from the profile by their ids, and propose " +
+        "folder, save a new CV for a chosen offer (tailor_cv_for_offer) or for no single offer (create_cv), both made only of facts chosen from the profile by their ids, and propose " +
         "profile entries from the user's public GitHub repositories or from their own CV or LinkedIn PDF (each entry with " +
         "its exact quote from the document), when the user " +
         "allows changes in the desktop app; nothing is ever deleted or overwritten. Proposals wait in the user's Proposals " +

@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.Json;
 using Jmac.Api.IntegrationTests.Infrastructure;
 using Jmac.Desktop.Core.Accounts;
@@ -7,6 +8,7 @@ using Jmac.Mcp.Tools;
 using Jmac.Modules.Ai.Features;
 using Jmac.Modules.Cv.Domain;
 using Jmac.Modules.Cv.Features;
+using Jmac.Modules.Offers.Features;
 using Jmac.Modules.Profile.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
@@ -16,9 +18,9 @@ using ModelContextProtocol;
 namespace Jmac.Mcp.IntegrationTests;
 
 /// <summary>
-/// Claude prepares a CV for an offer with tailor_cv_for_offer, against the real API: the server checks the proposal and
-/// keeps it as a draft for the user; every refusal says why, and nothing is saved then. The same for create_cv, which saves
-/// a CV for no offer among the generated ones.
+/// Claude prepares a CV for an offer with tailor_cv_for_offer, against the real API: the server checks the choice and
+/// saves it as a new CV of the offer; every refusal says why, and nothing is saved then. The same for create_cv, which saves
+/// a CV for no offer.
 /// </summary>
 public sealed class CvDraftToolTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncLifetime
 {
@@ -81,6 +83,12 @@ public sealed class CvDraftToolTests(ApiFactory factory) : IClassFixture<ApiFact
     {
         using var web = Web();
         return await web.GetJsonAsync<List<TailoringDraftSummary>>($"/api/v1/ai/offers/{_offerId}/tailor-cv/drafts");
+    }
+
+    private async Task<OfferDetails> OfferAsync()
+    {
+        using var web = Web();
+        return await web.GetJsonAsync<OfferDetails>($"/api/v1/offers/{_offerId}");
     }
 
     /// <summary>The generated CVs in the account, as the web app lists them.</summary>
@@ -169,25 +177,38 @@ public sealed class CvDraftToolTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
-    public async Task A_valid_choice_is_saved_as_a_draft_for_the_user_to_approve()
+    public async Task The_first_cv_for_an_offer_is_saved_at_once_and_becomes_the_offers_cv()
     {
-        var result = await Tools.TailorCvForOfferAsync(_offerId, "Programista .NET z doświadczeniem w C# i Docker.", Positions(), Skills(), title: ".NET Developer", cancellationToken: Ct);
+        var created = await Tools.TailorCvForOfferAsync(
+            _offerId, "Programista .NET z doświadczeniem w C# i Docker.", Positions(), Skills(), title: ".NET Developer", name: " Acme ", cancellationToken: Ct);
 
-        Assert.Equal((_offerId, "pl"), (result.OfferId, result.Language));
-        Assert.Equal("1 positions, 2 bullets, 0 projects, 2 skills, 0 certificates", result.Size);
-        Assert.Null(result.MatchScore);
-        Assert.Contains("approves it there", result.Note, StringComparison.Ordinal);
+        Assert.Equal((_offerId, "Acme", "pl", true), (created.OfferId, created.Name, created.Language, created.ChosenForOffer));
+        Assert.Null(created.MatchScore);
+        Assert.Contains("goes with this one now", created.Where, StringComparison.Ordinal);
 
-        var draft = Assert.Single(await DraftsAsync());
-        Assert.Equal((result.DraftId, "claude-code"), (draft.Id, draft.Source));
+        var saved = Assert.Single(await GeneratedAsync());
+        Assert.Equal((created.CvId, _offerId), (saved.GetProperty("id").GetGuid(), saved.GetProperty("sourceOfferId").GetGuid()));
+        Assert.Equal("Acme v1", (await OfferAsync()).SentCvLabel);
+        var account = _data.Services.GetRequiredService<AccountTools>();
+        Assert.Equal("Programista .NET z doświadczeniem w C# i Docker.", (await account.GetCvAsync(created.CvId, Ct)).Content.GetProperty("summary").GetString());
+
+        // Nothing waits for an approval.
+        Assert.Empty(await DraftsAsync());
+    }
+
+    [Fact]
+    public async Task A_cv_the_user_chose_for_the_offer_stays_and_the_new_one_is_next_to_it()
+    {
         using var web = Web();
-        var shown = await web.GetJsonAsync<TailoringDraftResponse>($"/api/v1/ai/tailor-cv/drafts/{draft.Id}");
-        Assert.Equal("Programista .NET z doświadczeniem w C# i Docker.", shown.Tailoring.Content.GetProperty("summary").GetString());
+        var mainId = (await web.GetJsonAsync<List<JsonElement>>("/api/v1/cvs")).Single().GetProperty("id").GetGuid();
+        (await web.PutAsJsonAsync(new Uri($"/api/v1/offers/{_offerId}/cv", UriKind.Relative), new SetOfferCvRequest(mainId), Ct)).EnsureSuccessStatusCode();
 
-        // Another draft is a new one: nothing is overwritten.
-        var second = await Tools.TailorCvForOfferAsync(_offerId, "Programista .NET.", Positions(1), Skills(), language: "en", cancellationToken: Ct);
-        Assert.Equal("en", second.Language);
-        Assert.Equal(2, (await DraftsAsync()).Count);
+        var created = await Tools.TailorCvForOfferAsync(_offerId, "Programista .NET.", Positions(), Skills(), name: "Acme", cancellationToken: Ct);
+
+        Assert.False(created.ChosenForOffer);
+        Assert.Contains("stays chosen", created.Where, StringComparison.Ordinal);
+        Assert.Equal("Main v1", (await OfferAsync()).SentCvLabel);
+        Assert.Equal(created.CvId, Assert.Single(await web.GetJsonAsync<List<JsonElement>>($"/api/v1/cvs?sourceOfferId={_offerId}")).GetProperty("id").GetGuid());
     }
 
     [Fact]
@@ -212,7 +233,8 @@ public sealed class CvDraftToolTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Contains("tailoring_too_long", tooLong.Message, StringComparison.Ordinal);
         Assert.Contains($"bullets of position {first.Id}: 7 (at most 6)", tooLong.Message, StringComparison.Ordinal);
 
-        Assert.Empty(await DraftsAsync());
+        Assert.Empty(await GeneratedAsync());
+        Assert.Null((await OfferAsync()).SentCvLabel);
     }
 
     [Fact]
@@ -231,6 +253,7 @@ public sealed class CvDraftToolTests(ApiFactory factory) : IClassFixture<ApiFact
         var notYet = await Assert.ThrowsAsync<McpException>(() => Tools.TailorCvForOfferAsync(local.Offer.Id, "Programista .NET.", Positions(), Skills(), cancellationToken: Ct));
         Assert.Contains("not in the user's account yet", notYet.Message, StringComparison.Ordinal);
 
-        Assert.Empty(await DraftsAsync());
+        Assert.Empty(await GeneratedAsync());
+        Assert.Null((await OfferAsync()).SentCvLabel);
     }
 }

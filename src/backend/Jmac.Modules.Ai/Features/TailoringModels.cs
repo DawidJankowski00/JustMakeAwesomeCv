@@ -22,9 +22,12 @@ public sealed record ValidateTailoringRequest(TailoringSelection Selection, Guid
 /// <param name="Name">The name of the CV; null for its headline with the date.</param>
 public sealed record GenerateCvRequest(TailoringSelection Selection, Guid? BaseCvId = null, string? Language = null, string? Name = null);
 
-/// <summary>The CV that was saved. Match is null without an offer, and when the offer's skills were not read yet.</summary>
+/// <summary>
+/// The CV that was saved. Match is null without an offer, and when the offer's skills were not read yet. ChosenForOffer says
+/// whether the offer goes with it now: false when another CV was chosen before, null without an offer.
+/// </summary>
 public sealed record GeneratedCvResponse(
-    Guid Id, string Name, string Language, Guid BaseCvId, Guid? SourceOfferId, DateTimeOffset CreatedAt, MatchResult? Match);
+    Guid Id, string Name, string Language, Guid BaseCvId, Guid? SourceOfferId, DateTimeOffset CreatedAt, MatchResult? Match, bool? ChosenForOffer);
 
 /// <summary>The facts chosen for the tailored CV: IDs of the profile library only.</summary>
 public sealed record TailoringSelection(

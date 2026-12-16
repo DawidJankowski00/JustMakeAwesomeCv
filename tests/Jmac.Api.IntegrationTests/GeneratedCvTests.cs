@@ -124,6 +124,36 @@ public sealed class GeneratedCvTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_first_cv_for_an_offer_is_chosen_for_it_and_a_cv_chosen_before_stays()
+    {
+        var (client, profile) = await UserAsync();
+        await AddCvAsync(client, "Main", await SampleAsync());
+        var offerId = await AddOfferAsync(client);
+
+        async Task<GeneratedCvResponse> Generate(string uri, string name) =>
+            await (await client.PostJsonAsync(uri, new GenerateCvRequest(Selection(profile), Name: name))).ReadJsonAsync<GeneratedCvResponse>();
+
+        var first = await Generate(ForOffer(offerId), "First");
+        var chosen = await client.GetJsonAsync<OfferDetails>($"/api/v1/offers/{offerId}");
+        Assert.Equal((true, "First v1"), (first.ChosenForOffer, chosen.SentCvLabel));
+
+        var second = await Generate(ForOffer(offerId), "Second");
+        var after = await client.GetJsonAsync<OfferDetails>($"/api/v1/offers/{offerId}");
+        Assert.Equal((false, chosen.SentCvVersionId), (second.ChosenForOffer, after.SentCvVersionId));
+        Assert.Equal(
+            new HashSet<Guid> { first.Id, second.Id },
+            (await client.GetJsonAsync<List<CvSummary>>($"/api/v1/cvs?sourceOfferId={offerId}")).Select(cv => cv.Id).ToHashSet());
+
+        // The choice stays the user's also when the chosen CV was deleted.
+        (await client.DeleteAsync(new Uri($"/api/v1/cvs/{first.Id}", UriKind.Relative), Ct)).EnsureSuccessStatusCode();
+        Assert.False((await Generate(ForOffer(offerId), "Third")).ChosenForOffer);
+
+        // A CV for no offer changes no offer.
+        Assert.Null((await Generate(General, "General")).ChosenForOffer);
+        Assert.Equal(chosen.SentCvVersionId, (await client.GetJsonAsync<OfferDetails>($"/api/v1/offers/{offerId}")).SentCvVersionId);
+    }
+
+    [Fact]
     public async Task Without_a_headline_or_a_language_the_base_cv_decides()
     {
         var (client, profile) = await UserAsync();

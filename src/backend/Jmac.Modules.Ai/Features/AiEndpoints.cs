@@ -106,7 +106,7 @@ internal static class AiEndpoints
 
         ai.MapPost("/offers/{offerId:guid}/generated-cvs", GenerateForOfferAsync)
             .WithName("GenerateCvForOffer")
-            .WithSummary("Saves a choice of profile facts made outside the app as a new CV of the offer, with the match when the offer's skills were read before.")
+            .WithSummary("Saves a choice of profile facts made outside the app as a new CV of the offer, chosen for it when no CV was, with the match when the offer's skills were read before.")
             .Validate<GenerateCvRequest>()
             .Idempotent()
             .RequireRateLimiting(RateLimitPolicy)

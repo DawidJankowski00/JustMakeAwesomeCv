@@ -4136,7 +4136,7 @@
         "tags": [
           "AI"
         ],
-        "summary": "Saves a choice of profile facts made outside the app as a new CV of the offer, with the match when the offer's skills were read before.",
+        "summary": "Saves a choice of profile facts made outside the app as a new CV of the offer, chosen for it when no CV was, with the match when the offer's skills were read before.",
         "operationId": "GenerateCvForOffer",
         "parameters": [
           {
@@ -6612,7 +6612,8 @@
           "baseCvId",
           "sourceOfferId",
           "createdAt",
-          "match"
+          "match",
+          "chosenForOffer"
         ],
         "type": "object",
         "properties": {
@@ -6650,9 +6651,15 @@
                 "$ref": "#/components/schemas/MatchResult"
               }
             ]
+          },
+          "chosenForOffer": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         },
-        "description": "The CV that was saved. Match is null without an offer, and when the offer's skills were not read yet."
+        "description": "The CV that was saved. Match is null without an offer, and when the offer's skills were not read yet. ChosenForOffer says\nwhether the offer goes with it now: false when another CV was chosen before, null without an offer."
       },
       "GitHubProjectDraft": {
         "required": [

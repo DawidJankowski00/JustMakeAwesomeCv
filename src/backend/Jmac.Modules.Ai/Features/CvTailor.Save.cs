@@ -19,7 +19,8 @@ internal sealed partial class CvTailor
     /// <summary>
     /// Saves the choice as a new CV. The same strict checks as a draft: facts outside the profile, more than one page and
     /// technologies the profile does not have are refused with the reason, and nothing is saved. Everything the profile does
-    /// not hold comes from the base CV, so there has to be one.
+    /// not hold comes from the base CV, so there has to be one. An offer without a chosen CV gets the new one; a CV the user
+    /// chose before stays chosen.
     /// </summary>
     public async Task<Result<GeneratedCvResponse>> GenerateAsync(Guid? offerId, GenerateCvRequest request, CancellationToken cancellationToken)
     {
@@ -90,8 +91,9 @@ internal sealed partial class CvTailor
         }
 
         var cv = saved.Value;
+        bool? chosen = offer is null ? null : await offerCvs.ChooseWhenNoneAsync(offer.Id, cv.Id, cancellationToken);
         var match = extraction is null ? null : Match(extraction, known);
-        return new GeneratedCvResponse(cv.Id, cv.Name, cv.Language, baseCv.Id, offer?.Id, cv.CreatedAt, match);
+        return new GeneratedCvResponse(cv.Id, cv.Name, cv.Language, baseCv.Id, offer?.Id, cv.CreatedAt, match, chosen);
     }
 
     /// <summary>The caller's name, or the CV's headline (else the offer's title) with the date on this computer.</summary>
