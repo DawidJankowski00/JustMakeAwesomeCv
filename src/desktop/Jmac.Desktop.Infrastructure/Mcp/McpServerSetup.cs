@@ -20,12 +20,18 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
     /// <summary>The bundle format Claude Desktop reads (MCPB manifest version).</summary>
     public const string ManifestVersion = "0.3";
 
+    /// <summary>Tells the server that it is the copy in a Claude Desktop extension.</summary>
+    public const string ExtensionArgument = "--extension";
+
     /// <summary>One install or bundle at a time in this app (the start installs in the background while the settings may open).</summary>
     private readonly SemaphoreSlim _working = new(1, 1);
 
     public static string ExecutableName => OperatingSystem.IsWindows() ? "Jmac.Mcp.exe" : "Jmac.Mcp";
 
     public string InstallDirectory => Path.Combine(options.DataDirectory, "mcp");
+
+    /// <summary>Where the app keeps the installed server of a data folder up to date.</summary>
+    public static string InstalledServer(string dataDirectory) => Path.Combine(dataDirectory, "mcp", ExecutableName);
 
     /// <summary>Passed to the server only when it would not find the folder by itself: it follows the data when the app moves it.</summary>
     private string? DataDirectoryArgument =>
@@ -56,7 +62,10 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
         }
     }
 
-    /// <summary>The manifest of the Claude Desktop extension: the server and where the desktop app's data is.</summary>
+    /// <summary>
+    /// The manifest of the Claude Desktop extension. The extension's own copy of the server only starts the installed one
+    /// (<see cref="ExtensionArgument"/>), so an update of the app reaches Claude Desktop without adding the extension again.
+    /// </summary>
     internal JsonObject Manifest(string executablePath) => new()
     {
         ["manifest_version"] = ManifestVersion,
@@ -72,7 +81,7 @@ public sealed partial class McpServerSetup(DesktopOptions options) : IMcpServerS
             ["mcp_config"] = new JsonObject
             {
                 ["command"] = $"${{__dirname}}/server/{ExecutableName}",
-                ["args"] = DataDirectoryArgument is { } folder ? new JsonArray("--data-dir", folder) : new JsonArray(),
+                ["args"] = DataDirectoryArgument is { } folder ? new JsonArray(ExtensionArgument, "--data-dir", folder) : new JsonArray(ExtensionArgument),
                 ["env"] = new JsonObject(),
             },
         },
