@@ -71,6 +71,7 @@ interface CloudEditorState {
    * edited both locally and elsewhere.
    */
   checkRemote: (signal?: AbortSignal) => Promise<CheckRemoteResult>;
+  restoreVersion: (versionNo: number) => Promise<SaveResult>;
   save: (options?: { overwrite?: boolean; fallbackName?: string }) => Promise<SaveResult>;
 }
 
@@ -289,6 +290,60 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
       before: base,
       after: { cv: remoteCv, name: data.name, versionNo: data.versionNo },
     };
+  },
+
+  restoreVersion: async (versionNo) => {
+    const { cvId, session, saving, phase } = getState();
+    if (!cvId || saving || phase !== 'ready') {
+      return { ok: false, conflict: false, error: null, stale: false };
+    }
+
+    setState({ saving: true });
+    try {
+      const { data, etag } = await unwrapWithETag(
+        api.POST('/api/v1/cvs/{id}/versions/{versionNo}/restore', {
+          params: { path: { id: cvId, versionNo } },
+        }),
+      );
+      if (getState().session !== session) {
+        return { ok: true, versionNo: data.versionNo, stale: true };
+      }
+
+      const lang: Language = data.language === 'pl' ? 'pl' : 'en';
+      const parsed = parseCvData(data.content, lang);
+      const restoredCv = parsed.ok ? parsed.state : emptyState(lang);
+      const json = serialize(restoredCv);
+
+      setState({ applyingRemote: true });
+      try {
+        useEditorStore.setState({ cv: restoredCv });
+        setState({
+          saving: false,
+          conflict: false,
+          name: data.name,
+          dirty: false,
+          saved: {
+            etag,
+            versionNo: data.versionNo,
+            json,
+            cv: cloneState(restoredCv),
+            name: data.name,
+          },
+        });
+      } finally {
+        setState({ applyingRemote: false });
+      }
+
+      await del(draftKey(cvId)).catch(() => undefined);
+      return { ok: true, versionNo: data.versionNo, stale: false };
+    } catch (error) {
+      const conflict = error instanceof ApiError && error.status === 412;
+      const stale = getState().session !== session;
+      if (!stale) {
+        setState({ saving: false, conflict });
+      }
+      return { ok: false, conflict, error, stale };
+    }
   },
 
   save: async ({ overwrite = false, fallbackName = 'CV' } = {}) => {
