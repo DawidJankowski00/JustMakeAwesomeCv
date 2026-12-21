@@ -95,7 +95,93 @@ function mergeSettings(
   };
 }
 
+function norm(value: unknown): string {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+function primaryKey(listKey: ListKey, item: ListItem): string {
+  switch (listKey) {
+    case 'experience':
+      return norm(item.company) || norm(item.role);
+    case 'education':
+      return norm(item.school) || norm(item.degree);
+    case 'projects':
+    case 'certifications':
+    case 'languages':
+      return norm(item.name);
+  }
+}
+
+function fullKey(listKey: ListKey, item: ListItem): string {
+  switch (listKey) {
+    case 'experience':
+      return `${norm(item.company)}|${norm(item.role)}`;
+    case 'education':
+      return `${norm(item.school)}|${norm(item.degree)}`;
+    case 'certifications':
+      return `${norm(item.name)}|${norm(item.issuer)}`;
+    case 'projects':
+    case 'languages':
+      return norm(item.name);
+  }
+}
+
+/**
+ * True when every position `0..base.length - 1` of `side` is known to represent the same entry as
+ * `base[i]` (untouched, or keeping a unique non-empty identity in `base`). Guards against merging
+ * fields across entries that were moved, swapped, or replaced.
+ */
+function matchesBasePrefix(listKey: ListKey, base: ListItem[], side: ListItem[]): boolean {
+  if (side.length < base.length) {
+    return false;
+  }
+
+  const primaryCounts = new Map<string, number>();
+  const fullCounts = new Map<string, number>();
+  for (const item of base) {
+    const p = primaryKey(listKey, item);
+    if (p) {
+      primaryCounts.set(p, (primaryCounts.get(p) ?? 0) + 1);
+    }
+    const f = fullKey(listKey, item);
+    if (f) {
+      fullCounts.set(f, (fullCounts.get(f) ?? 0) + 1);
+    }
+  }
+
+  for (let i = 0; i < base.length; i++) {
+    const baseItem = base[i];
+    const sideItem = side[i];
+    if (!baseItem || !sideItem) {
+      return false;
+    }
+
+    if (sameValue(baseItem, sideItem)) {
+      continue;
+    }
+
+    const basePrimary = primaryKey(listKey, baseItem);
+    if (!basePrimary || primaryKey(listKey, sideItem) !== basePrimary) {
+      return false;
+    }
+
+    if ((primaryCounts.get(basePrimary) ?? 0) > 1) {
+      const baseFull = fullKey(listKey, baseItem);
+      if (
+        !baseFull ||
+        (fullCounts.get(baseFull) ?? 0) > 1 ||
+        fullKey(listKey, sideItem) !== baseFull
+      ) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
 function mergeList(
+  listKey: ListKey,
   base: ListItem[],
   local: ListItem[],
   remote: ListItem[],
@@ -112,8 +198,15 @@ function mergeList(
     return { conflict: false, value: structuredClone(local) };
   }
 
-  // Both sides edited the list: merge field by field when the item count stayed the same.
-  if (base.length !== local.length || base.length !== remote.length) {
+  // Both sides changed the list. Merge field by field only when every base entry stayed at its
+  // same position with the same identity (and at most one side appended new entries at the end).
+  const localAppended = local.length > base.length;
+  const remoteAppended = remote.length > base.length;
+  if (
+    (localAppended && remoteAppended) ||
+    !matchesBasePrefix(listKey, base, local) ||
+    !matchesBasePrefix(listKey, base, remote)
+  ) {
     return { conflict: true, value: structuredClone(local) };
   }
 
@@ -130,6 +223,12 @@ function mergeList(
     }
 
     merged.push(item.value as ListItem);
+  }
+
+  if (localAppended) {
+    merged.push(...structuredClone(local.slice(base.length)));
+  } else if (remoteAppended) {
+    merged.push(...structuredClone(remote.slice(base.length)));
   }
 
   return { conflict, value: merged };
@@ -191,7 +290,7 @@ export function mergeCvVersions(
   }
 
   for (const key of LIST_KEYS) {
-    const list = mergeList(base.cv[key], local.cv[key], remote.cv[key]);
+    const list = mergeList(key, base.cv[key], local.cv[key], remote.cv[key]);
     if (list.conflict) {
       return { conflict: true };
     }

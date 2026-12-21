@@ -104,6 +104,115 @@ describe('live sync timing and three-way merge', () => {
     );
     expect(conflicting.conflict).toBe(true);
   });
+
+  it('reports a conflict when one side moves, swaps, or replaces list entries while the other edits them', () => {
+    const base = makeCv({
+      experience: [
+        { company: 'Acme', role: 'Dev', location: '' },
+        { company: 'Beta', role: 'QA', location: '' },
+      ],
+    });
+
+    // Move elsewhere while user edits Acme locally.
+    const moveElsewhere = mergeCvVersions(
+      { cv: base, name: 'CV' },
+      {
+        cv: makeCv({
+          experience: [
+            { company: 'Acme', role: 'Dev', location: 'Krakow' },
+            { company: 'Beta', role: 'QA', location: '' },
+          ],
+        }),
+        name: 'CV',
+      },
+      {
+        cv: makeCv({
+          experience: [
+            { company: 'Beta', role: 'QA', location: '' },
+            { company: 'Acme', role: 'Dev', location: '' },
+          ],
+        }),
+        name: 'CV',
+      },
+    );
+    expect(moveElsewhere.conflict).toBe(true);
+
+    // Move here (swap) while remote edits Acme.
+    const moveHere = mergeCvVersions(
+      { cv: base, name: 'CV' },
+      {
+        cv: makeCv({
+          experience: [
+            { company: 'Beta', role: 'QA', location: '' },
+            { company: 'Acme', role: 'Dev', location: '' },
+          ],
+        }),
+        name: 'CV',
+      },
+      {
+        cv: makeCv({
+          experience: [
+            { company: 'Acme', role: 'Dev', location: 'Krakow' },
+            { company: 'Beta', role: 'QA', location: '' },
+          ],
+        }),
+        name: 'CV',
+      },
+    );
+    expect(moveHere.conflict).toBe(true);
+
+    // Remove Acme and add Gamma elsewhere (same length) while user edits Acme locally.
+    const removeAndAddElsewhere = mergeCvVersions(
+      { cv: base, name: 'CV' },
+      {
+        cv: makeCv({
+          experience: [
+            { company: 'Acme', role: 'Dev', location: 'Krakow' },
+            { company: 'Beta', role: 'QA', location: '' },
+          ],
+        }),
+        name: 'CV',
+      },
+      {
+        cv: makeCv({
+          experience: [
+            { company: 'Beta', role: 'QA', location: '' },
+            { company: 'Gamma', role: 'Ops', location: '' },
+          ],
+        }),
+        name: 'CV',
+      },
+    );
+    expect(removeAndAddElsewhere.conflict).toBe(true);
+  });
+
+  it('merges an entry appended locally when another existing entry is edited elsewhere', () => {
+    const base = makeCv({
+      experience: [{ company: 'Acme', role: 'Dev', description: 'Old' }],
+    });
+    const local = makeCv({
+      experience: [
+        { company: 'Acme', role: 'Dev', description: 'Old' },
+        { company: 'Beta', role: 'QA', description: 'New local entry' },
+      ],
+    });
+    const remote = makeCv({
+      experience: [{ company: 'Acme', role: 'Dev', description: 'Updated elsewhere' }],
+    });
+
+    const merged = mergeCvVersions(
+      { cv: base, name: 'CV' },
+      { cv: local, name: 'CV' },
+      { cv: remote, name: 'CV' },
+    );
+    expect(merged.conflict).toBe(false);
+    if (!merged.conflict) {
+      expect(merged.cv.experience).toEqual([
+        { company: 'Acme', role: 'Dev', description: 'Updated elsewhere' },
+        { company: 'Beta', role: 'QA', description: 'New local entry' },
+      ]);
+    }
+  });
 });
 
 describe('live sync in the CV editor', { timeout: 20_000 }, () => {
@@ -114,7 +223,7 @@ describe('live sync in the CV editor', { timeout: 20_000 }, () => {
     resetCloudEditor();
     resetLiveSyncTiming();
     liveSyncTiming.pollMs = 40;
-    liveSyncTiming.backoffMs = [250, 500, 1_000];
+    liveSyncTiming.backoffMs = [2_000, 4_000, 8_000];
     setVisibility('visible');
     localStorage.clear();
     await clear();
