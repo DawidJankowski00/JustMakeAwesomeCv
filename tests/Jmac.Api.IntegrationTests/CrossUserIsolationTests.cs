@@ -120,6 +120,8 @@ public sealed class CrossUserIsolationTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(new Uri($"/api/v1/cvs/{cv.Id}/versions", UriKind.Relative), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostJsonAsync<object?>($"/api/v1/cvs/{cv.Id}/versions/1/restore", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostJsonAsync($"/api/v1/cvs/{cv.Id}/edits", new EditCvRequest([new CvEdit(CvEditOperation.Set, "summary", cvContent)]))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostJsonAsync<object?>($"/api/v1/cvs/{cv.Id}/undo", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostJsonAsync<object?>($"/api/v1/cvs/{cv.Id}/redo", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.DeleteAsync(new Uri($"/api/v1/cvs/{cv.Id}", UriKind.Relative), Ct)).StatusCode);
 
         // --- Stranger tries to read, update or delete profile entries ---

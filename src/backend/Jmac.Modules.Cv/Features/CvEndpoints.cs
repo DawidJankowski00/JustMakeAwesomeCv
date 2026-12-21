@@ -32,12 +32,13 @@ public sealed record CvSummary(
     Guid Id, string Name, string Language, string TemplateId, bool IsMaster, int CurrentVersionNo, Guid? SourceOfferId, DateTimeOffset UpdatedAt,
     bool GeneratedByAi, DateTimeOffset CreatedAt);
 
-/// <summary>A CV with the content of one version. GeneratedByAi and CreatedAt describe the CV, not the version.</summary>
+/// <summary>A CV with the content of one version. GeneratedByAi, CreatedAt, CanUndo and CanRedo describe the CV, not the version.</summary>
 public sealed record CvResponse(
     Guid Id, string Name, string Language, string TemplateId, bool IsMaster, int VersionNo, Guid? VersionId, Guid? SourceOfferId,
-    DateTimeOffset UpdatedAt, JsonElement Content, bool GeneratedByAi, DateTimeOffset CreatedAt);
+    DateTimeOffset UpdatedAt, JsonElement Content, bool GeneratedByAi, DateTimeOffset CreatedAt, bool CanUndo, bool CanRedo);
 
-public sealed record CvVersionSummary(Guid Id, int VersionNo, CvVersionAuthor CreatedBy, string? ChangeNote, DateTimeOffset CreatedAt);
+/// <summary>A version in the history. StandsForVersionNo: the earlier version an undo or a redo brought back; null for a change of its own.</summary>
+public sealed record CvVersionSummary(Guid Id, int VersionNo, CvVersionAuthor CreatedBy, string? ChangeNote, DateTimeOffset CreatedAt, int? StandsForVersionNo);
 
 /// <summary>A short-lived link to the PDF of a CV version.</summary>
 public sealed record CvPdfResponse(Uri Url, DateTimeOffset ExpiresAt);
@@ -97,6 +98,14 @@ internal static class CvEndpoints
             .Produces<EditCvResponse>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .WithSummary("Changes chosen places of a CV for the connected assistant and saves one new version, or nothing when an edit does not fit. Needs If-Match with the ETag of the CV the edits were made for.");
+        cvs.MapPost("/{id:guid}/undo", UndoAsync).WithName("UndoCv").Idempotent()
+            .Produces<CvResponse>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .WithSummary("Takes back the last change of the CV, as a new version; again: the change before it, back to the first version. Needs If-Match with the ETag of the CV the user sees.");
+        cvs.MapPost("/{id:guid}/redo", RedoAsync).WithName("RedoCv").Idempotent()
+            .Produces<CvResponse>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .WithSummary("Makes the change taken back last again, as a new version. A new change ends the steps forward. Needs If-Match with the ETag of the CV the user sees.");
         cvs.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteCv").Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
         cvs.MapGet("/{id:guid}/versions", ListVersionsAsync).WithName("ListCvVersions").Produces<List<CvVersionSummary>>().ProducesProblem(StatusCodes.Status404NotFound);
         cvs.MapGet("/{id:guid}/versions/{versionNo:int}", GetVersionAsync).WithName("GetCvVersion").Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound);
@@ -163,7 +172,7 @@ internal static class CvEndpoints
         }
 
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Created($"/api/v1/cvs/{document.Id}", ToResponse(document, version, request.Author == CvVersionAuthor.Ai));
+        return TypedResults.Created($"/api/v1/cvs/{document.Id}", ToResponse(document, version, request.Author == CvVersionAuthor.Ai, CvSteps.None));
     }
 
     private static async Task<IResult> GetAsync(Guid id, HttpContext http, CvDbContext db, CancellationToken cancellationToken)
@@ -181,7 +190,7 @@ internal static class CvEndpoints
         }
 
         var version = await db.Versions.AsNoTracking().FirstAsync(v => v.Id == document.CurrentVersionId, cancellationToken);
-        return TypedResults.Ok(ToResponse(document, version, await IsGeneratedAsync(db, id, cancellationToken)));
+        return TypedResults.Ok(await ToResponseAsync(db, document, version, cancellationToken));
     }
 
     private static async Task<IResult> UpdateAsync(
@@ -232,7 +241,7 @@ internal static class CvEndpoints
         }
 
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Ok(ToResponse(document, version, await IsGeneratedAsync(db, id, cancellationToken)));
+        return TypedResults.Ok(await ToResponseAsync(db, document, version, cancellationToken));
     }
 
     private static async Task<IResult> EditAsync(
@@ -245,17 +254,11 @@ internal static class CvEndpoints
         }
 
         // The edits name positions and texts of the CV the caller read: without its ETag they could hit another one.
-        if (http.Request.GetIfMatchRowVersion() is not { } expected)
+        if (RequireCurrent(http, db, document) is { } refused)
         {
-            return Error.Validation("cv_if_match_required", "Send If-Match with the ETag of the CV the edits were made for.").ToProblem();
+            return refused;
         }
 
-        if (expected != document.RowVersion)
-        {
-            return Stale();
-        }
-
-        db.Entry(document).Property(d => d.RowVersion).OriginalValue = expected;
         var current = await db.Versions.AsNoTracking().FirstAsync(v => v.Id == document.CurrentVersionId, cancellationToken);
         var edited = CvEdits.Apply(current.Content, request.Edits);
         if (!edited.IsSuccess)
@@ -287,7 +290,80 @@ internal static class CvEndpoints
         }
 
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Ok(new EditCvResponse(ToResponse(document, version, await IsGeneratedAsync(db, id, cancellationToken)), changes));
+        return TypedResults.Ok(new EditCvResponse(await ToResponseAsync(db, document, version, cancellationToken), changes));
+    }
+
+    private static Task<IResult> UndoAsync(Guid id, HttpContext http, CvDbContext db, IIdGenerator ids, CancellationToken cancellationToken) =>
+        StepAsync(id, http, db, ids, CvHistory.UndoTargetAsync, "Undo", Error.Conflict("cv_nothing_to_undo", "This is the first version of the CV: there is no change to take back."), cancellationToken);
+
+    private static Task<IResult> RedoAsync(Guid id, HttpContext http, CvDbContext db, IIdGenerator ids, CancellationToken cancellationToken) =>
+        StepAsync(id, http, db, ids, CvHistory.RedoTargetAsync, "Redo", Error.Conflict("cv_nothing_to_redo", "There is no change that was taken back last."), cancellationToken);
+
+    /// <summary>Goes to the version the step leads to, by a new version with its content: nothing leaves the history.</summary>
+    private static async Task<IResult> StepAsync(
+        Guid id, HttpContext http, CvDbContext db, IIdGenerator ids,
+        Func<CvDbContext, CvDocumentVersion, CancellationToken, Task<CvDocumentVersion?>> findTarget, string step, Error nothing, CancellationToken cancellationToken)
+    {
+        var document = await db.Documents.FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        if (document is null)
+        {
+            return NotFound(id);
+        }
+
+        // Without the ETag, a step could take back a change the user has not seen.
+        if (RequireCurrent(http, db, document) is { } refused)
+        {
+            return refused;
+        }
+
+        var current = await db.Versions.AsNoTracking().FirstAsync(v => v.Id == document.CurrentVersionId, cancellationToken);
+        if (await findTarget(db, current, cancellationToken) is not { } target)
+        {
+            return nothing.ToProblem();
+        }
+
+        var content = CvContent.Parse(JsonDocument.Parse(target.Content).RootElement);
+        if (!content.IsSuccess)
+        {
+            return content.Error.ToProblem();
+        }
+
+        if (content.Value.Language != document.Language && document.IsMaster)
+        {
+            return MainCvLanguage();
+        }
+
+        var version = document.AddVersion(ids.NewId(), content.Value, CvVersionAuthor.Restore, $"{step}: version {target.VersionNo}", standsFor: target.VersionNo);
+        db.Versions.Add(version);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || DbErrors.IsUniqueViolation(exception.InnerException))
+        {
+            // Two steps at once: the other one made the next version.
+            return Stale();
+        }
+
+        http.Response.SetETag(document.RowVersion);
+        return TypedResults.Ok(await ToResponseAsync(db, document, version, cancellationToken));
+    }
+
+    /// <summary>The refusal when the request does not name the CV as it is now; the save checks it again.</summary>
+    private static IResult? RequireCurrent(HttpContext http, CvDbContext db, CvDocument document)
+    {
+        if (http.Request.GetIfMatchRowVersion() is not { } expected)
+        {
+            return Error.Validation("cv_if_match_required", "Send If-Match with the ETag of the CV the change is made for.").ToProblem();
+        }
+
+        if (expected != document.RowVersion)
+        {
+            return Stale();
+        }
+
+        db.Entry(document).Property(d => d.RowVersion).OriginalValue = expected;
+        return null;
     }
 
     /// <summary>The caller's note, else the places that changed; never the texts.</summary>
@@ -321,7 +397,7 @@ internal static class CvEndpoints
         var versions = await db.Versions.AsNoTracking()
             .Where(v => v.CvDocumentId == id)
             .OrderByDescending(v => v.VersionNo)
-            .Select(v => new CvVersionSummary(v.Id, v.VersionNo, v.CreatedBy, v.ChangeNote, v.CreatedAt))
+            .Select(v => new CvVersionSummary(v.Id, v.VersionNo, v.CreatedBy, v.ChangeNote, v.CreatedAt, v.StandsForVersionNo))
             .ToListAsync(cancellationToken);
         return TypedResults.Ok(versions);
     }
@@ -334,7 +410,7 @@ internal static class CvEndpoints
             : await db.Versions.AsNoTracking().FirstOrDefaultAsync(v => v.CvDocumentId == id && v.VersionNo == versionNo, cancellationToken);
         return version is null
             ? NotFound(id, versionNo)
-            : TypedResults.Ok(ToResponse(document!, version, await IsGeneratedAsync(db, id, cancellationToken)));
+            : TypedResults.Ok(await ToResponseAsync(db, document!, version, cancellationToken));
     }
 
     private static async Task<IResult> PdfAsync(
@@ -387,7 +463,7 @@ internal static class CvEndpoints
         await db.SaveChangesAsync(cancellationToken);
 
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Ok(ToResponse(document, version, await IsGeneratedAsync(db, id, cancellationToken)));
+        return TypedResults.Ok(await ToResponseAsync(db, document, version, cancellationToken));
     }
 
     private static async Task<IResult> SetMasterAsync(string language, SetMasterRequest request, CvDbContext db, CancellationToken cancellationToken)
@@ -443,7 +519,7 @@ internal static class CvEndpoints
             return null;
         }
         catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException
-            || Jmac.Infrastructure.Persistence.DbErrors.IsUniqueViolation(exception.InnerException))
+            || DbErrors.IsUniqueViolation(exception.InnerException))
         {
             return Error.Conflict("cv_master_conflict", "Another main CV was set at the same time. Reload and try again.");
         }
@@ -458,9 +534,19 @@ internal static class CvEndpoints
     private static Task<bool> IsGeneratedAsync(CvDbContext db, Guid id, CancellationToken cancellationToken) =>
         GeneratedByAi(db).AnyAsync(v => v.CvDocumentId == id, cancellationToken);
 
-    private static CvResponse ToResponse(CvDocument document, CvDocumentVersion version, bool generatedByAi) => new(
+    private static async Task<CvResponse> ToResponseAsync(CvDbContext db, CvDocument document, CvDocumentVersion version, CancellationToken cancellationToken)
+    {
+        // An old version is shown with the steps of the CV as it is now.
+        var current = version.Id == document.CurrentVersionId
+            ? version
+            : await db.Versions.AsNoTracking().FirstAsync(v => v.Id == document.CurrentVersionId, cancellationToken);
+        return ToResponse(
+            document, version, await IsGeneratedAsync(db, document.Id, cancellationToken), await CvHistory.StepsAsync(db, current, cancellationToken));
+    }
+
+    private static CvResponse ToResponse(CvDocument document, CvDocumentVersion version, bool generatedByAi, CvSteps steps) => new(
         document.Id, document.Name, document.Language, document.TemplateId, document.IsMaster, version.VersionNo, version.Id,
-        document.SourceOfferId, document.UpdatedAt, JsonDocument.Parse(version.Content).RootElement.Clone(), generatedByAi, document.CreatedAt);
+        document.SourceOfferId, document.UpdatedAt, JsonDocument.Parse(version.Content).RootElement.Clone(), generatedByAi, document.CreatedAt, steps.CanUndo, steps.CanRedo);
 
     private static IResult NotFound(Guid id, int? versionNo = null) =>
         Error.NotFound("cv_not_found", versionNo is null ? $"CV {id} was not found." : $"Version {versionNo} of CV {id} was not found.").ToProblem();

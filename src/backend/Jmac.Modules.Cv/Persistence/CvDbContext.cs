@@ -40,6 +40,7 @@ public sealed class CvDbContext(DbContextOptions<CvDbContext> options, ICurrentU
             version.Property(v => v.PdfBlobKey).HasMaxLength(300);
             version.Property(v => v.CreatedBy).HasConversion<byte>();
             version.Property(v => v.ChangeNote).HasMaxLength(500);
+            version.Ignore(v => v.Position);
             version.HasOne<CvDocument>().WithMany().HasForeignKey(v => v.CvDocumentId).OnDelete(DeleteBehavior.Cascade);
             version.HasIndex(v => new { v.CvDocumentId, v.VersionNo }).IsUnique();
         });

@@ -46,10 +46,11 @@ public sealed class CvDocument : UserOwnedEntity, ISoftDeletable
         Name = name.Trim();
     }
 
-    public CvDocumentVersion AddVersion(Guid versionId, CvContent content, CvVersionAuthor author, string? changeNote)
+    /// <summary>Adds the next version and makes it the current one. standsFor: the version an undo or a redo goes to.</summary>
+    public CvDocumentVersion AddVersion(Guid versionId, CvContent content, CvVersionAuthor author, string? changeNote, int? standsFor = null)
     {
         ArgumentNullException.ThrowIfNull(content);
-        var version = new CvDocumentVersion(versionId, UserId, Id, CurrentVersionNo + 1, content, author, changeNote);
+        var version = new CvDocumentVersion(versionId, UserId, Id, CurrentVersionNo + 1, content, author, changeNote, standsFor);
         CurrentVersionId = version.Id;
         CurrentVersionNo = version.VersionNo;
         Language = content.Language;
@@ -82,7 +83,7 @@ public sealed class CvDocumentVersion : UserOwnedEntity
     }
 
     internal CvDocumentVersion(
-        Guid id, Guid userId, Guid cvDocumentId, int versionNo, CvContent content, CvVersionAuthor author, string? changeNote)
+        Guid id, Guid userId, Guid cvDocumentId, int versionNo, CvContent content, CvVersionAuthor author, string? changeNote, int? standsFor)
         : base(id, userId)
     {
         CvDocumentId = cvDocumentId;
@@ -91,6 +92,7 @@ public sealed class CvDocumentVersion : UserOwnedEntity
         Content = content.Json;
         CreatedBy = author;
         ChangeNote = string.IsNullOrWhiteSpace(changeNote) ? null : changeNote.Trim();
+        StandsForVersionNo = standsFor;
     }
 
     public Guid CvDocumentId { get; private set; }
@@ -108,6 +110,15 @@ public sealed class CvDocumentVersion : UserOwnedEntity
     public CvVersionAuthor CreatedBy { get; private set; }
 
     public string? ChangeNote { get; private set; }
+
+    /// <summary>
+    /// The earlier version this one brought back by an undo or a redo; null for a change of its own (also a restore from the
+    /// history, which can be undone like any other). The version it names is always a change of its own.
+    /// </summary>
+    public int? StandsForVersionNo { get; private set; }
+
+    /// <summary>Where the CV stands in its changes with this version.</summary>
+    public int Position => StandsForVersionNo ?? VersionNo;
 
     /// <summary>Records the server-rendered PDF of this version.</summary>
     public void AttachPdf(string blobKey)
