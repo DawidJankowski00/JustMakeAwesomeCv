@@ -19,6 +19,12 @@ public sealed record CreateCvRequest(string Name, JsonElement Content, bool IsMa
 
 public sealed record UpdateCvRequest(string? Name, JsonElement Content, string? ChangeNote = null);
 
+/// <summary>Changes of chosen places of a CV, applied in their order: all of them, or none. ChangeNote: what changed, for the version history; by default the places.</summary>
+public sealed record EditCvRequest(IReadOnlyList<CvEdit> Edits, string? ChangeNote = null);
+
+/// <summary>The CV after the edits, and every change that was made.</summary>
+public sealed record EditCvResponse(CvResponse Cv, IReadOnlyList<CvChange> Changes);
+
 public sealed record SetMasterRequest(Guid CvId);
 
 /// <summary>A CV in the list. GeneratedByAi: it began as an AI proposal (its first version); later edits by the user do not change that.</summary>
@@ -54,6 +60,23 @@ public sealed class UpdateCvRequestValidator : AbstractValidator<UpdateCvRequest
     }
 }
 
+public sealed class EditCvRequestValidator : AbstractValidator<EditCvRequest>
+{
+    public const int MaxEdits = 50;
+
+    public EditCvRequestValidator()
+    {
+        RuleFor(r => r.Edits).NotEmpty();
+        RuleFor(r => r.Edits.Count).LessThanOrEqualTo(MaxEdits).When(r => r.Edits is not null).OverridePropertyName(nameof(EditCvRequest.Edits));
+        RuleForEach(r => r.Edits).NotNull().ChildRules(edit =>
+        {
+            edit.RuleFor(e => e.Op).IsInEnum();
+            edit.RuleFor(e => e.Place).NotEmpty().MaximumLength(100);
+        });
+        RuleFor(r => r.ChangeNote).MaximumLength(500);
+    }
+}
+
 internal static class CvEndpoints
 {
     public static RouteGroupBuilder MapCvEndpoints(this RouteGroupBuilder api)
@@ -65,10 +88,15 @@ internal static class CvEndpoints
         cvs.MapPost("/", CreateAsync).WithName("CreateCv").Validate<CreateCvRequest>().Idempotent()
             .Produces<CvResponse>(StatusCodes.Status201Created)
             .WithSummary("Creates a CV from CVMaker JSON (also used to import old CVMaker files).");
-        cvs.MapGet("/{id:guid}", GetAsync).WithName("GetCv").Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        cvs.MapGet("/{id:guid}", GetAsync).WithName("GetCv").Produces<CvResponse>().Produces(StatusCodes.Status304NotModified).ProducesProblem(StatusCodes.Status404NotFound)
+            .WithSummary("Returns the CV with its current content. With If-None-Match and the ETag of the CV the client has: 304 while it is still the current one.");
         cvs.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateCv").Validate<UpdateCvRequest>().Idempotent()
             .Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .WithSummary("Saves new content as a new version. Send If-Match with the ETag to avoid overwriting newer changes.");
+        cvs.MapPost("/{id:guid}/edits", EditAsync).WithName("EditCv").Validate<EditCvRequest>().Idempotent()
+            .Produces<EditCvResponse>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .WithSummary("Changes chosen places of a CV for the connected assistant and saves one new version, or nothing when an edit does not fit. Needs If-Match with the ETag of the CV the edits were made for.");
         cvs.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteCv").Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
         cvs.MapGet("/{id:guid}/versions", ListVersionsAsync).WithName("ListCvVersions").Produces<List<CvVersionSummary>>().ProducesProblem(StatusCodes.Status404NotFound);
         cvs.MapGet("/{id:guid}/versions/{versionNo:int}", GetVersionAsync).WithName("GetCvVersion").Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound);
@@ -146,8 +174,13 @@ internal static class CvEndpoints
             return NotFound(id);
         }
 
-        var version = await db.Versions.AsNoTracking().FirstAsync(v => v.Id == document.CurrentVersionId, cancellationToken);
         http.Response.SetETag(document.RowVersion);
+        if (http.Request.HasIfNoneMatch(document.RowVersion))
+        {
+            return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+        }
+
+        var version = await db.Versions.AsNoTracking().FirstAsync(v => v.Id == document.CurrentVersionId, cancellationToken);
         return TypedResults.Ok(ToResponse(document, version, await IsGeneratedAsync(db, id, cancellationToken)));
     }
 
@@ -178,7 +211,7 @@ internal static class CvEndpoints
 
         if (content.Value.Language != document.Language && document.IsMaster)
         {
-            return Error.Validation("cv_master_language", "Change the language of a main CV by choosing another main CV first.").ToProblem();
+            return MainCvLanguage();
         }
 
         if (request.Name is not null)
@@ -200,6 +233,69 @@ internal static class CvEndpoints
 
         http.Response.SetETag(document.RowVersion);
         return TypedResults.Ok(ToResponse(document, version, await IsGeneratedAsync(db, id, cancellationToken)));
+    }
+
+    private static async Task<IResult> EditAsync(
+        Guid id, EditCvRequest request, HttpContext http, CvDbContext db, IIdGenerator ids, CancellationToken cancellationToken)
+    {
+        var document = await db.Documents.FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        if (document is null)
+        {
+            return NotFound(id);
+        }
+
+        // The edits name positions and texts of the CV the caller read: without its ETag they could hit another one.
+        if (http.Request.GetIfMatchRowVersion() is not { } expected)
+        {
+            return Error.Validation("cv_if_match_required", "Send If-Match with the ETag of the CV the edits were made for.").ToProblem();
+        }
+
+        if (expected != document.RowVersion)
+        {
+            return Stale();
+        }
+
+        db.Entry(document).Property(d => d.RowVersion).OriginalValue = expected;
+        var current = await db.Versions.AsNoTracking().FirstAsync(v => v.Id == document.CurrentVersionId, cancellationToken);
+        var edited = CvEdits.Apply(current.Content, request.Edits);
+        if (!edited.IsSuccess)
+        {
+            return edited.Error.ToProblem();
+        }
+
+        var content = CvContent.Parse(edited.Value.Content);
+        if (!content.IsSuccess)
+        {
+            return content.Error.ToProblem();
+        }
+
+        if (content.Value.Language != document.Language && document.IsMaster)
+        {
+            return MainCvLanguage();
+        }
+
+        var changes = edited.Value.Changes;
+        var version = document.AddVersion(ids.NewId(), content.Value, CvVersionAuthor.Ai, Note(request.ChangeNote, changes));
+        db.Versions.Add(version);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Stale();
+        }
+
+        http.Response.SetETag(document.RowVersion);
+        return TypedResults.Ok(new EditCvResponse(ToResponse(document, version, await IsGeneratedAsync(db, id, cancellationToken)), changes));
+    }
+
+    /// <summary>The caller's note, else the places that changed; never the texts.</summary>
+    private static string Note(string? note, IReadOnlyList<CvChange> changes)
+    {
+        const int maxLength = 500;
+        var text = string.IsNullOrWhiteSpace(note) ? string.Join(", ", changes.Select(c => c.Place).Distinct(StringComparer.Ordinal)) : note;
+        return text.Length <= maxLength ? text : $"{text[..(maxLength - 1)]}…";
     }
 
     private static async Task<IResult> DeleteAsync(Guid id, CvDbContext db, TimeProvider time, CancellationToken cancellationToken)
@@ -283,7 +379,7 @@ internal static class CvEndpoints
 
         if (content.Value.Language != document!.Language && document.IsMaster)
         {
-            return Error.Validation("cv_master_language", "Change the language of a main CV by choosing another main CV first.").ToProblem();
+            return MainCvLanguage();
         }
 
         var version = document.AddVersion(ids.NewId(), content.Value, CvVersionAuthor.Restore, $"Restored version {versionNo}");
@@ -368,6 +464,9 @@ internal static class CvEndpoints
 
     private static IResult NotFound(Guid id, int? versionNo = null) =>
         Error.NotFound("cv_not_found", versionNo is null ? $"CV {id} was not found." : $"Version {versionNo} of CV {id} was not found.").ToProblem();
+
+    private static IResult MainCvLanguage() =>
+        Error.Validation("cv_master_language", "Change the language of a main CV by choosing another main CV first.").ToProblem();
 
     private static IResult Stale() =>
         Error.PreconditionFailed("precondition_failed", "The CV was changed by someone else. Reload it and try again.").ToProblem();

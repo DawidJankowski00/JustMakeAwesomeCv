@@ -3068,6 +3068,7 @@
         "tags": [
           "CVs"
         ],
+        "summary": "Returns the CV with its current content. With If-None-Match and the ETag of the CV the client has: 304 while it is still the current one.",
         "operationId": "GetCv",
         "parameters": [
           {
@@ -3090,6 +3091,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "404": {
             "description": "Not Found",
@@ -3205,6 +3209,88 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cvs/{id}/edits": {
+      "post": {
+        "tags": [
+          "CVs"
+        ],
+        "summary": "Changes chosen places of a CV for the connected assistant and saves one new version, or nothing when an edit does not fit. Needs If-Match with the ETag of the CV the edits were made for.",
+        "operationId": "EditCv",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditCvRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditCvResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5335,6 +5421,99 @@
         },
         "description": "A reminder of an offer; Guid? CreateReminderRequest.Id may come from an offline client (UUIDv7)."
       },
+      "CvChange": {
+        "required": [
+          "op",
+          "place",
+          "before",
+          "after"
+        ],
+        "type": "object",
+        "properties": {
+          "op": {
+            "$ref": "#/components/schemas/CvEditOperation"
+          },
+          "place": {
+            "type": "string"
+          },
+          "before": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "after": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "movedTo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One change that was made: the place, and what was there before and after (null when there was nothing). MovedTo: the place of a moved entry afterwards."
+      },
+      "CvEdit": {
+        "required": [
+          "op",
+          "place"
+        ],
+        "type": "object",
+        "properties": {
+          "op": {
+            "description": "What to do.",
+            "$ref": "#/components/schemas/CvEditOperation"
+          },
+          "place": {
+            "type": "string",
+            "description": "Where, with the positions the earlier edits of the same list of edits left."
+          },
+          "value": {
+            "description": "The new value (Set), the text put in (ReplaceText) or the fields of the new entry (Add)."
+          },
+          "expected": {
+            "description": "What is there now: the field's value (Set), or for an entry (Remove, Move) an object with one or more of its fields."
+          },
+          "find": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The text to replace (ReplaceText)."
+          },
+          "to": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The position of the entry afterwards, from 0 (Move; Add, where the end is the default).",
+            "format": "int32"
+          }
+        },
+        "description": "One change of one place of a CV. A place is a field (`summary`, `personal.title`, `settings.breaks.projects`,\n`experience[0].description`), an entry (`experience[0]`) or, to add an entry, a list (`experience`)."
+      },
+      "CvEditOperation": {
+        "enum": [
+          "Set",
+          "ReplaceText",
+          "Add",
+          "Remove",
+          "Move"
+        ],
+        "description": "What an edit does. Starts at 1, so an edit without an operation is refused instead of being a Set."
+      },
       "CvPdfResponse": {
         "required": [
           "url",
@@ -5701,6 +5880,46 @@
             }
           }
         }
+      },
+      "EditCvRequest": {
+        "required": [
+          "edits"
+        ],
+        "type": "object",
+        "properties": {
+          "edits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CvEdit"
+            }
+          },
+          "changeNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Changes of chosen places of a CV, applied in their order: all of them, or none. ChangeNote: what changed, for the version history; by default the places."
+      },
+      "EditCvResponse": {
+        "required": [
+          "cv",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "cv": {
+            "$ref": "#/components/schemas/CvResponse"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CvChange"
+            }
+          }
+        },
+        "description": "The CV after the edits, and every change that was made."
       },
       "EducationProposalPayload": {
         "required": [

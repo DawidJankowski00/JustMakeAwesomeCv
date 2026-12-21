@@ -109,7 +109,7 @@ var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(allowedOrigins)
     .AllowAnyMethod()
-    .WithHeaders("Authorization", "Content-Type", "If-Match", "Idempotency-Key")
+    .WithHeaders("Authorization", "Content-Type", "If-Match", "If-None-Match", "Idempotency-Key")
     .WithExposedHeaders("ETag", "Location", "Retry-After")
     .SetPreflightMaxAge(TimeSpan.FromHours(1))));
 
