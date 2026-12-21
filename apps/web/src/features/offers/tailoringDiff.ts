@@ -1,3 +1,7 @@
+import { diffLines, type LineDiff } from '../../shared/cvDiff/textDiff';
+
+export type { LineDiff };
+
 /** The CV sections a tailored CV changes; the user keeps the tailored or the base version of each. */
 export const TAILORED_SECTIONS = [
   'title',
@@ -11,11 +15,6 @@ export const TAILORED_SECTIONS = [
 export type SectionKey = (typeof TAILORED_SECTIONS)[number];
 
 type Json = Record<string, unknown>;
-
-export interface LineDiff {
-  text: string;
-  status: 'same' | 'added' | 'removed';
-}
 
 /** A position, project or certificate: in both CVs, only in the tailored one, or only in the base one. */
 export interface EntryDiff {
@@ -54,48 +53,6 @@ const lines = (value: unknown) =>
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
-
-/**
- * A line-by-line comparison along the longest common subsequence, like a text diff: a line that moved
- * shows as removed in its old place and added in its new one, and repeated lines are counted.
- */
-function diffLines(before: string[], after: string[]): LineDiff[] {
-  // common[i][j]: the length of the longest common subsequence of before[i..] and after[j..].
-  const common = Array.from({ length: before.length + 1 }, () =>
-    new Array<number>(after.length + 1).fill(0),
-  );
-  const at = (i: number, j: number) => common[i]?.[j] ?? 0;
-  for (let i = before.length - 1; i >= 0; i--) {
-    for (let j = after.length - 1; j >= 0; j--) {
-      const row = common[i];
-      if (row) {
-        row[j] =
-          before[i] === after[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
-      }
-    }
-  }
-
-  const result: LineDiff[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < before.length || j < after.length) {
-    const old = before[i];
-    const now = after[j];
-    if (old !== undefined && old === now) {
-      result.push({ text: old, status: 'same' });
-      i++;
-      j++;
-    } else if (old !== undefined && (now === undefined || at(i + 1, j) >= at(i, j + 1))) {
-      result.push({ text: old, status: 'removed' });
-      i++;
-    } else if (now !== undefined) {
-      result.push({ text: now, status: 'added' });
-      j++;
-    }
-  }
-
-  return result;
-}
 
 interface Described {
   key: string;
