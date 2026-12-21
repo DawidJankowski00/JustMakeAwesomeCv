@@ -87,10 +87,13 @@ export class FakeCvApi {
     return cv;
   }
 
-  /** Simulates a save from another device. */
-  changeElsewhere(id: string, content: unknown): void {
+  /** Simulates a save from another device or MCP client. */
+  changeElsewhere(id: string, content: unknown, name?: string): void {
     const cv = this.cvs.get(id);
     if (cv) {
+      if (name !== undefined) {
+        cv.name = name;
+      }
       this.addVersion(cv, content, 'User', null);
     }
   }
@@ -237,7 +240,16 @@ export class FakeCvApi {
       http.get(`${base}/:id`, async ({ request, params }) => {
         await this.record(request);
         const cv = this.cvs.get(String(params.id));
-        return cv ? this.withETag(cv, this.response(cv)) : problem(404, 'cv_not_found');
+        if (!cv) {
+          return problem(404, 'cv_not_found');
+        }
+
+        const ifNoneMatch = request.headers.get('If-None-Match');
+        if (ifNoneMatch && ifNoneMatch === this.etag(cv)) {
+          return new HttpResponse(null, { status: 304, headers: { ETag: this.etag(cv) } });
+        }
+
+        return this.withETag(cv, this.response(cv));
       }),
 
       http.put(`${base}/:id`, async ({ request, params }) => {
