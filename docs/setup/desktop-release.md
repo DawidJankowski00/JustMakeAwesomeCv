@@ -44,6 +44,17 @@ It works in its own temporary folder on its own free port, so it never meets an 
 - the test replaces the app folder itself; in an installed app Velopack's `Update.exe` does it;
 - the MCP server and the extension are only installed, not started.
 
+### The test of a CV edited from the chat
+
+`apps/web/e2e/edit-from-chat.spec.ts` starts the packaged local API and MCP server on a free port with a new data folder in the temporary folder, opens **main PL** in the browser and changes it as an MCP client. It checks that the page and **Changes** show each change within 3 seconds, and undoes the changes from the page and from the client. Run it after `desktop-release.ps1`, which leaves both programs in `artifacts/publish`:
+
+```powershell
+$env:E2E_PUBLISHED_APP = "$PWD\artifacts\publish"
+pnpm --filter @jmac/web exec playwright test edit-from-chat
+```
+
+Claude itself is not part of the test: whether it picks the right tool and place is checked by hand below.
+
 ### By hand, before publishing
 
 The steps below need an installed app, a real browser or Claude Desktop. Use a Windows account (or a virtual machine) without your own data, install the previous release, then update it from a local feed as in [Trying an update locally](#trying-an-update-locally-windows).
@@ -53,7 +64,8 @@ The steps below need an installed app, a real browser or Claude Desktop. Use a W
 3. **Versions of all parts** shows the new version for all four parts. **MCP server** may say that Claude still runs the earlier one.
 4. Browser: within about 15 minutes, with the extension's popup and side panel closed, its extensions page shows the new version without a click. The extension is still connected and saves an offer.
 5. Claude Desktop and Claude Code: close and open both, ask for your offers, then click **Refresh versions**: the note about the earlier server is gone. Claude Desktop did not need the extension again.
-6. The offer, its file, the CV and the settings are there; **Data folder and backups** lists a backup made before the update when the release has a database migration.
+6. Editing a CV from the chat, in Claude Code and in Claude Desktop, by the steps of the [user guide](../desktop/user-guide.md#editing-a-cv-from-the-chat): with **Let Claude make changes** off, a change is refused and Claude says where to allow it. Tick it, open **main PL** in the CV creator and ask to change a word of the summary: the page shows it within about 3 seconds, and **Changes** shows it as made by the assistant. Say "undo", make the change again with the arrow in the toolbar, and ask to change a CV by its name.
+7. The offer, its file, the CV and the settings are there; **Data folder and backups** lists a backup made before the update when the release has a database migration.
 
 ## Code signing
 
