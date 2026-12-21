@@ -105,7 +105,7 @@ What Claude can do:
   - Your profile: **get_profile** (everything or chosen sections), or one whole section of **My skills**: **get_skills**, **get_experiences**, **get_projects**, **get_certifications**, **get_educations**, **get_languages**. The address of a project that is not public is left out.
   - Your CVs: **get_main_cv** (the main CV in Polish or English), **list_cvs** and **get_cv** (any CV).
 - **Change** (only after you tick **Let Claude make changes**; off by default): save a new offer, change a stage, append a note, add a reminder, save a new text file in an offer folder, propose profile skills and projects from your public GitHub repositories, or propose profile entries from a CV or LinkedIn text (pasted in the chat or a PDF in an offer folder). No offer, note, file or CV is ever deleted or replaced; rate-limited to 5 changes per minute and 20 per session.
-- **Edit your CV from the chat** (the same permission): say which CV you mean, **main PL** or **main EN** for your main CV, or its name, and what to change, for example "in the summary of main PL change X to Y". Only the places you name change (**edit_cv**), and Claude shows what was there before and what is there now. When the CV is open in the creator, the change appears there by itself. Each change is a new version: say "undo" as many times as you need (**undo_cv_change**), or "redo" (**redo_cv_change**). A technology that is not in **My skills** is saved, with a warning. You can dictate new contact details, but Claude never sees the current ones; the photo can only be changed in the app. If more than one CV fits the name, Claude asks. At most 30 changes per minute and 200 per session.
+- **Edit your CV from the chat** (the same permission): see [Editing a CV from the chat](#editing-a-cv-from-the-chat).
 - **Profile proposals:** when Claude scans your public GitHub repositories, the local server reads GitHub directly (up to 3 repositories per AI call; remaining names are returned for follow-up calls) and places verified skills and projects in **My skills → Proposals** with evidence and duplicate/similarity checks (**Approve**, **Edit**, **Merge**, **Drop**, **Approve all new**). By default every proposal waits for your approval; you can optionally enable **Automatically save new profile proposals from Claude** and enter **Your GitHub login** in **Settings → Claude** (automatic saving applies only to your configured GitHub login; duplicates, similar items and other accounts still wait for approval; auto-saved items appear under **Saved by Claude**). With **propose_profile_entries**, Claude passes the text of your CV and the entries it found in it; the local server keeps only the entries written in that text, by the same rules as **Add from a PDF**.
 - **Ready-made scenarios** (prompts in Claude): prepare for an interview, follow up on applications, analyse an offer, weekly summary.
 - **What Claude did recently** (**Settings → Claude → Advanced**) lists every MCP call without storing the content of offers, notes, files or CVs.
@@ -113,6 +113,45 @@ What Claude can do:
 The MCP executable is installed in `<data folder>\mcp`, outside the app's version folder, so app updates do not interrupt an active Claude conversation.
 
 The data folder is outside `AppData` on purpose: Windows gives programs started by packaged apps, such as Claude Desktop, a private copy of the files there. The server refuses to work on such a copy and says what to do.
+
+### Editing a CV from the chat
+
+Keep the CV open in the creator on one screen and Claude on the other: you say what to change, and the change appears in the creator by itself within about 3 seconds.
+
+**Once, before the first change**
+
+1. Open the desktop app and leave it running (it can stay in the tray).
+2. In **Settings → Claude**, tick **Let Claude make changes**.
+3. Connect Claude:
+   - **Claude Code:** click **Copy the command for Claude Code**, paste it in a terminal and press Enter. Then start `claude` again; `/mcp` lists **jmac** as connected.
+   - **Claude Desktop:** click **Add to Claude Desktop** and confirm the installation there. Then start a new chat.
+
+**Changing a CV**
+
+1. Open the CV in the CV creator. You do not have to: a CV that is not open changes too.
+2. In the chat, say which CV you mean and what to change:
+   - **main PL** or **main EN** is your main CV in that language;
+   - any other CV is called by its name. If more than one fits, Claude asks which one.
+3. Claude asks for your consent to the change, unless you allowed the tool for good. Afterwards it shows what was there before and what is there now.
+
+Examples:
+
+- "In the summary of main PL change *Java* to *C#*."
+- "In main EN, in my job at Contoso, set the role to *Senior Developer*."
+- "Add to the skills of the CV *Backend 2026*: *Kubernetes*."
+- "Undo." or "Undo the last two changes of main PL." and "Redo."
+
+**What to know**
+
+- Only the places you name change. Every change is a new version, so nothing is lost.
+- **Changes** in the creator lists each change with who made it, the words removed and the words added.
+- Undo works in both places, several times: in the chat, or with the arrows in the creator's toolbar (`Ctrl+Z`, `Ctrl+Y`), also for changes Claude made. "Undo" in the chat takes back the last saved change, also your own.
+- Edits you have not saved in the creator stay when Claude changes another place. When both change the same place, the creator asks which one to keep.
+- A technology that is not in **My skills** is saved, with a warning in the chat and in **Changes**.
+- You can dictate new contact details, but Claude never sees the current ones. The photo can only be changed in the app.
+- At most 30 changes per minute and 200 per session.
+
+If Claude says that changes are turned off, tick **Let Claude make changes** and ask again: nothing has to be restarted.
 
 ## Tray icon (Windows)
 
