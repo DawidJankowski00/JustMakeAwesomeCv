@@ -31,16 +31,44 @@ interface Fixtures {
   openPanel: () => Promise<Page>;
 }
 
+const launch = (browser: { channel: string } | { executablePath: string }) =>
+  chromium.launchPersistentContext('', {
+    ...browser,
+    args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+  });
+
+let useEdge = false;
+
+/**
+ * CHROMIUM_PATH: the Chromium build to use, with no other tried. Without it, Playwright's own, or the installed
+ * Edge (it still loads unpacked extensions from the command line) where Playwright's cannot start.
+ */
+async function launchWithExtension(): Promise<BrowserContext> {
+  if (process.env.CHROMIUM_PATH) {
+    return launch({ executablePath: process.env.CHROMIUM_PATH });
+  }
+
+  if (useEdge) {
+    return launch({ channel: 'msedge' });
+  }
+
+  try {
+    return await launch({ channel: 'chromium' });
+  } catch (error) {
+    const context = await launch({ channel: 'msedge' }).catch(() => {
+      // Playwright's own message says what to do.
+      throw error;
+    });
+    useEdge = true;
+    console.warn("Playwright's Chromium cannot start here: the tests run in the installed Edge.");
+    return context;
+  }
+}
+
 export const test = base.extend<Fixtures>({
   // eslint-disable-next-line no-empty-pattern
   context: async ({}, use) => {
-    const context = await chromium.launchPersistentContext('', {
-      // CHROMIUM_PATH: another Chromium build (e.g. Chrome for Testing) when Playwright's cannot start.
-      ...(process.env.CHROMIUM_PATH
-        ? { executablePath: process.env.CHROMIUM_PATH }
-        : { channel: 'chromium' }),
-      args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
-    });
+    const context = await launchWithExtension();
     await use(context);
     await context.close();
   },

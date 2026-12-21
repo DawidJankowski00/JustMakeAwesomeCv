@@ -32,6 +32,6 @@ Unpacked builds carry a fixed ID (`jcjjajnknigjogdgigefgijfmhfccgha`). Load `.ou
 | Unit and integration tests (fake browser APIs, API faked with MSW) | `pnpm --filter @jmac/extension test` |
 | E2E with the extension loaded in Chromium (portal pages from fixtures, local mock API) | `pnpm --filter @jmac/extension test:e2e` |
 
-The E2E tests need Playwright's Chromium (`pnpm --filter @jmac/extension exec playwright install chromium`); branded Chrome does not load unpacked extensions from the command line. `CHROMIUM_PATH` points them at another Chromium build.
+The E2E tests need Playwright's Chromium (`pnpm --filter @jmac/extension exec playwright install chromium`); branded Chrome does not load unpacked extensions from the command line. Where it cannot start, they run in the installed Edge and say so. `CHROMIUM_PATH` points them at another Chromium build.
 
 `assets/icon.svg` is the source of the toolbar icons in `public/icon/`.

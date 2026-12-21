@@ -35,7 +35,12 @@ public sealed class GeminiFake : IDisposable
     public string Url => _server.Url!;
 
     /// <summary>A unique marker to put into the offer text of one test.</summary>
-    public static string NewMarker() => $"marker-{Guid.NewGuid():N}";
+    /// <summary>
+    /// Letters only: the answers are checked for numbers the source does not have, and a random digit group equal to one of
+    /// a test ("50") would hide the difference.
+    /// </summary>
+    public static string NewMarker() =>
+        $"marker-{string.Concat(Guid.NewGuid().ToString("N").Select(c => char.IsDigit(c) ? (char)('g' + (c - '0')) : c))}";
 
     /// <summary>Answers requests containing <paramref name="marker"/> with <paramref name="output"/> as the model's JSON.</summary>
     public void Answer(string marker, object output, string finishReason = "STOP", TimeSpan? delay = null)

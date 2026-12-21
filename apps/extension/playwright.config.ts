@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
  * E2E tests with the built extension loaded in Chromium (Playwright's bundled browser: branded Chrome
  * no longer loads unpacked extensions from the command line). Portal pages are served from the
  * adapters' synthetic fixtures through request interception, and the API is a local mock, so no test
- * contacts a portal or a real API. Install the browser once with `pnpm exec playwright install chromium`.
+ * contacts a portal or a real API. Where the bundled browser cannot start, the installed Edge is used. Install the browser once with `pnpm exec playwright install chromium`.
  */
 export default defineConfig({
   testDir: './e2e',

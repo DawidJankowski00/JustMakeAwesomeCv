@@ -12,9 +12,11 @@ namespace Jmac.Desktop.Infrastructure.LocalApi;
 internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
 {
     private const long MaxLogBytes = 5 * 1024 * 1024;
-    private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(3);
 
     internal Action<Process> KillTree { get; init; } = ProcessTree.KillAll;
+
+    /// <summary>How long a killed server is waited for; the app does not wait longer to close.</summary>
+    internal TimeSpan ExitTimeout { get; init; } = TimeSpan.FromSeconds(3);
 
     public ILocalApiProcess Start(LocalApiLaunchSpec spec)
     {
@@ -75,7 +77,7 @@ internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
                 logWriter.WriteLine($"{DateTimeOffset.UtcNow:O} [WARN] Could not assign the local API process (PID {process.Id}) to a Windows Job Object.");
             }
 
-            return new SystemLocalApiProcess(process, logWriter, job, KillTree);
+            return new SystemLocalApiProcess(process, logWriter, job, KillTree, ExitTimeout);
         }
         catch
         {
@@ -113,15 +115,17 @@ internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
         private readonly StreamWriter _logWriter;
         private readonly WindowsJobObject? _job;
         private readonly Action<Process> _killTree;
+        private readonly TimeSpan _exitTimeout;
         private readonly Lock _logLock = new();
         private int _disposed;
 
-        public SystemLocalApiProcess(Process process, StreamWriter logWriter, WindowsJobObject? job, Action<Process> killTree)
+        public SystemLocalApiProcess(Process process, StreamWriter logWriter, WindowsJobObject? job, Action<Process> killTree, TimeSpan exitTimeout)
         {
             _process = process;
             _logWriter = logWriter;
             _job = job;
             _killTree = killTree;
+            _exitTimeout = exitTimeout;
 
             _process.Exited += OnProcessExited;
             _process.OutputDataReceived += OnOutputData;
@@ -154,7 +158,7 @@ internal sealed class SystemLocalApiProcessLauncher : ILocalApiProcessLauncher
         public Task WaitForExitAsync(CancellationToken cancellationToken) =>
             _process.WaitForExitAsync(cancellationToken);
 
-        public void KillTree() => ProcessTree.Kill(_process, _killTree, ExitTimeout);
+        public void KillTree() => ProcessTree.Kill(_process, _killTree, _exitTimeout);
 
         public ValueTask DisposeAsync()
         {

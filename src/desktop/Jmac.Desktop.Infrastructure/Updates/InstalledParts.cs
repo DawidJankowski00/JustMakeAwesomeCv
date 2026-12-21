@@ -22,6 +22,9 @@ internal sealed class InstalledParts(
     ILocalAdminClient? admin = null,
     LocalApiOptions? server = null) : IInstalledParts
 {
+    /// <summary>How long the server may take to answer before it counts as not running.</summary>
+    internal TimeSpan AnswerTimeout { get; init; } = HttpLocalApiProbe.DefaultTimeout;
+
     public async Task<IReadOnlyList<PartVersion>> ReadAsync(CancellationToken cancellationToken)
     {
         var parts = new List<PartVersion> { App() };
@@ -56,7 +59,7 @@ internal sealed class InstalledParts(
 
     private async Task<PartVersion> ServerAsync(CancellationToken cancellationToken)
     {
-        using var probe = new HttpLocalApiProbe();
+        using var probe = new HttpLocalApiProbe(AnswerTimeout);
         var live = await probe.CheckLiveAsync(localApi.BaseAddress, cancellationToken);
         if (!live.Reachable)
         {
