@@ -38,4 +38,12 @@ public static class ETags
         // An unparsable tag can never match the current version.
         return 0;
     }
+
+    /// <summary>Whether <c>If-None-Match</c> names this version: the client already has it (304).</summary>
+    public static bool HasIfNoneMatch(this HttpRequest request, ulong rowVersion)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var current = From(rowVersion);
+        return EntityTagHeaderValue.TryParseList(request.Headers.IfNoneMatch, out var tags) && tags.Any(tag => tag.Tag.Equals(current, StringComparison.Ordinal));
+    }
 }
