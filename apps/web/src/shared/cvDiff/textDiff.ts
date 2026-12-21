@@ -21,50 +21,81 @@ const MAX_LCS_CELLS = 250_000;
 /**
  * A line-by-line comparison along the longest common subsequence, like a text diff: a line that moved
  * shows as removed in its old place and added in its new one, and repeated lines are counted.
+ * Trims common prefix and suffix first so long texts with a small edit stay fast and exact.
  */
 export function diffLines(before: string[], after: string[]): LineDiff[] {
-  if (before.length * after.length > MAX_LCS_CELLS) {
+  let prefix = 0;
+  while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix]) {
+    prefix++;
+  }
+
+  let suffix = 0;
+  while (
+    suffix < before.length - prefix &&
+    suffix < after.length - prefix &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
+  ) {
+    suffix++;
+  }
+
+  const head: LineDiff[] = before.slice(0, prefix).map((text) => ({ text, status: 'same' }));
+  const tail: LineDiff[] =
+    suffix > 0
+      ? before.slice(before.length - suffix).map((text) => ({ text, status: 'same' }))
+      : [];
+  const midBefore = before.slice(prefix, before.length - suffix);
+  const midAfter = after.slice(prefix, after.length - suffix);
+
+  if (midBefore.length === 0 && midAfter.length === 0) {
+    return [...head, ...tail];
+  }
+
+  if (midBefore.length * midAfter.length > MAX_LCS_CELLS) {
     return [
-      ...before.map((text): LineDiff => ({ text, status: 'removed' })),
-      ...after.map((text): LineDiff => ({ text, status: 'added' })),
+      ...head,
+      ...midBefore.map((text): LineDiff => ({ text, status: 'removed' })),
+      ...midAfter.map((text): LineDiff => ({ text, status: 'added' })),
+      ...tail,
     ];
   }
 
-  // common[i][j]: the length of the longest common subsequence of before[i..] and after[j..].
-  const common = Array.from({ length: before.length + 1 }, () =>
-    new Array<number>(after.length + 1).fill(0),
+  // common[i][j]: the length of the longest common subsequence of midBefore[i..] and midAfter[j..].
+  const common = Array.from({ length: midBefore.length + 1 }, () =>
+    new Array<number>(midAfter.length + 1).fill(0),
   );
   const at = (i: number, j: number) => common[i]?.[j] ?? 0;
-  for (let i = before.length - 1; i >= 0; i--) {
-    for (let j = after.length - 1; j >= 0; j--) {
+  for (let i = midBefore.length - 1; i >= 0; i--) {
+    for (let j = midAfter.length - 1; j >= 0; j--) {
       const row = common[i];
       if (row) {
         row[j] =
-          before[i] === after[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+          midBefore[i] === midAfter[j]
+            ? at(i + 1, j + 1) + 1
+            : Math.max(at(i + 1, j), at(i, j + 1));
       }
     }
   }
 
-  const result: LineDiff[] = [];
+  const middle: LineDiff[] = [];
   let i = 0;
   let j = 0;
-  while (i < before.length || j < after.length) {
-    const old = before[i];
-    const now = after[j];
+  while (i < midBefore.length || j < midAfter.length) {
+    const old = midBefore[i];
+    const now = midAfter[j];
     if (old !== undefined && old === now) {
-      result.push({ text: old, status: 'same' });
+      middle.push({ text: old, status: 'same' });
       i++;
       j++;
     } else if (old !== undefined && (now === undefined || at(i + 1, j) >= at(i, j + 1))) {
-      result.push({ text: old, status: 'removed' });
+      middle.push({ text: old, status: 'removed' });
       i++;
     } else if (now !== undefined) {
-      result.push({ text: now, status: 'added' });
+      middle.push({ text: now, status: 'added' });
       j++;
     }
   }
 
-  return result;
+  return [...head, ...middle, ...tail];
 }
 
 /**
@@ -112,13 +143,6 @@ export function diffWords(before: string, after: string): WordPart[] {
 
   const beforeTokens = tokenizeWords(before);
   const afterTokens = tokenizeWords(after);
-  if (beforeTokens.length * afterTokens.length > MAX_LCS_CELLS) {
-    return [
-      { text: before, status: 'removed' },
-      { text: after, status: 'added' },
-    ];
-  }
-
   return mergeParts(diffLines(beforeTokens, afterTokens));
 }
 

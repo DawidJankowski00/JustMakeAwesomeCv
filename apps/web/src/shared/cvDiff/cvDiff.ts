@@ -7,7 +7,11 @@ export type CvDiffTranslate = (key: string, vars?: Record<string, string | numbe
 
 /** One field-level or entry-level difference between two CV versions. */
 export interface CvChange {
-  /** Machine-readable path segments (e.g. ['experience', '0', 'description']). */
+  /**
+   * Machine-readable path segments (e.g. ['experience', '0', 'description']). For removed list
+   * entries, the index is the entry's position in `before` (so a removed and an added entry can
+   * share the same path; do not use `path` alone as a UI list key or jump target for removed items).
+   */
   path: string[];
   /** Human-readable translated place segments (e.g. ['Experience', 'Software House', 'Description']). */
   place: string[];
@@ -75,7 +79,6 @@ const SETTINGS_FIELDS = [
 interface ListSectionConfig {
   fields: readonly string[];
   keyOf: (item: Json) => string;
-  partialKeyOf?: (item: Json) => string;
   labelOf: (item: Json) => string;
 }
 
@@ -85,21 +88,11 @@ const LIST_SECTIONS: Record<string, ListSectionConfig> = {
   experience: {
     fields: ['role', 'company', 'start', 'end', 'location', 'description', 'tech', 'pageBreak'],
     keyOf: (item) => `${asText(item.role)}|${asText(item.company)}`,
-    partialKeyOf: (item) => {
-      const company = asText(item.company);
-      const start = asText(item.start);
-      return company && start ? `${company}|${start}` : '';
-    },
     labelOf: (item) => joinLabel(asText(item.role), asText(item.company)),
   },
   education: {
     fields: ['degree', 'school', 'start', 'end', 'location', 'description', 'pageBreak'],
     keyOf: (item) => `${asText(item.degree)}|${asText(item.school)}`,
-    partialKeyOf: (item) => {
-      const school = asText(item.school);
-      const start = asText(item.start);
-      return school && start ? `${school}|${start}` : '';
-    },
     labelOf: (item) => joinLabel(asText(item.degree), asText(item.school)),
   },
   projects: {
@@ -301,7 +294,11 @@ function diffGenericValue(
     return;
   }
 
-  if (isObject(beforeValue) || isObject(afterValue)) {
+  if (
+    (isObject(beforeValue) && isObject(afterValue)) ||
+    (isObject(beforeValue) && (afterValue === undefined || afterValue === null)) ||
+    (isObject(afterValue) && (beforeValue === undefined || beforeValue === null))
+  ) {
     const beforeObj = isObject(beforeValue) ? beforeValue : {};
     const afterObj = isObject(afterValue) ? afterValue : {};
     const keys = [...new Set([...Object.keys(beforeObj), ...Object.keys(afterObj)])].sort();
@@ -382,7 +379,10 @@ function diffSettings(out: CvChange[], before: Json, after: Json, t: CvDiffTrans
     if (key === 'showExample') {
       diffBooleanField(out, path, place, before.showExample, after.showExample, t);
     } else if (key === 'fit') {
-      pushTextDiff(out, path, place, formatScalar(before.fit, t), formatScalar(after.fit, t));
+      // Missing fit defaults to 0 ("Off — natural length"), matching emptyState.
+      const normalizeFit = (value: unknown) =>
+        value === undefined || value === null || value === '' ? '0' : formatScalar(value, t);
+      pushTextDiff(out, path, place, normalizeFit(before.fit), normalizeFit(after.fit));
     } else if (key === 'breaks') {
       const beforeBreaks = isObject(before.breaks) ? before.breaks : {};
       const afterBreaks = isObject(after.breaks) ? after.breaks : {};
@@ -494,6 +494,97 @@ function summarizeEntry(
   return lines.join('\n');
 }
 
+const WORD_PATTERN = /[\p{L}\p{N}]+(?:[./_-][\p{L}\p{N}]+|[#+]+)*/gu;
+
+function filledFields(item: Json): [string, unknown][] {
+  return Object.entries(item).filter(
+    ([, value]) => value !== undefined && value !== null && value !== '' && value !== false,
+  );
+}
+
+function wordsOf(value: unknown): Set<string> {
+  if (typeof value !== 'string') {
+    return new Set();
+  }
+
+  return new Set((value.toLowerCase().match(WORD_PATTERN) ?? []).filter((w) => w.length > 0));
+}
+
+function pairSimilarity(
+  a: Json,
+  b: Json,
+): { exactShared: number; wordOverlap: number; minFilled: number } {
+  const filledA = new Map(filledFields(a));
+  const filledB = new Map(filledFields(b));
+  let exactShared = 0;
+  let wordOverlap = 0;
+
+  for (const [key, valA] of filledA) {
+    if (!filledB.has(key)) {
+      continue;
+    }
+
+    const valB = filledB.get(key);
+    if (canonicalJson(valA) === canonicalJson(valB)) {
+      exactShared++;
+    } else {
+      const wordsA = wordsOf(valA);
+      const wordsB = wordsOf(valB);
+      for (const word of wordsA) {
+        if (wordsB.has(word)) {
+          wordOverlap++;
+        }
+      }
+    }
+  }
+
+  return { exactShared, wordOverlap, minFilled: Math.min(filledA.size, filledB.size) };
+}
+
+function isSoleInGap(
+  beforeIndex: number,
+  afterIndex: number,
+  beforeLength: number,
+  afterLength: number,
+  matched: Map<number, number>,
+  usedBefore: Set<number>,
+): boolean {
+  let prevAfter = -1;
+  let nextAfter = afterLength;
+  let prevBefore = -1;
+  let nextBefore = beforeLength;
+
+  for (const [aIdx, bIdx] of matched) {
+    if (aIdx < afterIndex && aIdx > prevAfter) {
+      prevAfter = aIdx;
+      prevBefore = bIdx;
+    } else if (aIdx > afterIndex && aIdx < nextAfter) {
+      nextAfter = aIdx;
+      nextBefore = bIdx;
+    }
+  }
+
+  if (beforeIndex <= prevBefore || beforeIndex >= nextBefore) {
+    return false;
+  }
+
+  let unmatchedBeforeInGap = 0;
+  for (let b = prevBefore + 1; b < nextBefore; b++) {
+    if (!usedBefore.has(b)) {
+      unmatchedBeforeInGap++;
+    }
+  }
+
+  let unmatchedAfterInGap = 0;
+  for (let a = prevAfter + 1; a < nextAfter; a++) {
+    if (!matched.has(a)) {
+      unmatchedAfterInGap++;
+    }
+  }
+
+  return unmatchedBeforeInGap === 1 && unmatchedAfterInGap === 1;
+}
+
 function matchEntries(
   before: Json[],
   after: Json[],
@@ -543,31 +634,56 @@ function matchEntries(
     }
   });
 
-  // Pass 3: conservative partial identity key (e.g. same company + start date when role was edited).
-  if (config?.partialKeyOf) {
-    const byPartial = new Map<string, number[]>();
-    before.forEach((item, index) => {
-      if (usedBefore.has(index)) {
-        return;
+  // Pass 3: similarity / same-slot fallback for renamed entries (e.g. company/role/project/cert renamed).
+  // Completely replaced entries (nothing in common) stay removed + added.
+  const candidates: { afterIndex: number; beforeIndex: number; score: number }[] = [];
+  for (let afterIndex = 0; afterIndex < after.length; afterIndex++) {
+    if (matched.has(afterIndex)) {
+      continue;
+    }
+
+    const afterItem = after[afterIndex];
+    if (!afterItem) {
+      continue;
+    }
+
+    for (let beforeIndex = 0; beforeIndex < before.length; beforeIndex++) {
+      if (usedBefore.has(beforeIndex)) {
+        continue;
       }
 
-      const key = config.partialKeyOf?.(item) ?? '';
-      if (key) {
-        byPartial.set(key, [...(byPartial.get(key) ?? []), index]);
-      }
-    });
-    after.forEach((item, afterIndex) => {
-      if (matched.has(afterIndex)) {
-        return;
+      const beforeItem = before[beforeIndex];
+      if (!beforeItem) {
+        continue;
       }
 
-      const key = config.partialKeyOf?.(item) ?? '';
-      const beforeIndex = key ? byPartial.get(key)?.shift() : undefined;
-      if (beforeIndex !== undefined) {
-        matched.set(afterIndex, beforeIndex);
-        usedBefore.add(beforeIndex);
+      const { exactShared, wordOverlap, minFilled } = pairSimilarity(beforeItem, afterItem);
+      const soleInGap = isSoleInGap(
+        beforeIndex,
+        afterIndex,
+        before.length,
+        after.length,
+        matched,
+        usedBefore,
+      );
+      const nameless = !entryIdentity(beforeItem, config) && !entryIdentity(afterItem, config);
+      const strongFieldMatch =
+        exactShared >= 1 && (exactShared >= 2 || (minFilled > 0 && exactShared * 2 >= minFilled));
+      const sameSlotEdit = soleInGap && (exactShared >= 1 || wordOverlap >= 1 || nameless);
+
+      if (strongFieldMatch || sameSlotEdit) {
+        const score = exactShared * 100 + wordOverlap * 10 + (soleInGap ? 1 : 0);
+        candidates.push({ afterIndex, beforeIndex, score });
       }
-    });
+    }
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+  for (const candidate of candidates) {
+    if (!matched.has(candidate.afterIndex) && !usedBefore.has(candidate.beforeIndex)) {
+      matched.set(candidate.afterIndex, candidate.beforeIndex);
+      usedBefore.add(candidate.beforeIndex);
+    }
   }
 
   return matched;

@@ -398,4 +398,168 @@ describe('diffCvVersions (field-by-field CV comparison)', () => {
     ]);
     expect(changes[0]?.after).toBe('Dodano zdjęcie');
   });
+
+  it('shows renaming an entry key field as one field change, while a replaced entry stays removed + added', () => {
+    // Company renamed
+    expect(
+      diffCvVersions(
+        { experience: [{ role: 'Dev', company: 'Acme', description: 'APIs.' }] },
+        { experience: [{ role: 'Dev', company: 'Acme Ltd', description: 'APIs.' }] },
+      ),
+    ).toMatchObject([
+      {
+        kind: 'changed',
+        placeLabel: 'Experience, Dev — Acme Ltd, Company',
+        before: 'Acme',
+        after: 'Acme Ltd',
+      },
+    ]);
+
+    // Role renamed with empty start
+    expect(
+      diffCvVersions(
+        { experience: [{ role: 'Dev', company: 'Acme', start: '' }] },
+        { experience: [{ role: 'Senior Dev', company: 'Acme', start: '' }] },
+      ),
+    ).toMatchObject([
+      {
+        kind: 'changed',
+        placeLabel: 'Experience, Senior Dev — Acme, Role',
+        before: 'Dev',
+        after: 'Senior Dev',
+      },
+    ]);
+
+    // Project name renamed (even with no other fields)
+    expect(
+      diffCvVersions({ projects: [{ name: 'Shop' }] }, { projects: [{ name: 'Web shop' }] }),
+    ).toMatchObject([
+      {
+        kind: 'changed',
+        placeLabel: 'Projects, Web shop, Name',
+        before: 'Shop',
+        after: 'Web shop',
+      },
+    ]);
+
+    // School renamed
+    expect(
+      diffCvVersions(
+        { education: [{ degree: 'CS', school: 'PW' }] },
+        { education: [{ degree: 'CS', school: 'WUT' }] },
+      ),
+    ).toMatchObject([
+      { kind: 'changed', placeLabel: 'Education, CS — WUT, School', before: 'PW', after: 'WUT' },
+    ]);
+
+    // Certificate renamed (even with no other fields)
+    expect(
+      diffCvVersions(
+        { certifications: [{ name: 'AZ-204' }] },
+        { certifications: [{ name: 'AZ-204 Azure' }] },
+      ),
+    ).toMatchObject([
+      {
+        kind: 'changed',
+        placeLabel: 'Certificates, AZ-204 Azure, Name',
+        before: 'AZ-204',
+        after: 'AZ-204 Azure',
+      },
+    ]);
+
+    // Entry with no role and company yet
+    expect(
+      diffCvVersions(
+        { experience: [{ description: 'Old text' }] },
+        { experience: [{ description: 'New text' }] },
+      ),
+    ).toMatchObject([
+      {
+        kind: 'changed',
+        placeLabel: 'Experience, Item 1, Description',
+        before: 'Old text',
+        after: 'New text',
+      },
+    ]);
+
+    // Really replaced entry (nothing in common) stays removed + added
+    const replaced = diffCvVersions(
+      { experience: [{ role: 'Chef', company: 'Bistro', description: 'Cooked meals.' }] },
+      { experience: [{ role: 'Pilot', company: 'Airline', description: 'Flew planes.' }] },
+    );
+    expect(replaced.map((c) => c.kind)).toEqual(['added', 'removed']);
+  });
+
+  it('matches changed role or degree by company/school + start date even when other fields also changed', () => {
+    // Two unmatched entries in the same list so sole-in-gap cannot explain the match; Pass 3 pairs by company+start.
+    const expChanges = diffCvVersions(
+      {
+        experience: [
+          { role: 'Dev', company: 'Acme', start: '2020', description: 'Old A', tech: 'C#' },
+          { role: 'QA', company: 'Beta', start: '2018', description: 'Old B', tech: 'JS' },
+        ],
+      },
+      {
+        experience: [
+          { role: 'Lead', company: 'Acme', start: '2020', description: 'New A', tech: 'Go' },
+          { role: 'SDET', company: 'Beta', start: '2018', description: 'New B', tech: 'TS' },
+        ],
+      },
+    );
+    expect(expChanges.every((c) => c.kind === 'changed')).toBe(true);
+    expect(expChanges.some((c) => c.placeLabel === 'Experience, Lead — Acme, Role')).toBe(true);
+
+    // Education: degree changed with same school + start, with other fields also changed.
+    const eduChanges = diffCvVersions(
+      {
+        education: [
+          { degree: 'BSc', school: 'WUT', start: '2015', end: '2019', description: 'Old A' },
+          { degree: 'BA', school: 'UW', start: '2012', end: '2015', description: 'Old B' },
+        ],
+      },
+      {
+        education: [
+          { degree: 'MSc', school: 'WUT', start: '2015', end: '2020', description: 'New A' },
+          { degree: 'MA', school: 'UW', start: '2012', end: '2016', description: 'New B' },
+        ],
+      },
+    );
+    expect(eduChanges.every((c) => c.kind === 'changed')).toBe(true);
+    expect(eduChanges.some((c) => c.placeLabel === 'Education, MSc — WUT, Degree')).toBe(true);
+  });
+
+  it('marks only the changed word in a 300-word single-paragraph text', () => {
+    const words = Array.from({ length: 300 }, (_, i) => `word${String(i)}`);
+    const before = words.join(' ');
+    const afterWords = [...words];
+    afterWords[150] = 'CHANGED';
+    const after = afterWords.join(' ');
+
+    const parts = diffWords(before, after);
+
+    expect(parts.filter((p) => p.status === 'removed')).toEqual([
+      { text: 'word150', status: 'removed' },
+    ]);
+    expect(parts.filter((p) => p.status === 'added')).toEqual([
+      { text: 'CHANGED', status: 'added' },
+    ]);
+    expect(parts.filter((p) => p.status === 'same')).toHaveLength(2);
+  });
+
+  it('reports unknown field type changes between text and object, and treats missing settings.fit as 0', () => {
+    const toEmptyObj = diffCvVersions({ x: 'text' }, { x: {} });
+    expect(toEmptyObj).toMatchObject([
+      { kind: 'changed', placeLabel: 'x', before: 'text', after: '{}' },
+    ]);
+
+    const toFilledObj = diffCvVersions({ x: 'text' }, { x: { a: 1 } });
+    expect(toFilledObj).toMatchObject([
+      { kind: 'changed', placeLabel: 'x', before: 'text', after: '{"a":1}' },
+    ]);
+
+    expect(diffCvVersions({ settings: {} }, { settings: { fit: 0 } })).toEqual([]);
+    expect(diffCvVersions({ settings: {} }, { settings: { fit: 1 } })).toMatchObject([
+      { kind: 'changed', placeLabel: 'Settings, Fit to pages', before: '0', after: '1' },
+    ]);
+  });
 });
