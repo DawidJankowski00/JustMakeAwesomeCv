@@ -429,6 +429,9 @@ internal sealed partial class InstalledBrowserPdfRenderer(
     /// <summary>True while a browser process is running (tests).</summary>
     internal bool BrowserRunning => _browser is { IsAlive: true };
 
+    /// <summary>The throw-away profile folder of the running browser (tests).</summary>
+    internal string? BrowserProfile => _browser?.Profile;
+
     private static Error Unavailable() =>
         Error.Unavailable("pdf_unavailable", "The PDF could not be made right now. Try again in a minute.", TimeSpan.FromSeconds(30));
 
@@ -487,14 +490,17 @@ internal sealed partial class InstalledBrowserPdfRenderer(
     private sealed class Browser : IAsyncDisposable
     {
         private readonly Process _process;
-        private readonly string _profile;
+        private readonly BrowserJob? _job;
 
-        private Browser(Process process, string profile, DevToolsConnection devTools)
+        private Browser(Process process, BrowserJob? job, string profile, DevToolsConnection devTools)
         {
             _process = process;
-            _profile = profile;
+            _job = job;
+            Profile = profile;
             DevTools = devTools;
         }
+
+        public string Profile { get; }
 
         public DevToolsConnection DevTools { get; }
 
@@ -504,6 +510,10 @@ internal sealed partial class InstalledBrowserPdfRenderer(
         {
             var profile = Directory.CreateTempSubdirectory("jmac-pdf-browser-").FullName;
             var info = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true };
+
+            // Windows can set a compatibility layer for this program, and the browser inherits it. Edge then starts itself
+            // again without the layer and ends the process started here, which looks like a failed start.
+            info.Environment.Remove("__COMPAT_LAYER");
             foreach (var argument in new[]
             {
                 "--headless=new",
@@ -516,6 +526,8 @@ internal sealed partial class InstalledBrowserPdfRenderer(
                 "--disable-background-networking",
                 "--disable-component-update",
                 "--mute-audio",
+                // The same for a layer set for Edge in the registry; other browsers ignore it.
+                "--edge-skip-compat-layer-relaunch",
                 // A second wall behind the request interception: no host name resolves at all.
                 "--host-resolver-rules=MAP * ~NOTFOUND",
                 "about:blank",
@@ -524,9 +536,13 @@ internal sealed partial class InstalledBrowserPdfRenderer(
                 info.ArgumentList.Add(argument);
             }
 
-            var process = Process.Start(info) ?? throw new InvalidOperationException("The browser did not start.");
+            var job = BrowserJob.TryCreate();
+            Process? process = null;
             try
             {
+                process = Process.Start(info) ?? throw new InvalidOperationException($"The browser {program} did not start.");
+                job?.TryAssignProcess(process.Handle);
+
                 // The browser writes its DevTools port and path into the profile once it listens.
                 var portFile = Path.Combine(profile, "DevToolsActivePort");
                 string[]? lines = null;
@@ -534,7 +550,7 @@ internal sealed partial class InstalledBrowserPdfRenderer(
                 {
                     if (process.HasExited)
                     {
-                        throw new InvalidOperationException($"The browser exited with {process.ExitCode}.");
+                        throw new InvalidOperationException($"The browser {program} exited with code {process.ExitCode} before it was ready.");
                     }
 
                     await Task.Delay(50, cancellationToken);
@@ -552,12 +568,17 @@ internal sealed partial class InstalledBrowserPdfRenderer(
                 }
 
                 var address = new Uri(string.Create(CultureInfo.InvariantCulture, $"ws://127.0.0.1:{int.Parse(lines[0], CultureInfo.InvariantCulture)}{lines[1]}"));
-                return new Browser(process, profile, await DevToolsConnection.ConnectAsync(address, cancellationToken));
+                return new Browser(process, job, profile, await DevToolsConnection.ConnectAsync(address, cancellationToken));
             }
             catch
             {
-                ProcessTree.Kill(process);
-                process.Dispose();
+                if (process is not null)
+                {
+                    ProcessTree.Kill(process);
+                    process.Dispose();
+                }
+
+                job?.Dispose();
                 DeleteQuietly(profile);
                 throw;
             }
@@ -568,7 +589,8 @@ internal sealed partial class InstalledBrowserPdfRenderer(
             await DevTools.DisposeAsync();
             ProcessTree.Kill(_process);
             _process.Dispose();
-            DeleteQuietly(_profile);
+            _job?.Dispose();
+            DeleteQuietly(Profile);
         }
 
         private static void DeleteQuietly(string directory)
