@@ -228,6 +228,16 @@ export function focusCvField(path: string[]): void {
   }
 }
 
+/** Highlights the changed form fields and brings the first one into view, without moving the focus. */
+export function showCvFields(paths: string[][]): void {
+  const first = paths.map(findFieldElement).find((element) => element !== null);
+  if (typeof first?.scrollIntoView === 'function') {
+    first.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  highlightCvFields(paths);
+}
+
 /** Briefly highlights all changed form fields after a remote update arrives. */
 export function highlightCvFields(paths: string[][]): void {
   for (const path of paths) {

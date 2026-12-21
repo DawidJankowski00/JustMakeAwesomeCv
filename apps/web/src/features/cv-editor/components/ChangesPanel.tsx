@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { diffCvVersions, type ChangedLine, type CvChange } from '../../../shared/cvDiff';
 import { focusCvField, pathToBackendPlace, resolveCurrentPath } from '../fieldTarget';
-import type { TechnologyWarning, VersionDiffGroup, VersionSummary } from '../useCvChanges';
+import { savedChangeAuthorKey } from '../savedSteps';
+import type { TechnologyWarning, VersionDiffGroup } from '../useCvChanges';
 
 interface ChangesPanelProps {
   currentVersionNo: number;
@@ -25,18 +26,6 @@ interface ChangesPanelProps {
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-function authorLabelKey(createdBy: VersionSummary['createdBy']): string {
-  switch (createdBy) {
-    case 'Ai':
-      return 'changes.author.ai';
-    case 'Restore':
-      return 'changes.author.restore';
-    case 'Import':
-    case 'User':
-      return 'changes.author.user';
-  }
-}
 
 function formatWhen(iso: string, language: string): string {
   const date = new Date(iso);
@@ -364,7 +353,7 @@ export function ChangesPanel({
                     {t('changes.versionHeading', { n: version.versionNo })}
                   </span>
                   <span className="change-meta">
-                    {t(authorLabelKey(version.createdBy))} ·{' '}
+                    {t(savedChangeAuthorKey(version.createdBy))} ·{' '}
                     {formatWhen(version.createdAt, i18n.language)}
                   </span>
                 </button>

@@ -13,6 +13,7 @@ import { cloudDraftKey as draftKey } from '../../shared/cloudDrafts';
 import { toCvState } from '../../shared/guestStorage';
 import type { PollOutcome } from './liveSync';
 import { mergeCvVersions } from './mergeCv';
+import { newestStepId, noSteps, rebaseSteps, recordStep, stepsAfter } from './steps';
 import { useEditorStore } from './store';
 
 /** Unsaved edits of a CV of the account, kept in this browser until they are saved. */
@@ -45,6 +46,17 @@ export type SaveResult =
   | { ok: true; versionNo: number; stale: boolean }
   | { ok: false; conflict: boolean; error: unknown; stale: boolean };
 
+export type StepDirection = 'undo' | 'redo';
+
+/**
+ * `edit`: an unsaved edit was taken back or made again; `saved`: the same with a saved change, which
+ * made a new version; `changed`: the CV was changed elsewhere, so nothing was done.
+ */
+export type StepResult =
+  | { outcome: 'edit' | 'saved'; before: CvState; after: CvState }
+  | { outcome: 'changed' | 'skipped' }
+  | { outcome: 'error'; error: unknown };
+
 export type CheckRemoteResult =
   | {
       outcome: 'updated';
@@ -72,7 +84,16 @@ interface CloudEditorState {
   /** The CV restored unsaved edits from the draft. */
   draftRestored: boolean;
   /** What was last loaded or saved: compared with the editor to find unsaved changes. */
-  saved: { etag: string | null; versionNo: number; json: string; cv: CvState; name: string };
+  saved: {
+    etag: string | null;
+    versionNo: number;
+    json: string;
+    cv: CvState;
+    name: string;
+    /** Whether the API can take back the last saved change, or make one again. */
+    canUndo?: boolean;
+    canRedo?: boolean;
+  };
   open: (cvId: string, options?: { useDraft?: boolean }) => Promise<void>;
   setName: (name: string) => void;
   /**
@@ -87,6 +108,8 @@ interface CloudEditorState {
    */
   checkRemote: (signal?: AbortSignal) => Promise<CheckRemoteResult>;
   restoreVersion: (versionNo: number) => Promise<SaveResult>;
+  /** One step back or forward: the unsaved edits first, then the saved changes. */
+  step: (direction: StepDirection) => Promise<StepResult>;
   save: (options?: { overwrite?: boolean; fallbackName?: string }) => Promise<SaveResult>;
 }
 
@@ -132,6 +155,8 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
         json: serialize(serverCv),
         cv: cloneState(serverCv),
         name: data.name,
+        canUndo: data.canUndo,
+        canRedo: data.canRedo,
       };
 
       let draft: Draft | undefined;
@@ -193,6 +218,7 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
   },
 
   setName: (name) => {
+    useEditorStore.getState().recordName(getState().name);
     setState({ name, dirty: true });
   },
 
@@ -302,12 +328,15 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
       json: remoteJson,
       cv: cloneState(remoteCv),
       name: data.name,
+      canUndo: data.canUndo,
+      canRedo: data.canRedo,
     };
     const mergedJson = serialize(merged.cv);
     const stillDirty = mergedJson !== remoteJson || merged.name !== data.name;
 
     setState({ applyingRemote: true });
     try {
+      useEditorStore.setState((editor) => rebaseSteps(editor, base.cv, remoteCv));
       if (mergedJson !== serialize(localCv)) {
         useEditorStore.setState({ cv: merged.cv });
       }
@@ -329,104 +358,63 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
     };
   },
 
-  restoreVersion: async (versionNo) => {
-    const { cvId, session, saving, phase } = getState();
-    if (!cvId || saving || phase !== 'ready') {
-      return { ok: false, conflict: false, error: null, stale: false };
+  restoreVersion: (versionNo) =>
+    showVersion((cvId) =>
+      api.POST('/api/v1/cvs/{id}/versions/{versionNo}/restore', {
+        params: { path: { id: cvId, versionNo } },
+      }),
+    ),
+
+  step: async (direction) => {
+    const { cvId, saving, conflict, phase, saved, name } = getState();
+    if (!cvId || phase !== 'ready' || saving || conflict) {
+      return { outcome: 'skipped' };
     }
 
-    const beforeCv = cloneState(useEditorStore.getState().cv);
-    const beforeJson = serialize(beforeCv);
-    const beforeName = getState().name;
-
-    setState({ saving: true });
-    try {
-      const { data, etag } = await unwrapWithETag(
-        api.POST('/api/v1/cvs/{id}/versions/{versionNo}/restore', {
-          params: { path: { id: cvId, versionNo } },
-        }),
-      );
-      if (getState().session !== session) {
-        return { ok: true, versionNo: data.versionNo, stale: true };
-      }
-
-      const lang: Language = data.language === 'pl' ? 'pl' : 'en';
-      const parsed = parseCvData(data.content, lang);
-      const restoredCv = parsed.ok ? parsed.state : emptyState(lang);
-      const restoredJson = serialize(restoredCv);
-      const nextSaved = {
-        etag,
-        versionNo: data.versionNo,
-        json: restoredJson,
-        cv: cloneState(restoredCv),
-        name: data.name,
-      };
-
-      const nowCv = useEditorStore.getState().cv;
-      const nowName = getState().name;
-      const editedWhileRunning = serialize(nowCv) !== beforeJson || nowName !== beforeName;
-
-      if (editedWhileRunning) {
-        const merged = mergeCvVersions(
-          { cv: beforeCv, name: beforeName },
-          { cv: nowCv, name: nowName },
-          { cv: restoredCv, name: data.name },
-        );
-
-        setState({ applyingRemote: true });
-        try {
-          if (!merged.conflict) {
-            if (serialize(merged.cv) !== serialize(nowCv)) {
-              useEditorStore.setState({ cv: merged.cv });
-            }
-            setState({
-              saving: false,
-              conflict: false,
-              name: merged.name,
-              dirty: serialize(merged.cv) !== restoredJson || merged.name !== data.name,
-              saved: nextSaved,
-            });
-          } else {
-            // Same field was typed while restore ran: keep user's text as unsaved edits and ask.
-            setState({
-              saving: false,
-              conflict: true,
-              dirty: true,
-              saved: nextSaved,
-            });
-          }
-        } finally {
-          setState({ applyingRemote: false });
-        }
-
-        await getState().syncDraft();
-        return { ok: true, versionNo: data.versionNo, stale: false };
-      }
-
-      setState({ applyingRemote: true });
-      try {
-        useEditorStore.setState({ cv: restoredCv });
-        setState({
-          saving: false,
-          conflict: false,
-          name: data.name,
-          dirty: false,
-          saved: nextSaved,
-        });
-      } finally {
-        setState({ applyingRemote: false });
-      }
-
-      await del(draftKey(cvId)).catch(() => undefined);
-      return { ok: true, versionNo: data.versionNo, stale: false };
-    } catch (error) {
-      const conflict = error instanceof ApiError && error.status === 412;
-      const stale = getState().session !== session;
-      if (!stale) {
-        setState({ saving: false, conflict });
-      }
-      return { ok: false, conflict, error, stale };
+    const editor = useEditorStore.getState();
+    const before = editor.cv;
+    const unsaved = serialize(before) !== saved.json || name !== saved.name;
+    let done = direction === 'undo' ? editor.undoStep(name) : editor.redoStep(name);
+    if (!done && direction === 'undo' && unsaved) {
+      // Edits without a step (restored from the draft): back to the saved version, as one step.
+      useEditorStore.setState((state) => recordStep(state, saved.cv, null, saved.name));
+      done = useEditorStore.getState().undoStep(name);
     }
+
+    if (done) {
+      const nameNow = done.name ?? name;
+      const after = useEditorStore.getState().cv;
+      setState({
+        name: nameNow,
+        dirty: serialize(after) !== saved.json || nameNow !== saved.name,
+      });
+      return { outcome: 'edit', before, after };
+    }
+
+    if (unsaved || !(direction === 'undo' ? saved.canUndo : saved.canRedo)) {
+      return { outcome: 'skipped' };
+    }
+
+    const headers = {
+      'If-Match': saved.etag ?? '',
+      'Idempotency-Key': newIdempotencyKey(),
+    };
+    const result = await showVersion(
+      (id) =>
+        direction === 'undo'
+          ? api.POST('/api/v1/cvs/{id}/undo', { params: { path: { id } }, headers })
+          : api.POST('/api/v1/cvs/{id}/redo', { params: { path: { id } }, headers }),
+      direction,
+    );
+    if (result.stale) {
+      return { outcome: 'skipped' };
+    }
+
+    if (!result.ok) {
+      return result.conflict ? { outcome: 'changed' } : { outcome: 'error', error: result.error };
+    }
+
+    return { outcome: 'saved', before, after: getState().saved.cv };
   },
 
   save: async ({ overwrite = false, fallbackName = 'CV' } = {}) => {
@@ -436,6 +424,8 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
     }
 
     setState({ saving: true });
+    useEditorStore.getState().sealStep();
+    const lastStep = newestStepId();
     const { cv } = useEditorStore.getState();
     const cvName = name.trim() || fallbackName;
     try {
@@ -455,6 +445,12 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
         return { ok: true, versionNo: result.data.versionNo, stale: true };
       }
 
+      // The saved edits are a version now, undone through the API; later ones keep their steps.
+      useEditorStore.setState(({ past, future, savedUndone }) => ({
+        past: stepsAfter(past, lastStep),
+        future: savedUndone > 0 ? [] : future,
+        savedUndone: 0,
+      }));
       const json = serialize(cv);
       // Edits made while the request was running (content or name) stay unsaved.
       const nameNow = getState().name;
@@ -471,6 +467,8 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
           json,
           cv: cloneState(cv),
           name: cvName,
+          canUndo: result.data.canUndo,
+          canRedo: result.data.canRedo,
         },
       });
       // Deletes the draft, or keeps the later edits on top of the version just saved.
@@ -488,6 +486,134 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
     }
   },
 }));
+
+/**
+ * Asks the API for another version of the open CV (an older one, an undo or a redo: each is a new
+ * version) and shows it. Edits typed while the request was running stay as unsaved edits.
+ */
+async function showVersion(
+  request: (cvId: string) => Parameters<typeof unwrapWithETag<Schemas['CvResponse']>>[0],
+  direction: StepDirection | null = null,
+): Promise<SaveResult> {
+  const { getState, setState } = useCloudEditor;
+  const { cvId, session, saving, phase } = getState();
+  if (!cvId || saving || phase !== 'ready') {
+    return { ok: false, conflict: false, error: null, stale: false };
+  }
+
+  const beforeCv = cloneState(useEditorStore.getState().cv);
+  const beforeJson = serialize(beforeCv);
+  const beforeName = getState().name;
+
+  useEditorStore.getState().sealStep();
+  const lastStep = newestStepId();
+  // Edits typed meanwhile keep their steps, on top of the version shown now.
+  const settleSteps = (shown: CvState) => {
+    useEditorStore.setState((editor) => {
+      const past = stepsAfter(editor.past, lastStep);
+      if (past.length > 0 || direction === null) {
+        return rebaseSteps({ ...noSteps, past }, beforeCv, shown);
+      }
+
+      const { future, savedUndone } = editor;
+      return {
+        past,
+        future,
+        savedUndone:
+          future.length === 0 ? 0 : Math.max(0, savedUndone + (direction === 'undo' ? 1 : -1)),
+      };
+    });
+  };
+
+  setState({ saving: true });
+  try {
+    const { data, etag } = await unwrapWithETag(request(cvId));
+    if (getState().session !== session) {
+      return { ok: true, versionNo: data.versionNo, stale: true };
+    }
+
+    const lang: Language = data.language === 'pl' ? 'pl' : 'en';
+    const parsed = parseCvData(data.content, lang);
+    const restoredCv = parsed.ok ? parsed.state : emptyState(lang);
+    const restoredJson = serialize(restoredCv);
+    const nextSaved = {
+      etag,
+      versionNo: data.versionNo,
+      json: restoredJson,
+      cv: cloneState(restoredCv),
+      name: data.name,
+      canUndo: data.canUndo,
+      canRedo: data.canRedo,
+    };
+    settleSteps(restoredCv);
+
+    const nowCv = useEditorStore.getState().cv;
+    const nowName = getState().name;
+    const editedWhileRunning = serialize(nowCv) !== beforeJson || nowName !== beforeName;
+
+    if (editedWhileRunning) {
+      const merged = mergeCvVersions(
+        { cv: beforeCv, name: beforeName },
+        { cv: nowCv, name: nowName },
+        { cv: restoredCv, name: data.name },
+      );
+
+      setState({ applyingRemote: true });
+      try {
+        if (!merged.conflict) {
+          if (serialize(merged.cv) !== serialize(nowCv)) {
+            useEditorStore.setState({ cv: merged.cv });
+          }
+          setState({
+            saving: false,
+            conflict: false,
+            name: merged.name,
+            dirty: serialize(merged.cv) !== restoredJson || merged.name !== data.name,
+            saved: nextSaved,
+          });
+        } else {
+          // Same field was typed while restore ran: keep user's text as unsaved edits and ask.
+          setState({
+            saving: false,
+            conflict: true,
+            dirty: true,
+            saved: nextSaved,
+          });
+        }
+      } finally {
+        setState({ applyingRemote: false });
+      }
+
+      await getState().syncDraft();
+      return { ok: true, versionNo: data.versionNo, stale: false };
+    }
+
+    setState({ applyingRemote: true });
+    try {
+      useEditorStore.setState({ cv: restoredCv });
+      setState({
+        saving: false,
+        conflict: false,
+        name: data.name,
+        dirty: false,
+        saved: nextSaved,
+      });
+    } finally {
+      setState({ applyingRemote: false });
+    }
+
+    await del(draftKey(cvId)).catch(() => undefined);
+    return { ok: true, versionNo: data.versionNo, stale: false };
+  } catch (error) {
+    const conflict = error instanceof ApiError && error.status === 412;
+    const stale = getState().session !== session;
+    if (!stale) {
+      // A refused undo or redo changed nothing: the newer version is loaded, there is nothing to choose.
+      setState({ saving: false, conflict: conflict && direction === null });
+    }
+    return { ok: false, conflict, error, stale };
+  }
+}
 
 const initialState = useCloudEditor.getState();
 

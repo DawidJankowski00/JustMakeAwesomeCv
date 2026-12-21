@@ -15,6 +15,7 @@ import { highlightCvFields, isRemovedListEntry } from './fieldTarget';
 import { startLiveSync } from './liveSync';
 import { describeRemoteChanges } from './mergeCv';
 import { useEditorStore } from './store';
+import { useCloudSteps } from './useSteps';
 import { useCvChanges } from './useCvChanges';
 
 const CHANGES_OPEN_KEY = 'jmac:editor:changesOpen';
@@ -157,13 +158,9 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
 
   useEffect(() => keepOnRefresh(syncDraft), [syncDraft]);
 
-  // Poll for versions saved elsewhere (e.g. an MCP client or another window) while visible.
-  useEffect(() => {
-    if (phase !== 'ready') {
-      return;
-    }
-
-    return startLiveSync(async (signal) => {
+  // Shows what was saved elsewhere since; also asked by an undo that met a newer change.
+  const checkElsewhere = useCallback(
+    async (signal?: AbortSignal) => {
       const result = await useCloudEditor.getState().checkRemote(signal);
       if (result.outcome === 'updated') {
         void client.invalidateQueries({ queryKey: ['cvs'] });
@@ -187,9 +184,20 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
       }
 
       return result.outcome;
-    });
-  }, [phase, cvId, client, t]);
+    },
+    [client, t],
+  );
 
+  // Poll for versions saved elsewhere (e.g. an MCP client or another window) while visible.
+  useEffect(() => {
+    if (phase !== 'ready') {
+      return;
+    }
+
+    return startLiveSync(checkElsewhere);
+  }, [phase, checkElsewhere]);
+
+  const steps = useCloudSteps(cvId, checkElsewhere);
   const restoreVersion = useCallback(
     async (versionNo: number) => {
       if (useCloudEditor.getState().dirty && !window.confirm(t('changes.restoreConfirm'))) {
@@ -287,6 +295,7 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
       <EditorPage
         cloud={{
           onSave: () => void save(),
+          steps,
           menu: [
             {
               key: 'cvs',

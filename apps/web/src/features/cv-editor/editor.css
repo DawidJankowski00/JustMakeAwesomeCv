@@ -135,6 +135,17 @@
     font-size: 13px;
     color: var(--muted);
   }
+  .step-buttons {
+    display: flex;
+    gap: 4px;
+  }
+  .step-buttons .btn {
+    min-width: 40px;
+    padding-inline: 10px;
+    font-size: 18px;
+    line-height: 1;
+  }
+  .btn[aria-disabled='true'],
   .btn:disabled {
     cursor: default;
     opacity: 0.6;

@@ -21,6 +21,7 @@ import {
   removeGuestCv,
   type SavedCv,
 } from '../../shared/guestStorage';
+import { noSteps, recordStep, sealSteps, stepBack, stepForward, type Steps } from './steps';
 
 export type { SavedCv };
 export const STORAGE_KEYS = GUEST_KEYS;
@@ -33,7 +34,7 @@ interface Toast {
   message: string;
 }
 
-interface EditorState {
+interface EditorState extends Steps {
   cv: CvState;
   saved: SavedCv[];
   hydrated: boolean;
@@ -44,6 +45,14 @@ interface EditorState {
   hydrate: () => Promise<void>;
   /** Shows a CV from another source (a CV of the account). */
   load: (source: EditorSource, cv: CvState) => void;
+  /** Goes one unsaved edit back; answers with the name to set, null when the step did not change it. */
+  undoStep: (name?: string) => { name: string | null } | null;
+  /** Makes the unsaved edit that was undone last again. */
+  redoStep: (name?: string) => { name: string | null } | null;
+  /** Remembers the CV's name before it is changed (the name is not a part of the form). */
+  recordName: (before: string) => void;
+  /** Ends the current step, so the next edit starts a new one. */
+  sealStep: () => void;
   /** Sets a form field by its path, e.g. "personal.fullName" or "extra.disability". */
   setPath: (path: FieldPath, value: string | boolean) => void;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -71,6 +80,14 @@ export type FieldPath =
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
+/** One edit of the form: the state before it becomes a step; `field` joins the typing in one field. */
+const edit =
+  (field: string | null, change: (cv: CvState) => CvState) =>
+  (state: EditorState): Partial<EditorState> => {
+    const cv = change(state.cv);
+    return cv === state.cv ? {} : { cv, ...recordStep(state, state.cv, field) };
+  };
+
 /** Applies a mutation to a deep copy, so React sees a new object. */
 const mutate = (cv: CvState, change: (draft: CvState) => void): CvState => {
   const draft = cloneState(cv);
@@ -85,6 +102,7 @@ export const useEditorStore = create<EditorState>()((setState, getState) => ({
   source: null,
   toast: null,
   storageError: false,
+  ...noSteps,
 
   hydrate: async () => {
     let current: unknown;
@@ -103,88 +121,125 @@ export const useEditorStore = create<EditorState>()((setState, getState) => ({
     const lang = getState().cv.settings.lang;
     const cv = mergeState(emptyState(lang), current);
     cv.personal.photo = sanitizePhoto(cv.personal.photo);
-    setState({ cv, saved: normalizeSaved(saved), hydrated: true, source: 'guest' });
+    setState({ cv, saved: normalizeSaved(saved), hydrated: true, source: 'guest', ...noSteps });
   },
 
   load: (source, cv) => {
-    setState({ cv, hydrated: true, source });
+    setState({ cv, hydrated: true, source, ...noSteps });
+  },
+
+  undoStep: (name = '') => {
+    const state = getState();
+    const step = stepBack(state, state.cv, name);
+    if (!step) {
+      return null;
+    }
+
+    setState({ cv: step.target.cv, ...step.steps });
+    return { name: step.target.name };
+  },
+
+  redoStep: (name = '') => {
+    const state = getState();
+    const step = stepForward(state, state.cv, name);
+    if (!step) {
+      return null;
+    }
+
+    setState({ cv: step.target.cv, ...step.steps });
+    return { name: step.target.name };
+  },
+
+  recordName: (before) => {
+    setState((state) => recordStep(state, state.cv, 'name', before));
+  },
+
+  sealStep: () => {
+    setState(({ past }) => ({ past: sealSteps(past) }));
   },
 
   setPath: (path, value) => {
     // Only the form fields can be set; anything else (e.g. "__proto__.x" from untyped callers) is ignored.
     const [group = '', field] = path.split('.');
-    setState(({ cv }) => ({
-      cv: mutate(cv, (draft) => {
-        if (field === undefined && (TEXT_FIELDS as readonly string[]).includes(group)) {
-          draft[group as (typeof TEXT_FIELDS)[number]] = String(value);
-        } else if (group === 'personal' && (PERSONAL_FIELDS as string[]).includes(field ?? '')) {
-          draft.personal[field as keyof Personal] = String(value);
-        } else if (group === 'extra' && field === 'disability') {
-          draft.extra.disability = value === true;
-        } else if (group === 'extra' && (field === 'disabilityDegree' || field === 'other')) {
-          draft.extra[field] = String(value);
-        }
-      }),
-    }));
+    setState(
+      edit(typeof value === 'string' ? path : null, (cv) =>
+        mutate(cv, (draft) => {
+          if (field === undefined && (TEXT_FIELDS as readonly string[]).includes(group)) {
+            draft[group as (typeof TEXT_FIELDS)[number]] = String(value);
+          } else if (group === 'personal' && (PERSONAL_FIELDS as string[]).includes(field ?? '')) {
+            draft.personal[field as keyof Personal] = String(value);
+          } else if (group === 'extra' && field === 'disability') {
+            draft.extra.disability = value === true;
+          } else if (group === 'extra' && (field === 'disabilityDegree' || field === 'other')) {
+            draft.extra[field] = String(value);
+          }
+        }),
+      ),
+    );
   },
 
   updateSettings: (patch) => {
-    setState(({ cv }) => ({ cv: { ...cv, settings: { ...cv.settings, ...patch } } }));
+    // Dragging in the colour picker sends many colours: they are one step.
+    const field = Object.keys(patch).join() === 'accent' ? 'settings.accent' : null;
+    setState(edit(field, (cv) => ({ ...cv, settings: { ...cv.settings, ...patch } })));
   },
 
   setBreak: (section, on) => {
-    setState(({ cv }) => ({
-      cv: { ...cv, settings: { ...cv.settings, breaks: { ...cv.settings.breaks, [section]: on } } },
-    }));
+    setState(
+      edit(null, (cv) => ({
+        ...cv,
+        settings: { ...cv.settings, breaks: { ...cv.settings.breaks, [section]: on } },
+      })),
+    );
   },
 
   addItem: (list) => {
-    setState(({ cv }) => ({ cv: { ...cv, [list]: [...cv[list], {}] } }));
+    setState(edit(null, (cv) => ({ ...cv, [list]: [...cv[list], {}] })));
   },
 
   removeItem: (list, index) => {
-    setState(({ cv }) => ({ cv: { ...cv, [list]: cv[list].filter((_, i) => i !== index) } }));
+    setState(edit(null, (cv) => ({ ...cv, [list]: cv[list].filter((_, i) => i !== index) })));
   },
 
   moveItem: (list, index, direction) => {
-    setState(({ cv }) => {
-      const items = [...cv[list]];
-      const target = index + direction;
-      const a = items[index];
-      const b = items[target];
-      if (!a || !b) {
-        return {};
-      }
+    setState(
+      edit(null, (cv) => {
+        const items = [...cv[list]];
+        const target = index + direction;
+        const a = items[index];
+        const b = items[target];
+        if (!a || !b) {
+          return cv;
+        }
 
-      items[index] = b;
-      items[target] = a;
-      return { cv: { ...cv, [list]: items } };
-    });
+        items[index] = b;
+        items[target] = a;
+        return { ...cv, [list]: items };
+      }),
+    );
   },
 
   setItemField: (list, index, field, value) => {
-    setState(({ cv }) => ({
-      cv: {
+    setState(
+      edit(typeof value === 'string' ? `${list}.${String(index)}.${field}` : null, (cv) => ({
         ...cv,
         [list]: cv[list].map((item, i) => (i === index ? { ...item, [field]: value } : item)),
-      },
-    }));
+      })),
+    );
   },
 
   replace: (cv) => {
     const next = mergeState(emptyState(cv.settings.lang), cv);
     next.personal.photo = sanitizePhoto(next.personal.photo);
-    setState({ cv: next });
+    setState(edit(null, () => next));
   },
 
   loadSample: () => {
-    const { cv } = getState();
-    setState({ cv: loadSample(cv, createTranslator(cv.settings.lang).t) });
+    setState(edit(null, (cv) => loadSample(cv, createTranslator(cv.settings.lang).t)));
   },
 
   clear: () => {
-    const { cv } = getState();
-    setState({ cv: { ...emptyState(cv.settings.lang), settings: cv.settings } });
+    setState(edit(null, (cv) => ({ ...emptyState(cv.settings.lang), settings: cv.settings })));
   },
 
   saveCurrent: (name) => {
@@ -320,6 +375,7 @@ export async function leaveGuestCv(): Promise<void> {
     cv: { ...emptyState(cv.settings.lang), settings: cv.settings },
     source: null,
     hydrated: false,
+    ...noSteps,
   });
   // Blocked storage: nothing was stored there either.
   await removeGuestCv('current').catch(() => undefined);

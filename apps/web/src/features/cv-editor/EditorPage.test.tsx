@@ -282,7 +282,7 @@ describe('EditorPage (guest mode)', () => {
     expect(cv().extra.disability).toBe(true);
   });
 
-  it('shows four tools, and the rest under More in the order they are needed', async () => {
+  it('shows its tools, and the rest under More in the order they are needed', async () => {
     const user = userEvent.setup();
     await openEditor();
 
@@ -291,7 +291,7 @@ describe('EditorPage (guest mode)', () => {
       within(tools)
         .getAllByRole('button')
         .map((button) => button.textContent.replace('▾', '').trim()),
-    ).toEqual(['Save', 'EN', 'PL', 'More', 'Download PDF']);
+    ).toEqual(['Save', '↶', '↷', 'EN', 'PL', 'More', 'Download PDF']);
 
     await user.click(within(tools).getByRole('button', { name: 'More' }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([

@@ -12,9 +12,12 @@ export function Toast() {
       return;
     }
 
-    const timer = setTimeout(() => {
-      setHiddenId(toast.id);
-    }, 1800);
+    const timer = setTimeout(
+      () => {
+        setHiddenId(toast.id);
+      },
+      Math.max(1800, toast.message.length * 60),
+    ); // Longer messages take longer to read.
     return () => {
       clearTimeout(timer);
     };
