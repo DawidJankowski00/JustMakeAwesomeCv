@@ -238,12 +238,9 @@ describe('a new version while the page is open', { timeout: 20_000 }, () => {
 
     down = false;
     served = OLD;
-    await waitFor(
-      () => {
-        expect(screen.queryByText(/^The app is not answering\./)).not.toBeInTheDocument();
-      },
-      { timeout: 6_000 },
-    );
+    await waitFor(() => {
+      expect(screen.queryByText(/^The app is not answering\./)).not.toBeInTheDocument();
+    });
     expect(await screen.findByRole('heading', { name: 'Main CVs' })).toBeVisible();
     expect(reload).not.toHaveBeenCalled();
   });

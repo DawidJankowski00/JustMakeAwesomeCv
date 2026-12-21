@@ -1,5 +1,5 @@
 import { emptyState, type CvState } from '@jmac/cv-engine';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { clear } from 'idb-keyval';
 import { http, HttpResponse } from 'msw';
@@ -185,6 +185,114 @@ describe('Changes panel in the CV editor', { timeout: 20_000 }, () => {
     expect(acmeDesc).not.toBeNull();
     expect(document.activeElement).toBe(acmeDesc);
     expect(acmeDesc).toHaveValue('Updated Acme desc');
+  });
+
+  it('does not lead from a removed job to another one at the same company', async () => {
+    const dev = { company: 'Acme', role: 'Dev', start: '2016', description: 'Old' };
+    const lead = { company: 'Acme', role: 'Lead', start: '2020', description: 'Led' };
+    const devAgain = { company: 'Beta', role: 'QA', start: '2012', description: 'Old' };
+    const qa = { company: 'Beta', role: 'QA', start: '2014', description: 'Tests' };
+    const intern = { company: 'Gamma', role: 'Intern', start: '2010', description: 'Old' };
+    const cv = api.seed(
+      'Two jobs CV',
+      makeCv({ experience: [dev, lead, devAgain, qa, intern] }),
+      makeCv({
+        experience: [
+          { ...dev, description: 'New' },
+          lead,
+          { ...devAgain, description: 'New' },
+          qa,
+          { ...intern, description: 'New' },
+        ],
+      }),
+      // Dev at Acme and the first QA at Beta are removed; Intern is only called something else.
+      makeCv({ experience: [lead, qa, { ...intern, role: 'Trainee', description: 'New' }] }),
+    );
+    await openCv(cv.id);
+    const user = userEvent.setup();
+    const panel = await openChangesPanel(user);
+    const g2 = await within(panel).findByRole('region', { name: 'Version 2' });
+
+    expect(await within(g2).findByText(/Dev — Acme, /)).toBeInTheDocument();
+    expect(within(g2).getByText(/QA — Beta, /)).toBeInTheDocument();
+    expect(within(g2).queryByRole('button', { name: /Acme/ })).not.toBeInTheDocument();
+    expect(within(g2).queryByRole('button', { name: /Beta/ })).not.toBeInTheDocument();
+
+    await user.click(within(g2).getByRole('button', { name: /Gamma/ }));
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-cv-field="experience.2.description"]'),
+    );
+  });
+
+  it('does not lead from a removed job to one added later at the same company', async () => {
+    const cv = api.seed(
+      'Replaced job CV',
+      makeCv({ experience: [{ company: 'Acme', role: 'Dev', start: '2016', description: 'Old' }] }),
+      makeCv({ experience: [{ company: 'Acme', role: 'Dev', start: '2016', description: 'New' }] }),
+      makeCv({ experience: [{ company: 'Acme', role: 'Lead', start: '2020' }] }),
+    );
+    await openCv(cv.id);
+    const panel = await openChangesPanel(userEvent.setup());
+    const g2 = await within(panel).findByRole('region', { name: 'Version 2' });
+
+    expect(await within(g2).findByText(/Dev — Acme, /)).toBeInTheDocument();
+    expect(within(g2).queryByRole('button', { name: /Acme/ })).not.toBeInTheDocument();
+  });
+
+  it('leaves Tab to the form beside the drawer at 1100 px', async () => {
+    window.innerWidth = 1100;
+    const user = userEvent.setup();
+    const cv = api.seed('Drawer CV', makeCv({ fullName: 'Jane' }));
+    await openCv(cv.id);
+    const panel = await openChangesPanel(user);
+    expect(within(panel).getByRole('button', { name: 'Close' })).toHaveFocus();
+
+    await user.click(screen.getByRole('textbox', { name: 'Full name' }));
+    await user.tab();
+    expect(screen.getAllByRole('textbox', { name: 'Job title' })[0]).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('textbox', { name: 'Full name' })).toHaveFocus();
+    expect(panel).toBeInTheDocument();
+  });
+
+  it('keeps Tab in the sheet at 375 px, and in the question about a conflict above it', async () => {
+    window.innerWidth = 375;
+    const user = userEvent.setup();
+    const cv = api.seed('Sheet CV', makeCv({ summary: 'One' }));
+    await openCv(cv.id);
+    const summary = screen.getByRole('textbox', { name: 'Profile summary' });
+    const panel = await openChangesPanel(user);
+    await within(panel).findByRole('region', { name: 'Version 1' });
+
+    act(() => {
+      summary.focus();
+    });
+    await user.tab();
+    expect(within(panel).getByRole('button', { name: 'Close' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(panel).toContainElement(document.activeElement as HTMLElement);
+
+    // The same field changed here and elsewhere: the question opens above the sheet.
+    await user.type(summary, ' mine');
+    api.changeElsewhere(cv.id, makeCv({ summary: 'Theirs' }));
+    const question = await screen.findByRole('alertdialog');
+    const seen = new Set<HTMLElement>();
+    const reach = async (options?: { shift: boolean }) => {
+      seen.clear();
+      for (let i = 0; i < 20; i++) {
+        await user.tab(options);
+        const active = document.activeElement as HTMLElement;
+        expect(panel.contains(active) || question.contains(active)).toBe(true);
+        seen.add(active);
+      }
+
+      for (const button of within(question).getAllByRole('button')) {
+        expect(seen).toContain(button);
+      }
+      expect(seen).toContain(within(panel).getByRole('button', { name: 'Close' }));
+    };
+    await reach();
+    await reach({ shift: true });
   });
 
   it('shows unsaved edits as a group at the top and restores an older version', async () => {

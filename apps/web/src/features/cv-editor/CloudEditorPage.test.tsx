@@ -82,12 +82,9 @@ describe('editor of a CV in the account', { timeout: 20_000 }, () => {
       name: 'Backend CV 2026',
       content: { schemaVersion: 1, personal: { fullName: 'Jane Doe' } },
     });
-    await waitFor(
-      async () => {
-        expect(await get(draftKey(cv.id))).toBeUndefined();
-      },
-      { timeout: 5_000 },
-    );
+    await waitFor(async () => {
+      expect(await get(draftKey(cv.id))).toBeUndefined();
+    });
   });
 
   it('saves with Ctrl+S', async () => {
@@ -151,14 +148,11 @@ describe('editor of a CV in the account', { timeout: 20_000 }, () => {
     await openCv(cv.id);
 
     await user.type(screen.getByLabelText('Full name'), ' Unsaved');
-    await waitFor(
-      async () => {
-        expect(await get(draftKey(cv.id))).toMatchObject({
-          cv: { personal: { fullName: 'Jane Unsaved' } },
-        });
-      },
-      { timeout: 5_000 },
-    );
+    await waitFor(async () => {
+      expect(await get(draftKey(cv.id))).toMatchObject({
+        cv: { personal: { fullName: 'Jane Unsaved' } },
+      });
+    });
 
     resetEditorStore();
     cleanup();
@@ -369,12 +363,9 @@ describe('editor of a CV in the account', { timeout: 20_000 }, () => {
 
     await user.type(screen.getByLabelText('Full name'), ' edited');
 
-    await waitFor(
-      async () => {
-        expect(await get(draftKey(cv.id))).toBeDefined();
-      },
-      { timeout: 5_000 },
-    );
+    await waitFor(async () => {
+      expect(await get(draftKey(cv.id))).toBeDefined();
+    });
     expect(await get('jmac:cv:current')).toMatchObject({ personal: { fullName: 'Guest' } });
   });
 
@@ -443,13 +434,10 @@ describe('editor of a CV in the account', { timeout: 20_000 }, () => {
 
     expect(await screen.findByText('Your session has ended. Sign in again.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
-    await waitFor(
-      async () => {
-        expect(await get(draftKey(cv.id))).toMatchObject({
-          cv: { personal: { fullName: 'Jane Kept' } },
-        });
-      },
-      { timeout: 5_000 },
-    );
+    await waitFor(async () => {
+      expect(await get(draftKey(cv.id))).toMatchObject({
+        cv: { personal: { fullName: 'Jane Kept' } },
+      });
+    });
   });
 });

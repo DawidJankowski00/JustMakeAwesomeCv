@@ -145,6 +145,8 @@ test('a new CV is saved to the app and downloaded in three clicks from the home 
 }) => {
   await page.goto('/signin');
   await signIn(page, uniqueEmail('three-clicks'));
+  // The session is kept only when the sign-in has ended: leaving earlier cancels it.
+  await expect(page.getByRole('heading', { name: 'My CVs' })).toBeVisible();
   await page.goto('/');
   await page.evaluate(() => {
     // The editor prints the preview frame: count it instead of opening the print window.
