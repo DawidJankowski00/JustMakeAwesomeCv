@@ -234,6 +234,80 @@ public sealed class LocalTokenSyncTests(ApiFactory factory) : IClassFixture<ApiF
     }
 
     [Fact]
+    public async Task Process_level_a_cv_is_edited_and_undone_through_the_server_and_the_log_has_no_text_of_it()
+    {
+        await using var data = await McpTestData.CreateAsync(Ct);
+        await data.Services.GetRequiredService<LocalAccountData>().UseAsync(LocalOwner, Ct);
+        await using var localApi = new KestrelLocalApiFactory(factory, data.DataDirectory);
+        localApi.UseKestrel(0);
+        localApi.StartServer();
+        var apiBaseUrl = localApi.ClientOptions.BaseAddress;
+        SharedConnection.From(apiBaseUrl).Save(data.DataDirectory);
+        using var apiClient = new HttpClient { BaseAddress = apiBaseUrl };
+        var tokenResponse = await apiClient.PostAsJsonAsync("/api/v1/local/token", new LocalTokenRequest(ReadLocalSecretBase64(data.DataDirectory)), Ct);
+        var token = (await tokenResponse.Content.ReadFromJsonAsync<LocalTokenResponse>(Ct))!;
+        apiClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        var name = $"Zażółć {Guid.NewGuid():N}";
+        (await apiClient.PostAsJsonAsync(
+            new Uri("/api/v1/cvs", UriKind.Relative),
+            new { name, content = new { personal = new { fullName = "Ada", phone = "HIDDENOLD" }, summary = "SECRETTEXT one." } },
+            Ct)).EnsureSuccessStatusCode();
+
+        await using (var mcp = await McpClient.CreateAsync(
+            new StdioClientTransport(new StdioClientTransportOptions
+            {
+                Name = "jmac-edit-cv-test",
+                Command = "dotnet",
+                Arguments = [ServerDll, "--data-dir", data.DataDirectory],
+            }),
+            cancellationToken: Ct))
+        {
+            var edit = new Dictionary<string, object?>
+            {
+                ["cv"] = name.Replace("Zażółć", "zazolc", StringComparison.Ordinal),
+                ["edits"] = new object[]
+                {
+                    new { op = "replaceText", place = "summary", find = "one", value = "two" },
+                    new { op = "set", place = "personal.phone", value = "HIDDENNEW" },
+                },
+            };
+            var off = await mcp.CallToolAsync("edit_cv", edit, cancellationToken: Ct);
+            Assert.True(off.IsError);
+            Assert.Contains("Changes by Claude are turned off", ExtractText(off), StringComparison.Ordinal);
+
+            await data.Services.GetRequiredService<McpSettings>().SetWritesAllowedAsync(true, Ct);
+            var tools = await mcp.ListToolsAsync(cancellationToken: Ct);
+            async Task<JsonNode> AnswerAsync(string tool, Dictionary<string, object?> arguments)
+            {
+                var result = await mcp.CallToolAsync(tool, arguments, cancellationToken: Ct);
+                Assert.False(result.IsError == true, $"{tool}: {ExtractText(result)}");
+                Assert.DoesNotContain("HIDDEN", ExtractText(result), StringComparison.Ordinal);
+                var answer = JsonNode.Parse(((JsonElement)result.StructuredContent!).GetRawText())!;
+                Assert.DoesNotContain("HIDDEN", answer.ToJsonString(), StringComparison.Ordinal);
+                Assert.Empty(OutputSchema.MissingRequired(tools.Single(t => t.Name == tool).ProtocolTool.OutputSchema!.Value, answer));
+                return answer;
+            }
+
+            var edited = await AnswerAsync("edit_cv", edit);
+            Assert.Equal("SECRETTEXT two.", edited["changes"]![0]!["after"]!.GetValue<string>());
+            Assert.True(edited["changes"]![1]!["hidden"]!.GetValue<bool>());
+            Assert.Equal(new Uri(apiBaseUrl, $"editor/{edited["cv"]!["id"]!.GetValue<string>()}").AbsoluteUri, edited["address"]!.GetValue<string>());
+
+            var undone = await AnswerAsync("undo_cv_change", new() { ["cv"] = name });
+            Assert.Equal("SECRETTEXT one.", undone["changes"]!.AsArray().Single(c => c!["place"]!.GetValue<string>() == "summary")!["after"]!.GetValue<string>());
+        }
+
+        var calls = await data.Services.GetRequiredService<IMcpCallLog>().GetRecentAsync(10, Ct);
+        Assert.Equal(["undo_cv_change", "edit_cv", "edit_cv"], calls.Select(c => c.Tool));
+        Assert.Contains("replaceText summary, set personal.phone", calls[1].Arguments, StringComparison.Ordinal);
+        Assert.All(calls, call =>
+        {
+            Assert.DoesNotContain("HIDDEN", call.Arguments + call.Error, StringComparison.Ordinal);
+            Assert.DoesNotContain("SECRETTEXT", call.Arguments + call.Error, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public async Task Writes_are_still_refused_while_local_owner_is_unknown()
     {
         await using var data = await McpTestData.CreateAsync(Ct);

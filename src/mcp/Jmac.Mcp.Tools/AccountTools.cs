@@ -184,6 +184,18 @@ public sealed class AccountTools(LocalData data)
         return JsonSerializer.SerializeToElement(document);
     }
 
+    /// <summary>
+    /// Whether a place of a CV holds contact data, the photo or health data: Claude may learn that it changed, never what it holds.
+    /// The same rule as <see cref="WithoutContactData"/>.
+    /// </summary>
+    internal static bool IsHidden(string place)
+    {
+        var parts = place.Split('.', 2);
+        return parts[0].Equals("personal", StringComparison.OrdinalIgnoreCase)
+            ? parts[0] != "personal" || parts.Length < 2 || !SharedPersonalFields.Contains(parts[1])
+            : parts[0].Equals("extra", StringComparison.OrdinalIgnoreCase) && parts.Length == 2 && HealthFields.Contains(parts[1].Split('.')[0]);
+    }
+
     /// <summary>Health data a CV may hold (special-category data under the GDPR): never shared.</summary>
     private static readonly HashSet<string> HealthFields = new(StringComparer.OrdinalIgnoreCase) { "disability", "disabilityDegree" };
 

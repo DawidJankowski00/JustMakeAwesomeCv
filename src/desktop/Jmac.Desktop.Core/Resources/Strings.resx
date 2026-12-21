@@ -1660,7 +1660,7 @@
     <value>Claude Code and Claude Desktop read your offers and their files through the local MCP server. They can change nothing unless you allow it below, and they never delete anything.</value>
   </data>
   <data name="mcp.writes" xml:space="preserve">
-    <value>Let Claude make changes: save new offers, change stages, add notes, save text files in offer folders</value>
+    <value>Let Claude make changes: save new offers, change stages, add notes, save text files in offer folders, change your CVs (each change can be undone)</value>
   </data>
   <data name="mcp.calls" xml:space="preserve">
     <value>What Claude did recently</value>

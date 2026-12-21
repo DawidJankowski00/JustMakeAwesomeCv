@@ -116,6 +116,53 @@ public sealed class WriteToolTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Changes_of_cvs_have_limits_of_their_own()
+    {
+        await AllowAsync();
+        for (var i = 0; i < WriteGuard.MaxPerMinute; i++)
+        {
+            await _guard.EnsureAllowedAsync(Ct);
+        }
+
+        // The other changes are used up; those of CVs are not, and the other way round a minute later.
+        await Assert.ThrowsAsync<McpException>(() => _guard.EnsureAllowedAsync(Ct));
+        for (var i = 0; i < WriteGuard.MaxCvEditsPerSession; i++)
+        {
+            if (i > 0 && i % WriteGuard.MaxCvEditsPerMinute == 0)
+            {
+                Assert.Contains("At most 30 changes of CVs a minute", (await Assert.ThrowsAsync<McpException>(() => _guard.EnsureCvEditAllowedAsync(Ct))).Message, StringComparison.Ordinal);
+                _time.Advance(TimeSpan.FromMinutes(1));
+            }
+
+            await _guard.EnsureCvEditAllowedAsync(Ct);
+        }
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Contains("made 200 changes of CVs", (await Assert.ThrowsAsync<McpException>(() => _guard.EnsureCvEditAllowedAsync(Ct))).Message, StringComparison.Ordinal);
+        await _guard.EnsureAllowedAsync(Ct);
+    }
+
+    [Fact]
+    public void Edits_of_a_cv_are_logged_as_operations_and_places_only()
+    {
+        var arguments = new Dictionary<string, JsonElement>
+        {
+            ["cv"] = JsonDocument.Parse("\"main pl\"").RootElement,
+            ["edits"] = JsonDocument.Parse(
+                """
+                [{"op":"replaceText","place":"experience[0].description","find":"SECRET","value":"SECRET"},
+                 {"op":"set","place":"personal.phone","value":"SECRET"},
+                 {"op":"SECRET","place":"SECRET"}, "SECRET"]
+                """).RootElement,
+        };
+
+        Assert.Equal(
+            "{\"cv\":\"main pl\",\"edits\":\"replaceText experience[0].description, set personal.phone, ? ?, ? ?\"}",
+            CallLogFilter.Describe(arguments));
+        Assert.Equal("{\"edits\":\"(not a list)\"}", CallLogFilter.Describe(new Dictionary<string, JsonElement> { ["edits"] = JsonDocument.Parse("\"SECRET\"").RootElement }));
+    }
+
+    [Fact]
     public async Task The_same_posting_is_not_saved_twice()
     {
         var existing = await _data.AddOfferAsync("Tester", "Fabrikam", url: "https://justjoin.it/job-offer/fabrikam-tester", cancellationToken: Ct);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Jmac.Desktop.Core.Mcp;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
@@ -11,7 +12,7 @@ namespace Jmac.Mcp.Tools;
 /// Writes every tool call to the call log the desktop app shows: when, which tool, its arguments without content and
 /// whether it worked. Text the model sends (an offer's description, a file's content) is logged as its length only.
 /// </summary>
-public static class CallLogFilter
+public static partial class CallLogFilter
 {
     /// <summary>What the log says of a call the client gave up on before it finished.</summary>
     public const string Cancelled = "Cancelled before it finished.";
@@ -65,6 +66,11 @@ public static class CallLogFilter
 
     private static JsonNode? Shown(string name, JsonElement value)
     {
+        if (name.Equals("edits", StringComparison.OrdinalIgnoreCase))
+        {
+            return ShownEdits(value);
+        }
+
         if (!ContentArguments.Contains(name) || value.ValueKind == JsonValueKind.Null)
         {
             return JsonNode.Parse(value.GetRawText());
@@ -73,6 +79,25 @@ public static class CallLogFilter
         // Content that is not text (a wrong call) stays out of the log too, whatever it holds.
         return value.ValueKind == JsonValueKind.String ? $"({value.GetString()!.Length} characters)" : "(not text)";
     }
+
+    /// <summary>What the edits of a CV do and where, never the texts: "set summary, move experience[0]".</summary>
+    private static string ShownEdits(JsonElement edits)
+    {
+        if (edits.ValueKind != JsonValueKind.Array)
+        {
+            return "(not a list)";
+        }
+
+        static string Word(JsonElement edit, string name) =>
+            edit.ValueKind == JsonValueKind.Object && edit.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            && value.GetString() is { } text && PlaceOrOperation().IsMatch(text) ? text : "?";
+
+        return string.Join(", ", edits.EnumerateArray().Take(50).Select(edit => $"{Word(edit, "op")} {Word(edit, "place")}"));
+    }
+
+    /// <summary>Only what looks like a place of a CV or an operation: anything else could be a text put in the wrong field.</summary>
+    [GeneratedRegex(@"^(?:(?:set|replaceText|add|remove|move)|(?:summary|skills|interests|consent|personal|extra|settings|experience|education|projects|certifications|languages)(?:\[\d{1,3}\])?(?:\.[A-Za-z]{1,30}){0,2})\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PlaceOrOperation();
 
     private static async Task WriteAsync(IServiceProvider? services, string? tool, IDictionary<string, JsonElement>? arguments, CallToolResult? result, string? error)
     {

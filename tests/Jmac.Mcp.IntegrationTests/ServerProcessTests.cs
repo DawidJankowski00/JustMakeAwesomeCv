@@ -38,14 +38,16 @@ public sealed class ServerProcessTests : IAsyncLifetime
 
         Assert.Contains("create_cv", client.ServerInstructions ?? string.Empty, StringComparison.Ordinal);
         Assert.Contains("tailor_cv_for_offer", client.ServerInstructions ?? string.Empty, StringComparison.Ordinal);
+        Assert.Contains("edit_cv", client.ServerInstructions ?? string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain("overwritten", client.ServerInstructions ?? string.Empty, StringComparison.Ordinal);
 
         var tools = await client.ListToolsAsync(cancellationToken: Ct);
-        string[] writes = ["add_offer_note", "create_cv", "create_offer", "create_reminder", "propose_profile_entries", "propose_profile_from_github", "save_file_to_offer_folder", "tailor_cv_for_offer", "update_offer_stage"];
+        string[] writes = ["add_offer_note", "create_cv", "create_offer", "create_reminder", "edit_cv", "propose_profile_entries", "propose_profile_from_github", "redo_cv_change", "save_file_to_offer_folder", "tailor_cv_for_offer", "undo_cv_change", "update_offer_stage"];
         Assert.Equal(
             [
-                "add_offer_note", "check_duplicate", "create_cv", "create_offer", "create_reminder", "get_certifications", "get_cv", "get_educations",
+                "add_offer_note", "check_duplicate", "create_cv", "create_offer", "create_reminder", "edit_cv", "get_certifications", "get_cv", "get_educations",
                 "get_experiences", "get_languages", "get_main_cv", "get_offer", "get_pipeline_stats", "get_profile", "get_projects", "get_skills", "list_cvs",
-                "list_offer_files", "propose_profile_entries", "propose_profile_from_github", "read_offer_file", "save_file_to_offer_folder", "search_offers", "tailor_cv_for_offer", "update_offer_stage",
+                "list_offer_files", "propose_profile_entries", "propose_profile_from_github", "read_offer_file", "redo_cv_change", "save_file_to_offer_folder", "search_offers", "tailor_cv_for_offer", "undo_cv_change", "update_offer_stage",
             ],
             tools.Select(t => t.Name).Order());
         Assert.All(tools, tool =>
@@ -124,7 +126,7 @@ public sealed class ServerProcessTests : IAsyncLifetime
         Assert.True(tooMany.IsError);
         Assert.Contains("between 1 and 50", Text(tooMany), StringComparison.Ordinal);
         // The session goes on.
-        Assert.Equal(25, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
+        Assert.Equal(28, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
     }
 
     [Fact]
@@ -133,7 +135,7 @@ public sealed class ServerProcessTests : IAsyncLifetime
         var empty = Path.Combine(_data.Outside, "no-data");
         await using var client = await ConnectAsync(empty);
 
-        Assert.Equal(25, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
+        Assert.Equal(28, (await client.ListToolsAsync(cancellationToken: Ct)).Count);
         var result = await client.CallToolAsync("search_offers", new Dictionary<string, object?>(), cancellationToken: Ct);
 
         Assert.True(result.IsError);
