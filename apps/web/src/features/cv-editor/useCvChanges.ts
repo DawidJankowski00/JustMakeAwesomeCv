@@ -8,9 +8,11 @@ export type TechnologyWarning = Schemas['CvTechnologyWarning'];
 
 export interface VersionDiffGroup {
   version: VersionSummary;
+  content?: Record<string, unknown> | undefined;
   changes: CvChange[];
   warnings: TechnologyWarning[];
   loading: boolean;
+  failed: boolean;
 }
 
 const PAGE_SIZE = 20;
@@ -21,8 +23,16 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 interface DetailCache {
   cvId: string;
   contents: Record<number, Record<string, unknown>>;
+  failedContents: Record<number, boolean>;
   warnings: Record<number, TechnologyWarning[]>;
 }
+
+const emptyCache = (cvId: string): DetailCache => ({
+  cvId,
+  contents: {},
+  failedContents: {},
+  warnings: {},
+});
 
 /**
  * Loads the saved version history of a CV, the latest 20 versions first and older ones on demand.
@@ -36,15 +46,18 @@ export function useCvChanges(cvId: string, currentVersionNo: number, enabled: bo
     error: unknown;
   }>({ key: '', versions: [], error: null });
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [cache, setCache] = useState<DetailCache>(() => ({ cvId, contents: {}, warnings: {} }));
+  const [cache, setCache] = useState<DetailCache>(() => emptyCache(cvId));
   const [tick, setTick] = useState(0);
 
   const listKey = `${cvId}:${String(currentVersionNo)}:${String(tick)}`;
-  const activeCache = cache.cvId === cvId ? cache : { cvId, contents: {}, warnings: {} };
+  const activeCache = cache.cvId === cvId ? cache : emptyCache(cvId);
 
   const refresh = useCallback(() => {
+    setCache((prev) =>
+      prev.cvId === cvId ? { ...prev, failedContents: {}, warnings: {} } : emptyCache(cvId),
+    );
     setTick((n) => n + 1);
-  }, []);
+  }, [cvId]);
 
   // Load the version list whenever the panel is enabled, the CV changes, or a new version arrives.
   useEffect(() => {
@@ -90,10 +103,14 @@ export function useCvChanges(cvId: string, currentVersionNo: number, enabled: bo
     const neededWarnings: number[] = [];
 
     for (const v of visible) {
-      if (!(v.versionNo in activeCache.contents)) {
+      if (!(v.versionNo in activeCache.contents) && !activeCache.failedContents[v.versionNo]) {
         neededContents.add(v.versionNo);
       }
-      if (v.versionNo > 1 && !(v.versionNo - 1 in activeCache.contents)) {
+      if (
+        v.versionNo > 1 &&
+        !(v.versionNo - 1 in activeCache.contents) &&
+        !activeCache.failedContents[v.versionNo - 1]
+      ) {
         neededContents.add(v.versionNo - 1);
       }
       if (v.versionNo > 1 && !(v.versionNo in activeCache.warnings)) {
@@ -106,6 +123,7 @@ export function useCvChanges(cvId: string, currentVersionNo: number, enabled: bo
     }
 
     const nextContents: Record<number, Record<string, unknown>> = {};
+    const nextFailed: Record<number, boolean> = {};
     const nextWarnings: Record<number, TechnologyWarning[]> = {};
 
     const fetchContents = [...neededContents].map(async (versionNo) => {
@@ -117,9 +135,11 @@ export function useCvChanges(cvId: string, currentVersionNo: number, enabled: bo
         );
         if (isRecord(res.content)) {
           nextContents[versionNo] = res.content;
+        } else {
+          nextFailed[versionNo] = true;
         }
       } catch {
-        // Leave uncached so a later refresh can retry.
+        nextFailed[versionNo] = true;
       }
     });
 
@@ -141,10 +161,11 @@ export function useCvChanges(cvId: string, currentVersionNo: number, enabled: bo
         return;
       }
       setCache((prev) => {
-        const base = prev.cvId === cvId ? prev : { cvId, contents: {}, warnings: {} };
+        const base = prev.cvId === cvId ? prev : emptyCache(cvId);
         return {
           cvId,
           contents: { ...base.contents, ...nextContents },
+          failedContents: { ...base.failedContents, ...nextFailed },
           warnings: { ...base.warnings, ...nextWarnings },
         };
       });
@@ -164,21 +185,36 @@ export function useCvChanges(cvId: string, currentVersionNo: number, enabled: bo
 
   const groups: VersionDiffGroup[] = visible.map((version) => {
     if (version.versionNo <= 1) {
-      return { version, changes: [], warnings: [], loading: false };
+      return {
+        version,
+        content: activeCache.contents[version.versionNo],
+        changes: [],
+        warnings: [],
+        loading: false,
+        failed: false,
+      };
     }
 
     const after = activeCache.contents[version.versionNo];
     const before = activeCache.contents[version.versionNo - 1];
+    const failed =
+      Boolean(activeCache.failedContents[version.versionNo]) ||
+      Boolean(activeCache.failedContents[version.versionNo - 1]);
     const warnings = activeCache.warnings[version.versionNo] ?? [];
+    if (failed) {
+      return { version, changes: [], warnings, loading: false, failed: true };
+    }
     if (!after || !before) {
-      return { version, changes: [], warnings, loading: true };
+      return { version, changes: [], warnings, loading: true, failed: false };
     }
 
     return {
       version,
+      content: after,
       changes: diffCvVersions(before, after, translate),
       warnings,
       loading: false,
+      failed: false,
     };
   });
 
@@ -192,7 +228,7 @@ export function useCvChanges(cvId: string, currentVersionNo: number, enabled: bo
     totalCount: versions.length,
     remaining,
     loadingList,
-    error: versionsState.error,
+    error: versionsState.key === listKey ? versionsState.error : null,
     loadOlder,
     refresh,
   };

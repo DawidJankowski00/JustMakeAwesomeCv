@@ -153,6 +153,8 @@ export const en = {
   'changes.firstVersion': 'First saved version.',
   'changes.noFieldDiff': 'No field differences.',
   'changes.empty': 'No saved versions yet.',
+  'changes.loadFailed': 'Could not load the change history.',
+  'changes.versionLoadFailed': 'Could not load the changes of this version.',
   'changes.restore': 'Go back to this version',
   'changes.restoreConfirm': 'You have unsaved changes. Go back to this version anyway?',
   'changes.loadOlder': 'Show older versions ({n})',

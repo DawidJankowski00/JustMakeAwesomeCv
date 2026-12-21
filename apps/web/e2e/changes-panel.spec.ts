@@ -37,8 +37,10 @@ test('Changes panel works at 1920, 1280 and 375 px without sideways scroll, pass
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved as version 3.')).toBeVisible();
 
-  // 1920 px: Changes panel is open on the right, no horizontal overflow, axe clean.
+  // 1920 px: starts closed; open via Changes button, verify 3-column layout, no overflow, axe clean.
   const panel = page.getByRole('complementary', { name: 'Changes' });
+  await expect(panel).toHaveCount(0);
+  await page.getByRole('button', { name: /Changes/ }).click();
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('region', { name: 'Version 3' })).toBeVisible();
   await expect(panel.locator('del.diff-del').first()).toContainText('Initial');
@@ -48,14 +50,6 @@ test('Changes panel works at 1920, 1280 and 375 px without sideways scroll, pass
     .toBeLessThanOrEqual(1920);
   await expectNoViolations(page);
 
-  // Keyboard only: focus a change button inside the panel and press Enter to jump to Summary.
-  const summaryChange = panel
-    .getByRole('region', { name: 'Version 3' })
-    .getByRole('button', { name: /Summary/i });
-  await summaryChange.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('textbox', { name: 'Profile summary' })).toBeFocused();
-
   // 1280 px: still 3-column layout without sideways scroll and axe clean.
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(panel).toBeVisible();
@@ -64,7 +58,7 @@ test('Changes panel works at 1920, 1280 and 375 px without sideways scroll, pass
     .toBeLessThanOrEqual(1280);
   await expectNoViolations(page);
 
-  // 375 px (phone): reload so it starts folded, open via keyboard on Changes button, full-width sheet, Esc closes.
+  // 375 px (phone): reload so it starts folded, then use keyboard ONLY (Enter, Tab, Escape).
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   const changesBtn = page.getByRole('button', { name: /Changes/ });
@@ -84,6 +78,28 @@ test('Changes panel works at 1920, 1280 and 375 px without sideways scroll, pass
     .toBeLessThanOrEqual(375);
   await expectNoViolations(page);
 
+  // Focus moved into the sheet (Close button); Tab stays inside the sheet and reaches Summary change in 2 Tabs.
+  await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    panel.getByRole('region', { name: 'Version 3' }).getByRole('button', { name: /Version 3/ }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    panel.getByRole('region', { name: 'Version 3' }).getByRole('button', { name: /Summary/i }),
+  ).toBeFocused();
+
+  // Escape closes the sheet and returns focus to the Changes button.
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
+  await expect(changesBtn).toBeFocused();
+
+  // Re-open with Enter, Tab to the Summary change, press Enter -> closes sheet and focuses Summary field.
+  await page.keyboard.press('Enter');
+  await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Profile summary' })).toBeFocused();
 });

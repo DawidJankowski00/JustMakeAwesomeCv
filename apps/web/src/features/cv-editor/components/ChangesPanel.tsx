@@ -1,8 +1,8 @@
 import { toDocument, type CvState } from '@jmac/cv-engine';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { diffCvVersions, type ChangedLine, type CvChange } from '../../../shared/cvDiff';
-import { focusCvField, pathToBackendPlace } from '../fieldTarget';
+import { focusCvField, pathToBackendPlace, resolveCurrentPath } from '../fieldTarget';
 import type { TechnologyWarning, VersionDiffGroup, VersionSummary } from '../useCvChanges';
 
 interface ChangesPanelProps {
@@ -15,11 +15,16 @@ interface ChangesPanelProps {
   groups: VersionDiffGroup[];
   remaining: number;
   loadingList: boolean;
+  error: unknown;
   restoringVersion: number | null;
   onLoadOlder: () => void;
+  onRetry: () => void;
   onRestore: (versionNo: number) => void;
-  onClose: () => void;
+  onClose: (returnFocus?: boolean) => void;
 }
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function authorLabelKey(createdBy: VersionSummary['createdBy']): string {
   switch (createdBy) {
@@ -92,15 +97,16 @@ function DiffLines({ lines }: { lines: ChangedLine[] }) {
 
 function ChangeRow({
   change,
+  targetPath,
   warnings,
   onSelect,
 }: {
   change: CvChange;
+  targetPath: string[] | null;
   warnings: string[];
   onSelect: (path: string[]) => void;
 }) {
   const { t } = useTranslation();
-  const clickable = change.kind !== 'removed' && change.path.length > 0;
   const kindLabel =
     change.kind === 'added'
       ? t('changes.kind.added')
@@ -138,14 +144,14 @@ function ChangeRow({
     </>
   );
 
-  if (clickable) {
+  if (targetPath) {
     return (
       <li className="change-item">
         <button
           type="button"
           className="change-btn"
           onClick={() => {
-            onSelect(change.path);
+            onSelect(targetPath);
           }}
         >
           {body}
@@ -168,21 +174,57 @@ export function ChangesPanel({
   groups,
   remaining,
   loadingList,
+  error,
   restoringVersion,
   onLoadOlder,
+  onRetry,
   onRestore,
   onClose,
 }: ChangesPanelProps) {
   const { t, i18n } = useTranslation();
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
+  const panelRef = useRef<HTMLElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Escape closes the panel on narrow screens (drawer / full-width sheet).
+  // Below 1280 px the panel is an overlay drawer/sheet: move focus inside on open, trap Tab, and
+  // return focus to the Changes button on Escape or Close.
   useEffect(() => {
+    if (window.innerWidth < 1280) {
+      closeBtnRef.current?.focus();
+    }
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && window.innerWidth < 1280) {
-        onClose();
+      if (window.innerWidth >= 1280) {
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose(true);
+        return;
+      }
+
+      if (event.key === 'Tab' && panelRef.current) {
+        const focusable = [...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+        if (focusable.length === 0) {
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (!active || !panelRef.current.contains(active)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        } else if (event.shiftKey && active === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault();
+          first?.focus();
+        }
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
@@ -215,21 +257,29 @@ export function ChangesPanel({
   }, [dirty, savedCv, currentCv, savedName, currentName, t]);
 
   const handleSelectField = (path: string[]) => {
-    focusCvField(path);
     if (window.innerWidth < 1280) {
-      onClose();
+      onClose(false);
     }
+    focusCvField(path);
   };
 
   return (
-    <aside id="changes-panel" className="changes-panel" aria-label={t('changes.title')}>
+    <aside
+      ref={panelRef}
+      id="changes-panel"
+      className="changes-panel"
+      aria-label={t('changes.title')}
+    >
       <div className="changes-header">
         <h2 className="changes-title">{t('changes.title')}</h2>
         <button
+          ref={closeBtnRef}
           type="button"
           className="btn small ghost"
           aria-label={t('changes.close')}
-          onClick={onClose}
+          onClick={() => {
+            onClose(true);
+          }}
         >
           {t('changes.close')}
         </button>
@@ -250,6 +300,7 @@ export function ChangesPanel({
                   <ChangeRow
                     key={`unsaved-${change.kind}-${change.path.join('.')}-${String(index)}`}
                     change={change}
+                    targetPath={resolveCurrentPath(change.kind, change.path, undefined, currentCv)}
                     warnings={[]}
                     onSelect={handleSelectField}
                   />
@@ -259,13 +310,24 @@ export function ChangesPanel({
           </section>
         )}
 
-        {loadingList && groups.length === 0 && <p className="change-empty">{t('cvs.loading')}</p>}
+        {error !== null && (
+          <div className="change-error" role="alert">
+            <p>{t('changes.loadFailed')}</p>
+            <button type="button" className="btn small" onClick={onRetry}>
+              {t('cvs.retry')}
+            </button>
+          </div>
+        )}
 
-        {!loadingList && groups.length === 0 && (
+        {loadingList && groups.length === 0 && error === null && (
+          <p className="change-empty">{t('cvs.loading')}</p>
+        )}
+
+        {!loadingList && groups.length === 0 && error === null && (
           <p className="change-empty">{t('changes.empty')}</p>
         )}
 
-        {groups.map(({ version, changes, warnings, loading }) => {
+        {groups.map(({ version, content, changes, warnings, loading, failed }) => {
           const isOpen = collapsed[version.versionNo] !== true;
           const isCurrent = version.versionNo === currentVersionNo;
           const matchedWarnings = new Set<string>();
@@ -314,6 +376,13 @@ export function ChangesPanel({
                 <div className="change-group-content">
                   {version.versionNo === 1 ? (
                     <p className="change-empty">{t('changes.firstVersion')}</p>
+                  ) : failed ? (
+                    <div className="change-error" role="alert">
+                      <p>{t('changes.versionLoadFailed')}</p>
+                      <button type="button" className="btn small" onClick={onRetry}>
+                        {t('cvs.retry')}
+                      </button>
+                    </div>
                   ) : loading ? (
                     <p className="change-empty">{t('cvs.loading')}</p>
                   ) : changes.length === 0 ? (
@@ -324,6 +393,12 @@ export function ChangesPanel({
                         <ChangeRow
                           key={`${String(version.versionNo)}-${change.kind}-${change.path.join('.')}-${String(index)}`}
                           change={change}
+                          targetPath={resolveCurrentPath(
+                            change.kind,
+                            change.path,
+                            content,
+                            currentCv,
+                          )}
                           warnings={warningsForChange(change, warnings)}
                           onSelect={handleSelectField}
                         />

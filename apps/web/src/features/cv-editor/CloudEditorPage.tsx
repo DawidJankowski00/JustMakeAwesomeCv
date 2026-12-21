@@ -11,7 +11,7 @@ import { useAppCvs } from './appCvs';
 import { useCloudEditor } from './cloudStore';
 import { ChangesPanel } from './components/ChangesPanel';
 import { EditorPage } from './EditorPage';
-import { highlightCvFields } from './fieldTarget';
+import { highlightCvFields, isRemovedListEntry } from './fieldTarget';
 import { startLiveSync } from './liveSync';
 import { describeRemoteChanges } from './mergeCv';
 import { useEditorStore } from './store';
@@ -28,17 +28,11 @@ function readInitialChangesOpen(): boolean {
     return false;
   }
   try {
-    const stored = localStorage.getItem(CHANGES_OPEN_KEY);
-    if (stored === '1') {
-      return true;
-    }
-    if (stored === '0') {
-      return false;
-    }
+    return localStorage.getItem(CHANGES_OPEN_KEY) === '1';
   } catch {
     // Ignore blocked storage.
   }
-  return true;
+  return false;
 }
 
 /** The offer the CV was made for, when there is one and it still exists (the same cache as the offer's page). */
@@ -74,6 +68,7 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
   const { open, setName, syncDraft } = useCloudEditor.getState();
 
   const [changesOpen, setChangesOpen] = useState(readInitialChangesOpen);
+  const changesButtonRef = useRef<HTMLButtonElement>(null);
   const changesOpenRef = useRef(changesOpen);
   useEffect(() => {
     changesOpenRef.current = changesOpen;
@@ -98,7 +93,7 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
     });
   }, []);
 
-  const closeChanges = useCallback(() => {
+  const closeChanges = useCallback((returnFocus = false) => {
     setChangesOpen(false);
     if (typeof window !== 'undefined' && window.innerWidth >= 1280) {
       try {
@@ -106,6 +101,9 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
       } catch {
         // Ignore blocked storage.
       }
+    }
+    if (returnFocus) {
+      changesButtonRef.current?.focus();
     }
   }, []);
 
@@ -176,7 +174,11 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
           toDocument(result.after.cv) as unknown as Record<string, unknown>,
           translate,
         );
-        highlightCvFields(diffs.map((change) => change.path));
+        highlightCvFields(
+          diffs
+            .filter((change) => !isRemovedListEntry(change.kind, change.path))
+            .map((change) => change.path),
+        );
         if (!changesOpenRef.current) {
           setUnseenChanges((count) => count + Math.max(1, diffs.length));
         }
@@ -320,6 +322,7 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
                 {t('cloud.save')}
               </button>
               <button
+                ref={changesButtonRef}
                 type="button"
                 className={`btn ghost${changesOpen ? ' active' : ''}`}
                 aria-expanded={changesOpen}
@@ -342,8 +345,10 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
               groups={cvChanges.groups}
               remaining={cvChanges.remaining}
               loadingList={cvChanges.loadingList}
+              error={cvChanges.error}
               restoringVersion={restoringVersion}
               onLoadOlder={cvChanges.loadOlder}
+              onRetry={cvChanges.refresh}
               onRestore={(versionNo) => void restoreVersion(versionNo)}
               onClose={closeChanges}
             />
