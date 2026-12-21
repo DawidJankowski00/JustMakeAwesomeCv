@@ -8,6 +8,8 @@ import { useAppCvs } from './appCvs';
 import { keepOnRefresh } from '../../shared/version/appVersion';
 import { useCloudEditor } from './cloudStore';
 import { EditorPage } from './EditorPage';
+import { startLiveSync } from './liveSync';
+import { describeRemoteChanges } from './mergeCv';
 import { useEditorStore } from './store';
 
 /** The offer the CV was made for, when there is one and it still exists (the same cache as the offer's page). */
@@ -64,13 +66,17 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
       timer = setTimeout(() => void syncDraft(), 300);
     };
     const unsubscribe = useEditorStore.subscribe((state, previous) => {
-      if (state.cv !== previous.cv && state.source === `cloud:${cvId}`) {
+      if (
+        state.cv !== previous.cv &&
+        state.source === `cloud:${cvId}` &&
+        !useCloudEditor.getState().applyingRemote
+      ) {
         useCloudEditor.setState({ dirty: true });
         schedule();
       }
     });
     const unsubscribeName = useCloudEditor.subscribe((state, previous) => {
-      if (state.name !== previous.name) {
+      if (state.name !== previous.name && !state.applyingRemote) {
         schedule();
       }
     });
@@ -83,6 +89,26 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
   }, [phase, cvId, syncDraft]);
 
   useEffect(() => keepOnRefresh(syncDraft), [syncDraft]);
+
+  // Poll for versions saved elsewhere (e.g. an MCP client or another window) while visible.
+  useEffect(() => {
+    if (phase !== 'ready') {
+      return;
+    }
+
+    return startLiveSync(async (signal) => {
+      const result = await useCloudEditor.getState().checkRemote(signal);
+      if (result.outcome === 'updated') {
+        void client.invalidateQueries({ queryKey: ['cvs'] });
+        const message = describeRemoteChanges(result.before, result.after, (key, vars) =>
+          vars ? t(key, vars) : t(key),
+        );
+        useEditorStore.getState().showToast(message);
+      }
+
+      return result.outcome;
+    });
+  }, [phase, cvId, client, t]);
 
   // Unsaved edits are kept as a draft when the user leaves. Only when this browser cannot store it, ask first.
   useBlocker({

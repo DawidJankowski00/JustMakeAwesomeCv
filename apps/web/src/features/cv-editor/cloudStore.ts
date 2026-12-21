@@ -1,9 +1,18 @@
-import { emptyState, parseCvData, toDocument, type CvState, type Language } from '@jmac/cv-engine';
+import {
+  cloneState,
+  emptyState,
+  parseCvData,
+  toDocument,
+  type CvState,
+  type Language,
+} from '@jmac/cv-engine';
 import { del, get, set } from 'idb-keyval';
 import { create } from 'zustand';
-import { api, ApiError, newIdempotencyKey, unwrapWithETag } from '../../shared/api';
+import { api, ApiError, newIdempotencyKey, unwrapWithETag, type Schemas } from '../../shared/api';
 import { cloudDraftKey as draftKey } from '../../shared/cloudDrafts';
 import { toCvState } from '../../shared/guestStorage';
+import type { PollOutcome } from './liveSync';
+import { mergeCvVersions } from './mergeCv';
 import { useEditorStore } from './store';
 
 /** Unsaved edits of a CV of the account, kept in this browser until they are saved. */
@@ -21,6 +30,14 @@ export type SaveResult =
   | { ok: true; versionNo: number; stale: boolean }
   | { ok: false; conflict: boolean; error: unknown; stale: boolean };
 
+export type CheckRemoteResult =
+  | {
+      outcome: 'updated';
+      before: { cv: CvState; name: string };
+      after: { cv: CvState; name: string; versionNo: number };
+    }
+  | { outcome: Exclude<PollOutcome, 'updated'> };
+
 interface CloudEditorState {
   cvId: string | null;
   /**
@@ -33,12 +50,14 @@ interface CloudEditorState {
   name: string;
   dirty: boolean;
   saving: boolean;
-  /** A save met newer changes made elsewhere (412). */
+  /** True while applying a newer remote version to the editor so listeners do not mark it dirty. */
+  applyingRemote: boolean;
+  /** A save or live update met newer changes made elsewhere in the same place. */
   conflict: boolean;
   /** The CV restored unsaved edits from the draft. */
   draftRestored: boolean;
   /** What was last loaded or saved: compared with the editor to find unsaved changes. */
-  saved: { etag: string | null; versionNo: number; json: string; name: string };
+  saved: { etag: string | null; versionNo: number; json: string; cv: CvState; name: string };
   open: (cvId: string, options?: { useDraft?: boolean }) => Promise<void>;
   setName: (name: string) => void;
   /**
@@ -46,6 +65,12 @@ interface CloudEditorState {
    * False when there are unsaved edits and this browser could not store them.
    */
   syncDraft: () => Promise<boolean>;
+  /**
+   * Checks the server for a newer version of the open CV using If-None-Match (304 when unchanged).
+   * Merges non-conflicting changes in place and opens the conflict dialog when the same place was
+   * edited both locally and elsewhere.
+   */
+  checkRemote: (signal?: AbortSignal) => Promise<CheckRemoteResult>;
   save: (options?: { overwrite?: boolean; fallbackName?: string }) => Promise<SaveResult>;
 }
 
@@ -61,9 +86,10 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
   name: '',
   dirty: false,
   saving: false,
+  applyingRemote: false,
   conflict: false,
   draftRestored: false,
-  saved: { etag: null, versionNo: 0, json: '', name: '' },
+  saved: { etag: null, versionNo: 0, json: '', cv: emptyState('en'), name: '' },
 
   open: async (cvId, { useDraft = true } = {}) => {
     const session = getState().session + 1;
@@ -84,7 +110,13 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
       const lang: Language = data.language === 'pl' ? 'pl' : 'en';
       const parsed = parseCvData(data.content, lang);
       const serverCv = parsed.ok ? parsed.state : emptyState(lang);
-      const saved = { etag, versionNo: data.versionNo, json: serialize(serverCv), name: data.name };
+      const saved = {
+        etag,
+        versionNo: data.versionNo,
+        json: serialize(serverCv),
+        cv: cloneState(serverCv),
+        name: data.name,
+      };
 
       let draft: Draft | undefined;
       try {
@@ -147,6 +179,118 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
     }
   },
 
+  checkRemote: async (signal) => {
+    const start = getState();
+    if (!start.cvId || start.phase !== 'ready' || start.saving || start.conflict) {
+      return { outcome: 'skipped' };
+    }
+
+    const { cvId, session } = start;
+    const startEtag = start.saved.etag;
+    const startVersionNo = start.saved.versionNo;
+
+    let data: Schemas['CvResponse'] | undefined;
+    let response: Response;
+    try {
+      const result = await api.GET('/api/v1/cvs/{id}', {
+        params: { path: { id: cvId } },
+        ...(startEtag ? { headers: { 'If-None-Match': startEtag } } : {}),
+        ...(signal ? { signal } : {}),
+      });
+      data = result.data;
+      response = result.response;
+    } catch {
+      return { outcome: signal?.aborted ? 'skipped' : 'error' };
+    }
+
+    if (response.status === 304) {
+      return { outcome: 'unchanged' };
+    }
+
+    if (!response.ok || !data) {
+      return { outcome: 'error' };
+    }
+
+    const now = getState();
+    // Ignore responses that belong to another CV, an in-flight save, or an already superseded version.
+    if (
+      now.session !== session ||
+      now.phase !== 'ready' ||
+      now.saving ||
+      now.conflict ||
+      now.saved.etag !== startEtag ||
+      now.saved.versionNo !== startVersionNo ||
+      useEditorStore.getState().source !== `cloud:${cvId}`
+    ) {
+      return { outcome: 'skipped' };
+    }
+
+    const remoteEtag = response.headers.get('ETag');
+    if (remoteEtag && remoteEtag === now.saved.etag && data.versionNo === now.saved.versionNo) {
+      return { outcome: 'unchanged' };
+    }
+
+    const lang: Language = data.language === 'pl' ? 'pl' : 'en';
+    const parsed = parseCvData(data.content, lang);
+    const remoteCv = parsed.ok ? parsed.state : emptyState(lang);
+    const remoteJson = serialize(remoteCv);
+
+    // Nothing actually differs from our last saved snapshot (e.g. an identical version or ETag refresh).
+    if (
+      remoteJson === now.saved.json &&
+      data.name === now.saved.name &&
+      data.versionNo === now.saved.versionNo
+    ) {
+      if (remoteEtag !== now.saved.etag) {
+        setState({ saved: { ...now.saved, etag: remoteEtag } });
+      }
+      return { outcome: 'unchanged' };
+    }
+
+    const localCv = useEditorStore.getState().cv;
+    const localName = now.name;
+    const base = { cv: now.saved.cv, name: now.saved.name };
+    const remote = { cv: remoteCv, name: data.name };
+    const merged = mergeCvVersions(base, { cv: localCv, name: localName }, remote);
+
+    if (merged.conflict) {
+      setState({ conflict: true });
+      return { outcome: 'conflict' };
+    }
+
+    const nextSaved = {
+      etag: remoteEtag,
+      versionNo: data.versionNo,
+      json: remoteJson,
+      cv: cloneState(remoteCv),
+      name: data.name,
+    };
+    const mergedJson = serialize(merged.cv);
+    const stillDirty = mergedJson !== remoteJson || merged.name !== data.name;
+
+    setState({ applyingRemote: true });
+    try {
+      if (mergedJson !== serialize(localCv)) {
+        useEditorStore.setState({ cv: merged.cv });
+      }
+      setState({
+        saved: nextSaved,
+        name: merged.name,
+        dirty: stillDirty,
+        conflict: false,
+      });
+    } finally {
+      setState({ applyingRemote: false });
+    }
+
+    await getState().syncDraft();
+    return {
+      outcome: 'updated',
+      before: base,
+      after: { cv: remoteCv, name: data.name, versionNo: data.versionNo },
+    };
+  },
+
   save: async ({ overwrite = false, fallbackName = 'CV' } = {}) => {
     const { cvId, session, saving, saved, name, phase } = getState();
     if (!cvId || saving || phase !== 'ready') {
@@ -183,7 +327,13 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
         conflict: false,
         name: nameChanged ? nameNow : cvName,
         dirty: stillDirty,
-        saved: { etag: result.etag, versionNo: result.data.versionNo, json, name: cvName },
+        saved: {
+          etag: result.etag,
+          versionNo: result.data.versionNo,
+          json,
+          cv: cloneState(cv),
+          name: cvName,
+        },
       });
       if (!stillDirty) {
         await del(draftKey(cvId)).catch(() => undefined);
