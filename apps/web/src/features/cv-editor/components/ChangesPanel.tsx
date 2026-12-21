@@ -23,6 +23,9 @@ interface ChangesPanelProps {
   onClose: (returnFocus?: boolean) => void;
 }
 
+/** Up to this width the panel covers the whole screen (the same breakpoint as in editor.css). */
+const SHEET_MAX_WIDTH = 900;
+
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -186,8 +189,9 @@ export function ChangesPanel({
   const panelRef = useRef<HTMLElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Below 1280 px the panel is an overlay drawer/sheet: move focus inside on open, trap Tab, and
-  // return focus to the Changes button on Escape or Close.
+  // Below 1280 px the panel is an overlay: move focus inside on open and return it to the Changes
+  // button on Escape or Close. On a phone it covers everything, so Tab stays inside; the wider
+  // drawer leaves the form beside it in use, so Tab goes its usual way there.
   useEffect(() => {
     if (window.innerWidth < 1280) {
       closeBtnRef.current?.focus();
@@ -204,24 +208,26 @@ export function ChangesPanel({
         return;
       }
 
-      if (event.key === 'Tab' && panelRef.current) {
-        const focusable = [...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
-        if (focusable.length === 0) {
+      if (event.key === 'Tab' && panelRef.current && window.innerWidth <= SHEET_MAX_WIDTH) {
+        // The question about a conflict lies above the sheet: Tab goes round both.
+        const areas = [
+          panelRef.current,
+          ...document.querySelectorAll<HTMLElement>('[role="alertdialog"]'),
+        ]
+          .map((area) => [...area.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)])
+          .filter((area) => area.length > 0);
+        const active = document.activeElement as HTMLElement | null;
+        const at = areas.findIndex((area) => active !== null && area.includes(active));
+        const edge = event.shiftKey ? areas[at]?.[0] : areas[at]?.at(-1);
+        if (at >= 0 && active !== edge) {
           return;
         }
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const active = document.activeElement as HTMLElement | null;
-        if (!active || !panelRef.current.contains(active)) {
-          event.preventDefault();
-          (event.shiftKey ? last : first)?.focus();
-        } else if (event.shiftKey && active === first) {
-          event.preventDefault();
-          last?.focus();
-        } else if (!event.shiftKey && active === last) {
-          event.preventDefault();
-          first?.focus();
-        }
+
+        const next = event.shiftKey
+          ? areas.at(at < 0 ? -1 : at - 1)
+          : areas[(at + 1) % areas.length];
+        event.preventDefault();
+        (event.shiftKey ? next?.at(-1) : next?.[0])?.focus();
       }
     };
 

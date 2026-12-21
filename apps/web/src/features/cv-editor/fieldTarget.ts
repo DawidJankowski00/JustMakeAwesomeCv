@@ -70,8 +70,14 @@ function fullKey(listKey: ListKey, item: Record<string, unknown>): string {
   }
 }
 
+/** When the entry began (or was issued): tells two jobs at the same company apart. */
+const since = (item: Record<string, unknown>): string => norm(item.start) || norm(item.date);
+
+/** Finds the entry of a version in the current list; -1 when it is no longer there. */
 function findEntryIndex(
   listKey: ListKey,
+  versionList: unknown[],
+  oldIndex: number,
   target: Record<string, unknown>,
   currentItems: ListItem[],
 ): number {
@@ -81,27 +87,38 @@ function findEntryIndex(
     return exact;
   }
 
+  const others = versionList.filter(
+    (entry, i): entry is Record<string, unknown> =>
+      i !== oldIndex && typeof entry === 'object' && entry !== null,
+  );
+  const only = (matches: (item: ListItem) => boolean): number => {
+    const found = currentItems.flatMap((item, i) => (matches(item) ? [i] : []));
+    const item = found.length === 1 ? currentItems[found[0] ?? -1] : undefined;
+    // An entry that is another one of the same version is not this one.
+    const isOther =
+      item !== undefined &&
+      others.some(
+        (other) =>
+          fullKey(listKey, other) === fullKey(listKey, item) && since(other) === since(item),
+      );
+    return item === undefined || isOther ? -1 : (found[0] ?? -1);
+  };
+
   const targetFull = fullKey(listKey, target);
   if (targetFull && targetFull !== '|') {
-    const fullMatches = currentItems
-      .map((item, i) => ({ item, i }))
-      .filter(({ item }) => fullKey(listKey, item as Record<string, unknown>) === targetFull);
-    if (fullMatches.length === 1 && fullMatches[0]) {
-      return fullMatches[0].i;
+    const full = only((item) => fullKey(listKey, item) === targetFull);
+    if (full >= 0) {
+      return full;
     }
   }
 
+  // A new job title at the same company is the same entry only when it also began at the same time:
+  // the company alone can be another job, added after this one was removed.
   const targetPrimary = primaryKey(listKey, target);
-  if (targetPrimary) {
-    const primaryMatches = currentItems
-      .map((item, i) => ({ item, i }))
-      .filter(({ item }) => primaryKey(listKey, item as Record<string, unknown>) === targetPrimary);
-    if (primaryMatches.length === 1 && primaryMatches[0]) {
-      return primaryMatches[0].i;
-    }
-  }
-
-  return -1;
+  const targetSince = since(target);
+  return targetPrimary && targetSince
+    ? only((item) => primaryKey(listKey, item) === targetPrimary && since(item) === targetSince)
+    : -1;
 }
 
 /**
@@ -147,6 +164,8 @@ export function resolveCurrentPath(
 
     const currentIndex = findEntryIndex(
       listKey,
+      versionList,
+      oldIndex,
       versionEntry as Record<string, unknown>,
       currentItems,
     );
