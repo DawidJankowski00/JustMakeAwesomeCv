@@ -47,6 +47,8 @@ public static class AiModule
         builder.Services.AddSingleton<AiQuotaClock>();
         builder.Services.AddScoped<AiRunner>();
         builder.Services.AddScoped<OfferExtractor>();
+        builder.Services.AddScoped<ProfileTechnologies>();
+        builder.Services.AddScoped<IProfileTechnologies>(services => services.GetRequiredService<ProfileTechnologies>());
         builder.Services.AddScoped<CvTailor>();
         builder.Services.AddOptions<GitHubOptions>().Bind(builder.Configuration.GetSection(GitHubOptions.SectionName));
         builder.Services.AddSingleton<GitHubClient>();

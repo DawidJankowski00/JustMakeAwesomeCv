@@ -3396,6 +3396,60 @@
         }
       }
     },
+    "/api/v1/cvs/{id}/versions/{versionNo}/warnings": {
+      "get": {
+        "tags": [
+          "CVs"
+        ],
+        "summary": "The places where the version named technologies that neither the version before it nor the profile as it is now has. Nothing for the first version.",
+        "operationId": "GetCvVersionWarnings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CvTechnologyWarning"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cvs/{id}/versions/{versionNo}/restore": {
       "post": {
         "tags": [
@@ -5656,6 +5710,25 @@
         },
         "description": "A CV in the list. GeneratedByAi: it began as an AI proposal (its first version); later edits by the user do not change that."
       },
+      "CvTechnologyWarning": {
+        "required": [
+          "place",
+          "technologies"
+        ],
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string"
+          },
+          "technologies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "A place of the CV that names technologies the profile does not have, and that the CV did not name before the change."
+      },
       "CvVersionAuthor": {
         "enum": [
           "User",
@@ -5905,7 +5978,8 @@
       "EditCvResponse": {
         "required": [
           "cv",
-          "changes"
+          "changes",
+          "warnings"
         ],
         "type": "object",
         "properties": {
@@ -5917,9 +5991,15 @@
             "items": {
               "$ref": "#/components/schemas/CvChange"
             }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CvTechnologyWarning"
+            }
           }
         },
-        "description": "The CV after the edits, and every change that was made."
+        "description": "The CV after the edits, every change that was made, and the places that now name technologies the profile does not have\n(saved all the same: the user is told). Their positions are those of the CV after the edits."
       },
       "EducationProposalPayload": {
         "required": [
