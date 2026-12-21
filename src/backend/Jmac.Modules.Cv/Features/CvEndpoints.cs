@@ -234,20 +234,14 @@ internal static class CvEndpoints
             document.Rename(request.Name);
         }
 
-        var version = document.AddVersion(ids.NewId(), content.Value, CvVersionAuthor.User, request.ChangeNote);
-        db.Versions.Add(version);
-
-        try
+        var (version, conflict) = await SaveVersionAsync(db, document, ids, content.Value, CvVersionAuthor.User, request.ChangeNote, cancellationToken);
+        if (conflict is not null)
         {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Stale();
+            return conflict;
         }
 
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Ok(await ToResponseAsync(db, document, version, cancellationToken));
+        return TypedResults.Ok(await ToResponseAsync(db, document, version!, cancellationToken));
     }
 
     private static async Task<IResult> EditAsync(
@@ -285,19 +279,14 @@ internal static class CvEndpoints
 
         var changes = edited.Value.Changes;
         var outsideProfile = await warnings.OfChangeAsync(current.Content, content.Value.Json, cancellationToken);
-        var version = document.AddVersion(ids.NewId(), content.Value, CvVersionAuthor.Ai, Note(request.ChangeNote, changes));
-        db.Versions.Add(version);
-        try
+        var (version, conflict) = await SaveVersionAsync(db, document, ids, content.Value, CvVersionAuthor.Ai, Note(request.ChangeNote, changes), cancellationToken);
+        if (conflict is not null)
         {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Stale();
+            return conflict;
         }
 
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Ok(new EditCvResponse(await ToResponseAsync(db, document, version, cancellationToken), changes, outsideProfile));
+        return TypedResults.Ok(new EditCvResponse(await ToResponseAsync(db, document, version!, cancellationToken), changes, outsideProfile));
     }
 
     private static Task<IResult> UndoAsync(Guid id, HttpContext http, CvDbContext db, IIdGenerator ids, CancellationToken cancellationToken) =>
@@ -340,20 +329,36 @@ internal static class CvEndpoints
             return MainCvLanguage();
         }
 
-        var version = document.AddVersion(ids.NewId(), content.Value, CvVersionAuthor.Restore, $"{step}: version {target.VersionNo}", standsFor: target.VersionNo);
+        var (version, conflict) = await SaveVersionAsync(
+            db, document, ids, content.Value, CvVersionAuthor.Restore, $"{step}: version {target.VersionNo}", cancellationToken, standsFor: target.VersionNo);
+        if (conflict is not null)
+        {
+            return conflict;
+        }
+
+        http.Response.SetETag(document.RowVersion);
+        return TypedResults.Ok(await ToResponseAsync(db, document, version!, cancellationToken));
+    }
+
+    /// <summary>
+    /// Adds a new version and saves it. Two saves of the same CV at once can fail either on the document's row version
+    /// or on the unique index of the version number; either way the caller is told to reload (412).
+    /// </summary>
+    private static async Task<(CvDocumentVersion? Version, IResult? Conflict)> SaveVersionAsync(
+        CvDbContext db, CvDocument document, IIdGenerator ids, CvContent content, CvVersionAuthor author, string? changeNote,
+        CancellationToken cancellationToken, int? standsFor = null)
+    {
+        var version = document.AddVersion(ids.NewId(), content, author, changeNote, standsFor);
         db.Versions.Add(version);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            return (version, null);
         }
         catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || DbErrors.IsUniqueViolation(exception.InnerException))
         {
-            // Two steps at once: the other one made the next version.
-            return Stale();
+            return (null, Stale());
         }
-
-        http.Response.SetETag(document.RowVersion);
-        return TypedResults.Ok(await ToResponseAsync(db, document, version, cancellationToken));
     }
 
     /// <summary>The refusal when the request does not name the CV as it is now; the save checks it again.</summary>
@@ -481,12 +486,14 @@ internal static class CvEndpoints
             return MainCvLanguage();
         }
 
-        var version = document.AddVersion(ids.NewId(), content.Value, CvVersionAuthor.Restore, $"Restored version {versionNo}");
-        db.Versions.Add(version);
-        await db.SaveChangesAsync(cancellationToken);
+        var (version, conflict) = await SaveVersionAsync(db, document, ids, content.Value, CvVersionAuthor.Restore, $"Restored version {versionNo}", cancellationToken);
+        if (conflict is not null)
+        {
+            return conflict;
+        }
 
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Ok(await ToResponseAsync(db, document, version, cancellationToken));
+        return TypedResults.Ok(await ToResponseAsync(db, document, version!, cancellationToken));
     }
 
     private static async Task<IResult> SetMasterAsync(string language, SetMasterRequest request, CvDbContext db, CancellationToken cancellationToken)
