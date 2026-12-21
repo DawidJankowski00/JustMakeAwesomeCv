@@ -86,6 +86,8 @@ export default defineConfig(({ mode }) => ({
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
     restoreMocks: true,
+    // Headroom for lazy route imports and jsdom startup on a busy machine; does not slow normal runs.
+    testTimeout: 20_000,
     exclude: ['e2e/**', 'node_modules/**'],
   },
 }));

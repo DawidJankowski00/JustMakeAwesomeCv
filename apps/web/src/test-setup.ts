@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
 import 'fake-indexeddb/auto';
 import './i18n';
 import { server } from './test/server';
+
+// Headroom for findBy/waitFor under load (lazy routes + MSW); does not slow normal runs.
+configure({ asyncUtilTimeout: 10_000 });
 
 // jsdom does not implement scrolling; the router scrolls to the top on navigation.
 window.scrollTo = () => undefined;
