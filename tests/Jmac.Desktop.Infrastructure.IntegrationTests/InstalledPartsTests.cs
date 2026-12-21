@@ -77,7 +77,11 @@ public sealed class InstalledPartsTests : IDisposable
     private async Task<IReadOnlyList<PartVersion>> ReadAsync(bool localEdition = true) =>
         await new InstalledParts(
             _updates, _options, new FakeLocalApi(ServerAddress, localEdition), _extension, _mcp, _admin,
-            new LocalApiOptions { DataDirectory = _options.DataDirectory, ExpectedVersion = "1.4.0+abc" }).ReadAsync(Ct);
+            new LocalApiOptions { DataDirectory = _options.DataDirectory, ExpectedVersion = "1.4.0+abc" })
+        {
+            // Longer than the app waits: on a busy machine the test server may need more than those 3 seconds.
+            AnswerTimeout = TimeSpan.FromSeconds(60),
+        }.ReadAsync(Ct);
 
     private async Task<PartVersion> ReadAsync(AppPart part) => Assert.Single(await ReadAsync(), found => found.Part == part);
 

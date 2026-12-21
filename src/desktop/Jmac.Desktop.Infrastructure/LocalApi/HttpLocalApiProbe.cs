@@ -7,11 +7,13 @@ using Jmac.SharedKernel.Local;
 namespace Jmac.Desktop.Infrastructure.LocalApi;
 
 /// <summary>HTTP health and graceful-shutdown client for <see cref="LocalApiHost"/>.</summary>
-internal sealed class HttpLocalApiProbe : ILocalApiProbe, IDisposable
+internal sealed class HttpLocalApiProbe(TimeSpan? timeout = null) : ILocalApiProbe, IDisposable
 {
     public const string VersionHeader = "X-Jmac-Version";
 
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(3) };
+    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(3);
+
+    private readonly HttpClient _http = new() { Timeout = timeout ?? DefaultTimeout };
 
     public async Task<LocalApiProbeResult> CheckLiveAsync(Uri baseAddress, CancellationToken cancellationToken)
     {

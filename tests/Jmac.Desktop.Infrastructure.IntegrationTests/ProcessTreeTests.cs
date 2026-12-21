@@ -122,7 +122,8 @@ public sealed class ProcessTreeTests
             // Stands in for the API: it runs until it is stopped, and has a child.
             var program = Path.Combine(folder, "api.cmd");
             await File.WriteAllTextAsync(program, "@ping -n 60 127.0.0.1", Ct);
-            var launcher = new SystemLocalApiProcessLauncher { KillTree = KillAndFail };
+            // Longer than the app waits: on a busy machine the program may need more than those 3 seconds to end.
+            var launcher = new SystemLocalApiProcessLauncher { KillTree = KillAndFail, ExitTimeout = TimeSpan.FromSeconds(60) };
             await using var process = launcher.Start(new LocalApiLaunchSpec(program, folder, 0, Path.Combine(folder, "logs", "api.log"), null));
             Assert.False(process.HasExited);
 

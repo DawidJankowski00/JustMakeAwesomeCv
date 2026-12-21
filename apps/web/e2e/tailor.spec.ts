@@ -25,12 +25,13 @@ async function profileAndOffer(page: Page, suffix: string) {
   await page.goto('/profile?section=import');
   await page.getByLabel('E-mail').fill(`tailor-${suffix}@example.com`);
   await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Import from CVMaker' }).click();
   await page.getByLabel('CVMaker JSON file').setInputFiles({
     name: 'sample-pl.json',
     mimeType: 'application/json',
     buffer: SAMPLE,
   });
-  await page.getByRole('button', { name: 'Import' }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByText('Import finished.')).toBeVisible();
 
   // An offer that names technologies of the sample.
