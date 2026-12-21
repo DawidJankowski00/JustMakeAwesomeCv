@@ -63,7 +63,7 @@ internal sealed partial class CvTailor
             return Error.Validation("cv_selection_empty", "Choose at least one position, project or group of skills.");
         }
 
-        var known = await KnownTechnologiesAsync(library.Library, cancellationToken);
+        var known = await technologies.KnownAsync(library.Library, cancellationToken);
         var warnings = await WarningsAsync(known, selection, cancellationToken);
         if (warnings.Count > 0)
         {

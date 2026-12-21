@@ -31,6 +31,7 @@ internal sealed partial class CvTailor(
     ICvReader cvs,
     IProfileLibraryReader profile,
     ISkillCatalog catalog,
+    ProfileTechnologies technologies,
     IGeneratedCvs generated,
     ICurrentUser currentUser,
     AiUserLocks userLocks,
@@ -305,7 +306,7 @@ internal sealed partial class CvTailor(
         OfferForAi offer, CvForAi? baseCv, TailoringLibrary library, TailoringSelection selection,
         OfferExtractionResponse? extraction, ExtractionSource source, CancellationToken cancellationToken)
     {
-        var known = await KnownTechnologiesAsync(library.Library, cancellationToken);
+        var known = await technologies.KnownAsync(library.Library, cancellationToken);
         var warnings = await WarningsAsync(known, selection, cancellationToken);
         var content = CvAssembler.Assemble(baseCv, library, selection);
         return new TailoringResponse(
@@ -317,28 +318,6 @@ internal sealed partial class CvTailor(
             JsonSerializer.SerializeToElement(content),
             warnings,
             source);
-    }
-
-    /// <summary>
-    /// What the profile shows the user knows: its skills, and the technologies named on its positions and
-    /// projects. The same set decides the match score and the warnings.
-    /// </summary>
-    private async Task<HashSet<Guid>> KnownTechnologiesAsync(ProfileLibrarySnapshot library, CancellationToken cancellationToken)
-    {
-        var techNames = library.Experiences.Select(e => e.Tech).Concat(library.Projects.Select(p => p.Tech))
-            .Where(tech => !string.IsNullOrWhiteSpace(tech))
-            .SelectMany(tech => TechSeparators().Split(tech!))
-            .Select(name => name.Trim())
-            .Where(name => name.Length > 0)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        var known = library.Skills.Select(s => s.SkillId).ToHashSet();
-        foreach (var match in (await catalog.MatchAsync(techNames, cancellationToken)).Values)
-        {
-            known.Add(match.Id);
-        }
-
-        return known;
     }
 
     /// <summary>
@@ -405,9 +384,6 @@ internal sealed partial class CvTailor(
     }
 
     private static string? ValidUrl(string? url) => ExtractOfferRequestValidator.IsHttpUrl(url) ? url : null;
-
-    [GeneratedRegex(@"[,;/|]|\s+and\s+|\s+i\s+")]
-    private static partial Regex TechSeparators();
 
     /// <summary>Sentence ends: a full stop, question or exclamation mark followed by white space (".NET" stays whole).</summary>
     [GeneratedRegex(@"(?<=[.!?])\s+")]

@@ -22,8 +22,11 @@ public sealed record UpdateCvRequest(string? Name, JsonElement Content, string? 
 /// <summary>Changes of chosen places of a CV, applied in their order: all of them, or none. ChangeNote: what changed, for the version history; by default the places.</summary>
 public sealed record EditCvRequest(IReadOnlyList<CvEdit> Edits, string? ChangeNote = null);
 
-/// <summary>The CV after the edits, and every change that was made.</summary>
-public sealed record EditCvResponse(CvResponse Cv, IReadOnlyList<CvChange> Changes);
+/// <summary>
+/// The CV after the edits, every change that was made, and the places that now name technologies the profile does not have
+/// (saved all the same: the user is told). Their positions are those of the CV after the edits.
+/// </summary>
+public sealed record EditCvResponse(CvResponse Cv, IReadOnlyList<CvChange> Changes, IReadOnlyList<CvTechnologyWarning> Warnings);
 
 public sealed record SetMasterRequest(Guid CvId);
 
@@ -109,6 +112,9 @@ internal static class CvEndpoints
         cvs.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteCv").Produces(StatusCodes.Status204NoContent).ProducesProblem(StatusCodes.Status404NotFound);
         cvs.MapGet("/{id:guid}/versions", ListVersionsAsync).WithName("ListCvVersions").Produces<List<CvVersionSummary>>().ProducesProblem(StatusCodes.Status404NotFound);
         cvs.MapGet("/{id:guid}/versions/{versionNo:int}", GetVersionAsync).WithName("GetCvVersion").Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound);
+        cvs.MapGet("/{id:guid}/versions/{versionNo:int}/warnings", WarningsAsync).WithName("GetCvVersionWarnings")
+            .Produces<List<CvTechnologyWarning>>().ProducesProblem(StatusCodes.Status404NotFound)
+            .WithSummary("The places where the version named technologies that neither the version before it nor the profile as it is now has. Nothing for the first version.");
         cvs.MapPost("/{id:guid}/versions/{versionNo:int}/restore", RestoreAsync).WithName("RestoreCvVersion")
             .Produces<CvResponse>().ProducesProblem(StatusCodes.Status404NotFound);
         cvs.MapPost("/{id:guid}/versions/{versionNo:int}/pdf", PdfAsync).WithName("GetCvVersionPdf")
@@ -245,7 +251,7 @@ internal static class CvEndpoints
     }
 
     private static async Task<IResult> EditAsync(
-        Guid id, EditCvRequest request, HttpContext http, CvDbContext db, IIdGenerator ids, CancellationToken cancellationToken)
+        Guid id, EditCvRequest request, HttpContext http, CvDbContext db, CvWarnings warnings, IIdGenerator ids, CancellationToken cancellationToken)
     {
         var document = await db.Documents.FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (document is null)
@@ -278,6 +284,7 @@ internal static class CvEndpoints
         }
 
         var changes = edited.Value.Changes;
+        var outsideProfile = await warnings.OfChangeAsync(current.Content, content.Value.Json, cancellationToken);
         var version = document.AddVersion(ids.NewId(), content.Value, CvVersionAuthor.Ai, Note(request.ChangeNote, changes));
         db.Versions.Add(version);
         try
@@ -290,7 +297,7 @@ internal static class CvEndpoints
         }
 
         http.Response.SetETag(document.RowVersion);
-        return TypedResults.Ok(new EditCvResponse(await ToResponseAsync(db, document, version, cancellationToken), changes));
+        return TypedResults.Ok(new EditCvResponse(await ToResponseAsync(db, document, version, cancellationToken), changes, outsideProfile));
     }
 
     private static Task<IResult> UndoAsync(Guid id, HttpContext http, CvDbContext db, IIdGenerator ids, CancellationToken cancellationToken) =>
@@ -411,6 +418,22 @@ internal static class CvEndpoints
         return version is null
             ? NotFound(id, versionNo)
             : TypedResults.Ok(await ToResponseAsync(db, document!, version, cancellationToken));
+    }
+
+    private static async Task<IResult> WarningsAsync(Guid id, int versionNo, CvDbContext db, CvWarnings warnings, CancellationToken cancellationToken)
+    {
+        // Through the document too: the versions of a deleted CV are gone for its user.
+        var contents = await db.Documents.AnyAsync(d => d.Id == id, cancellationToken)
+            ? await db.Versions.AsNoTracking()
+                .Where(v => v.CvDocumentId == id && (v.VersionNo == versionNo || v.VersionNo == versionNo - 1))
+                .ToDictionaryAsync(v => v.VersionNo, v => v.Content, cancellationToken)
+            : [];
+        if (!contents.TryGetValue(versionNo, out var content))
+        {
+            return NotFound(id, versionNo);
+        }
+
+        return TypedResults.Ok(contents.TryGetValue(versionNo - 1, out var before) ? await warnings.OfChangeAsync(before, content, cancellationToken) : []);
     }
 
     private static async Task<IResult> PdfAsync(
