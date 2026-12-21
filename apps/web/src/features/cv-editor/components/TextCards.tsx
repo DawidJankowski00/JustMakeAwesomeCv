@@ -15,6 +15,7 @@ export function SummaryCard() {
       <div className="field">
         <textarea
           aria-labelledby={id}
+          data-cv-field="summary"
           rows={4}
           value={summary}
           placeholder={t('ph.summary')}
@@ -67,6 +68,7 @@ export function SkillsCard() {
         <label htmlFor={id}>{t('label.skills')}</label>
         <textarea
           id={id}
+          data-cv-field="skills"
           rows={6}
           value={skills}
           placeholder={t('ph.skills')}
@@ -93,6 +95,7 @@ export function InterestsCard() {
         <label htmlFor={id}>{t('label.interests')}</label>
         <input
           id={id}
+          data-cv-field="interests"
           value={interests}
           placeholder={t('ph.interests')}
           onChange={(event) => {
@@ -120,6 +123,7 @@ export function ExtraCard() {
       <label className="check">
         <input
           type="checkbox"
+          data-cv-field="extra.disability"
           checked={extra.disability}
           onChange={(event) => {
             setPath('extra.disability', event.target.checked);
@@ -131,6 +135,7 @@ export function ExtraCard() {
         <label htmlFor={`${id}-degree`}>{t('label.disDegree')}</label>
         <select
           id={`${id}-degree`}
+          data-cv-field="extra.disabilityDegree"
           value={extra.disabilityDegree}
           onChange={(event) => {
             setPath('extra.disabilityDegree', event.target.value);
@@ -147,6 +152,7 @@ export function ExtraCard() {
         <label htmlFor={`${id}-other`}>{t('label.other')}</label>
         <textarea
           id={`${id}-other`}
+          data-cv-field="extra.other"
           rows={2}
           value={extra.other}
           placeholder={t('ph.other')}
@@ -176,6 +182,7 @@ export function ConsentCard() {
       <div className="field">
         <textarea
           aria-labelledby={id}
+          data-cv-field="consent"
           rows={3}
           value={consent}
           onChange={(event) => {

@@ -71,6 +71,7 @@ interface CloudEditorState {
    * edited both locally and elsewhere.
    */
   checkRemote: (signal?: AbortSignal) => Promise<CheckRemoteResult>;
+  restoreVersion: (versionNo: number) => Promise<SaveResult>;
   save: (options?: { overwrite?: boolean; fallbackName?: string }) => Promise<SaveResult>;
 }
 
@@ -289,6 +290,106 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
       before: base,
       after: { cv: remoteCv, name: data.name, versionNo: data.versionNo },
     };
+  },
+
+  restoreVersion: async (versionNo) => {
+    const { cvId, session, saving, phase } = getState();
+    if (!cvId || saving || phase !== 'ready') {
+      return { ok: false, conflict: false, error: null, stale: false };
+    }
+
+    const beforeCv = cloneState(useEditorStore.getState().cv);
+    const beforeJson = serialize(beforeCv);
+    const beforeName = getState().name;
+
+    setState({ saving: true });
+    try {
+      const { data, etag } = await unwrapWithETag(
+        api.POST('/api/v1/cvs/{id}/versions/{versionNo}/restore', {
+          params: { path: { id: cvId, versionNo } },
+        }),
+      );
+      if (getState().session !== session) {
+        return { ok: true, versionNo: data.versionNo, stale: true };
+      }
+
+      const lang: Language = data.language === 'pl' ? 'pl' : 'en';
+      const parsed = parseCvData(data.content, lang);
+      const restoredCv = parsed.ok ? parsed.state : emptyState(lang);
+      const restoredJson = serialize(restoredCv);
+      const nextSaved = {
+        etag,
+        versionNo: data.versionNo,
+        json: restoredJson,
+        cv: cloneState(restoredCv),
+        name: data.name,
+      };
+
+      const nowCv = useEditorStore.getState().cv;
+      const nowName = getState().name;
+      const editedWhileRunning = serialize(nowCv) !== beforeJson || nowName !== beforeName;
+
+      if (editedWhileRunning) {
+        const merged = mergeCvVersions(
+          { cv: beforeCv, name: beforeName },
+          { cv: nowCv, name: nowName },
+          { cv: restoredCv, name: data.name },
+        );
+
+        setState({ applyingRemote: true });
+        try {
+          if (!merged.conflict) {
+            if (serialize(merged.cv) !== serialize(nowCv)) {
+              useEditorStore.setState({ cv: merged.cv });
+            }
+            setState({
+              saving: false,
+              conflict: false,
+              name: merged.name,
+              dirty: serialize(merged.cv) !== restoredJson || merged.name !== data.name,
+              saved: nextSaved,
+            });
+          } else {
+            // Same field was typed while restore ran: keep user's text as unsaved edits and ask.
+            setState({
+              saving: false,
+              conflict: true,
+              dirty: true,
+              saved: nextSaved,
+            });
+          }
+        } finally {
+          setState({ applyingRemote: false });
+        }
+
+        await getState().syncDraft();
+        return { ok: true, versionNo: data.versionNo, stale: false };
+      }
+
+      setState({ applyingRemote: true });
+      try {
+        useEditorStore.setState({ cv: restoredCv });
+        setState({
+          saving: false,
+          conflict: false,
+          name: data.name,
+          dirty: false,
+          saved: nextSaved,
+        });
+      } finally {
+        setState({ applyingRemote: false });
+      }
+
+      await del(draftKey(cvId)).catch(() => undefined);
+      return { ok: true, versionNo: data.versionNo, stale: false };
+    } catch (error) {
+      const conflict = error instanceof ApiError && error.status === 412;
+      const stale = getState().session !== session;
+      if (!stale) {
+        setState({ saving: false, conflict });
+      }
+      return { ok: false, conflict, error, stale };
+    }
   },
 
   save: async ({ overwrite = false, fallbackName = 'CV' } = {}) => {

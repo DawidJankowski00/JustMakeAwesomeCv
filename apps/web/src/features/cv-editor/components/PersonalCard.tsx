@@ -91,7 +91,7 @@ export function PersonalCard() {
       title={t('card.personal')}
       filled={Object.values(personal).some((value) => value !== '')}
     >
-      <div className="photo-row">
+      <div className="photo-row" data-cv-field="personal.photo">
         <div
           className="photo-preview"
           style={personal.photo ? { backgroundImage: `url("${personal.photo}")` } : undefined}
@@ -125,6 +125,7 @@ export function PersonalCard() {
               <label htmlFor={`${idPrefix}-${field.key}`}>{t(field.label)}</label>
               <input
                 id={`${idPrefix}-${field.key}`}
+                data-cv-field={`personal.${field.key}`}
                 type={field.type ?? 'text'}
                 value={personal[field.key]}
                 placeholder={field.ph ? t(field.ph) : field.placeholder}

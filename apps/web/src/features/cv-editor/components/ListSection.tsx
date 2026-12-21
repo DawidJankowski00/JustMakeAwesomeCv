@@ -42,7 +42,13 @@ export function ListSection({ def }: { def: ListDef }) {
         const entryLabel = `${t(`list.${def.key}.item`)} ${String(index + 1)}`;
         return (
           // Entries have no stable ID in the CVMaker schema; the index is their identity.
-          <div className="entry" key={index} role="group" aria-label={entryLabel}>
+          <div
+            className="entry"
+            key={index}
+            role="group"
+            aria-label={entryLabel}
+            data-cv-field={`${def.key}.${String(index)}`}
+          >
             <div className="entry-head">
               <span>{entryLabel}</span>
               <div className="entry-tools">
@@ -98,6 +104,7 @@ export function ListSection({ def }: { def: ListDef }) {
                     <label key={field.key} className="check full">
                       <input
                         type="checkbox"
+                        data-cv-field={`${def.key}.${String(index)}.${field.key}`}
                         checked={Boolean(value)}
                         onChange={(event) => {
                           setItemField(def.key, index, field.key, event.target.checked);
@@ -113,6 +120,7 @@ export function ListSection({ def }: { def: ListDef }) {
                   input = (
                     <textarea
                       id={id}
+                      data-cv-field={`${def.key}.${String(index)}.${field.key}`}
                       rows={3}
                       value={text}
                       placeholder={placeholder}
@@ -125,6 +133,7 @@ export function ListSection({ def }: { def: ListDef }) {
                   input = (
                     <select
                       id={id}
+                      data-cv-field={`${def.key}.${String(index)}.${field.key}`}
                       value={text}
                       onChange={(event) => {
                         onText(event.target.value);
@@ -141,6 +150,7 @@ export function ListSection({ def }: { def: ListDef }) {
                   input = (
                     <input
                       id={id}
+                      data-cv-field={`${def.key}.${String(index)}.${field.key}`}
                       value={text}
                       placeholder={placeholder}
                       onChange={(event) => {

@@ -69,6 +69,8 @@ export interface CloudControls {
   onSave: () => void;
   /** The first entries of the More menu. */
   menu: MenuEntry[];
+  /** Optional right-side panel (Changes). */
+  sidePanel?: ReactNode;
 }
 
 /**
@@ -388,7 +390,7 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
         </div>
       </section>
 
-      <main className="layout">
+      <main className={`layout${cloud?.sidePanel ? ' with-changes' : ''}`}>
         <h1 className="sr-only">{t('editor.title')}</h1>
         <section className="editor" aria-label={t('card.personal')}>
           <StyleCard />
@@ -406,6 +408,7 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
           <p className="footnote" dangerouslySetInnerHTML={{ __html: t('footnote') }} />
         </section>
         <PreviewPane ref={preview} printRequested={printRequested} onPrinted={onPrinted} />
+        {cloud?.sidePanel}
       </main>
 
       <button

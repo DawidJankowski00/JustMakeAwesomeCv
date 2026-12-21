@@ -56,6 +56,7 @@ export class FakeCvApi {
     string,
     { request: string; status: number; body: JsonBodyType }
   >();
+  private readonly warnings = new Map<string, Schemas['CvTechnologyWarning'][]>();
   private nextId = 1;
   private clock = Date.parse('2026-11-01T10:00:00Z');
 
@@ -88,14 +89,25 @@ export class FakeCvApi {
   }
 
   /** Simulates a save from another device or MCP client. */
-  changeElsewhere(id: string, content: unknown, name?: string): void {
+  changeElsewhere(
+    id: string,
+    content: unknown,
+    name?: string,
+    by: CvVersionAuthor = 'User',
+    note: string | null = null,
+  ): void {
     const cv = this.cvs.get(id);
     if (cv) {
       if (name !== undefined) {
         cv.name = name;
       }
-      this.addVersion(cv, content, 'User', null);
+      this.addVersion(cv, content, by, note);
     }
+  }
+
+  /** Sets technology warnings returned by GET /cvs/:id/versions/:no/warnings. */
+  setWarnings(id: string, versionNo: number, list: Schemas['CvTechnologyWarning'][]): void {
+    this.warnings.set(`${id}:${String(versionNo)}`, list);
   }
 
   current(id: string): Version | undefined {
@@ -301,6 +313,19 @@ export class FakeCvApi {
         return cv && version
           ? HttpResponse.json(this.response(cv, version))
           : problem(404, 'cv_not_found');
+      }),
+
+      http.get(`${base}/:id/versions/:no/warnings`, async ({ request, params }) => {
+        await this.record(request);
+        const id = String(params.id);
+        const versionNo = Number(params.no);
+        const cv = this.cvs.get(id);
+        const version = cv?.versions.find((v) => v.versionNo === versionNo);
+        if (!cv || !version) {
+          return problem(404, 'cv_not_found');
+        }
+
+        return HttpResponse.json(this.warnings.get(`${id}:${String(versionNo)}`) ?? []);
       }),
 
       http.post(`${base}/:id/versions/:no/restore`, async ({ request, params }) => {

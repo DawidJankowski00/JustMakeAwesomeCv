@@ -1,16 +1,39 @@
+import { toDocument } from '@jmac/cv-engine';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useBlocker, useNavigate, useParams } from '@tanstack/react-router';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, errorKey, unwrapWithETag } from '../../shared/api';
 import { useSignInWhenSignedOut } from '../../shared/auth/useSignInWhenSignedOut';
-import { useAppCvs } from './appCvs';
+import { diffCvVersions } from '../../shared/cvDiff';
 import { keepOnRefresh } from '../../shared/version/appVersion';
+import { useAppCvs } from './appCvs';
 import { useCloudEditor } from './cloudStore';
+import { ChangesPanel } from './components/ChangesPanel';
 import { EditorPage } from './EditorPage';
+import { highlightCvFields, isRemovedListEntry } from './fieldTarget';
 import { startLiveSync } from './liveSync';
 import { describeRemoteChanges } from './mergeCv';
 import { useEditorStore } from './store';
+import { useCvChanges } from './useCvChanges';
+
+const CHANGES_OPEN_KEY = 'jmac:editor:changesOpen';
+
+function readInitialChangesOpen(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  // Below 1280 px the panel folds under the Changes button so it never covers the form on load.
+  if (window.innerWidth < 1280) {
+    return false;
+  }
+  try {
+    return localStorage.getItem(CHANGES_OPEN_KEY) === '1';
+  } catch {
+    // Ignore blocked storage.
+  }
+  return false;
+}
 
 /** The offer the CV was made for, when there is one and it still exists (the same cache as the offer's page). */
 function useSourceOffer(cvId: string) {
@@ -39,8 +62,52 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
   const saving = useCloudEditor((s) => s.saving);
   const conflict = useCloudEditor((s) => s.conflict);
   const draftRestored = useCloudEditor((s) => s.draftRestored);
+  const saved = useCloudEditor((s) => s.saved);
+  const currentCv = useEditorStore((s) => s.cv);
   const sourceOffer = useSourceOffer(cvId);
   const { open, setName, syncDraft } = useCloudEditor.getState();
+
+  const [changesOpen, setChangesOpen] = useState(readInitialChangesOpen);
+  const changesButtonRef = useRef<HTMLButtonElement>(null);
+  const changesOpenRef = useRef(changesOpen);
+  useEffect(() => {
+    changesOpenRef.current = changesOpen;
+  }, [changesOpen]);
+  const [unseenChanges, setUnseenChanges] = useState(0);
+  const [restoringVersion, setRestoringVersion] = useState<number | null>(null);
+
+  const toggleChanges = useCallback(() => {
+    setChangesOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setUnseenChanges(0);
+      }
+      if (typeof window !== 'undefined' && window.innerWidth >= 1280) {
+        try {
+          localStorage.setItem(CHANGES_OPEN_KEY, next ? '1' : '0');
+        } catch {
+          // Ignore blocked storage.
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  const closeChanges = useCallback((returnFocus = false) => {
+    setChangesOpen(false);
+    if (typeof window !== 'undefined' && window.innerWidth >= 1280) {
+      try {
+        localStorage.setItem(CHANGES_OPEN_KEY, '0');
+      } catch {
+        // Ignore blocked storage.
+      }
+    }
+    if (returnFocus) {
+      changesButtonRef.current?.focus();
+    }
+  }, []);
+
+  const cvChanges = useCvChanges(cvId, saved.versionNo, phase === 'ready' && changesOpen);
   // Unsaved edits stay in the draft, so the editor can go to the sign-in page when the session ends.
   useSignInWhenSignedOut();
 
@@ -100,15 +167,56 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
       const result = await useCloudEditor.getState().checkRemote(signal);
       if (result.outcome === 'updated') {
         void client.invalidateQueries({ queryKey: ['cvs'] });
-        const message = describeRemoteChanges(result.before, result.after, (key, vars) =>
-          vars ? t(key, vars) : t(key),
+        const translate = (key: string, vars?: Record<string, string | number>) =>
+          vars ? t(key, vars) : t(key);
+        const diffs = diffCvVersions(
+          toDocument(result.before.cv) as unknown as Record<string, unknown>,
+          toDocument(result.after.cv) as unknown as Record<string, unknown>,
+          translate,
         );
+        highlightCvFields(
+          diffs
+            .filter((change) => !isRemovedListEntry(change.kind, change.path))
+            .map((change) => change.path),
+        );
+        if (!changesOpenRef.current) {
+          setUnseenChanges((count) => count + Math.max(1, diffs.length));
+        }
+        const message = describeRemoteChanges(result.before, result.after, translate);
         useEditorStore.getState().showToast(message);
       }
 
       return result.outcome;
     });
   }, [phase, cvId, client, t]);
+
+  const restoreVersion = useCallback(
+    async (versionNo: number) => {
+      if (useCloudEditor.getState().dirty && !window.confirm(t('changes.restoreConfirm'))) {
+        return;
+      }
+
+      setRestoringVersion(versionNo);
+      try {
+        const result = await useCloudEditor.getState().restoreVersion(versionNo);
+        if (result.ok) {
+          void client.invalidateQueries({ queryKey: ['cvs'] });
+        }
+        if (result.stale) {
+          return;
+        }
+        const { showToast } = useEditorStore.getState();
+        if (result.ok) {
+          showToast(t('versions.restored', { n: versionNo, m: result.versionNo }));
+        } else if (!result.conflict && result.error !== null) {
+          showToast(t(errorKey(result.error), { defaultValue: t('error.unknown') }));
+        }
+      } finally {
+        setRestoringVersion(null);
+      }
+    },
+    [client, t],
+  );
 
   // Unsaved edits are kept as a draft when the user leaves. Only when this browser cannot store it, ask first.
   useBlocker({
@@ -213,8 +321,38 @@ export function CloudEditorPage({ cvId }: { cvId: string }) {
               <button type="button" className="btn" disabled={saving} onClick={() => void save()}>
                 {t('cloud.save')}
               </button>
+              <button
+                ref={changesButtonRef}
+                type="button"
+                className={`btn ghost${changesOpen ? ' active' : ''}`}
+                aria-expanded={changesOpen}
+                aria-controls="changes-panel"
+                onClick={toggleChanges}
+              >
+                {t('changes.button')}
+                {unseenChanges > 0 && <span className="badge">{unseenChanges}</span>}
+              </button>
             </>
           ),
+          sidePanel: changesOpen ? (
+            <ChangesPanel
+              currentVersionNo={saved.versionNo}
+              savedCv={saved.cv}
+              savedName={saved.name}
+              currentCv={currentCv}
+              currentName={name}
+              dirty={dirty}
+              groups={cvChanges.groups}
+              remaining={cvChanges.remaining}
+              loadingList={cvChanges.loadingList}
+              error={cvChanges.error}
+              restoringVersion={restoringVersion}
+              onLoadOlder={cvChanges.loadOlder}
+              onRetry={cvChanges.refresh}
+              onRestore={(versionNo) => void restoreVersion(versionNo)}
+              onClose={closeChanges}
+            />
+          ) : undefined,
         }}
       />
       {conflict && (

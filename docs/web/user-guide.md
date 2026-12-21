@@ -52,6 +52,7 @@ If you created guest CVs before connecting to the desktop app, **My CVs** offers
 
 - **New CV** opens the editor. **Save** records a new version each time. Unsaved changes are kept in the browser and restored if the tab closes.
 - **Versions** shows every saved version: how it was created (edited, imported or restored), a preview, a **PDF** download (rendered locally by your installed Microsoft Edge or Google Chrome), and **Restore this version** (which creates a new version so nothing is lost).
+- **Changes panel:** inside the CV creator, click **Changes** in the toolbar to open the right-side panel listing unsaved edits at the top and saved versions newest first (who made each version — You, Assistant or Restored — when, the note, and field-by-field differences with removed words struck through and added words underlined). Click a change to jump to its field in the form, review warnings about technologies not in **My skills**, click **Go back to this version** on any older version to restore it, or load older versions beyond the latest 20 on demand. Below 1280 px the panel folds under the **Changes** button (full-width sheet on a phone).
 - **Main CVs:** pick one main CV in Polish and one in English (**Make main**). They are the default CVs of each language and can be copied into an offer's `CV` folder from the desktop app.
 - If the same CV was changed in another tab or window, saving asks whether to save yours as a new version or load the latest one.
 
