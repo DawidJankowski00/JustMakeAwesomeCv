@@ -53,6 +53,9 @@ namespace Jmac.Desktop.Infrastructure;
 [JsonSerializable(typeof(List<CvSummaryDto>))]
 [JsonSerializable(typeof(List<CvVersionDto>))]
 [JsonSerializable(typeof(CvDto))]
+[JsonSerializable(typeof(EditableCvDto))]
+[JsonSerializable(typeof(EditCvDto))]
+[JsonSerializable(typeof(EditedCvDto))]
 [JsonSerializable(typeof(ProfileDto))]
 [JsonSerializable(typeof(EditProfileDto))]
 [JsonSerializable(typeof(GitHubRepositories))]
@@ -215,6 +218,13 @@ public static class DesktopInfrastructure
             .AddHttpMessageHandler<AccessTokenHandler>()
             .AddResilience();
         services.AddTransient<ICvClient, CvClient>();
+
+        // Changes of chosen places of a CV (through the MCP server); every request has a key, so a repeated one changes nothing twice.
+        services.AddRefitGeneratedClient<ICvEditApi>(JmacApiSettings.Refit)
+            .ConfigureHttpClient(ConfigureBaseAddress)
+            .AddHttpMessageHandler<AccessTokenHandler>()
+            .AddResilience();
+        services.AddTransient<ICvEditClient, CvEditClient>();
 
         // The profile library (read by the MCP server for Claude; not kept on this computer).
         services.AddRefitGeneratedClient<IProfileApi>(JmacApiSettings.Refit)

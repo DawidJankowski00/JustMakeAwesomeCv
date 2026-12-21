@@ -95,4 +95,8 @@ public sealed class WebApp(SettingsService settings)
     /// <summary>The same page showing a CV draft (Claude made it) to review and approve.</summary>
     public async Task<Uri> TailorDraftPageAsync(Guid offerId, Guid draftId, CancellationToken cancellationToken) =>
         new((await settings.LoadAsync(cancellationToken)).WebBaseUrl, $"offers/{offerId:D}/tailor?draft={draftId:D}");
+
+    /// <summary>The CV in the web app's creator.</summary>
+    public async Task<Uri> CvPageAsync(Guid cvId, CancellationToken cancellationToken) =>
+        new((await settings.LoadAsync(cancellationToken)).WebBaseUrl, $"editor/{cvId:D}");
 }

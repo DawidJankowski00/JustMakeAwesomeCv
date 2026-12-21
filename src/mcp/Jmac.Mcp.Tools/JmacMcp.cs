@@ -20,15 +20,17 @@ public static class JmacMcp
         "JustMakeAwsomeCv gives access to the user's job offers, their recruitment stages and the files in each offer's " +
         "folder (CVs, recruitment tasks, correspondence, notes), as saved on this computer by the JustMakeAwsomeCv desktop app, " +
         "and, while the user is signed in there, to their profile library and CVs in their account. Use only facts from the " +
-        "profile about the user: never add skills, technologies or experience they do not have. " +
+        "profile about the user: never add skills, technologies or experience they do not have (only words the user dictates for an existing CV go in as they say them). " +
         "get_profile gives the whole profile (or several sections), get_skills, get_experiences, get_projects, get_certifications, " +
         "get_educations and get_languages one whole section each; get_main_cv gives the main CV in Polish or English, " +
         "list_cvs and get_cv any other one. " +
         "It can also save a new offer, change an offer's stage, add a note to an offer, save a text file in an offer's " +
         "folder, save a new CV for a chosen offer (tailor_cv_for_offer) or for no single offer (create_cv), both made only of facts chosen from the profile by their ids, and propose " +
         "profile entries from the user's public GitHub repositories or from their own CV or LinkedIn PDF (each entry with " +
-        "its exact quote from the document), when the user " +
-        "allows changes in the desktop app; nothing is ever deleted or overwritten. Proposals wait in the user's Proposals " +
+        "its exact quote from the document). When the user talks about changing a CV they have (\"we are editing main PL\", or a CV's name), " +
+        "edit_cv changes exactly the places they ask for, and undo_cv_change and redo_cv_change take changes back and make them again. " +
+        "All of this works only when the user " +
+        "allows changes in the desktop app; no offer, note, file or CV is ever deleted, and every change of a CV is a new version that can be undone. Proposals wait in the user's Proposals " +
         "inbox for approval unless the user turned on automatic saving for new items. Make a change only " +
         "when the user asks for it. " +
         "Changes are saved on this computer first and reach the user's account at the next sync, which this server runs " +
@@ -54,6 +56,7 @@ public static class JmacMcp
             .WithTools<WriteTools>(AnswerJson)
             .WithTools<AccountTools>(AnswerJson)
             .WithTools<CvDraftTools>(AnswerJson)
+            .WithTools<CvEditTools>(AnswerJson)
             .WithTools<ProposalTools>(AnswerJson)
             .WithResources<OfferResources>()
             .WithRequestFilters(filters => filters.AddCallToolFilter(CallLogFilter.Create));
@@ -70,6 +73,7 @@ public static class JmacMcp
         services.AddTransient<WriteTools>();
         services.AddTransient<AccountTools>();
         services.AddTransient<CvDraftTools>();
+        services.AddTransient<CvEditTools>();
         services.AddTransient<ProposalTools>();
         // One for the server's whole session: its limits count every write of the session.
         services.AddSingleton<WriteGuard>();

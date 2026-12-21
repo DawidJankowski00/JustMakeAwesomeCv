@@ -13,17 +13,20 @@ namespace Jmac.Mcp.Tools;
 /// <summary>
 /// Whether Claude may write now: the user's switch in the desktop app (off by default, read at every call, so turning it off
 /// works at once), and limits per session and per minute, so text in an offer that talks the model into changes cannot do
-/// many of them.
+/// many of them. Changes of a CV have limits of their own: talking about a CV takes many small changes, and each can be undone.
 /// </summary>
 public sealed class WriteGuard(LocalData data, TimeProvider time) : IDisposable
 {
     public const int MaxPerSession = 20;
     public const int MaxPerMinute = 5;
 
+    public const int MaxCvEditsPerSession = 200;
+    public const int MaxCvEditsPerMinute = 30;
+
     private readonly Lock _lock = new();
     private readonly SemaphoreSlim _writing = new(1, 1);
-    private readonly Queue<DateTimeOffset> _lastMinute = new();
-    private int _session;
+    private readonly Counter _changes = new(MaxPerSession, MaxPerMinute, "changes");
+    private readonly Counter _cvEdits = new(MaxCvEditsPerSession, MaxCvEditsPerMinute, "changes of CVs");
 
     public void Dispose() => _writing.Dispose();
 
@@ -46,7 +49,13 @@ public sealed class WriteGuard(LocalData data, TimeProvider time) : IDisposable
     }
 
     /// <exception cref="McpException">Writes are off, nobody is signed in, or a limit is reached.</exception>
-    public async Task EnsureAllowedAsync(CancellationToken cancellationToken)
+    public Task EnsureAllowedAsync(CancellationToken cancellationToken) => EnsureAllowedAsync(_changes, cancellationToken);
+
+    /// <summary>The same for a change of a CV (an edit, an undo or a redo), counted apart.</summary>
+    /// <exception cref="McpException">Writes are off, nobody is signed in, or a limit is reached.</exception>
+    public Task EnsureCvEditAllowedAsync(CancellationToken cancellationToken) => EnsureAllowedAsync(_cvEdits, cancellationToken);
+
+    private async Task EnsureAllowedAsync(Counter counter, CancellationToken cancellationToken)
     {
         if (!await data.McpSettings.GetWritesAllowedAsync(cancellationToken))
         {
@@ -65,20 +74,31 @@ public sealed class WriteGuard(LocalData data, TimeProvider time) : IDisposable
 
         lock (_lock)
         {
-            var now = time.GetUtcNow();
+            counter.Count(time.GetUtcNow());
+        }
+    }
+
+    /// <summary>How many changes of one kind were made in the session and in the last minute.</summary>
+    private sealed class Counter(int perSession, int perMinute, string what)
+    {
+        private readonly Queue<DateTimeOffset> _lastMinute = new();
+        private int _session;
+
+        public void Count(DateTimeOffset now)
+        {
             while (_lastMinute.TryPeek(out var oldest) && now - oldest >= TimeSpan.FromMinutes(1))
             {
                 _lastMinute.Dequeue();
             }
 
-            if (_session >= MaxPerSession)
+            if (_session >= perSession)
             {
-                throw new McpException($"This session has made {MaxPerSession} changes, the most allowed. Nothing was changed; the user can start a new session.");
+                throw new McpException($"This session has made {perSession} {what}, the most allowed. Nothing was changed; the user can start a new session.");
             }
 
-            if (_lastMinute.Count >= MaxPerMinute)
+            if (_lastMinute.Count >= perMinute)
             {
-                throw new McpException($"At most {MaxPerMinute} changes a minute. Nothing was changed; try again in a minute.");
+                throw new McpException($"At most {perMinute} {what} a minute. Nothing was changed; try again in a minute.");
             }
 
             _session++;

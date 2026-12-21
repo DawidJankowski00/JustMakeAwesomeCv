@@ -1660,7 +1660,7 @@
     <value>Claude Code i Claude Desktop czytają Twoje oferty i ich pliki przez lokalny serwer MCP. Niczego nie zmienią, dopóki na to nie pozwolisz poniżej, i nigdy niczego nie usuwają.</value>
   </data>
   <data name="mcp.writes" xml:space="preserve">
-    <value>Pozwól Claude wprowadzać zmiany: zapisywać nowe oferty, zmieniać etapy, dopisywać notatki, zapisywać pliki tekstowe w folderach ofert</value>
+    <value>Pozwól Claude wprowadzać zmiany: zapisywać nowe oferty, zmieniać etapy, dopisywać notatki, zapisywać pliki tekstowe w folderach ofert, zmieniać Twoje CV (każdą zmianę można cofnąć)</value>
   </data>
   <data name="mcp.calls" xml:space="preserve">
     <value>Co ostatnio zrobił Claude</value>

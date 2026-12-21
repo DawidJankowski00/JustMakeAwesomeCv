@@ -65,6 +65,12 @@ public sealed class LocalData(IServiceProvider services, LocalDataLocation locat
     /// <summary>The user's CVs in the account.</summary>
     public ICvClient Cvs => Get<ICvClient>();
 
+    /// <summary>Changes of chosen places of a CV, undo and redo.</summary>
+    public ICvEditClient CvEdits => Get<ICvEditClient>();
+
+    /// <summary>Addresses of the web app's pages.</summary>
+    public WebApp WebApp => Get<WebApp>();
+
     /// <summary>Complete CVs made of chosen profile facts, in the account.</summary>
     public IGeneratedCvClient GeneratedCvs => Get<IGeneratedCvClient>();
 
