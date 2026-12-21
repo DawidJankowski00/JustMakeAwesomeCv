@@ -19,6 +19,21 @@ import { useEditorStore } from './store';
 interface Draft {
   name: string;
   cv: unknown;
+  /** The saved version the edits were made on; drafts kept by an older version of the app have none. */
+  base?: { etag: string | null; versionNo: number; name: string; cv: unknown };
+}
+
+type Saved = CloudEditorState['saved'];
+
+/** The version a draft was made on, when it is not the one saved now. */
+function olderBase(draft: Draft, saved: Saved): Saved | null {
+  const { base } = draft;
+  if (!base || typeof base.name !== 'string' || base.versionNo === saved.versionNo) {
+    return null;
+  }
+
+  const cv = toCvState(base.cv);
+  return { etag: base.etag, versionNo: base.versionNo, name: base.name, cv, json: serialize(cv) };
 }
 
 const serialize = (cv: CvState) => JSON.stringify(cv);
@@ -134,19 +149,39 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
         return;
       }
 
-      // A draft that differs from the saved version holds edits that were not saved yet.
       const pending =
         draft && typeof draft.name === 'string'
-          ? { name: draft.name, cv: toCvState(draft.cv) }
+          ? { name: draft.name, cv: toCvState(draft.cv), base: olderBase(draft, saved) }
           : null;
-      const restore =
-        pending !== null && (serialize(pending.cv) !== saved.json || pending.name !== data.name);
+      let edited = pending ?? { name: data.name, cv: serverCv };
+      if (pending?.base) {
+        // The CV was changed elsewhere since: join both, as a live change does.
+        const merged = mergeCvVersions(pending.base, pending, { cv: serverCv, name: data.name });
+        if (merged.conflict) {
+          // The same place was changed in both. The older version stays the base until the user
+          // chooses, so neither a save nor another reload goes over the newer one without a question.
+          useEditorStore.getState().load(`cloud:${cvId}`, pending.cv);
+          setState({
+            phase: 'ready',
+            saved: pending.base,
+            name: pending.name,
+            dirty: true,
+            draftRestored: true,
+            conflict: true,
+          });
+          return;
+        }
 
-      useEditorStore.getState().load(`cloud:${cvId}`, restore ? pending.cv : serverCv);
+        edited = merged;
+      }
+
+      // A draft that differs from the saved version holds edits that were not saved yet.
+      const restore = serialize(edited.cv) !== saved.json || edited.name !== data.name;
+      useEditorStore.getState().load(`cloud:${cvId}`, restore ? edited.cv : serverCv);
       setState({
         phase: 'ready',
         saved,
-        name: restore ? pending.name : data.name,
+        name: restore ? edited.name : data.name,
         dirty: restore,
         draftRestored: restore,
       });
@@ -172,7 +207,9 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
     const dirty = serialize(cv) !== saved.json || name !== saved.name;
     setState({ dirty });
     try {
-      await (dirty ? set(draftKey(cvId), { name, cv } satisfies Draft) : del(draftKey(cvId)));
+      const { etag, versionNo } = saved;
+      const base = { etag, versionNo, name: saved.name, cv: saved.cv };
+      await (dirty ? set(draftKey(cvId), { name, cv, base } satisfies Draft) : del(draftKey(cvId)));
       return true;
     } catch {
       // Without browser storage the draft lives only in memory; saving still works.
@@ -436,9 +473,8 @@ export const useCloudEditor = create<CloudEditorState>()((setState, getState) =>
           name: cvName,
         },
       });
-      if (!stillDirty) {
-        await del(draftKey(cvId)).catch(() => undefined);
-      }
+      // Deletes the draft, or keeps the later edits on top of the version just saved.
+      await getState().syncDraft();
 
       return { ok: true, versionNo: result.data.versionNo, stale: false };
     } catch (error) {

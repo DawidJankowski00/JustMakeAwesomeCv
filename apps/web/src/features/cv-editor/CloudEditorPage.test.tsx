@@ -169,6 +169,146 @@ describe('editor of a CV in the account', { timeout: 20_000 }, () => {
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
   });
 
+  describe('unsaved edits of a CV that was changed elsewhere since', () => {
+    const withSummary = (fullName: string, summary: string) => ({ ...content(fullName), summary });
+
+    /** Types an edit, waits until this browser keeps it, and closes the page. */
+    async function leaveUnsaved(user: ReturnType<typeof userEvent.setup>, id: string) {
+      await openCv(id);
+      await user.type(screen.getByLabelText('Full name'), ' Mine');
+      await waitFor(async () => {
+        expect(await get(draftKey(id))).toMatchObject({
+          cv: { personal: { fullName: 'Jane Mine' } },
+        });
+      });
+      closePage();
+    }
+
+    function closePage() {
+      cleanup();
+      resetEditorStore();
+      resetCloudEditor();
+    }
+
+    it('are joined with a change of another place', async () => {
+      const user = userEvent.setup();
+      const cv = api.seed('Shared CV', withSummary('Jane', 'Old summary'));
+      await leaveUnsaved(user, cv.id);
+      api.changeElsewhere(cv.id, withSummary('Jane', 'New summary'), 'Renamed');
+      await openCv(cv.id);
+
+      expect(screen.getByLabelText('Full name')).toHaveValue('Jane Mine');
+      expect(screen.getByRole('textbox', { name: 'Profile summary' })).toHaveValue('New summary');
+      expect(screen.getByRole('textbox', { name: 'CV name' })).toHaveValue('Renamed');
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Saved as version 3.')).toBeInTheDocument();
+      expect(api.current(cv.id)?.content).toMatchObject({
+        personal: { fullName: 'Jane Mine' },
+        summary: 'New summary',
+      });
+    });
+
+    it('open the question when the same place was changed, also after another reload', async () => {
+      const user = userEvent.setup();
+      const cv = api.seed('Shared CV', content('Jane'));
+      await leaveUnsaved(user, cv.id);
+      api.changeElsewhere(cv.id, content('Latest'));
+
+      for (let reload = 0; reload < 2; reload++) {
+        await openCv(cv.id);
+        expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+        expect(screen.getByLabelText('Full name')).toHaveValue('Jane Mine');
+        expect(api.current(cv.id)?.content).toMatchObject({ personal: { fullName: 'Latest' } });
+        closePage();
+      }
+
+      await openCv(cv.id);
+      await user.click(
+        await screen.findByRole('button', { name: 'Discard mine and load the latest' }),
+      );
+      await waitFor(() => {
+        expect(screen.getByLabelText('Full name')).toHaveValue('Latest');
+      });
+      expect(await get(draftKey(cv.id))).toBeUndefined();
+    });
+
+    it('are asked about again when the page is reloaded while the question of a save is open', async () => {
+      const user = userEvent.setup();
+      const cv = api.seed('Shared CV', content('Jane'));
+      await openCv(cv.id);
+      api.changeElsewhere(cv.id, content('Latest'));
+      await user.type(screen.getByLabelText('Full name'), ' Mine');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByRole('alertdialog');
+      await waitFor(async () => {
+        expect(await get(draftKey(cv.id))).toMatchObject({
+          cv: { personal: { fullName: 'Jane Mine' } },
+        });
+      });
+      closePage();
+
+      await openCv(cv.id);
+      await screen.findByRole('alertdialog');
+      await user.click(screen.getByRole('button', { name: 'Save mine as a new version' }));
+      expect(await screen.findByText('Saved as version 3.')).toBeInTheDocument();
+      expect(api.current(cv.id)?.content).toMatchObject({ personal: { fullName: 'Jane Mine' } });
+    });
+
+    it('made while a save was running do not meet that save as a change from elsewhere', async () => {
+      const user = userEvent.setup();
+      const cv = api.seed('My CV', content('Jane'));
+      await openCv(cv.id);
+      const release = holdSaves();
+      await user.type(screen.getByLabelText('Full name'), ' Mine');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await user.type(screen.getByLabelText('Full name'), ' more');
+      await waitFor(async () => {
+        expect(await get(draftKey(cv.id))).toMatchObject({
+          cv: { personal: { fullName: 'Jane Mine more' } },
+        });
+      });
+      release();
+      await screen.findByText('Saved as version 2.');
+      await waitFor(async () => {
+        expect(await get(draftKey(cv.id))).toMatchObject({ base: { versionNo: 2 } });
+      });
+
+      // The browser is closed at once: nothing runs that could write the draft again.
+      const draft: unknown = await get(draftKey(cv.id));
+      closePage();
+      await set(draftKey(cv.id), draft);
+      await openCv(cv.id);
+
+      expect(screen.getByLabelText('Full name')).toHaveValue('Jane Mine more');
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    it('kept by an older version of the app still open', async () => {
+      const cv = api.seed('Old draft', content('Jane'));
+      await set(draftKey(cv.id), { name: 'Old draft', cv: content('Jane from before') });
+      await openCv(cv.id);
+
+      expect(screen.getByLabelText('Full name')).toHaveValue('Jane from before');
+      expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    it('that are already in the newer version leave nothing unsaved', async () => {
+      const user = userEvent.setup();
+      const cv = api.seed('Shared CV', content('Jane'));
+      await leaveUnsaved(user, cv.id);
+      api.changeElsewhere(cv.id, withSummary('Jane Mine', 'And more'));
+      await openCv(cv.id);
+
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Profile summary' })).toHaveValue('And more');
+      expect(screen.queryByText('Restored changes you had not saved yet.')).not.toBeInTheDocument();
+    });
+  });
+
   it('lets the user keep their version when the CV was changed elsewhere', async () => {
     const user = userEvent.setup();
     const cv = api.seed('Shared CV', content('Jane'));
