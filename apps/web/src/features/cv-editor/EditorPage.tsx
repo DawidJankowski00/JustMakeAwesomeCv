@@ -34,7 +34,9 @@ import {
 } from './components/TextCards';
 import { Toast } from './components/Toast';
 import { keepOnRefresh } from '../../shared/version/appVersion';
+import { UndoRedoButtons } from './components/UndoRedoButtons';
 import { keepGuestCv, leaveGuestCv, startPersistence, useEditorStore } from './store';
+import { useGuestSteps, useStepShortcuts, type StepControls } from './useSteps';
 import './editor.css';
 
 function defaultCvName(cv: CvState): string {
@@ -69,6 +71,8 @@ export interface CloudControls {
   onSave: () => void;
   /** The first entries of the More menu. */
   menu: MenuEntry[];
+  /** Undo and Redo of this CV, its saved changes included. */
+  steps: StepControls;
   /** Optional right-side panel (Changes). */
   sidePanel?: ReactNode;
 }
@@ -151,6 +155,10 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
       void navigate({ to: '.', search: {}, replace: true });
     }
   }, [navigate, printAtOnce]);
+
+  const guestSteps = useGuestSteps();
+  const steps = cloud?.steps ?? guestSteps;
+  useStepShortcuts(steps);
 
   const onSave = cloud?.onSave;
 
@@ -360,6 +368,7 @@ export function EditorPage({ cloud }: { cloud?: CloudControls } = {}) {
             </button>
           )}
           {cloud?.toolbar}
+          <UndoRedoButtons {...steps} />
           <div className="lang-switch" role="group" aria-label="Language">
             {(['en', 'pl'] as const).map((code) => (
               <button

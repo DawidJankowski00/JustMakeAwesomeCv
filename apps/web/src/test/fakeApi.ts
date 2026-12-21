@@ -11,6 +11,8 @@ interface Version {
   changeNote: string | null;
   createdAt: string;
   content: unknown;
+  /** The earlier version an undo or a redo brought back. */
+  standsForVersionNo: number | null;
 }
 
 interface StoredCv {
@@ -119,7 +121,61 @@ export class FakeCvApi {
     return new Date(this.clock).toISOString();
   }
 
-  private addVersion(cv: StoredCv, content: unknown, by: CvVersionAuthor, note: string | null) {
+  /** Like the API: an undo or a redo stands for an earlier version, other versions are changes. */
+  private stepTarget(cv: StoredCv, step: 'undo' | 'redo'): Version | undefined {
+    const at = (no: number) => cv.versions.find((v) => v.versionNo === no);
+    const position = (v: Version) => v.standsForVersionNo ?? v.versionNo;
+    const current = cv.versions.at(-1);
+    if (!current) {
+      return undefined;
+    }
+
+    if (step === 'undo') {
+      const before = at(position(current) - 1);
+      return before && at(position(before));
+    }
+
+    return current.standsForVersionNo === null
+      ? undefined
+      : cv.versions.findLast((change) => {
+          const before = at(change.versionNo - 1);
+          return (
+            change.standsForVersionNo === null &&
+            before !== undefined &&
+            position(before) === current.standsForVersionNo
+          );
+        });
+  }
+
+  private step(step: 'undo' | 'redo') {
+    return http.post(`*/api/v1/cvs/:id/${step}`, async ({ request, params }) => {
+      await this.record(request);
+      const cv = this.cvs.get(String(params.id));
+      if (!cv) {
+        return problem(404, 'cv_not_found');
+      }
+
+      if (request.headers.get('If-Match') !== this.etag(cv)) {
+        return problem(412, 'precondition_failed');
+      }
+
+      const target = this.stepTarget(cv, step);
+      if (!target) {
+        return problem(409, `cv_nothing_to_${step}`);
+      }
+
+      this.addVersion(cv, target.content, 'Restore', null, target.versionNo);
+      return this.withETag(cv, this.response(cv));
+    });
+  }
+
+  private addVersion(
+    cv: StoredCv,
+    content: unknown,
+    by: CvVersionAuthor,
+    note: string | null,
+    standsForVersionNo: number | null = null,
+  ) {
     const versionNo = (cv.versions.at(-1)?.versionNo ?? 0) + 1;
     cv.versions.push({
       id: `${cv.id}-v${String(versionNo)}`,
@@ -128,6 +184,7 @@ export class FakeCvApi {
       changeNote: note,
       createdAt: this.now(),
       content: structuredClone(content),
+      standsForVersionNo,
     });
     cv.rowVersion++;
     cv.updatedAt = this.now();
@@ -151,8 +208,8 @@ export class FakeCvApi {
       content,
       generatedByAi: cv.versions[0]?.createdBy === 'Ai',
       createdAt: cv.createdAt,
-      canUndo: cv.versions.length > 1,
-      canRedo: false,
+      canUndo: this.stepTarget(cv, 'undo') !== undefined,
+      canRedo: this.stepTarget(cv, 'redo') !== undefined,
     };
   }
 
@@ -189,6 +246,9 @@ export class FakeCvApi {
   handlers() {
     const base = '*/api/v1/cvs';
     return [
+      this.step('undo'),
+      this.step('redo'),
+
       http.get(base, async ({ request }) => {
         await this.record(request);
         const list = [...this.cvs.values()]
@@ -296,13 +356,16 @@ export class FakeCvApi {
         }
 
         return HttpResponse.json(
-          [...cv.versions].reverse().map(({ id, versionNo, createdBy, changeNote, createdAt }) => ({
-            id,
-            versionNo,
-            createdBy,
-            changeNote,
-            createdAt,
-          })),
+          [...cv.versions]
+            .reverse()
+            .map(({ id, versionNo, createdBy, changeNote, createdAt, standsForVersionNo }) => ({
+              id,
+              versionNo,
+              createdBy,
+              changeNote,
+              createdAt,
+              standsForVersionNo,
+            })),
         );
       }),
 
