@@ -3302,6 +3302,170 @@
         }
       }
     },
+    "/api/v1/cvs/{id}/undo": {
+      "post": {
+        "tags": [
+          "CVs"
+        ],
+        "summary": "Takes back the last change of the CV, as a new version; again: the change before it, back to the first version. Needs If-Match with the ETag of the CV the user sees.",
+        "operationId": "UndoCv",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cvs/{id}/redo": {
+      "post": {
+        "tags": [
+          "CVs"
+        ],
+        "summary": "Makes the change taken back last again, as a new version. A new change ends the steps forward. Needs If-Match with the ETag of the CV the user sees.",
+        "operationId": "RedoCv",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cvs/{id}/versions": {
       "get": {
         "tags": [
@@ -5545,7 +5709,9 @@
           "updatedAt",
           "content",
           "generatedByAi",
-          "createdAt"
+          "createdAt",
+          "canUndo",
+          "canRedo"
         ],
         "type": "object",
         "properties": {
@@ -5596,9 +5762,15 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "canUndo": {
+            "type": "boolean"
+          },
+          "canRedo": {
+            "type": "boolean"
           }
         },
-        "description": "A CV with the content of one version. GeneratedByAi and CreatedAt describe the CV, not the version."
+        "description": "A CV with the content of one version. GeneratedByAi, CreatedAt, CanUndo and CanRedo describe the CV, not the version."
       },
       "CvSummary": {
         "required": [
@@ -5671,7 +5843,8 @@
           "versionNo",
           "createdBy",
           "changeNote",
-          "createdAt"
+          "createdAt",
+          "standsForVersionNo"
         ],
         "type": "object",
         "properties": {
@@ -5695,8 +5868,16 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "standsForVersionNo": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
-        }
+        },
+        "description": "A version in the history. StandsForVersionNo: the earlier version an undo or a redo brought back; null for a change of its own."
       },
       "DocumentEntry": {
         "required": [

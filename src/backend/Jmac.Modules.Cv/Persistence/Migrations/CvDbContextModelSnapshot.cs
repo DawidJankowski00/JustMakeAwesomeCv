@@ -115,6 +115,9 @@ namespace Jmac.Modules.Cv.Persistence.Migrations
                     b.Property<int>("SchemaVersion")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("StandsForVersionNo")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("UpdatedAt")
                         .HasColumnType("INTEGER");
 

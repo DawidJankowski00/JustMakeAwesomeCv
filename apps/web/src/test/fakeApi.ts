@@ -136,6 +136,8 @@ export class FakeCvApi {
       content,
       generatedByAi: cv.versions[0]?.createdBy === 'Ai',
       createdAt: cv.createdAt,
+      canUndo: cv.versions.length > 1,
+      canRedo: false,
     };
   }
 
