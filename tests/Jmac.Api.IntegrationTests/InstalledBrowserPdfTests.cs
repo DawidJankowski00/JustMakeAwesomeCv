@@ -222,6 +222,61 @@ public sealed class InstalledBrowserPdfTests(ApiFactory factory) : IAsyncDisposa
     }
 
     [Fact]
+    public async Task Prints_also_when_windows_gives_the_app_a_compatibility_layer()
+    {
+        SkipWithoutBrowser();
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Compatibility layers exist only on Windows.");
+        const string Layer = "__COMPAT_LAYER";
+        var before = Environment.GetEnvironmentVariable(Layer);
+        Environment.SetEnvironmentVariable(Layer, "DetectorsAppHealth");
+        try
+        {
+            var renderer = Renderer();
+
+            var result = await renderer.RenderAsync(Sample().ToJsonString(), Ct);
+
+            Assert.True(result.IsSuccess, result.IsSuccess ? null : result.Error.Code);
+            var profile = renderer.BrowserProfile;
+            Assert.True(Directory.Exists(profile));
+            await renderer.DisposeAsync();
+            Assert.False(Directory.Exists(profile), "The browser's profile folder was left (is the browser still running?).");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(Layer, before);
+        }
+    }
+
+    [Fact]
+    public async Task A_browser_that_hands_over_to_another_process_is_not_left_running()
+    {
+        SkipWithoutBrowser();
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Uses the Windows command line.");
+        var folder = Directory.CreateTempSubdirectory("jmac-handing-over-").FullName;
+        _folders.Add(folder);
+        var launcher = Path.Combine(folder, "browser.cmd");
+        var arguments = Path.Combine(folder, "arguments.txt");
+
+        // Starts the real browser as another process and ends with code 0, as Edge does when it starts itself again.
+        await File.WriteAllTextAsync(
+            launcher,
+            $"@echo off\r\n>\"{arguments}\" echo %*\r\nstart \"\" \"{Renderer().FindBrowser()}\" %*\r\nexit 0\r\n",
+            Ct);
+
+        var result = await Renderer(new InstalledBrowserPdfOptions { PagesPath = Pages, BrowserPath = launcher, RenderTimeoutSeconds = 60 })
+            .RenderAsync(Sample().ToJsonString(), Ct);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("pdf_unavailable", result.Error.Code);
+        var profile = System.Text.RegularExpressions.Regex.Match(await File.ReadAllTextAsync(arguments, Ct), @"--user-data-dir=(?<path>[^""]+?jmac-pdf-browser-\S+)").Groups["path"].Value;
+        Assert.NotEmpty(profile);
+
+        // A browser left running holds its profile folder, or makes it again while it starts.
+        await Task.Delay(TimeSpan.FromSeconds(3), Ct);
+        Assert.False(Directory.Exists(profile), $"The browser still uses {profile}.");
+    }
+
+    [Fact]
     public async Task Without_a_browser_the_pdf_is_unavailable()
     {
         Assert.SkipWhen(Pages is null, "Build the web app first.");
